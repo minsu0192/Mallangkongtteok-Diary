@@ -1,9 +1,14 @@
 :root {
-  color: #49342e;
-  background: #fff7ef;
+  color: #5a4038;
+  background: #fff8f0;
   font-family:
     ui-rounded,
+    "SF Pro Rounded",
+    "Cafe24Ssurround",
+    "Jua",
+    "Gaegu",
     "Apple SD Gothic Neo",
+    "NanumSquareRound",
     "Malgun Gothic",
     system-ui,
     -apple-system,
@@ -24,7 +29,9 @@ body {
   min-width: 320px;
   min-height: 100vh;
   background:
-    linear-gradient(180deg, #fff4eb 0%, #f7e6d8 42%, #efe0d6 100%);
+    radial-gradient(circle at 20% 8%, #ffe7ee 0 120px, transparent 121px),
+    radial-gradient(circle at 85% 18%, #dff2df 0 100px, transparent 101px),
+    linear-gradient(180deg, #fff8ef 0%, #ffe9dd 45%, #f3dfd7 100%);
 }
 
 button,
@@ -49,14 +56,55 @@ button:disabled {
   padding: max(14px, env(safe-area-inset-top)) 14px max(18px, env(safe-area-inset-bottom));
 }
 
+.app-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+  padding: 10px 14px;
+  border: 3px solid #6b493e;
+  border-radius: 8px;
+  background: #fffaf1;
+  box-shadow: 0 6px 0 #d7a288;
+}
+
+.app-header p {
+  margin: 0 0 3px;
+  color: #99756a;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.app-header h1 {
+  margin: 0;
+  color: #5a4038;
+  font-size: 20px;
+  font-weight: 900;
+  letter-spacing: 0;
+}
+
+.app-header span {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border: 3px solid #6b493e;
+  border-radius: 50%;
+  background: #f6b8c6;
+  color: #fffaf1;
+  font-size: 18px;
+  font-weight: 900;
+}
+
 .game-panel {
-  height: min(65vh, 650px);
+  height: min(61vh, 620px);
   min-height: 430px;
   overflow: hidden;
   border: 3px solid #6b493e;
   border-radius: 8px;
   background: #f8dccd;
-  box-shadow: 0 14px 28px rgb(86 53 36 / 16%);
+  box-shadow: 0 8px 0 #c98f76;
 }
 
 .game-canvas {
@@ -72,10 +120,11 @@ button:disabled {
 .diary-panel,
 .collection-panel {
   margin-top: 12px;
-  padding: 12px;
-  border: 2px solid #7b5446;
+  padding: 13px;
+  border: 3px solid #7b5446;
   border-radius: 8px;
-  background: #fffaf2;
+  background: #fffaf1;
+  box-shadow: 0 5px 0 #ddb497;
 }
 
 .date-row,
@@ -88,35 +137,36 @@ button:disabled {
 
 .date-row {
   margin-bottom: 10px;
-  color: #806255;
+  color: #8a6a60;
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 900;
 }
 
 label,
 h2 {
   margin: 0;
-  color: #4e342e;
-  font-size: 15px;
-  font-weight: 800;
+  color: #5a4038;
+  font-size: 16px;
+  font-weight: 900;
 }
 
 .input-row {
   display: grid;
-  grid-template-columns: 1fr 58px;
+  grid-template-columns: 1fr 64px;
   gap: 8px;
   margin-top: 8px;
 }
 
 input {
   min-width: 0;
-  height: 42px;
+  height: 46px;
   padding: 0 12px;
-  border: 2px solid #d8a98f;
+  border: 3px solid #d8a98f;
   border-radius: 7px;
   outline: none;
-  background: #fffdf9;
-  color: #49342e;
+  background: #fffdf8;
+  color: #5a4038;
+  font-weight: 800;
 }
 
 input:focus {
@@ -127,22 +177,25 @@ input:focus {
 .panel-heading button {
   min-height: 38px;
   border-radius: 7px;
-  background: #4f807d;
+  background: #5f9a92;
   color: #fffaf2;
-  font-weight: 800;
+  font-weight: 900;
+  box-shadow: 0 4px 0 #3f6e69;
 }
 
 .panel-heading button {
   min-height: 30px;
   padding: 0 10px;
-  background: #b77864;
+  background: #e5a1aa;
+  box-shadow: 0 3px 0 #b77884;
   font-size: 12px;
 }
 
 .today-entry {
   margin: 10px 0 0;
   color: #6d5147;
-  font-size: 13px;
+  font-size: 14px;
+  font-weight: 800;
   line-height: 1.5;
 }
 
@@ -160,16 +213,17 @@ input:focus {
   gap: 7px;
   min-height: 34px;
   padding: 7px 8px;
-  border: 1px solid #ead2bf;
+  border: 2px solid #ead2bf;
   border-radius: 7px;
   color: #9a7a6c;
-  background: #fff3e8;
+  background: #fff5e9;
   font-size: 12px;
+  font-weight: 800;
 }
 
 .catalog-item.owned {
   color: #49342e;
-  background: #ecf7ef;
+  background: #edf8ef;
   border-color: #a7c9ad;
 }
 

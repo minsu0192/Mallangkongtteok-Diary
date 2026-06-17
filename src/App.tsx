@@ -107,6 +107,14 @@ export default function App() {
 
   return (
     <main className="app-shell">
+      <header className="app-header">
+        <div>
+          <p>오늘의 작은 마음</p>
+          <h1>말랑콩떡 다이어리</h1>
+        </div>
+        <span>{state.ownedMalkong.length}</span>
+      </header>
+
       <section className="game-panel">
         <GameCanvas malkongs={state.ownedMalkong} onPlacementChange={onPlacementChange} />
       </section>
@@ -118,13 +126,13 @@ export default function App() {
         </div>
 
         <label htmlFor="diary-input">
-          {todayEntry ? "오늘 일기 수정" : "오늘 마음 한 줄"}
+          {todayEntry ? "오늘 마음 다시 쓰기" : "오늘 마음 한 줄"}
         </label>
         <div className="input-row">
           <input
             id="diary-input"
             value={diaryText}
-            placeholder={todayEntry?.text ?? "예: 오늘은 포근해서 괜찮았어"}
+            placeholder={todayEntry?.text ?? "오늘은 포근해서 괜찮았어"}
             maxLength={48}
             onChange={(event) => setDiaryText(event.target.value)}
             onKeyDown={(event) => {
@@ -134,7 +142,7 @@ export default function App() {
             }}
           />
           <button type="button" onClick={onSubmitDiary} disabled={!diaryText.trim()}>
-            쓰기
+            콩떡
           </button>
         </div>
 
@@ -143,9 +151,9 @@ export default function App() {
 
       <section className="collection-panel" aria-label="말콩이 도감">
         <div className="panel-heading">
-          <h2>도감</h2>
+          <h2>말콩이 도감</h2>
           <button type="button" onClick={clearLocalData}>
-            초기화
+            정리
           </button>
         </div>
         <div className="catalog-grid">

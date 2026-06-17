@@ -185,34 +185,44 @@ function encodePng(width, height, rgba) {
 
 function drawMalkong(img, x, y, s, body = colors.pink, accent = colors.pinkDark, kind = "rabbit") {
   const o = colors.outline;
-  img.circle(x, y + 12 * s, 14 * s, o);
-  img.circle(x, y + 11 * s, 11 * s, body);
-  img.circle(x, y + 17 * s, 6 * s, colors.cream);
   if (kind === "rabbit") {
-    img.roundedRect(x - 8 * s, y - 20 * s, 5 * s, 20 * s, 2 * s, o);
-    img.roundedRect(x + 3 * s, y - 20 * s, 5 * s, 20 * s, 2 * s, o);
-    img.roundedRect(x - 7 * s, y - 18 * s, 3 * s, 17 * s, 1 * s, body);
-    img.roundedRect(x + 4 * s, y - 18 * s, 3 * s, 17 * s, 1 * s, body);
+    img.roundedRect(x - 13 * s, y - 34 * s, 10 * s, 38 * s, 5 * s, o);
+    img.roundedRect(x + 3 * s, y - 34 * s, 10 * s, 38 * s, 5 * s, o);
+    img.roundedRect(x - 10 * s, y - 30 * s, 5 * s, 28 * s, 3 * s, body);
+    img.roundedRect(x + 6 * s, y - 30 * s, 5 * s, 28 * s, 3 * s, body);
+    img.roundedRect(x - 9 * s, y - 23 * s, 3 * s, 13 * s, 2 * s, accent);
+    img.roundedRect(x + 7 * s, y - 23 * s, 3 * s, 13 * s, 2 * s, accent);
   }
   if (kind === "cat") {
-    img.circle(x - 9 * s, y - 1 * s, 5 * s, o);
-    img.circle(x + 9 * s, y - 1 * s, 5 * s, o);
-    img.circle(x - 8 * s, y, 3 * s, body);
-    img.circle(x + 8 * s, y, 3 * s, body);
+    img.circle(x - 14 * s, y - 3 * s, 8 * s, o);
+    img.circle(x + 14 * s, y - 3 * s, 8 * s, o);
+    img.circle(x - 13 * s, y - 2 * s, 5 * s, body);
+    img.circle(x + 13 * s, y - 2 * s, 5 * s, body);
   }
   if (kind === "dog") {
-    img.roundedRect(x - 18 * s, y + 1 * s, 9 * s, 15 * s, 4 * s, accent);
-    img.roundedRect(x + 9 * s, y + 1 * s, 9 * s, 15 * s, 4 * s, accent);
+    img.roundedRect(x - 27 * s, y - 1 * s, 14 * s, 28 * s, 7 * s, o);
+    img.roundedRect(x + 13 * s, y - 1 * s, 14 * s, 28 * s, 7 * s, o);
+    img.roundedRect(x - 24 * s, y + 2 * s, 9 * s, 23 * s, 5 * s, accent);
+    img.roundedRect(x + 15 * s, y + 2 * s, 9 * s, 23 * s, 5 * s, accent);
   }
   if (kind === "penguin") {
-    img.circle(x, y + 10 * s, 9 * s, colors.cream);
-    img.rect(x - 3 * s, y + 8 * s, 6 * s, 3 * s, accent);
+    img.circle(x, y + 12 * s, 25 * s, o);
+    img.circle(x, y + 12 * s, 20 * s, body);
+    img.circle(x, y + 17 * s, 12 * s, colors.cream);
+    img.rect(x - 5 * s, y + 8 * s, 10 * s, 4 * s, accent);
+    img.rect(x - 2 * s, y + 12 * s, 4 * s, 6 * s, accent);
+    img.rect(x - 14 * s, y + 36 * s, 11 * s, 4 * s, accent);
+    img.rect(x + 4 * s, y + 36 * s, 11 * s, 4 * s, accent);
+  } else {
+    img.circle(x, y + 12 * s, 25 * s, o);
+    img.circle(x, y + 10 * s, 20 * s, body);
+    img.circle(x, y + 22 * s, 11 * s, colors.cream);
   }
-  img.circle(x - 5 * s, y + 8 * s, 1.5 * s, colors.ink);
-  img.circle(x + 5 * s, y + 8 * s, 1.5 * s, colors.ink);
-  img.rect(x - 1 * s, y + 12 * s, 2 * s, 2 * s, accent);
-  img.circle(x - 9 * s, y + 13 * s, 2 * s, [245, 163, 173, 255]);
-  img.circle(x + 9 * s, y + 13 * s, 2 * s, [245, 163, 173, 255]);
+  img.circle(x - 8 * s, y + 9 * s, 2.2 * s, colors.ink);
+  img.circle(x + 8 * s, y + 9 * s, 2.2 * s, colors.ink);
+  img.rect(x - 2 * s, y + 15 * s, 4 * s, 3 * s, accent);
+  img.circle(x - 15 * s, y + 16 * s, 4 * s, [245, 163, 173, 255]);
+  img.circle(x + 15 * s, y + 16 * s, 4 * s, [245, 163, 173, 255]);
 }
 
 function drawRoom(img, x, y, w, h) {
@@ -228,7 +238,7 @@ function makeIcon(size) {
   const img = new Image(size, size, colors.peach);
   img.circle(size / 2, size / 2, size * 0.42, colors.cream);
   img.circle(size / 2, size / 2, size * 0.36, [255, 239, 227, 255]);
-  drawMalkong(img, size / 2, size * 0.48, size / 48, colors.pink, colors.pinkDark, "rabbit");
+  drawMalkong(img, size / 2, size * 0.5, size / 78, colors.pink, colors.pinkDark, "rabbit");
   img.circle(size * 0.35, size * 0.75, size * 0.045, colors.mint);
   img.circle(size * 0.65, size * 0.75, size * 0.045, colors.yellow);
   return img;
@@ -240,25 +250,26 @@ for (const size of [1024, 600, 512, 192, 180, 167, 152, 120]) {
 
 const thumb = new Image(1932, 828, colors.bg);
 drawRoom(thumb, 70, 76, 1120, 676);
-drawMalkong(thumb, 420, 470, 9, colors.pink, colors.pinkDark, "rabbit");
-drawMalkong(thumb, 650, 520, 8, colors.blackCat, [242, 200, 91, 255], "cat");
-drawMalkong(thumb, 835, 455, 8, colors.blue, [240, 168, 76, 255], "penguin");
-thumb.roundedRect(1290, 142, 500, 96, 24, colors.green);
-thumb.roundedRect(1290, 286, 410, 56, 16, colors.pink);
-thumb.roundedRect(1290, 374, 530, 56, 16, colors.yellow);
-thumb.text("MALKONG DIARY", 1308, 166, 9, colors.cream);
-thumb.text("ONE LINE A DAY", 1302, 300, 7, colors.ink);
-thumb.text("COLLECT FRIENDS", 1302, 388, 7, colors.ink);
+drawMalkong(thumb, 408, 470, 8.2, colors.pink, colors.pinkDark, "rabbit");
+drawMalkong(thumb, 650, 520, 7.6, colors.blackCat, [242, 200, 91, 255], "cat");
+drawMalkong(thumb, 870, 462, 7.6, colors.blue, [240, 168, 76, 255], "penguin");
+drawMalkong(thumb, 1050, 555, 6.4, colors.brown, [124, 75, 47, 255], "dog");
+thumb.roundedRect(1288, 128, 520, 110, 30, colors.green);
+thumb.roundedRect(1288, 286, 420, 66, 20, colors.pink);
+thumb.roundedRect(1288, 388, 500, 66, 20, colors.yellow);
+thumb.text("MALKONG", 1320, 158, 12, colors.cream);
+thumb.text("DIARY", 1320, 302, 9, colors.ink);
+thumb.text("SOFT FRIENDS", 1320, 404, 8, colors.ink);
 thumb.save(join(assetsDir, "thumbnail-1932x828.png"));
 
 for (let i = 1; i <= 3; i += 1) {
   const shot = new Image(636, 1048, colors.bg);
   drawRoom(shot, 28, 34, 580, 690);
-  drawMalkong(shot, 210, 505, 5.2, colors.pink, colors.pinkDark, "rabbit");
-  drawMalkong(shot, 330, 548, 4.8, i === 1 ? colors.blue : colors.blackCat, i === 1 ? [240, 168, 76, 255] : [242, 200, 91, 255], i === 1 ? "penguin" : "cat");
-  if (i >= 2) drawMalkong(shot, 445, 490, 4.5, colors.brown, [124, 75, 47, 255], "dog");
+  drawMalkong(shot, 210, 505, 4.8, colors.pink, colors.pinkDark, "rabbit");
+  drawMalkong(shot, 330, 548, 4.4, i === 1 ? colors.blue : colors.blackCat, i === 1 ? [240, 168, 76, 255] : [242, 200, 91, 255], i === 1 ? "penguin" : "cat");
+  if (i >= 2) drawMalkong(shot, 455, 500, 4.1, colors.brown, [124, 75, 47, 255], "dog");
   shot.roundedRect(42, 752, 552, 108, 16, colors.cream);
-  shot.text(i === 1 ? "ONE LINE" : i === 2 ? "DRAG SOFT" : "COLLECTION", 70, 782, 9, colors.ink);
+  shot.text(i === 1 ? "ONE LINE" : i === 2 ? "SOFT DRAG" : "COLLECT", 70, 782, 9, colors.ink);
   shot.roundedRect(42, 888, 552, 96, 16, i === 3 ? colors.mint : colors.yellow);
   shot.text(i === 3 ? "8 FRIENDS" : "TODAY OK", 70, 920, 8, colors.ink);
   shot.save(join(assetsDir, `screenshot-${i}-636x1048.png`));
