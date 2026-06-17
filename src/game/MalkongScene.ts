@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import malkongReferenceUrl from "../../reference/preview.png";
 import { getCatalogItem } from "../malkongCatalog";
 import { platformBridge } from "../platformBridge";
 import type { Malkong } from "../types";
@@ -21,11 +22,21 @@ interface MalkongActor {
   isDragging: boolean;
 }
 
+type MalkongKind = "cat" | "dog" | "rabbit" | "penguin";
+
 const WORLD_WIDTH = 390;
 const WORLD_HEIGHT = 640;
 const FLOOR_TOP = 190;
 const SPRITE_SIZE = 64;
-const SPRITE_SCALE = 1.38;
+const SPRITE_SCALE = 1.12;
+const REFERENCE_TEXTURE_KEY = "malkong-reference";
+
+const REFERENCE_CROPS: Record<MalkongKind, { x: number; y: number; width: number; height: number }> = {
+  rabbit: { x: 96, y: 36, width: 250, height: 372 },
+  penguin: { x: 500, y: 72, width: 264, height: 336 },
+  cat: { x: 920, y: 48, width: 286, height: 360 },
+  dog: { x: 1288, y: 108, width: 316, height: 300 }
+};
 
 export class MalkongScene extends Phaser.Scene {
   private actors = new Map<string, MalkongActor>();
@@ -33,6 +44,12 @@ export class MalkongScene extends Phaser.Scene {
 
   constructor() {
     super("malkong-room");
+  }
+
+  preload() {
+    if (!this.textures.exists(REFERENCE_TEXTURE_KEY)) {
+      this.load.image(REFERENCE_TEXTURE_KEY, malkongReferenceUrl);
+    }
   }
 
   init(data: SceneData) {
@@ -131,12 +148,12 @@ export class MalkongScene extends Phaser.Scene {
 
     const x = (malkong.x / 100) * WORLD_WIDTH;
     const y = FLOOR_TOP + ((malkong.y / 100) * (WORLD_HEIGHT - FLOOR_TOP));
-    const shadow = this.add.ellipse(0, 27, 54, 14, 0x8b6b5b, 0.18);
+    const shadow = this.add.ellipse(0, 29, 46, 12, 0x8b6b5b, 0.18);
     const body = this.add.image(0, 0, textureKey).setScale(SPRITE_SCALE).setOrigin(0.5, 0.62);
     const face = this.add.image(0, -3, faceKey).setScale(SPRITE_SCALE).setOrigin(0.5, 0.62);
     const container = this.add.container(x, y, [shadow, body, face]);
 
-    container.setSize(96, 96);
+    container.setSize(78, 86);
     container.setInteractive({ draggable: true, useHandCursor: true });
     this.input.setDraggable(container);
 
@@ -227,157 +244,39 @@ export class MalkongScene extends Phaser.Scene {
     ctx.imageSmoothingEnabled = false;
     faceCtx.imageSmoothingEnabled = false;
 
-    drawPixelMalkongBase(ctx, item.kind, item.body, item.belly, item.accent, item.outline);
-    drawPixelMalkongFace(faceCtx, item.kind, item.accent, item.outline);
+    drawReferenceMalkong(ctx, this.textures.get(REFERENCE_TEXTURE_KEY).getSourceImage() as HTMLImageElement, item.kind);
 
     canvas.refresh();
     faceCanvas.refresh();
   }
 }
 
-function fill(ctx: CanvasRenderingContext2D, color: string, x: number, y: number, w: number, h: number) {
-  ctx.fillStyle = color;
-  ctx.fillRect(x, y, w, h);
-}
-
-function drawPixelMalkongBase(
+function drawReferenceMalkong(
   ctx: CanvasRenderingContext2D,
-  kind: "cat" | "dog" | "rabbit" | "penguin",
-  body: string,
-  belly: string,
-  accent: string,
-  outline: string
+  source: HTMLImageElement,
+  kind: MalkongKind
 ) {
   ctx.clearRect(0, 0, SPRITE_SIZE, SPRITE_SIZE);
+  const crop = REFERENCE_CROPS[kind];
+  const padding = kind === "rabbit" ? 3 : 5;
+  const scale = Math.min((SPRITE_SIZE - padding * 2) / crop.width, (SPRITE_SIZE - padding * 2) / crop.height);
+  const width = Math.round(crop.width * scale);
+  const height = Math.round(crop.height * scale);
+  const dx = Math.floor((SPRITE_SIZE - width) / 2);
+  const dy = Math.floor(SPRITE_SIZE - height - 2);
 
-  if (kind === "rabbit") {
-    pixelOval(ctx, outline, 17, 1, 10, 31);
-    pixelOval(ctx, outline, 37, 1, 10, 31);
-    pixelOval(ctx, body, 19, 4, 6, 25);
-    pixelOval(ctx, body, 39, 4, 6, 25);
-    fill(ctx, accent, 21, 12, 3, 11);
-    fill(ctx, accent, 41, 12, 3, 11);
-  }
+  ctx.drawImage(source, crop.x, crop.y, crop.width, crop.height, dx, dy, width, height);
 
-  if (kind === "cat") {
-    pixelTriangle(ctx, outline, 14, 19, 23, 7, 27, 22);
-    pixelTriangle(ctx, outline, 50, 19, 41, 7, 37, 22);
-    pixelTriangle(ctx, body, 17, 18, 23, 11, 25, 22);
-    pixelTriangle(ctx, body, 47, 18, 41, 11, 39, 22);
-  }
-
-  if (kind === "dog") {
-    pixelOval(ctx, outline, 4, 21, 16, 24);
-    pixelOval(ctx, outline, 44, 21, 16, 24);
-    pixelOval(ctx, accent, 7, 23, 11, 20);
-    pixelOval(ctx, accent, 46, 23, 11, 20);
-  }
-
-  if (kind === "penguin") {
-    pixelOval(ctx, outline, 11, 5, 42, 55);
-    pixelOval(ctx, body, 15, 8, 34, 49);
-    pixelOval(ctx, belly, 22, 19, 20, 35);
-    fill(ctx, accent, 27, 29, 10, 4);
-    fill(ctx, accent, 30, 33, 5, 6);
-    fill(ctx, accent, 18, 57, 12, 4);
-    fill(ctx, accent, 35, 57, 12, 4);
-    fill(ctx, "#ffffff", 20, 23, 4, 8);
-  } else {
-    pixelOval(ctx, outline, 9, 17, 46, 43);
-    pixelOval(ctx, body, 13, 20, 38, 36);
-    pixelOval(ctx, belly, 22, 39, 20, 18);
-  }
-
-  if (kind === "cat" && body !== "#3c3a44") {
-    fill(ctx, accent, 16, 24, 6, 4);
-    fill(ctx, accent, 42, 24, 6, 4);
-  }
-
-  fill(ctx, "#f2a3b1", 13, 37, 8, 5);
-  fill(ctx, "#f2a3b1", 43, 37, 8, 5);
-}
-
-function drawPixelMalkongFace(
-  ctx: CanvasRenderingContext2D,
-  kind: "cat" | "dog" | "rabbit" | "penguin",
-  accent: string,
-  outline: string
-) {
-  ctx.clearRect(0, 0, SPRITE_SIZE, SPRITE_SIZE);
-  fill(ctx, outline, 21, 31, 4, 5);
-  fill(ctx, outline, 40, 31, 4, 5);
-  fill(ctx, outline, 30, 37, 4, 2);
-  fill(ctx, outline, 34, 39, 4, 2);
-
-  if (kind === "cat") {
-    fill(ctx, accent, 30, 36, 5, 4);
-    fill(ctx, outline, 16, 33, 8, 2);
-    fill(ctx, outline, 40, 33, 8, 2);
-  }
-
-  if (kind === "dog") {
-    pixelOval(ctx, accent, 25, 35, 14, 12);
-    fill(ctx, outline, 30, 38, 5, 3);
-  }
-
-  if (kind === "penguin") {
-    fill(ctx, accent, 27, 34, 10, 4);
-    fill(ctx, accent, 31, 38, 4, 4);
-  }
-}
-
-function pixelOval(
-  ctx: CanvasRenderingContext2D,
-  color: string,
-  x: number,
-  y: number,
-  w: number,
-  h: number
-) {
-  const rx = w / 2;
-  const ry = h / 2;
-  const cx = x + rx;
-  const cy = y + ry;
-
-  for (let yy = y; yy < y + h; yy += 1) {
-    for (let xx = x; xx < x + w; xx += 1) {
-      const dx = (xx + 0.5 - cx) / rx;
-      const dy = (yy + 0.5 - cy) / ry;
-      if (dx * dx + dy * dy <= 1) {
-        fill(ctx, color, xx, yy, 1, 1);
-      }
+  const image = ctx.getImageData(0, 0, SPRITE_SIZE, SPRITE_SIZE);
+  const data = image.data;
+  for (let i = 0; i < data.length; i += 4) {
+    const r = data[i];
+    const g = data[i + 1];
+    const b = data[i + 2];
+    const isReferenceBackground = r > 238 && g > 235 && b > 228;
+    if (isReferenceBackground) {
+      data[i + 3] = 0;
     }
   }
-}
-
-function pixelTriangle(
-  ctx: CanvasRenderingContext2D,
-  color: string,
-  x1: number,
-  y1: number,
-  x2: number,
-  y2: number,
-  x3: number,
-  y3: number
-) {
-  const minX = Math.min(x1, x2, x3);
-  const maxX = Math.max(x1, x2, x3);
-  const minY = Math.min(y1, y2, y3);
-  const maxY = Math.max(y1, y2, y3);
-  const area = edge(x1, y1, x2, y2, x3, y3);
-
-  for (let y = minY; y <= maxY; y += 1) {
-    for (let x = minX; x <= maxX; x += 1) {
-      const w1 = edge(x2, y2, x3, y3, x, y);
-      const w2 = edge(x3, y3, x1, y1, x, y);
-      const w3 = edge(x1, y1, x2, y2, x, y);
-      if ((w1 >= 0 && w2 >= 0 && w3 >= 0) || (w1 <= 0 && w2 <= 0 && w3 <= 0)) {
-        if (area !== 0) fill(ctx, color, x, y, 1, 1);
-      }
-    }
-  }
-}
-
-function edge(x1: number, y1: number, x2: number, y2: number, x: number, y: number) {
-  return (x - x1) * (y2 - y1) - (y - y1) * (x2 - x1);
+  ctx.putImageData(image, 0, 0);
 }

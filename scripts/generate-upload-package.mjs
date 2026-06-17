@@ -248,6 +248,11 @@ for (const size of [1024, 600, 512, 192, 180, 167, 152, 120]) {
   makeIcon(size).save(join(assetsDir, `app-logo-${size}x${size}.png`));
 }
 
+const referenceLogo = join(root, "reference", "logo.png");
+if (existsSync(referenceLogo)) {
+  copyFileSync(referenceLogo, join(assetsDir, "app-logo-600x600.png"));
+}
+
 const thumb = new Image(1932, 828, colors.bg);
 drawRoom(thumb, 70, 76, 1120, 676);
 drawMalkong(thumb, 408, 470, 8.2, colors.pink, colors.pinkDark, "rabbit");
@@ -261,6 +266,11 @@ thumb.text("MALKONG", 1320, 158, 12, colors.cream);
 thumb.text("DIARY", 1320, 302, 9, colors.ink);
 thumb.text("SOFT FRIENDS", 1320, 404, 8, colors.ink);
 thumb.save(join(assetsDir, "thumbnail-1932x828.png"));
+
+const referenceThumbnail = join(root, "reference", "thumbnail.png");
+if (existsSync(referenceThumbnail)) {
+  copyFileSync(referenceThumbnail, join(assetsDir, "thumbnail-1932x828.png"));
+}
 
 for (let i = 1; i <= 3; i += 1) {
   const shot = new Image(636, 1048, colors.bg);
