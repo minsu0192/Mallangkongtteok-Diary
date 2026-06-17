@@ -1,2 +1,42 @@
-# Mallangkongtteok-Diary
-Mallangkongtteok Diary
+# 말랑콩떡 다이어리
+
+하루 한 줄 감정 일기로 말콩이를 모으는 모바일 우선 힐링 게임 MVP입니다.
+
+## 실행
+
+```bash
+npm install
+npm run dev
+```
+
+## 앱인토스 빌드
+
+```bash
+npm run build
+```
+
+`npm run build`는 웹 번들을 만든 뒤 앱인토스 콘솔에 업로드할 `.ait` 아티팩트까지 생성합니다.
+`granite.config.ts`의 `appName`, `brand.displayName`, `brand.icon`은 콘솔에 등록한 값과 동일해야 합니다.
+
+## 앱인토스 업로드 패키지 생성
+
+```bash
+npm run build
+node scripts/generate-upload-package.mjs
+```
+
+업로드용 파일은 `Toss Upload file/v1`에 생성됩니다.
+
+## MVP 범위
+
+- 오늘 날짜 한 줄 일기 작성
+- 일기 작성 후 말콩이 1마리 등장
+- 말콩이 8종 도감
+- 말콩이 드래그 배치
+- 들어올릴 때 쭉 당겨지는 탄성 연출
+- 로컬 저장
+
+## 플랫폼 방향
+
+- 1차: 토스 인앱 검증용 웹 게임
+- 확장: 같은 웹 코어를 Capacitor로 감싸 App Store / Play Store 출시

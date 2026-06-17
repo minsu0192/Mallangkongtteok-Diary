@@ -1,0 +1,210 @@
+:root {
+  color: #49342e;
+  background: #fff7ef;
+  font-family:
+    ui-rounded,
+    "Apple SD Gothic Neo",
+    "Malgun Gothic",
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    sans-serif;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  background:
+    linear-gradient(180deg, #fff4eb 0%, #f7e6d8 42%, #efe0d6 100%);
+}
+
+button,
+input {
+  font: inherit;
+}
+
+button {
+  border: 0;
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.app-shell {
+  width: min(100%, 430px);
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: max(14px, env(safe-area-inset-top)) 14px max(18px, env(safe-area-inset-bottom));
+}
+
+.game-panel {
+  height: min(65vh, 650px);
+  min-height: 430px;
+  overflow: hidden;
+  border: 3px solid #6b493e;
+  border-radius: 8px;
+  background: #f8dccd;
+  box-shadow: 0 14px 28px rgb(86 53 36 / 16%);
+}
+
+.game-canvas {
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+.game-canvas canvas {
+  image-rendering: pixelated;
+}
+
+.diary-panel,
+.collection-panel {
+  margin-top: 12px;
+  padding: 12px;
+  border: 2px solid #7b5446;
+  border-radius: 8px;
+  background: #fffaf2;
+}
+
+.date-row,
+.panel-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.date-row {
+  margin-bottom: 10px;
+  color: #806255;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+label,
+h2 {
+  margin: 0;
+  color: #4e342e;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.input-row {
+  display: grid;
+  grid-template-columns: 1fr 58px;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+input {
+  min-width: 0;
+  height: 42px;
+  padding: 0 12px;
+  border: 2px solid #d8a98f;
+  border-radius: 7px;
+  outline: none;
+  background: #fffdf9;
+  color: #49342e;
+}
+
+input:focus {
+  border-color: #7ba8a3;
+}
+
+.input-row button,
+.panel-heading button {
+  min-height: 38px;
+  border-radius: 7px;
+  background: #4f807d;
+  color: #fffaf2;
+  font-weight: 800;
+}
+
+.panel-heading button {
+  min-height: 30px;
+  padding: 0 10px;
+  background: #b77864;
+  font-size: 12px;
+}
+
+.today-entry {
+  margin: 10px 0 0;
+  color: #6d5147;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.catalog-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.catalog-item {
+  display: grid;
+  grid-template-columns: 14px 1fr auto;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 7px 8px;
+  border: 1px solid #ead2bf;
+  border-radius: 7px;
+  color: #9a7a6c;
+  background: #fff3e8;
+  font-size: 12px;
+}
+
+.catalog-item.owned {
+  color: #49342e;
+  background: #ecf7ef;
+  border-color: #a7c9ad;
+}
+
+.catalog-dot {
+  width: 14px;
+  height: 14px;
+  border: 2px solid #5d4037;
+  border-radius: 4px;
+}
+
+.catalog-item strong {
+  color: #4f807d;
+}
+
+@media (min-width: 900px) {
+  body {
+    display: grid;
+    place-items: start center;
+  }
+
+  .app-shell {
+    display: grid;
+    grid-template-columns: 430px 330px;
+    gap: 14px;
+    width: 790px;
+    padding-top: 24px;
+  }
+
+  .game-panel {
+    grid-row: span 2;
+    height: 650px;
+  }
+
+  .diary-panel,
+  .collection-panel {
+    margin-top: 0;
+  }
+}
