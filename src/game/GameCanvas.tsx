@@ -1,9 +1,12 @@
 import { useEffect, useRef } from "react";
 import Phaser from "phaser";
 import { MalkongScene } from "./MalkongScene";
-import type { Malkong, PlacedDecor } from "../types";
+import type { EmotionTag, HouseAreaId, Malkong, PlacedDecor } from "../types";
 
 interface GameCanvasProps {
+  currentArea: HouseAreaId;
+  unlockedAreas: HouseAreaId[];
+  emotion?: EmotionTag;
   malkongs: Malkong[];
   placedDecor: PlacedDecor[];
   mode: "care" | "decorate" | "collection";
@@ -13,6 +16,9 @@ interface GameCanvasProps {
 }
 
 export function GameCanvas({
+  currentArea,
+  unlockedAreas,
+  emotion,
   malkongs,
   placedDecor,
   mode,
@@ -31,9 +37,9 @@ export function GameCanvas({
     const game = new Phaser.Game({
       type: Phaser.AUTO,
       parent: hostRef.current,
-      width: 390,
-      height: 640,
-      backgroundColor: "#f8dccd",
+      width: 520,
+      height: 720,
+      backgroundColor: "#fff1df",
       pixelArt: true,
       transparent: false,
       scale: {
@@ -49,6 +55,9 @@ export function GameCanvas({
           createdGame.scene.add("malkong-room", MalkongScene, true, {
             malkongs,
             placedDecor,
+            currentArea,
+            unlockedAreas,
+            emotion,
             mode,
             onPlacementChange,
             onDecorPlacementChange,
@@ -70,12 +79,15 @@ export function GameCanvas({
     gameRef.current?.events.emit("sync-room", {
       malkongs,
       placedDecor,
+      currentArea,
+      unlockedAreas,
+      emotion,
       mode,
       onPlacementChange,
       onDecorPlacementChange,
       onMalkongInteract
     });
-  }, [malkongs, placedDecor, mode, onPlacementChange, onDecorPlacementChange, onMalkongInteract]);
+  }, [currentArea, unlockedAreas, emotion, malkongs, placedDecor, mode, onPlacementChange, onDecorPlacementChange, onMalkongInteract]);
 
   return <div ref={hostRef} className="game-canvas" aria-label="말콩이 방" />;
 }

@@ -13,16 +13,23 @@ export interface DiaryEntry {
   date: string;
   text: string;
   createdAt: string;
+  emotion?: EmotionTag;
 }
 
 export interface Malkong {
   id: string;
   species: MalkongSpecies;
+  breedId: MalkongBreedId;
   name: string;
   bornFromDate: string;
+  areaId: HouseAreaId;
   x: number;
   y: number;
   affection: number;
+  personality: MalkongPersonality;
+  favoriteDecor?: DecorItemId;
+  currentMotion?: MalkongMotion;
+  currentExpression?: MalkongExpression;
   lastGiftedAt?: string;
   lastInteractedAt?: string;
 }
@@ -32,6 +39,52 @@ export type GiftId = "tiny-ribbon" | "warm-blanket";
 export type DecorItemId = "round-rug" | "bean-cushion" | "leaf-plant" | "low-table";
 export type AchievementId = "first-gift" | "first-decor" | "close-friend" | "full-house";
 export type InventoryBucket<T extends string> = Partial<Record<T, number>>;
+export type HouseAreaId =
+  | "living-room"
+  | "yard"
+  | "kitchen"
+  | "bedroom"
+  | "pool"
+  | "second-floor"
+  | "third-floor";
+export type MalkongPersonality = "cheerful" | "shy" | "sleepy" | "curious" | "foodie";
+export type MalkongMotion =
+  | "idle"
+  | "walk"
+  | "hop"
+  | "sit"
+  | "lieDown"
+  | "pickedUp"
+  | "wiggle"
+  | "happyHold"
+  | "dropLand"
+  | "inspect";
+export type MalkongExpression =
+  | "neutral"
+  | "happy"
+  | "delighted"
+  | "sleepy"
+  | "surprised"
+  | "expecting"
+  | "grumpy"
+  | "relaxed"
+  | "full"
+  | "flustered";
+export type EmotionTag = "joy" | "tired" | "sad" | "anxious" | "calm" | "hopeful";
+export type MalkongEventKind = "random" | "emotion" | "decor" | "social";
+export type MalkongBreedId =
+  | "maltese"
+  | "toy-poodle"
+  | "siberian-husky"
+  | "welsh-corgi"
+  | "shiba"
+  | "golden-retriever"
+  | "cheese-cat"
+  | "tuxedo-cat"
+  | "russian-blue"
+  | "calico-cat"
+  | "white-rabbit"
+  | "snow-penguin";
 
 export interface Inventory {
   treats: InventoryBucket<TreatId>;
@@ -42,6 +95,7 @@ export interface Inventory {
 export interface PlacedDecor {
   instanceId: string;
   itemId: DecorItemId;
+  areaId: HouseAreaId;
   x: number;
   y: number;
 }
@@ -51,10 +105,41 @@ export interface Achievement {
   achievedAt: string;
 }
 
+export interface DailyEmotion {
+  date: string;
+  tag: EmotionTag;
+}
+
+export interface HealingLogEntry {
+  id: string;
+  date: string;
+  emotion: EmotionTag;
+  message: string;
+  createdAt: string;
+}
+
+export interface MalkongEventEntry {
+  id: string;
+  date: string;
+  kind: MalkongEventKind;
+  title: string;
+  message: string;
+  areaId: HouseAreaId;
+  malkongIds: string[];
+  createdAt: string;
+}
+
 export interface GameState {
   diaryEntries: DiaryEntry[];
   ownedMalkong: Malkong[];
   inventory: Inventory;
   placedDecor: PlacedDecor[];
   achievements: Achievement[];
+  currentArea: HouseAreaId;
+  unlockedAreas: HouseAreaId[];
+  careActionCount: number;
+  dailyEmotion?: DailyEmotion;
+  healingLogs: HealingLogEntry[];
+  eventLog: MalkongEventEntry[];
+  lastEventAt?: string;
 }
