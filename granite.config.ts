@@ -1,7 +1,7 @@
 import { defineConfig } from "@apps-in-toss/web-framework/config";
 
 export default defineConfig({
-  appName: "mallangkongtteok-diary",
+  appName: "mallangkongtteokdiary",
   brand: {
     displayName: "말랑콩떡 다이어리",
     primaryColor: "#F6B8C6",

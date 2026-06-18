@@ -11,7 +11,7 @@
 ## 콘솔 등록 정보
 
 - 앱 이름: 말랑콩떡 다이어리
-- appName: mallangkongtteok-diary
+- appName: mallangkongtteokdiary
 - 앱 유형: 게임
 - 부제: 하루 한 줄 감정 일기로 말콩이를 모아요
 - 카테고리: 캐주얼/힐링/수집 계열

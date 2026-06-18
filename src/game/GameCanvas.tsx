@@ -1,15 +1,27 @@
 import { useEffect, useRef } from "react";
 import Phaser from "phaser";
 import { MalkongScene } from "./MalkongScene";
-import type { Malkong } from "../types";
+import type { Malkong, PlacedDecor } from "../types";
 
 interface GameCanvasProps {
   malkongs: Malkong[];
+  placedDecor: PlacedDecor[];
+  mode: "care" | "decorate" | "collection";
   onPlacementChange: (id: string, x: number, y: number) => void;
+  onDecorPlacementChange: (id: string, x: number, y: number) => void;
+  onMalkongInteract: (id: string) => void;
 }
 
-export function GameCanvas({ malkongs, onPlacementChange }: GameCanvasProps) {
+export function GameCanvas({
+  malkongs,
+  placedDecor,
+  mode,
+  onPlacementChange,
+  onDecorPlacementChange,
+  onMalkongInteract
+}: GameCanvasProps) {
   const hostRef = useRef<HTMLDivElement | null>(null);
+  const gameRef = useRef<Phaser.Game | null>(null);
 
   useEffect(() => {
     if (!hostRef.current) {
@@ -36,16 +48,34 @@ export function GameCanvas({ malkongs, onPlacementChange }: GameCanvasProps) {
         postBoot: (createdGame) => {
           createdGame.scene.add("malkong-room", MalkongScene, true, {
             malkongs,
-            onPlacementChange
+            placedDecor,
+            mode,
+            onPlacementChange,
+            onDecorPlacementChange,
+            onMalkongInteract
           });
         }
       }
     });
 
+    gameRef.current = game;
+
     return () => {
       game.destroy(true);
+      gameRef.current = null;
     };
-  }, [malkongs, onPlacementChange]);
+  }, []);
+
+  useEffect(() => {
+    gameRef.current?.events.emit("sync-room", {
+      malkongs,
+      placedDecor,
+      mode,
+      onPlacementChange,
+      onDecorPlacementChange,
+      onMalkongInteract
+    });
+  }, [malkongs, placedDecor, mode, onPlacementChange, onDecorPlacementChange, onMalkongInteract]);
 
   return <div ref={hostRef} className="game-canvas" aria-label="말콩이 방" />;
 }

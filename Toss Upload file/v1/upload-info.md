@@ -3,7 +3,7 @@
 ## 콘솔 입력값
 
 - 앱 이름: 말랑콩떡 다이어리
-- appName: mallangkongtteok-diary
+- appName: mallangkongtteokdiary
 - 앱 유형: 게임
 - 부제: 하루 한 줄 감정 일기로 말콩이를 모아요
 - 카테고리 제안: 캐주얼 / 힐링 / 수집
@@ -13,7 +13,7 @@
 
 ## 업로드 파일
 
-- 앱 번들: mallangkongtteok-diary-v1.ait
+- 앱 번들: mallangkongtteokdiary-v1.ait
 - 앱 로고: assets/app-logo-600x600.png
 - 썸네일: assets/thumbnail-1932x828.png
 - 세로 스크린샷: assets/screenshot-1-636x1048.png, assets/screenshot-2-636x1048.png, assets/screenshot-3-636x1048.png
@@ -34,5 +34,5 @@
 1. 고객센터 이메일을 확정한다.
 2. 개인정보처리방침 URL을 배포 가능한 주소로 준비한다.
 3. 게임 등급분류 증빙을 준비한다.
-4. 콘솔 appName이 mallangkongtteok-diary인지 확인한다.
+4. 콘솔 appName이 mallangkongtteokdiary인지 확인한다.
 5. 앱 로고/썸네일/스크린샷이 콘솔 미리보기에서 잘 보이는지 확인한다.

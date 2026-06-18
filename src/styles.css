@@ -199,6 +199,135 @@ input:focus {
   line-height: 1.5;
 }
 
+.achievement-toast {
+  margin: 10px 0 0;
+  padding: 8px 10px;
+  border: 2px solid #a7c9ad;
+  border-radius: 7px;
+  background: #edf8ef;
+  color: #3f6e69;
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.mode-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
+  margin-top: 11px;
+}
+
+.mode-tabs button,
+.malkong-picker button,
+.item-list button,
+.placed-list button {
+  min-width: 0;
+  min-height: 36px;
+  padding: 7px 8px;
+  border: 2px solid #d8b49e;
+  border-radius: 7px;
+  background: #fff5e9;
+  color: #6d5147;
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.mode-tabs button.active,
+.malkong-picker button.selected {
+  border-color: #5f9a92;
+  background: #e0f2ee;
+  color: #3f6e69;
+}
+
+.care-panel,
+.decor-panel {
+  margin-top: 10px;
+}
+
+.malkong-picker {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 7px;
+}
+
+.friend-card {
+  display: grid;
+  gap: 7px;
+  margin-top: 10px;
+  padding: 10px;
+  border: 2px solid #ead2bf;
+  border-radius: 7px;
+  background: #fffdf8;
+}
+
+.friend-card strong,
+.friend-card span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.friend-card strong {
+  color: #49342e;
+  font-size: 14px;
+}
+
+.friend-card span {
+  color: #7c5c51;
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.affection-meter {
+  height: 12px;
+  overflow: hidden;
+  border: 2px solid #7b5446;
+  border-radius: 6px;
+  background: #f7e2d2;
+}
+
+.affection-meter span {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: linear-gradient(90deg, #f3a7b4, #7ba8a3);
+}
+
+.item-list {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.item-list button {
+  display: grid;
+  gap: 3px;
+  text-align: left;
+}
+
+.item-list button span,
+.item-list button small {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.item-list button small {
+  color: #8a6a60;
+  font-size: 11px;
+}
+
+.placed-list {
+  display: grid;
+  gap: 7px;
+  margin-top: 9px;
+}
+
+.placed-list button {
+  text-align: left;
+  background: #edf8ef;
+  border-color: #a7c9ad;
+}
+
 .catalog-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
