@@ -61,8 +61,8 @@ interface DecorActor {
 const WORLD_WIDTH = 520;
 const WORLD_HEIGHT = 720;
 const FLOOR_TOP = 218;
-const SPRITE_SIZE = 64;
-const SPRITE_SCALE = 1.18;
+const SPRITE_SIZE = 128;
+const SPRITE_SCALE = 0.59;
 const COZY_FONT =
   '"Cafe24Ssurround", "Jua", "Apple SD Gothic Neo", "NanumSquareRound", "Malgun Gothic", sans-serif';
 const TEXT_RESOLUTION = Math.min(3, Math.max(2, Math.round(window.devicePixelRatio || 2)));
@@ -955,7 +955,7 @@ export class MalkongScene extends Phaser.Scene {
 }
 
 // ─── Pixel-art character drawing ─────────────────────────────────────────────
-// Grid: PX=4 → each art pixel = 4 screen pixels → 16×16 grid on 64×64 canvas.
+// Grid: PX=4 → each art pixel = 4 screen pixels → 32×32 grid on 128×128 canvas.
 const PX = 4;
 const CHEEK_PX = "#f4aab8";
 const EYE_DARK = "#3a2828";
@@ -978,292 +978,381 @@ function drawPixelMalkong(ctx: CanvasRenderingContext2D, render: RenderProfile) 
   /* "pointy" = cat */          return drawCatArt(ctx, O, W, B, A, render.pattern);
 }
 
-// ── RABBIT (long upright ears, round oval body) ───────────────────────────────
+// ── RABBIT (long upright ears, round oval body, visible torso + tail) ─────────
 function drawRabbitArt(ctx: CanvasRenderingContext2D, O: string, W: string, B: string, A: string) {
-  // Left ear: cols 3-5, rows 0-5
-  px(ctx, 3, 0, 3, 6, W);
-  px(ctx, 3, 1, 1, 5, A);       // pink inner (col 3 = inner side of left ear)
-  px(ctx, 2, 0, 4, 1, O);       // ear top
-  px(ctx, 2, 0, 1, 6, O);       // ear left edge
-  px(ctx, 5, 0, 1, 6, O);       // ear right edge
+  // Left ear: cols 6-9, rows 0-11
+  px(ctx, 6, 0, 4, 12, W);
+  px(ctx, 6, 1, 2, 10, A);      // pink inner strip
+  px(ctx, 6, 0, 4, 1, O);       // ear top
+  px(ctx, 5, 0, 1, 12, O);      // ear left edge
+  px(ctx, 9, 0, 1, 12, O);      // ear right edge
 
-  // Right ear: cols 10-12, rows 0-5
-  px(ctx, 10, 0, 3, 6, W);
-  px(ctx, 12, 1, 1, 5, A);      // pink inner (col 12 = inner side of right ear)
-  px(ctx, 9, 0, 4, 1, O);       // ear top
-  px(ctx, 9, 0, 1, 6, O);       // ear left edge
-  px(ctx, 12, 0, 1, 6, O);      // ear right edge
+  // Right ear: cols 19-22, rows 0-11
+  px(ctx, 19, 0, 4, 12, W);
+  px(ctx, 21, 1, 2, 10, A);     // pink inner
+  px(ctx, 19, 0, 4, 1, O);      // ear top
+  px(ctx, 18, 0, 1, 12, O);     // ear left edge
+  px(ctx, 23, 0, 1, 12, O);     // ear right edge
 
-  // Body oval: 3 nested rects approximate an oval
-  px(ctx, 3, 4, 10, 9, W);      // core block: cols 3-12, rows 4-12
-  px(ctx, 2, 5, 12, 7, W);      // mid:  cols 2-13, rows 5-11
-  px(ctx, 1, 6, 14, 5, W);      // wide: cols 1-14, rows 6-10
+  // Head oval — 3 nested rects
+  px(ctx, 7, 8, 14, 14, W);     // core
+  px(ctx, 5, 9, 18, 12, W);     // mid
+  px(ctx, 4, 10, 20, 10, W);    // wide
 
-  // Belly
-  px(ctx, 4, 9, 8, 3, B);
+  // Belly patch
+  px(ctx, 10, 16, 10, 6, B);
 
   // Cheeks
-  px(ctx, 2, 8, 2, 2, CHEEK_PX);
-  px(ctx, 12, 8, 2, 2, CHEEK_PX);
+  px(ctx, 5, 16, 4, 2, CHEEK_PX);
+  px(ctx, 21, 16, 4, 2, CHEEK_PX);
 
   // Nose
-  px(ctx, 7, 9, 2, 1, A);
+  px(ctx, 13, 18, 4, 2, A);
 
-  // Outline drawn last so border is always clean
-  px(ctx, 3, 4, 10, 1, O);      // head top
-  px(ctx, 3, 12, 10, 1, O);     // head bottom
-  px(ctx, 2, 5, 1, 7, O);       // left: rows 5-11, col 2
-  px(ctx, 13, 5, 1, 7, O);      // right: rows 5-11, col 13
-  px(ctx, 1, 6, 1, 5, O);       // left wider: rows 6-10, col 1
-  px(ctx, 14, 6, 1, 5, O);      // right wider: rows 6-10, col 14
+  // Torso / body
+  px(ctx, 9, 21, 12, 7, W);
+  px(ctx, 8, 22, 14, 5, W);
+
+  // Front paws
+  px(ctx, 9, 27, 5, 3, W);
+  px(ctx, 18, 27, 5, 3, W);
+
+  // Fluffy tail (right side, behind body)
+  px(ctx, 23, 21, 5, 6, W);
+  px(ctx, 24, 19, 4, 4, W);     // tail fluff top
+  px(ctx, 25, 18, 3, 2, B);     // tail highlight
+
+  // Head outline
+  px(ctx, 7, 8, 14, 1, O);      // head top
+  px(ctx, 7, 21, 14, 1, O);     // head/torso junction
+  px(ctx, 5, 9, 1, 12, O);      // left
+  px(ctx, 22, 9, 1, 12, O);     // right
+  px(ctx, 4, 10, 1, 10, O);     // left wider
+  px(ctx, 23, 10, 1, 10, O);    // right wider
+
+  // Torso outline bottom
+  px(ctx, 9, 29, 14, 1, O);
+  px(ctx, 8, 22, 1, 7, O);
+  px(ctx, 23, 22, 1, 7, O);
 }
 
-// ── CAT (pointy ears, round compact face) ─────────────────────────────────────
+// ── CAT (pointy ears, round compact face, slim tail) ──────────────────────────
 function drawCatArt(ctx: CanvasRenderingContext2D, O: string, W: string, B: string, A: string, pattern: string | null) {
-  // Left pointy ear: tip at col 2, base cols 1-4, rows 0-2
-  px(ctx, 2, 0, 2, 1, W);       // tip (cols 2-3)
-  px(ctx, 1, 1, 4, 2, W);       // base (cols 1-4)
-  px(ctx, 2, 0, 2, 2, A);       // inner ear accent
-  px(ctx, 2, 0, 2, 1, O);       // tip outline
-  px(ctx, 1, 1, 1, 2, O);       // left edge
-  px(ctx, 4, 1, 1, 2, O);       // right edge
+  // Left pointy ear: tip cols 5-6 row 0, base cols 4-9 rows 1-6
+  px(ctx, 5, 0, 3, 1, W);
+  px(ctx, 4, 1, 5, 5, W);
+  px(ctx, 5, 0, 3, 3, A);       // inner ear
+  px(ctx, 5, 0, 3, 1, O);       // tip outline
+  px(ctx, 4, 1, 1, 5, O);       // left edge
+  px(ctx, 9, 1, 1, 5, O);       // right edge
 
-  // Right pointy ear: tip at col 12, base cols 11-14
-  px(ctx, 12, 0, 2, 1, W);
-  px(ctx, 11, 1, 4, 2, W);
-  px(ctx, 12, 0, 2, 2, A);
-  px(ctx, 12, 0, 2, 1, O);
-  px(ctx, 11, 1, 1, 2, O);
-  px(ctx, 14, 1, 1, 2, O);
+  // Right pointy ear: tip cols 22-24 row 0, base cols 19-23 rows 1-6
+  px(ctx, 22, 0, 3, 1, W);
+  px(ctx, 19, 1, 5, 5, W);
+  px(ctx, 22, 0, 3, 3, A);
+  px(ctx, 22, 0, 3, 1, O);
+  px(ctx, 19, 1, 1, 5, O);
+  px(ctx, 24, 1, 1, 5, O);
 
-  // Head oval (slightly flatter than rabbit)
-  px(ctx, 3, 2, 10, 9, W);      // core: cols 3-12, rows 2-10
-  px(ctx, 2, 3, 12, 7, W);      // mid:  cols 2-13, rows 3-9
-  px(ctx, 1, 4, 14, 5, W);      // wide: cols 1-14, rows 4-8
+  // Head oval
+  px(ctx, 6, 4, 16, 16, W);     // core
+  px(ctx, 4, 5, 20, 14, W);     // mid
+  px(ctx, 3, 6, 22, 12, W);     // wide
 
-  // Muzzle / belly area
-  px(ctx, 4, 8, 8, 3, B);
+  // Muzzle
+  px(ctx, 9, 14, 12, 6, B);
 
   // Tuxedo white chest stripe
   if (pattern === "tuxedo") {
-    px(ctx, 5, 3, 6, 6, B);
+    px(ctx, 10, 6, 8, 10, B);
   }
   // Calico patches
   if (pattern === "calico") {
-    px(ctx, 3, 3, 4, 3, A);
-    px(ctx, 9, 5, 4, 4, O);
+    px(ctx, 5, 7, 7, 6, A);
+    px(ctx, 19, 12, 7, 7, O);
   }
 
   // Cheeks
-  px(ctx, 2, 7, 2, 2, CHEEK_PX);
-  px(ctx, 12, 7, 2, 2, CHEEK_PX);
+  px(ctx, 4, 14, 4, 2, CHEEK_PX);
+  px(ctx, 22, 14, 4, 2, CHEEK_PX);
 
   // Nose
-  px(ctx, 7, 8, 2, 1, A);
+  px(ctx, 13, 16, 4, 2, A);
 
   // Whisker dots
-  px(ctx, 3, 8, 1, 1, O);
-  px(ctx, 12, 8, 1, 1, O);
+  px(ctx, 5, 15, 2, 2, O);
+  px(ctx, 23, 15, 2, 2, O);
 
-  // Outline
-  px(ctx, 3, 2, 10, 1, O);      // top
-  px(ctx, 3, 10, 10, 1, O);     // bottom
-  px(ctx, 2, 3, 1, 7, O);       // left col 2
-  px(ctx, 13, 3, 1, 7, O);      // right col 13
-  px(ctx, 1, 4, 1, 5, O);       // left wider col 1
-  px(ctx, 14, 4, 1, 5, O);      // right wider
+  // Torso
+  px(ctx, 8, 20, 14, 8, W);
+  px(ctx, 7, 21, 16, 6, W);
+
+  // Slim tail: cols 23-25, rows 20-30 with curl at bottom
+  px(ctx, 24, 20, 3, 8, W);
+  px(ctx, 22, 27, 5, 3, W);     // tail curl going left
+  px(ctx, 20, 28, 4, 2, W);     // curl tip
+  px(ctx, 25, 20, 1, 8, O);     // tail right edge
+  px(ctx, 23, 20, 1, 1, O);     // tail top
+
+  // Paws
+  px(ctx, 9, 27, 5, 3, W);
+  px(ctx, 18, 27, 5, 3, W);
+
+  // Head outline
+  px(ctx, 6, 4, 16, 1, O);
+  px(ctx, 6, 19, 16, 1, O);
+  px(ctx, 4, 5, 1, 14, O);
+  px(ctx, 22, 5, 1, 14, O);
+  px(ctx, 3, 6, 1, 12, O);
+  px(ctx, 23, 6, 1, 12, O);
 }
 
-// ── FLUFFY DOG (floppy hanging ears, big round head) ─────────────────────────
+// ── FLUFFY DOG (floppy ears, big round head, fluffy tail) ─────────────────────
 function drawFluffyDogArt(ctx: CanvasRenderingContext2D, O: string, W: string, B: string, A: string, pattern: string | null) {
-  // Left floppy ear: cols 0-2, rows 3-9, hanging down
-  px(ctx, 0, 3, 3, 7, W);
-  px(ctx, 0, 3, 3, 1, O);       // ear top
-  px(ctx, 0, 3, 1, 7, O);       // ear left
-  px(ctx, 2, 4, 1, 6, O);       // ear inner edge (where it meets head)
-  px(ctx, 0, 9, 3, 1, O);       // ear bottom
+  // Left floppy ear: cols 0-4, rows 6-18
+  px(ctx, 0, 6, 5, 13, W);
+  px(ctx, 1, 7, 3, 11, A);      // ear inner tint
+  px(ctx, 0, 6, 5, 1, O);       // ear top
+  px(ctx, 0, 6, 1, 13, O);      // ear left
+  px(ctx, 5, 7, 1, 12, O);      // ear inner edge
+  px(ctx, 0, 18, 5, 1, O);      // ear bottom
 
-  // Right floppy ear: cols 13-15, rows 3-9
-  px(ctx, 13, 3, 3, 7, W);
-  px(ctx, 13, 3, 3, 1, O);
-  px(ctx, 15, 3, 1, 7, O);
-  px(ctx, 13, 4, 1, 6, O);
-  px(ctx, 13, 9, 3, 1, O);
+  // Right floppy ear: cols 23-27, rows 6-18
+  px(ctx, 23, 6, 5, 13, W);
+  px(ctx, 24, 7, 3, 11, A);
+  px(ctx, 23, 6, 5, 1, O);
+  px(ctx, 27, 6, 1, 13, O);
+  px(ctx, 23, 7, 1, 12, O);
+  px(ctx, 23, 18, 5, 1, O);
 
   // Large round head
-  px(ctx, 2, 1, 12, 11, W);     // core
-  px(ctx, 1, 2, 14, 9, W);      // wide
+  px(ctx, 4, 2, 20, 20, W);     // core
+  px(ctx, 2, 4, 24, 16, W);     // wide
+  px(ctx, 1, 6, 26, 12, W);     // widest
 
-  // Muzzle (belly colour)
-  px(ctx, 4, 8, 8, 4, B);
+  // Muzzle
+  px(ctx, 8, 15, 13, 7, B);
 
   // Cheeks
-  px(ctx, 2, 7, 2, 2, CHEEK_PX);
-  px(ctx, 12, 7, 2, 2, CHEEK_PX);
+  px(ctx, 3, 14, 4, 2, CHEEK_PX);
+  px(ctx, 22, 14, 4, 2, CHEEK_PX);
 
   // Spots pattern (poodle)
   if (pattern === "spots") {
-    px(ctx, 3, 3, 3, 2, A);
-    px(ctx, 10, 6, 3, 2, A);
+    px(ctx, 5, 5, 5, 4, A);
+    px(ctx, 18, 10, 5, 4, A);
   }
 
   // Big dog nose
-  px(ctx, 5, 9, 6, 2, O);
-  px(ctx, 6, 9, 4, 1, A);       // nostril highlight
+  px(ctx, 10, 17, 9, 3, O);
+  px(ctx, 11, 17, 7, 2, A);     // nostril highlight
 
-  // Outline
-  px(ctx, 2, 1, 12, 1, O);
-  px(ctx, 2, 11, 12, 1, O);
-  px(ctx, 1, 2, 1, 9, O);
-  px(ctx, 14, 2, 1, 9, O);
-  px(ctx, 2, 1, 1, 1, O);       // top-left corner
-  px(ctx, 13, 1, 1, 1, O);      // top-right corner
+  // Torso
+  px(ctx, 7, 21, 14, 7, W);
+  px(ctx, 6, 22, 16, 5, W);
+
+  // Fluffy tail
+  px(ctx, 22, 19, 6, 9, W);
+  px(ctx, 24, 17, 5, 5, W);     // tail fluff
+  px(ctx, 25, 16, 4, 3, B);     // tail highlight
+
+  // Front paws
+  px(ctx, 8, 27, 5, 3, W);
+  px(ctx, 18, 27, 5, 3, W);
+
+  // Head outline
+  px(ctx, 4, 2, 20, 1, O);
+  px(ctx, 4, 21, 20, 1, O);
+  px(ctx, 2, 4, 1, 17, O);
+  px(ctx, 26, 4, 1, 17, O);
+  px(ctx, 1, 6, 1, 14, O);
+  px(ctx, 27, 6, 1, 14, O);
 }
 
-// ── UPRIGHT DOG (husky / shiba / corgi — pricked ears) ───────────────────────
+// ── UPRIGHT DOG (triangular ears, shiba/husky/corgi patterns, curl tail) ──────
 function drawUprightDogArt(ctx: CanvasRenderingContext2D, O: string, W: string, B: string, A: string, pattern: string | null) {
-  // Left upright ear: cols 1-4, rows 0-5, triangular
-  px(ctx, 2, 0, 2, 1, W);       // tip
-  px(ctx, 1, 1, 4, 4, W);       // body
-  px(ctx, 1, 0, 4, 1, O);       // top outline
-  px(ctx, 0, 0, 1, 5, O);       // left edge
-  px(ctx, 4, 0, 1, 5, O);       // right edge
+  // Left triangular ear: tip cols 4-5 row 0, base cols 3-9 rows 1-8
+  px(ctx, 4, 0, 3, 1, W);       // tip
+  px(ctx, 3, 1, 5, 7, W);       // body
+  px(ctx, 3, 0, 5, 1, O);       // top
+  px(ctx, 2, 0, 1, 8, O);       // left edge
+  px(ctx, 8, 0, 1, 8, O);       // right edge
 
-  // Right upright ear: cols 11-14, rows 0-5
-  px(ctx, 12, 0, 2, 1, W);
-  px(ctx, 11, 1, 4, 4, W);
-  px(ctx, 11, 0, 4, 1, O);
-  px(ctx, 11, 0, 1, 5, O);
-  px(ctx, 15, 0, 1, 5, O);
+  // Right triangular ear: tip cols 22-24 row 0, base cols 19-25 rows 1-8
+  px(ctx, 23, 0, 3, 1, W);
+  px(ctx, 22, 1, 5, 7, W);
+  px(ctx, 22, 0, 5, 1, O);
+  px(ctx, 21, 0, 1, 8, O);
+  px(ctx, 27, 0, 1, 8, O);
 
-  // Head body (wider face than cat)
-  px(ctx, 2, 3, 12, 9, W);      // core: cols 2-13, rows 3-11
-  px(ctx, 1, 4, 14, 7, W);      // wide: cols 1-14, rows 4-10
+  // Head body
+  px(ctx, 5, 6, 18, 16, W);     // core
+  px(ctx, 3, 7, 22, 14, W);     // wide
+  px(ctx, 2, 9, 24, 10, W);     // widest
 
-  // Husky / mask pattern: darker eye patches
+  // Husky/mask pattern: darker eye patches
   if (pattern === "husky" || pattern === "mask") {
-    px(ctx, 2, 5, 4, 3, A);     // left eye area darker
-    px(ctx, 10, 5, 4, 3, A);    // right eye area
+    px(ctx, 4, 10, 8, 6, A);    // left eye area
+    px(ctx, 18, 10, 8, 6, A);   // right eye area
+  }
+
+  // Cheeks / corgi pattern
+  if (pattern === "cheeks") {
+    px(ctx, 3, 14, 7, 4, CHEEK_PX);
+    px(ctx, 20, 14, 7, 4, CHEEK_PX);
+  } else {
+    px(ctx, 4, 16, 4, 2, CHEEK_PX);
+    px(ctx, 22, 16, 4, 2, CHEEK_PX);
   }
 
   // Muzzle
-  px(ctx, 4, 9, 8, 3, B);
-
-  // Cheeks
-  px(ctx, 2, 7, 2, 2, CHEEK_PX);
-  px(ctx, 12, 7, 2, 2, CHEEK_PX);
+  px(ctx, 9, 17, 11, 5, B);
 
   // Dog nose
-  px(ctx, 6, 9, 4, 2, O);
-  px(ctx, 7, 9, 2, 1, A);
+  px(ctx, 11, 17, 7, 3, O);
+  px(ctx, 12, 17, 5, 2, A);
 
-  // Outline
-  px(ctx, 2, 3, 12, 1, O);
-  px(ctx, 2, 11, 12, 1, O);
-  px(ctx, 1, 4, 1, 7, O);
-  px(ctx, 14, 4, 1, 7, O);
-  px(ctx, 2, 3, 1, 1, O);       // top corner
-  px(ctx, 13, 3, 1, 1, O);
+  // Torso
+  px(ctx, 8, 21, 14, 7, W);
+  px(ctx, 7, 22, 16, 5, W);
+
+  // Curl tail (shiba/corgi style)
+  px(ctx, 22, 19, 7, 5, W);     // tail base
+  px(ctx, 25, 15, 5, 6, W);     // curl up
+  px(ctx, 28, 14, 3, 5, W);     // curl tip right
+  px(ctx, 26, 14, 3, 2, B);     // tail highlight
+
+  // Front paws
+  px(ctx, 9, 27, 5, 3, W);
+  px(ctx, 18, 27, 5, 3, W);
+
+  // Head outline
+  px(ctx, 5, 6, 18, 1, O);
+  px(ctx, 5, 21, 18, 1, O);
+  px(ctx, 3, 7, 1, 14, O);
+  px(ctx, 23, 7, 1, 14, O);
+  px(ctx, 2, 9, 1, 11, O);
+  px(ctx, 25, 9, 1, 11, O);
 }
 
-// ── PENGUIN (oval body, white belly, orange beak, wing flippers) ──────────────
+// ── PENGUIN (tall oval body, white belly, orange beak, wing flippers) ─────────
 function drawPenguinArt(ctx: CanvasRenderingContext2D, O: string, W: string, B: string, A: string) {
   const BEAK = "#f0a830";
 
-  // Dark oval body
-  px(ctx, 3, 0, 10, 14, W);
-  px(ctx, 2, 1, 12, 12, W);
-  px(ctx, 1, 2, 14, 10, W);
+  // Tall oval body
+  px(ctx, 7, 0, 14, 30, W);
+  px(ctx, 5, 1, 18, 28, W);
+  px(ctx, 3, 3, 22, 24, W);
 
-  // White belly
-  px(ctx, 5, 2, 6, 10, B);
+  // White belly (tall oval)
+  px(ctx, 10, 3, 8, 24, B);
+  px(ctx, 9, 4, 10, 22, B);
 
-  // Eyes (white circle + dark pupil on dark body)
-  px(ctx, 3, 3, 2, 2, B);       // left eye white
-  px(ctx, 4, 3, 1, 1, O);       // left pupil
-  px(ctx, 11, 3, 2, 2, B);      // right eye white
-  px(ctx, 11, 3, 1, 1, O);      // right pupil
+  // Eyes (on dark body sides)
+  px(ctx, 5, 6, 5, 5, B);       // left eye white
+  px(ctx, 7, 7, 2, 2, O);       // left pupil
+  px(ctx, 18, 6, 5, 5, B);      // right eye white
+  px(ctx, 19, 7, 2, 2, O);      // right pupil
 
   // Beak
-  px(ctx, 6, 6, 4, 3, BEAK);
-  px(ctx, 7, 8, 2, 1, "#c87820"); // lower beak edge
+  px(ctx, 12, 12, 6, 5, BEAK);
+  px(ctx, 13, 15, 4, 2, "#c87820"); // lower beak
 
   // Cheeks
-  px(ctx, 3, 6, 2, 2, CHEEK_PX);
-  px(ctx, 11, 6, 2, 2, CHEEK_PX);
+  px(ctx, 5, 12, 4, 2, CHEEK_PX);
+  px(ctx, 21, 12, 4, 2, CHEEK_PX);
 
-  // Wing flippers (accent colour)
-  px(ctx, 0, 4, 2, 6, A);
-  px(ctx, 0, 4, 2, 1, O);       // wing top
-  px(ctx, 0, 9, 2, 1, O);       // wing bottom
-  px(ctx, 14, 4, 2, 6, A);
-  px(ctx, 14, 4, 2, 1, O);
-  px(ctx, 14, 9, 2, 1, O);
+  // Wing flippers
+  px(ctx, 0, 8, 5, 14, A);
+  px(ctx, 0, 8, 5, 1, O);       // wing top
+  px(ctx, 0, 21, 5, 1, O);      // wing bottom
+  px(ctx, 0, 9, 1, 12, O);      // wing outer edge
+  px(ctx, 23, 8, 5, 14, A);
+  px(ctx, 23, 8, 5, 1, O);
+  px(ctx, 23, 21, 5, 1, O);
+  px(ctx, 27, 9, 1, 12, O);
+
+  // Feet
+  px(ctx, 9, 28, 5, 3, A);
+  px(ctx, 16, 28, 5, 3, A);
 
   // Body outline
-  px(ctx, 3, 0, 10, 1, O);      // top
-  px(ctx, 3, 13, 10, 1, O);     // bottom
-  px(ctx, 2, 1, 1, 11, O);      // left col 2
-  px(ctx, 13, 1, 1, 11, O);     // right col 13
-  px(ctx, 1, 2, 1, 10, O);      // left wider col 1
-  px(ctx, 14, 2, 1, 10, O);     // right wider
+  px(ctx, 7, 0, 14, 1, O);      // top
+  px(ctx, 7, 30, 14, 1, O);     // bottom
+  px(ctx, 5, 1, 1, 28, O);      // left
+  px(ctx, 22, 1, 1, 28, O);     // right
+  px(ctx, 3, 3, 1, 24, O);      // wider left
+  px(ctx, 24, 3, 1, 24, O);     // wider right
 }
 
 // ── Pixel-art expression overlay ──────────────────────────────────────────────
-// Eye positions in art-grid units (×PX for screen coords):
-//   Left eye: gx=5, gy=7  →  screen (20, 28)
-//   Right eye: gx=9, gy=7 →  screen (36, 28)
-//   Mouth:     gx=7, gy=10 → screen (28, 40)
+// Eye positions (art-grid, 32×32 canvas):
+//   Left eye: gx=10, gy=14   Right eye: gx=18, gy=14   Mouth: gx=14, gy=20
 function drawPixelExpression(ctx: CanvasRenderingContext2D, expression: MalkongExpression) {
   ctx.clearRect(0, 0, SPRITE_SIZE, SPRITE_SIZE);
 
-  const ELX = 5, ERX = 9, EYY = 7;
-  const MX = 7, MY = 10;
+  const ELX = 10, ERX = 18, EYY = 14;
+  const MX = 14, MY = 20;
   const MOUTH = "#c06070";
+  const ZZZ = "#aab8cc";
+  const SWEAT = "#c0ddf0";
+  const SPARKLE = "#ffe87a";
+  const ELLIPSIS = "#a09088";
 
   // ── Eyes ──
   switch (expression) {
     case "sleepy":
     case "relaxed":
     case "full":
-      // Horizontal dash (half-closed)
-      px(ctx, ELX, EYY, 2, 1, EYE_DARK);
-      px(ctx, ERX, EYY, 2, 1, EYE_DARK);
+      // Horizontal dash
+      px(ctx, ELX, EYY, 3, 1, EYE_DARK);
+      px(ctx, ERX, EYY, 3, 1, EYE_DARK);
       break;
     case "happy":
-      // Upward squint arcs
-      px(ctx, ELX, EYY, 2, 1, EYE_DARK);
-      px(ctx, ELX + 1, EYY - 1, 1, 1, EYE_DARK);
-      px(ctx, ERX, EYY, 2, 1, EYE_DARK);
-      px(ctx, ERX, EYY - 1, 1, 1, EYE_DARK);
+      // Upward squint arc
+      px(ctx, ELX, EYY, 3, 1, EYE_DARK);
+      px(ctx, ELX + 1, EYY - 1, 2, 1, EYE_DARK);
+      px(ctx, ERX, EYY, 3, 1, EYE_DARK);
+      px(ctx, ERX, EYY - 1, 2, 1, EYE_DARK);
       break;
     case "delighted":
-      // Shiny round eyes
-      px(ctx, ELX, EYY - 1, 2, 2, EYE_DARK);
+      // Shiny round 3×3 eyes
+      px(ctx, ELX, EYY - 1, 3, 3, EYE_DARK);
       px(ctx, ELX, EYY - 1, 1, 1, EYE_SHINE);
-      px(ctx, ERX, EYY - 1, 2, 2, EYE_DARK);
+      px(ctx, ERX, EYY - 1, 3, 3, EYE_DARK);
       px(ctx, ERX, EYY - 1, 1, 1, EYE_SHINE);
       break;
     case "surprised":
+      // Wide-open 4×4 eyes
+      px(ctx, ELX - 1, EYY - 2, 4, 4, EYE_DARK);
+      px(ctx, ELX - 1, EYY - 2, 1, 1, EYE_SHINE);
+      px(ctx, ERX - 1, EYY - 2, 4, 4, EYE_DARK);
+      px(ctx, ERX - 1, EYY - 2, 1, 1, EYE_SHINE);
+      break;
     case "flustered":
-      // Wide-open 3×3 eyes
-      px(ctx, ELX - 1, EYY - 1, 3, 3, EYE_DARK);
-      px(ctx, ELX - 1, EYY - 1, 1, 1, EYE_SHINE);
-      px(ctx, ERX - 1, EYY - 1, 3, 3, EYE_DARK);
-      px(ctx, ERX - 1, EYY - 1, 1, 1, EYE_SHINE);
+      // Wide-open 4×4 eyes
+      px(ctx, ELX - 1, EYY - 2, 4, 4, EYE_DARK);
+      px(ctx, ELX - 1, EYY - 2, 1, 1, EYE_SHINE);
+      px(ctx, ERX - 1, EYY - 2, 4, 4, EYE_DARK);
+      px(ctx, ERX - 1, EYY - 2, 1, 1, EYE_SHINE);
+      // Sweat drop top-right
+      px(ctx, 24, 6, 2, 3, SWEAT);
+      px(ctx, 25, 4, 1, 3, SWEAT);
       break;
     case "grumpy":
-      // Squinted eyes + "brow" pixel above
-      px(ctx, ELX, EYY, 2, 1, EYE_DARK);
-      px(ctx, ELX, EYY - 1, 2, 1, EYE_DARK);
-      px(ctx, ERX, EYY, 2, 1, EYE_DARK);
-      px(ctx, ERX, EYY - 1, 2, 1, EYE_DARK);
+      // Squinted + wide brow
+      px(ctx, ELX - 1, EYY - 1, 4, 1, EYE_DARK); // brow
+      px(ctx, ELX, EYY, 3, 1, EYE_DARK);
+      px(ctx, ERX - 1, EYY - 1, 4, 1, EYE_DARK); // brow
+      px(ctx, ERX, EYY, 3, 1, EYE_DARK);
+      // Small tear under left eye
+      px(ctx, ELX, EYY + 2, 2, 2, SWEAT);
       break;
     default:
       // Normal dot eyes with shine
-      px(ctx, ELX, EYY, 2, 2, EYE_DARK);
+      px(ctx, ELX, EYY, 3, 3, EYE_DARK);
       px(ctx, ELX, EYY, 1, 1, EYE_SHINE);
-      px(ctx, ERX, EYY, 2, 2, EYE_DARK);
+      px(ctx, ERX, EYY, 3, 3, EYE_DARK);
       px(ctx, ERX, EYY, 1, 1, EYE_SHINE);
   }
 
@@ -1273,35 +1362,72 @@ function drawPixelExpression(ctx: CanvasRenderingContext2D, expression: MalkongE
     case "delighted":
       // U-shaped smile
       px(ctx, MX - 1, MY - 1, 1, 1, MOUTH);
-      px(ctx, MX, MY, 2, 1, MOUTH);
-      px(ctx, MX + 2, MY - 1, 1, 1, MOUTH);
+      px(ctx, MX, MY, 4, 1, MOUTH);
+      px(ctx, MX + 4, MY - 1, 1, 1, MOUTH);
       break;
     case "grumpy":
       // ∩-shaped frown
-      px(ctx, MX - 1, MY + 1, 1, 1, MOUTH);
-      px(ctx, MX, MY, 2, 1, MOUTH);
-      px(ctx, MX + 2, MY + 1, 1, 1, MOUTH);
+      px(ctx, MX - 1, MY + 2, 1, 1, MOUTH);
+      px(ctx, MX, MY, 4, 1, MOUTH);
+      px(ctx, MX + 4, MY + 2, 1, 1, MOUTH);
       break;
     case "surprised":
-      // Small O mouth
-      px(ctx, MX, MY - 1, 2, 1, MOUTH);
-      px(ctx, MX - 1, MY, 1, 2, MOUTH);
-      px(ctx, MX + 2, MY, 1, 2, MOUTH);
-      px(ctx, MX, MY + 2, 2, 1, MOUTH);
+      // O mouth
+      px(ctx, MX, MY - 1, 4, 1, MOUTH);
+      px(ctx, MX - 1, MY, 1, 3, MOUTH);
+      px(ctx, MX + 4, MY, 1, 3, MOUTH);
+      px(ctx, MX, MY + 3, 4, 1, MOUTH);
       break;
     case "sleepy":
       // Wavy tiny
-      px(ctx, MX, MY, 1, 1, MOUTH);
-      px(ctx, MX + 1, MY + 1, 1, 1, MOUTH);
+      px(ctx, MX, MY, 2, 1, MOUTH);
+      px(ctx, MX + 2, MY + 1, 2, 1, MOUTH);
+      break;
+    case "full":
+      // Neutral line + tongue
+      px(ctx, MX, MY, 4, 1, MOUTH);
+      px(ctx, MX + 1, MY + 1, 2, 2, "#f4aab8");  // tongue
       break;
     default:
       // Neutral line
-      px(ctx, MX, MY, 2, 1, MOUTH);
+      px(ctx, MX, MY, 4, 1, MOUTH);
   }
 
-  // ── Expression blush ──
+  // ── Per-expression extras ──
+  if (expression === "sleepy") {
+    // ZZZ bubbles upper-right
+    px(ctx, 21, 8, 3, 1, ZZZ); px(ctx, 22, 7, 1, 1, ZZZ); px(ctx, 22, 6, 3, 1, ZZZ);
+    px(ctx, 24, 5, 2, 1, ZZZ); px(ctx, 25, 4, 1, 1, ZZZ); px(ctx, 25, 3, 2, 1, ZZZ);
+  }
+  if (expression === "delighted") {
+    // Star sparkles beside eyes
+    px(ctx, 7, 13, 3, 1, SPARKLE);  px(ctx, 8, 12, 1, 3, SPARKLE);
+    px(ctx, 22, 13, 3, 1, SPARKLE); px(ctx, 23, 12, 1, 3, SPARKLE);
+  }
+  if (expression === "expecting") {
+    // Ellipsis above head
+    px(ctx, 12, 6, 2, 2, ELLIPSIS);
+    px(ctx, 15, 6, 2, 2, ELLIPSIS);
+    px(ctx, 18, 6, 2, 2, ELLIPSIS);
+  }
+  if (expression === "surprised") {
+    // Motion lines around eyes
+    px(ctx, 6, 11, 3, 1, "#d0c0b0");
+    px(ctx, 23, 11, 3, 1, "#d0c0b0");
+    px(ctx, 14, 9, 4, 1, "#d0c0b0");
+    px(ctx, 8, 10, 1, 3, "#d0c0b0");
+    px(ctx, 22, 10, 1, 3, "#d0c0b0");
+  }
+  if (expression === "relaxed") {
+    // Breath cloud upper-right
+    px(ctx, 23, 7, 2, 1, "#c8ddd5");
+    px(ctx, 25, 5, 2, 1, "#c8ddd5");
+    px(ctx, 27, 3, 2, 1, "#c8ddd5");
+  }
+
+  // ── Blush cheeks ──
   if (expression === "happy" || expression === "delighted" || expression === "flustered") {
-    px(ctx, 3, 9, 2, 1, CHEEK_PX);
-    px(ctx, 11, 9, 2, 1, CHEEK_PX);
+    px(ctx, 6, 18, 4, 2, CHEEK_PX);
+    px(ctx, 22, 18, 4, 2, CHEEK_PX);
   }
 }

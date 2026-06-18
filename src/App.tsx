@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  BREED_PROFILES,
   DECOR_CATALOG,
   EMOTION_CATALOG,
   EMOTION_LABELS,
@@ -17,7 +18,6 @@ import {
   pickBreedProfile
 } from "./gameCatalog";
 import { GameCanvas } from "./game/GameCanvas";
-import { MALKONG_CATALOG } from "./malkongCatalog";
 import { platformBridge } from "./platformBridge";
 import { defaultGameState, loadGameState, saveGameState } from "./storage";
 import type {
@@ -351,6 +351,54 @@ export default function App() {
     const bonus = potentialStreak >= 7 ? 20 : potentialStreak >= 3 ? 10 : potentialStreak >= 2 ? 5 : 0;
     return { base: 10, bonus, streak: potentialStreak };
   }, [date, todayEntry, state.lastDiaryDate, state.diaryStreak]);
+
+  const nextEncounterHint = useMemo(() => {
+    const claimed = new Set(state.claimedEncounterIds);
+    const pendingIds = new Set(state.pendingEncounters.map((e) => e.encounterId));
+    const earnedTitleIds = new Set(state.titles.map((t) => t.id));
+    const maxAffection = state.ownedMalkong.length > 0 ? Math.max(...state.ownedMalkong.map((m) => m.affection)) : 0;
+
+    const candidates = ENCOUNTER_CATALOG
+      .filter((enc) => !claimed.has(enc.id) && !pendingIds.has(enc.id))
+      .map((enc) => {
+        if (enc.triggerPoints !== undefined) {
+          const needed = Math.max(0, enc.triggerPoints - state.points);
+          return { enc, kind: "points" as const, needed, progress: state.points, target: enc.triggerPoints };
+        }
+        const tid = enc.triggerTitleId!;
+        const titleItem = TITLE_CATALOG.find((t) => t.id === tid);
+        const earned = earnedTitleIds.has(tid);
+        let prog = 0, tgt = 1;
+        if (tid === "three-day-streak")  { prog = state.diaryStreak; tgt = 3; }
+        else if (tid === "seven-day-streak") { prog = state.diaryStreak; tgt = 7; }
+        else if (tid === "treat-master") { prog = state.careActionCount; tgt = 10; }
+        else if (tid === "emotion-explorer") { prog = state.seenEmotions.length; tgt = 6; }
+        else if (tid === "interior-expert")  { prog = state.placedDecor.length; tgt = 3; }
+        else if (tid === "close-bond")   { prog = maxAffection; tgt = 50; }
+        else if (tid === "full-keeper")  { prog = state.ownedMalkong.length; tgt = 3; }
+        const needed = earned ? 0 : Math.max(0, tgt - prog);
+        return { enc, kind: "title" as const, needed, progress: prog, target: tgt, titleItem };
+      });
+
+    candidates.sort((a, b) => a.needed - b.needed);
+    return candidates[0] ?? null;
+  }, [state.claimedEncounterIds, state.pendingEncounters, state.titles, state.points,
+      state.diaryStreak, state.careActionCount, state.seenEmotions, state.placedDecor, state.ownedMalkong]);
+
+  const streakEncounterHint = useMemo(() => {
+    const claimed = new Set(state.claimedEncounterIds);
+    const pendingIds = new Set(state.pendingEncounters.map((e) => e.encounterId));
+    const withGap = ENCOUNTER_CATALOG
+      .filter((enc) => (enc.triggerTitleId === "three-day-streak" || enc.triggerTitleId === "seven-day-streak")
+        && !claimed.has(enc.id) && !pendingIds.has(enc.id))
+      .map((enc) => {
+        const target = enc.triggerTitleId === "three-day-streak" ? 3 : 7;
+        return { enc, target, gap: Math.max(0, target - state.diaryStreak) };
+      })
+      .filter((item) => item.gap > 0);
+    withGap.sort((a, b) => a.gap - b.gap);
+    return withGap[0] ?? null;
+  }, [state.claimedEncounterIds, state.pendingEncounters, state.diaryStreak]);
 
   // ── Handlers ──────────────────────────────────────────────────────────────
 
@@ -813,6 +861,32 @@ export default function App() {
                 })}
               </section>
             )}
+            {state.pendingEncounters.length === 0 && nextEncounterHint && (
+              <section className="next-friend-hint">
+                <p className="hint-label">🐾 다음 친구 힌트</p>
+                <div className="hint-content">
+                  <div className="encounter-breed-dot"
+                    style={{ background: getBreedProfile(nextEncounterHint.enc.breedId).render.body, borderColor: getBreedProfile(nextEncounterHint.enc.breedId).render.outline }}
+                  />
+                  <div className="hint-info">
+                    <strong>{getBreedProfile(nextEncounterHint.enc.breedId).name}</strong>
+                    {nextEncounterHint.kind === "points" ? (
+                      <>
+                        <span>{nextEncounterHint.progress}/{nextEncounterHint.target}pt · {nextEncounterHint.needed}pt 더 모으면 만날 수 있어!</span>
+                        <div className="hint-progress-bar">
+                          <span style={{ width: `${Math.min(100, (nextEncounterHint.progress / nextEncounterHint.target) * 100)}%` }} />
+                        </div>
+                      </>
+                    ) : (
+                      <span>
+                        {nextEncounterHint.titleItem?.icon} {nextEncounterHint.titleItem?.hint}
+                        {nextEncounterHint.target > 1 ? ` (${nextEncounterHint.progress}/${nextEncounterHint.target})` : ""}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </section>
+            )}
           </div>
         )}
 
@@ -851,6 +925,13 @@ export default function App() {
               </p>
             ) : (
               todayEntry && <p className="diary-streak-note">✅ 오늘 완료 · {state.diaryStreak}일 연속</p>
+            )}
+            {streakEncounterHint && (
+              <p className="streak-encounter-hint">
+                🌱 {streakEncounterHint.gap}일 더 쓰면{" "}
+                <strong>{getBreedProfile(streakEncounterHint.enc.breedId).name}</strong>를 만날 수 있어!
+                ({state.diaryStreak}/{streakEncounterHint.target}일)
+              </p>
             )}
             {todayEntry ? <p className="today-entry">"{todayEntry.text}"</p> : null}
             {todayEmotion ? <p className="emotion-note">{todayEmotion.tone}</p> : null}
@@ -1029,13 +1110,35 @@ export default function App() {
                     const claimed = state.claimedEncounterIds.includes(enc.id);
                     const pending = state.pendingEncounters.some((p) => p.encounterId === enc.id);
                     const triggerTitle = enc.triggerTitleId ? TITLE_CATALOG.find((t) => t.id === enc.triggerTitleId) : undefined;
+                    const titleEarned = enc.triggerTitleId ? state.titles.some((t) => t.id === enc.triggerTitleId) : false;
+                    const maxAff = state.ownedMalkong.length > 0 ? Math.max(...state.ownedMalkong.map((m) => m.affection)) : 0;
+                    let progressLabel = "";
+                    if (!claimed && !pending) {
+                      if (enc.triggerPoints !== undefined) {
+                        progressLabel = `현재 ${state.points}pt / ${enc.triggerPoints}pt`;
+                      } else if (enc.triggerTitleId && !titleEarned) {
+                        const tid = enc.triggerTitleId;
+                        if (tid === "three-day-streak") progressLabel = `${state.diaryStreak}일 / 3일 연속`;
+                        else if (tid === "seven-day-streak") progressLabel = `${state.diaryStreak}일 / 7일 연속`;
+                        else if (tid === "treat-master") progressLabel = `${state.careActionCount}회 / 10회 케어`;
+                        else if (tid === "emotion-explorer") progressLabel = `${state.seenEmotions.length}가지 / 6가지 감정`;
+                        else if (tid === "interior-expert") progressLabel = `소품 ${state.placedDecor.length}개 / 3개`;
+                        else if (tid === "close-bond") progressLabel = `친밀도 ${maxAff} / 50`;
+                        else if (tid === "full-keeper") progressLabel = `말콩이 ${state.ownedMalkong.length}마리 / 3마리`;
+                      }
+                    }
                     return (
                       <div key={enc.id} className={`encounter-unlock-item ${claimed ? "claimed" : pending ? "pending" : ""}`}>
                         <span className="catalog-dot" style={{ background: breed.render.body, borderColor: breed.render.outline }} />
-                        <span className="encounter-unlock-name">{breed.name.replace(" 말콩이", "")}</span>
-                        <span className="encounter-unlock-condition">
-                          {claimed ? "✅ 입주" : pending ? "🐾 방문중" : triggerTitle ? `${triggerTitle.icon} ${triggerTitle.name}` : `🪙 ${enc.triggerPoints}pt`}
-                        </span>
+                        <div className="encounter-unlock-body">
+                          <span className="encounter-unlock-name">{breed.name.replace(" 말콩이", "")}</span>
+                          <span className="encounter-unlock-condition">
+                            {claimed ? "✅ 입주" : pending ? "🐾 방문중" : triggerTitle ? `${triggerTitle.icon} ${triggerTitle.name}` : `🪙 ${enc.triggerPoints}pt`}
+                          </span>
+                          {progressLabel && (
+                            <span className="encounter-unlock-progress">{progressLabel}</span>
+                          )}
+                        </div>
                       </div>
                     );
                   })}
@@ -1066,13 +1169,43 @@ export default function App() {
 
             {recordTab === "collection" && (
               <div className="catalog-grid">
-                {MALKONG_CATALOG.map((item) => {
-                  const owned = state.ownedMalkong.filter((m) => m.species === item.species).length;
+                {BREED_PROFILES.map((breed) => {
+                  const owned = state.ownedMalkong.some((m) => m.breedId === breed.id);
+                  const enc = ENCOUNTER_CATALOG.find((e) => e.breedId === breed.id);
+                  const pending = enc ? state.pendingEncounters.some((p) => p.encounterId === enc.id) : false;
+                  let progressText = "";
+                  let progressPct = 0;
+                  if (!owned && enc) {
+                    if (enc.triggerPoints !== undefined) {
+                      progressPct = Math.min(100, (state.points / enc.triggerPoints) * 100);
+                      progressText = `${state.points}/${enc.triggerPoints}pt`;
+                    } else if (enc.triggerTitleId) {
+                      const titleItem = TITLE_CATALOG.find((t) => t.id === enc.triggerTitleId);
+                      const earned = state.titles.some((t) => t.id === enc.triggerTitleId);
+                      progressText = earned ? "칭호 달성 완료!" : `${titleItem?.icon} ${titleItem?.name}`;
+                      progressPct = earned ? 100 : 0;
+                    }
+                  }
                   return (
-                    <div key={item.species} className={owned > 0 ? "catalog-item owned" : "catalog-item"}>
-                      <span className="catalog-dot" style={{ background: item.body }} />
-                      <span>{item.name.replace(" 말콩이", "")}</span>
-                      <strong>{owned > 0 ? owned : "?"}</strong>
+                    <div key={breed.id} className={`catalog-item${owned ? " owned" : ""}`}>
+                      <span className="catalog-dot" style={{ background: breed.render.body, borderColor: breed.render.outline }} />
+                      <div className="catalog-item-body">
+                        <span>{breed.name.replace(" 말콩이", "")}</span>
+                        {owned ? (
+                          <strong>입주 ✓</strong>
+                        ) : pending ? (
+                          <strong className="catalog-status-pending">방문중</strong>
+                        ) : progressText ? (
+                          <div className="catalog-unlock-info">
+                            <small>{progressText}</small>
+                            {enc?.triggerPoints !== undefined && (
+                              <div className="catalog-progress-bar">
+                                <span style={{ width: `${progressPct}%` }} />
+                              </div>
+                            )}
+                          </div>
+                        ) : null}
+                      </div>
                     </div>
                   );
                 })}
