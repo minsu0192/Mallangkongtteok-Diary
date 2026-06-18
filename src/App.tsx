@@ -41,7 +41,9 @@ import type {
   TreatId
 } from "./types";
 
-type PanelMode = "care" | "decorate" | "collection" | "titles" | "memory";
+type TabId = "home" | "diary" | "care" | "record";
+type CareSubTab = "treat" | "decor";
+type RecordSubTab = "titles" | "memory" | "collection";
 
 function todayKey() {
   const now = new Date();
@@ -201,7 +203,10 @@ export default function App() {
     return evaluateProgress(loaded, new Set(loaded.titles.map((t) => t.id)));
   });
   const [diaryText, setDiaryText] = useState("");
-  const [mode, setMode] = useState<PanelMode>("care");
+  const [tab, setTab] = useState<TabId>("home");
+  const [careTab, setCareTab] = useState<CareSubTab>("treat");
+  const [recordTab, setRecordTab] = useState<RecordSubTab>("titles");
+  const [homeMode, setHomeMode] = useState<"care" | "decorate">("care");
   const [selectedMalkongId, setSelectedMalkongId] = useState(state.ownedMalkong[0]?.id ?? "");
   const [headerTapCount, setHeaderTapCount] = useState(0);
   const [adminVisible, setAdminVisible] = useState(false);
@@ -703,11 +708,7 @@ export default function App() {
             <p className="onboarding-sub">
               포인트로 새 친구들을 초대하고, 칭호를 모아봐!
             </p>
-            <button
-              type="button"
-              className="onboarding-btn"
-              onClick={() => advanceOnboarding("diary")}
-            >
+            <button type="button" className="onboarding-btn" onClick={() => advanceOnboarding("diary")}>
               시작할게요 🌱
             </button>
           </div>
@@ -725,11 +726,9 @@ export default function App() {
         ) : null;
       })()}
 
+      {/* ── Header ── */}
       <header className="app-header">
-        <div>
-          <p>오늘의 작은 마음</p>
-          <h1>말랑콩떡 다이어리</h1>
-        </div>
+        <h1 onClick={revealAdmin}>말랑콩떡 다이어리</h1>
         <div className="header-right">
           <div className="points-badge">🪙 {state.points}</div>
           <button type="button" className="header-count" onClick={revealAdmin} aria-label="말콩이 수">
@@ -738,499 +737,407 @@ export default function App() {
         </div>
       </header>
 
-      <section className="game-panel">
-        <GameCanvas
-          currentArea={state.currentArea}
-          unlockedAreas={state.unlockedAreas}
-          emotion={todayEmotion?.id}
-          malkongs={currentAreaMalkongs}
-          placedDecor={currentAreaDecor}
-          mode={mode === "memory" || mode === "titles" ? "care" : mode}
-          onPlacementChange={onPlacementChange}
-          onDecorPlacementChange={onDecorPlacementChange}
-          onMalkongInteract={onMalkongInteract}
-        />
-      </section>
+      {/* ── Tab content ── */}
+      <div className="tab-content">
 
-      <section className="minimap-panel" aria-label="집 미니맵">
-        <div className="minimap-heading">
-          <strong>{currentArea.name}</strong>
-          <span>{currentArea.description}</span>
-        </div>
-        <div className="minimap-grid">
-          {HOUSE_AREA_CATALOG.map((area) => {
-            const isUnlocked = state.unlockedAreas.includes(area.id);
-            const count = state.ownedMalkong.filter((m) => m.areaId === area.id).length;
-            return (
+        {/* HOME tab */}
+        {tab === "home" && (
+          <div className="home-panel">
+            <div className="home-top-bar">
+              <div className="area-strip">
+                {HOUSE_AREA_CATALOG.map((area) => {
+                  const isUnlocked = state.unlockedAreas.includes(area.id);
+                  const count = state.ownedMalkong.filter((m) => m.areaId === area.id).length;
+                  return (
+                    <button
+                      type="button"
+                      key={area.id}
+                      className={area.id === state.currentArea ? "active" : ""}
+                      disabled={!isUnlocked}
+                      onClick={() => moveToArea(area.id)}
+                    >
+                      {area.name}{isUnlocked ? ` ${count}` : " 🔒"}
+                    </button>
+                  );
+                })}
+              </div>
               <button
                 type="button"
-                key={area.id}
-                className={area.id === state.currentArea ? "active" : ""}
-                disabled={!isUnlocked}
-                onClick={() => moveToArea(area.id)}
+                className={`decor-toggle${homeMode === "decorate" ? " active" : ""}`}
+                onClick={() => setHomeMode((m) => m === "care" ? "decorate" : "care")}
               >
-                <span>{area.name}</span>
-                <small>{isUnlocked ? `${count} 말콩이` : area.unlockHint}</small>
+                {homeMode === "decorate" ? "완료" : "🛋️"}
               </button>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* ── Diary panel ── */}
-      <section className="diary-panel" aria-label="오늘의 일기">
-        {state.onboardingStep === "diary" && (
-          <div className="onboarding-tip-bubble">
-            ✏️ 오늘 마음을 한 줄 써봐! 포인트와 간식을 받을 수 있어
-          </div>
-        )}
-        <div className="date-row">
-          <span>{date}</span>
-          <span>{todayEmotion ? EMOTION_LABELS[todayEmotion.id] : "감정 대기"}</span>
-        </div>
-
-        <label htmlFor="diary-input">
-          {todayEntry ? "오늘 마음 다시 쓰기" : "오늘 마음 한 줄"}
-        </label>
-        <div className="input-row">
-          <input
-            id="diary-input"
-            value={diaryText}
-            placeholder={todayEntry?.text ?? "오늘은 포근해서 괜찮았어"}
-            maxLength={48}
-            onChange={(e) => setDiaryText(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") onSubmitDiary();
-            }}
-          />
-          <button type="button" onClick={onSubmitDiary} disabled={!diaryText.trim()}>
-            콩떡
-          </button>
-        </div>
-
-        {pointsPreview ? (
-          <p className="diary-reward-preview">
-            📝 +{pointsPreview.base + pointsPreview.bonus}pt · 간식 2개
-            {pointsPreview.streak >= 2 ? ` · ${pointsPreview.streak}일 연속 보너스!` : ""}
-          </p>
-        ) : (
-          todayEntry && (
-            <p className="diary-streak-note">
-              ✅ 오늘 완료 · {state.diaryStreak}일 연속
-            </p>
-          )
-        )}
-
-        {todayEntry ? <p className="today-entry">"{todayEntry.text}"</p> : null}
-        {todayEmotion ? <p className="emotion-note">{todayEmotion.tone}</p> : null}
-        {latestEvent ? (
-          <div className="event-card">
-            <strong>{latestEvent.title}</strong>
-            <span>{latestEvent.message}</span>
-          </div>
-        ) : null}
-        {latestAchievement ? (
-          <p className="achievement-toast">업적 달성!</p>
-        ) : null}
-      </section>
-
-      {/* ── Encounter banner ── */}
-      {state.pendingEncounters.length > 0 && (
-        <section className="encounter-banner" aria-label="새 말콩이 방문">
-          <p className="encounter-heading">🐾 누군가 찾아왔어요!</p>
-          {state.pendingEncounters.map((encounter) => {
-            const breed = getBreedProfile(encounter.breedId);
-            const canAfford = state.points >= encounter.inviteCost;
-            return (
-              <div className="encounter-card" key={encounter.id}>
-                <div className="encounter-breed-dot"
-                  style={{ background: breed.render.body, borderColor: breed.render.outline }}
-                />
-                <div className="encounter-info">
-                  <strong>{breed.name}</strong>
-                  <span>{encounter.message}</span>
-                  <span className={`encounter-cost ${canAfford ? "can-afford" : "cant-afford"}`}>
-                    초대 비용 {encounter.inviteCost}pt · 보유 {state.points}pt
-                  </span>
-                </div>
-                <div className="encounter-actions">
-                  <button
-                    type="button"
-                    className="encounter-invite"
-                    onClick={() => inviteEncounter(encounter.id)}
-                    disabled={!canAfford}
-                  >
-                    초대
-                  </button>
-                  <button
-                    type="button"
-                    className="encounter-dismiss"
-                    onClick={() => dismissEncounter(encounter.id)}
-                  >
-                    나중에
-                  </button>
-                </div>
-              </div>
-            );
-          })}
-        </section>
-      )}
-
-      {/* ── Collection / care / titles panel ── */}
-      <section className="collection-panel" aria-label="말콩이 관리">
-        <div className="panel-heading">
-          <h2>
-            {mode === "care"
-              ? "말콩이 돌보기"
-              : mode === "decorate"
-                ? "집 꾸미기"
-                : mode === "titles"
-                  ? "칭호"
-                  : mode === "memory"
-                    ? "추억장"
-                    : "말콩이 도감"}
-          </h2>
-          <button type="button" onClick={clearLocalData}>
-            정리
-          </button>
-        </div>
-
-        <div className="mode-tabs" role="tablist">
-          <button type="button" className={mode === "care" ? "active" : ""} onClick={() => setMode("care")}>
-            돌보기
-          </button>
-          <button type="button" className={mode === "decorate" ? "active" : ""} onClick={() => setMode("decorate")}>
-            {state.onboardingStep === "decor" ? "🛋️집꾸미기" : "집꾸미기"}
-          </button>
-          <button type="button" className={mode === "collection" ? "active" : ""} onClick={() => setMode("collection")}>
-            도감
-          </button>
-          <button type="button" className={mode === "titles" ? "active" : ""} onClick={() => setMode("titles")}>
-            칭호{state.titles.length > 0 ? ` ${state.titles.length}` : ""}
-          </button>
-          <button type="button" className={mode === "memory" ? "active" : ""} onClick={() => setMode("memory")}>
-            추억
-          </button>
-        </div>
-
-        {/* Onboarding tip for care */}
-        {state.onboardingStep === "care" && mode === "care" && (
-          <div className="onboarding-tip-bubble" style={{ marginTop: 10 }}>
-            🍪 말콩이를 선택하고 간식이나 선물을 줘봐!
+            </div>
+            <div className="game-panel">
+              <GameCanvas
+                currentArea={state.currentArea}
+                unlockedAreas={state.unlockedAreas}
+                emotion={todayEmotion?.id}
+                malkongs={currentAreaMalkongs}
+                placedDecor={currentAreaDecor}
+                mode={homeMode}
+                onPlacementChange={onPlacementChange}
+                onDecorPlacementChange={onDecorPlacementChange}
+                onMalkongInteract={onMalkongInteract}
+              />
+            </div>
+            {state.pendingEncounters.length > 0 && (
+              <section className="encounter-banner">
+                <p className="encounter-heading">🐾 누군가 찾아왔어요!</p>
+                {state.pendingEncounters.map((encounter) => {
+                  const breed = getBreedProfile(encounter.breedId);
+                  const canAfford = state.points >= encounter.inviteCost;
+                  return (
+                    <div className="encounter-card" key={encounter.id}>
+                      <div className="encounter-breed-dot"
+                        style={{ background: breed.render.body, borderColor: breed.render.outline }}
+                      />
+                      <div className="encounter-info">
+                        <strong>{breed.name}</strong>
+                        <span>{encounter.message}</span>
+                        <span className={`encounter-cost ${canAfford ? "can-afford" : "cant-afford"}`}>
+                          초대 {encounter.inviteCost}pt · 보유 {state.points}pt
+                        </span>
+                      </div>
+                      <div className="encounter-actions">
+                        <button type="button" className="encounter-invite" onClick={() => inviteEncounter(encounter.id)} disabled={!canAfford}>
+                          초대
+                        </button>
+                        <button type="button" className="encounter-dismiss" onClick={() => dismissEncounter(encounter.id)}>
+                          나중에
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </section>
+            )}
           </div>
         )}
 
-        {/* ── Care panel ── */}
-        {mode === "care" && selectedMalkong ? (
-          <div className="care-panel">
-            <div className="malkong-picker">
-              {state.ownedMalkong.map((m) => (
-                <button
-                  type="button"
-                  key={m.id}
-                  className={m.id === selectedMalkong.id ? "selected" : ""}
-                  onClick={() => setSelectedMalkongId(m.id)}
-                >
-                  {m.name.replace(" 말콩이", "")}
-                </button>
-              ))}
-            </div>
-
-            <div className="friend-card">
-              <strong>{selectedMalkong.name}</strong>
-              <span>친밀도 {selectedMalkong.affection}/100</span>
-              <span>
-                {PERSONALITY_LABELS[selectedMalkong.personality]} ·{" "}
-                {MOTION_LABELS[selectedMalkong.currentMotion ?? "idle"]} ·{" "}
-                {EXPRESSION_LABELS[selectedMalkong.currentExpression ?? "neutral"]}
-              </span>
-              <span>좋아하는 소품 {getDecorItem(selectedMalkong.favoriteDecor ?? "round-rug").name}</span>
-              <span>위치 {HOUSE_AREA_CATALOG.find((a) => a.id === selectedMalkong.areaId)?.name ?? "거실"}</span>
-              {selectedBreed ? <span>{selectedBreed.story}</span> : null}
-              <div className="affection-meter">
-                <span style={{ width: `${selectedMalkong.affection}%` }} />
-              </div>
-            </div>
-
-            {selectedBreed ? (
-              <div className="dialogue-book">
-                <strong>대표 대사</strong>
-                {selectedBreed.lines.map((line) => (
-                  <span key={line}>{line}</span>
-                ))}
-              </div>
-            ) : null}
-
-            {selectedRecentEvents.length > 0 ? (
-              <div className="profile-events">
-                {selectedRecentEvents.map((event) => (
-                  <div key={event.id}>
-                    <strong>{event.title}</strong>
-                    <span>{event.message}</span>
-                  </div>
-                ))}
-              </div>
-            ) : null}
-
-            <div className="area-send-row">
-              {HOUSE_AREA_CATALOG.filter((a) => state.unlockedAreas.includes(a.id)).map((area) => (
-                <button type="button" key={area.id} onClick={() => sendSelectedToArea(area.id)}>
-                  {area.name} 보내기
-                </button>
-              ))}
-            </div>
-
-            <div className="item-list">
-              {[...TREAT_CATALOG, ...GIFT_CATALOG].map((item) => {
-                const count =
-                  item.kind === "treat"
-                    ? getCount(state.inventory.treats, item.id as TreatId)
-                    : getCount(state.inventory.gifts, item.id as GiftId);
-                return (
-                  <button
-                    type="button"
-                    key={item.id}
-                    onClick={() =>
-                      item.kind === "treat" ? giveTreat(item.id as TreatId) : giveGift(item.id as GiftId)
-                    }
-                    disabled={count <= 0}
-                  >
-                    <span>{item.name}</span>
-                    <small>+{item.affection} 친밀 · {count}개</small>
-                  </button>
-                );
-              })}
-            </div>
-
-            {state.inventory.treats["berry-cookie"] === 0 &&
-              state.inventory.treats["milk-drop"] === 0 &&
-              state.inventory.gifts["tiny-ribbon"] === 0 &&
-              state.inventory.gifts["warm-blanket"] === 0 && (
-                <p className="empty-state">일기를 쓰면 간식을 받을 수 있어요 ✏️</p>
-              )}
-          </div>
-        ) : null}
-
-        {/* ── Decorate panel ── */}
-        {mode === "decorate" ? (
-          <div className="decor-panel">
-            {state.onboardingStep === "decor" && (
-              <div className="onboarding-tip-bubble" style={{ marginBottom: 10 }}>
-                🛋️ 소품을 배치해봐! 말콩이가 좋아할 거야
-                <button
-                  type="button"
-                  className="onboarding-skip"
-                  onClick={() => advanceOnboarding("done")}
-                >
-                  건너뛰기
-                </button>
+        {/* DIARY tab */}
+        {tab === "diary" && (
+          <div className="diary-panel">
+            {state.onboardingStep === "diary" && (
+              <div className="onboarding-tip-bubble">
+                ✏️ 오늘 마음을 한 줄 써봐! 포인트와 간식을 받을 수 있어
               </div>
             )}
-            <div className="item-list">
-              {DECOR_CATALOG.map((item) => {
-                const count = getCount(state.inventory.decor, item.id);
-                return (
-                  <button type="button" key={item.id} onClick={() => placeDecor(item.id)} disabled={count <= 0}>
-                    <span>{item.name}</span>
-                    <small>보유 {count}</small>
-                  </button>
-                );
-              })}
+            <div className="date-row">
+              <span>{date}</span>
+              <span>{todayEmotion ? EMOTION_LABELS[todayEmotion.id] : "감정 대기"}</span>
             </div>
-            {DECOR_CATALOG.every((item) => getCount(state.inventory.decor, item.id) === 0) && (
-              <p className="empty-state">일기를 쓰면 소품을 받을 수 있어요 ✏️</p>
-            )}
-            <div className="placed-list">
-              {currentAreaDecor.map((decor) => (
-                <button type="button" key={decor.instanceId} onClick={() => collectDecor(decor.instanceId)}>
-                  {getDecorItem(decor.itemId).name} 회수
-                </button>
-              ))}
+            <label htmlFor="diary-input">
+              {todayEntry ? "오늘 마음 다시 쓰기" : "오늘 마음 한 줄"}
+            </label>
+            <div className="input-row">
+              <input
+                id="diary-input"
+                value={diaryText}
+                placeholder={todayEntry?.text ?? "오늘은 포근해서 괜찮았어"}
+                maxLength={48}
+                onChange={(e) => setDiaryText(e.target.value)}
+                onKeyDown={(e) => { if (e.key === "Enter") onSubmitDiary(); }}
+              />
+              <button type="button" onClick={onSubmitDiary} disabled={!diaryText.trim()}>
+                콩떡
+              </button>
             </div>
-          </div>
-        ) : null}
-
-        {/* ── Collection panel ── */}
-        {mode === "collection" ? (
-          <div className="catalog-grid">
-            {MALKONG_CATALOG.map((item) => {
-              const owned = state.ownedMalkong.filter((m) => m.species === item.species).length;
-              return (
-                <div key={item.species} className={owned > 0 ? "catalog-item owned" : "catalog-item"}>
-                  <span className="catalog-dot" style={{ background: item.body }} />
-                  <span>{item.name.replace(" 말콩이", "")}</span>
-                  <strong>{owned > 0 ? owned : "?"}</strong>
-                </div>
-              );
-            })}
-            <p className="collection-hint">새 말콩이는 칭호 달성이나 포인트를 모으면 찾아와요 🐾</p>
-          </div>
-        ) : null}
-
-        {/* ── Titles panel ── */}
-        {mode === "titles" ? (
-          <div className="title-grid">
-            {TITLE_CATALOG.map((titleItem) => {
-              const earned = state.titles.find((t) => t.id === titleItem.id);
-              return (
-                <div key={titleItem.id} className={earned ? "title-card earned" : "title-card"}>
-                  <span className="title-icon">{titleItem.icon}</span>
-                  <div className="title-info">
-                    <strong>{titleItem.name}</strong>
-                    <span>{earned ? titleItem.description : titleItem.hint}</span>
-                    {earned && <small>{earned.earnedAt.slice(0, 10)} 달성</small>}
-                  </div>
-                </div>
-              );
-            })}
-            <div className="encounter-unlock-list">
-              <p className="encounter-unlock-heading">칭호·포인트로 만나는 친구들</p>
-              {ENCOUNTER_CATALOG.map((enc) => {
-                const breed = getBreedProfile(enc.breedId);
-                const claimed = state.claimedEncounterIds.includes(enc.id);
-                const pending = state.pendingEncounters.some((p) => p.encounterId === enc.id);
-                const triggerTitle = enc.triggerTitleId
-                  ? TITLE_CATALOG.find((t) => t.id === enc.triggerTitleId)
-                  : undefined;
-                return (
-                  <div key={enc.id} className={`encounter-unlock-item ${claimed ? "claimed" : pending ? "pending" : ""}`}>
-                    <span
-                      className="catalog-dot"
-                      style={{ background: breed.render.body, borderColor: breed.render.outline }}
-                    />
-                    <span className="encounter-unlock-name">{breed.name.replace(" 말콩이", "")}</span>
-                    <span className="encounter-unlock-condition">
-                      {claimed ? "✅ 입주" : pending ? "🐾 방문중" : triggerTitle ? `${triggerTitle.icon} ${triggerTitle.name}` : `🪙 ${enc.triggerPoints}pt`}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        ) : null}
-
-        {/* ── Memory panel ── */}
-        {mode === "memory" ? (
-          <div className="memory-panel">
-            {memoryDays.length === 0 ? (
-              <p className="empty-state">아직 쌓인 추억이 없어요.</p>
+            {pointsPreview ? (
+              <p className="diary-reward-preview">
+                📝 +{pointsPreview.base + pointsPreview.bonus}pt · 간식 2개
+                {pointsPreview.streak >= 2 ? ` · ${pointsPreview.streak}일 연속 보너스!` : ""}
+              </p>
             ) : (
-              memoryDays.map((memory) => (
-                <article className="memory-card" key={memory.date}>
-                  <div>
-                    <strong>{memory.date}</strong>
-                    <span>{memory.diary?.emotion ? EMOTION_LABELS[memory.diary.emotion] : "감정 기록 없음"}</span>
+              todayEntry && <p className="diary-streak-note">✅ 오늘 완료 · {state.diaryStreak}일 연속</p>
+            )}
+            {todayEntry ? <p className="today-entry">"{todayEntry.text}"</p> : null}
+            {todayEmotion ? <p className="emotion-note">{todayEmotion.tone}</p> : null}
+            {latestEvent ? (
+              <div className="event-card">
+                <strong>{latestEvent.title}</strong>
+                <span>{latestEvent.message}</span>
+              </div>
+            ) : null}
+            {latestAchievement ? <p className="achievement-toast">업적 달성!</p> : null}
+          </div>
+        )}
+
+        {/* CARE tab */}
+        {tab === "care" && (
+          <div className="care-tab-panel">
+            <div className="sub-tabs">
+              <button type="button" className={careTab === "treat" ? "active" : ""} onClick={() => setCareTab("treat")}>
+                돌보기
+              </button>
+              <button type="button" className={careTab === "decor" ? "active" : ""} onClick={() => setCareTab("decor")}>
+                {state.onboardingStep === "decor" ? "🛋️ 꾸미기" : "꾸미기"}
+              </button>
+            </div>
+
+            {careTab === "treat" && (
+              <>
+                {state.onboardingStep === "care" && (
+                  <div className="onboarding-tip-bubble" style={{ marginTop: 10 }}>
+                    🍪 말콩이를 선택하고 간식이나 선물을 줘봐!
                   </div>
-                  {memory.diary ? <p>"{memory.diary.text}"</p> : null}
-                  {memory.events.map((event) => (
-                    <small key={event.id}>{event.title} · {event.message}</small>
+                )}
+                {selectedMalkong && (
+                  <div className="care-panel">
+                    <div className="malkong-picker">
+                      {state.ownedMalkong.map((m) => (
+                        <button type="button" key={m.id} className={m.id === selectedMalkong.id ? "selected" : ""} onClick={() => setSelectedMalkongId(m.id)}>
+                          {m.name.replace(" 말콩이", "")}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="friend-card">
+                      <strong>{selectedMalkong.name}</strong>
+                      <span>친밀도 {selectedMalkong.affection}/100</span>
+                      <span>
+                        {PERSONALITY_LABELS[selectedMalkong.personality]} ·{" "}
+                        {MOTION_LABELS[selectedMalkong.currentMotion ?? "idle"]} ·{" "}
+                        {EXPRESSION_LABELS[selectedMalkong.currentExpression ?? "neutral"]}
+                      </span>
+                      <span>좋아하는 소품 {getDecorItem(selectedMalkong.favoriteDecor ?? "round-rug").name}</span>
+                      {selectedBreed ? <span>{selectedBreed.story}</span> : null}
+                      <div className="affection-meter">
+                        <span style={{ width: `${selectedMalkong.affection}%` }} />
+                      </div>
+                    </div>
+                    {selectedBreed && (
+                      <div className="dialogue-book">
+                        <strong>대표 대사</strong>
+                        {selectedBreed.lines.map((line) => <span key={line}>{line}</span>)}
+                      </div>
+                    )}
+                    {selectedRecentEvents.length > 0 && (
+                      <div className="profile-events">
+                        {selectedRecentEvents.map((event) => (
+                          <div key={event.id}>
+                            <strong>{event.title}</strong>
+                            <span>{event.message}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    <div className="area-send-row">
+                      {HOUSE_AREA_CATALOG.filter((a) => state.unlockedAreas.includes(a.id)).map((area) => (
+                        <button type="button" key={area.id} onClick={() => sendSelectedToArea(area.id)}>
+                          {area.name} 보내기
+                        </button>
+                      ))}
+                    </div>
+                    <div className="item-list">
+                      {[...TREAT_CATALOG, ...GIFT_CATALOG].map((item) => {
+                        const count = item.kind === "treat"
+                          ? getCount(state.inventory.treats, item.id as TreatId)
+                          : getCount(state.inventory.gifts, item.id as GiftId);
+                        return (
+                          <button type="button" key={item.id}
+                            onClick={() => item.kind === "treat" ? giveTreat(item.id as TreatId) : giveGift(item.id as GiftId)}
+                            disabled={count <= 0}
+                          >
+                            <span>{item.name}</span>
+                            <small>+{item.affection} 친밀 · {count}개</small>
+                          </button>
+                        );
+                      })}
+                    </div>
+                    {state.inventory.treats["berry-cookie"] === 0 &&
+                      state.inventory.treats["milk-drop"] === 0 &&
+                      state.inventory.gifts["tiny-ribbon"] === 0 &&
+                      state.inventory.gifts["warm-blanket"] === 0 && (
+                        <p className="empty-state">일기를 쓰면 간식을 받을 수 있어요 ✏️</p>
+                      )}
+                  </div>
+                )}
+              </>
+            )}
+
+            {careTab === "decor" && (
+              <div className="decor-panel">
+                {state.onboardingStep === "decor" && (
+                  <div className="onboarding-tip-bubble" style={{ marginBottom: 10 }}>
+                    🛋️ 소품을 배치하고 홈 탭에서 위치를 조정해봐!
+                    <button type="button" className="onboarding-skip" onClick={() => advanceOnboarding("done")}>
+                      건너뛰기
+                    </button>
+                  </div>
+                )}
+                <div className="item-list">
+                  {DECOR_CATALOG.map((item) => {
+                    const count = getCount(state.inventory.decor, item.id);
+                    return (
+                      <button type="button" key={item.id} onClick={() => placeDecor(item.id)} disabled={count <= 0}>
+                        <span>{item.name}</span>
+                        <small>보유 {count}</small>
+                      </button>
+                    );
+                  })}
+                </div>
+                {DECOR_CATALOG.every((item) => getCount(state.inventory.decor, item.id) === 0) && (
+                  <p className="empty-state">일기를 쓰면 소품을 받을 수 있어요 ✏️</p>
+                )}
+                <div className="placed-list">
+                  {currentAreaDecor.map((decor) => (
+                    <button type="button" key={decor.instanceId} onClick={() => collectDecor(decor.instanceId)}>
+                      {getDecorItem(decor.itemId).name} 회수
+                    </button>
                   ))}
-                </article>
-              ))
+                </div>
+              </div>
             )}
           </div>
-        ) : null}
+        )}
 
-        {/* ── Admin panel ── */}
-        {adminVisible && selectedMalkong ? (
-          <div className="admin-panel" aria-label="개발자 관리자 창">
+        {/* RECORD tab */}
+        {tab === "record" && (
+          <div className="record-tab-panel">
+            <div className="sub-tabs sub-tabs-3">
+              <button type="button" className={recordTab === "titles" ? "active" : ""} onClick={() => setRecordTab("titles")}>
+                칭호{state.titles.length > 0 ? ` ${state.titles.length}` : ""}
+              </button>
+              <button type="button" className={recordTab === "memory" ? "active" : ""} onClick={() => setRecordTab("memory")}>
+                추억
+              </button>
+              <button type="button" className={recordTab === "collection" ? "active" : ""} onClick={() => setRecordTab("collection")}>
+                도감
+              </button>
+            </div>
+
+            {recordTab === "titles" && (
+              <div className="title-grid">
+                {TITLE_CATALOG.map((titleItem) => {
+                  const earned = state.titles.find((t) => t.id === titleItem.id);
+                  return (
+                    <div key={titleItem.id} className={earned ? "title-card earned" : "title-card"}>
+                      <span className="title-icon">{titleItem.icon}</span>
+                      <div className="title-info">
+                        <strong>{titleItem.name}</strong>
+                        <span>{earned ? titleItem.description : titleItem.hint}</span>
+                        {earned && <small>{earned.earnedAt.slice(0, 10)} 달성</small>}
+                      </div>
+                    </div>
+                  );
+                })}
+                <div className="encounter-unlock-list">
+                  <p className="encounter-unlock-heading">칭호·포인트로 만나는 친구들</p>
+                  {ENCOUNTER_CATALOG.map((enc) => {
+                    const breed = getBreedProfile(enc.breedId);
+                    const claimed = state.claimedEncounterIds.includes(enc.id);
+                    const pending = state.pendingEncounters.some((p) => p.encounterId === enc.id);
+                    const triggerTitle = enc.triggerTitleId ? TITLE_CATALOG.find((t) => t.id === enc.triggerTitleId) : undefined;
+                    return (
+                      <div key={enc.id} className={`encounter-unlock-item ${claimed ? "claimed" : pending ? "pending" : ""}`}>
+                        <span className="catalog-dot" style={{ background: breed.render.body, borderColor: breed.render.outline }} />
+                        <span className="encounter-unlock-name">{breed.name.replace(" 말콩이", "")}</span>
+                        <span className="encounter-unlock-condition">
+                          {claimed ? "✅ 입주" : pending ? "🐾 방문중" : triggerTitle ? `${triggerTitle.icon} ${triggerTitle.name}` : `🪙 ${enc.triggerPoints}pt`}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {recordTab === "memory" && (
+              <div className="memory-panel">
+                {memoryDays.length === 0 ? (
+                  <p className="empty-state">아직 쌓인 추억이 없어요.</p>
+                ) : (
+                  memoryDays.map((memory) => (
+                    <article className="memory-card" key={memory.date}>
+                      <div>
+                        <strong>{memory.date}</strong>
+                        <span>{memory.diary?.emotion ? EMOTION_LABELS[memory.diary.emotion] : "감정 기록 없음"}</span>
+                      </div>
+                      {memory.diary ? <p>"{memory.diary.text}"</p> : null}
+                      {memory.events.map((event) => (
+                        <small key={event.id}>{event.title} · {event.message}</small>
+                      ))}
+                    </article>
+                  ))
+                )}
+              </div>
+            )}
+
+            {recordTab === "collection" && (
+              <div className="catalog-grid">
+                {MALKONG_CATALOG.map((item) => {
+                  const owned = state.ownedMalkong.filter((m) => m.species === item.species).length;
+                  return (
+                    <div key={item.species} className={owned > 0 ? "catalog-item owned" : "catalog-item"}>
+                      <span className="catalog-dot" style={{ background: item.body }} />
+                      <span>{item.name.replace(" 말콩이", "")}</span>
+                      <strong>{owned > 0 ? owned : "?"}</strong>
+                    </div>
+                  );
+                })}
+                <p className="collection-hint">새 말콩이는 칭호 달성이나 포인트를 모으면 찾아와요 🐾</p>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* ── Bottom tab bar ── */}
+      <nav className="bottom-tabs">
+        <button type="button" className={tab === "home" ? "active" : ""} onClick={() => setTab("home")}>
+          <span className="tab-icon">🏠</span>
+          <span className="tab-label">홈</span>
+          {state.pendingEncounters.length > 0 && <span className="tab-dot" />}
+        </button>
+        <button type="button" className={tab === "diary" ? "active" : ""} onClick={() => setTab("diary")}>
+          <span className="tab-icon">✏️</span>
+          <span className="tab-label">일기</span>
+          {!todayEntry && <span className="tab-dot diary-dot" />}
+        </button>
+        <button type="button" className={tab === "care" ? "active" : ""} onClick={() => setTab("care")}>
+          <span className="tab-icon">🐾</span>
+          <span className="tab-label">돌보기</span>
+        </button>
+        <button type="button" className={tab === "record" ? "active" : ""} onClick={() => setTab("record")}>
+          <span className="tab-icon">📖</span>
+          <span className="tab-label">기록</span>
+        </button>
+      </nav>
+
+      {/* ── Admin overlay ── */}
+      {adminVisible && selectedMalkong && (
+        <div className="admin-overlay" onClick={(e) => e.target === e.currentTarget && setAdminVisible(false)}>
+          <div className="admin-panel">
             <div className="admin-heading">
               <strong>개발자 창</strong>
               <button type="button" onClick={() => setAdminVisible(false)}>닫기</button>
             </div>
             <div className="admin-grid">
-              <button type="button" onClick={() => updateSelectedMalkong({ affection: clampAffection(selectedMalkong.affection + 10) })}>
-                친밀도 +10
-              </button>
-              <button type="button" onClick={() => updateSelectedMalkong({ affection: clampAffection(selectedMalkong.affection - 10) })}>
-                친밀도 -10
-              </button>
+              <button type="button" onClick={() => updateSelectedMalkong({ affection: clampAffection(selectedMalkong.affection + 10) })}>친밀도 +10</button>
+              <button type="button" onClick={() => updateSelectedMalkong({ affection: clampAffection(selectedMalkong.affection - 10) })}>친밀도 -10</button>
               <button type="button" onClick={summonStarterFriend}>말콩이 소환</button>
-              <button
-                type="button"
-                onClick={() =>
-                  setState((current) => ({
-                    ...current,
-                    points: current.points + 50,
-                    inventory: {
-                      treats: changeCount(changeCount(current.inventory.treats, "berry-cookie", 5) as InventoryBucket<TreatId>, "milk-drop", 3),
-                      gifts: changeCount(changeCount(current.inventory.gifts, "tiny-ribbon", 3) as InventoryBucket<GiftId>, "warm-blanket", 2),
-                      decor: DECOR_CATALOG.reduce((b, item) => changeCount(b, item.id, 1), current.inventory.decor)
-                    }
-                  }))
+              <button type="button" onClick={() => setState((current) => ({
+                ...current, points: current.points + 50,
+                inventory: {
+                  treats: changeCount(changeCount(current.inventory.treats, "berry-cookie", 5) as InventoryBucket<TreatId>, "milk-drop", 3),
+                  gifts: changeCount(changeCount(current.inventory.gifts, "tiny-ribbon", 3) as InventoryBucket<GiftId>, "warm-blanket", 2),
+                  decor: DECOR_CATALOG.reduce((b, item) => changeCount(b, item.id, 1), current.inventory.decor)
                 }
-              >
-                아이템+포인트 지급
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  setState((current) => ({
-                    ...current,
-                    unlockedAreas: Array.from(new Set([...current.unlockedAreas, "kitchen", "bedroom"]))
-                  }))
-                }
-              >
-                부엌/침실 해금
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setState((current) => {
-                    const event = pickEvent(current, date);
-                    if (!event) return current;
-                    const now = new Date().toISOString();
-                    return {
-                      ...current,
-                      ownedMalkong: current.ownedMalkong.map((m) =>
-                        event.malkongs.some((p) => p.id === m.id)
-                          ? { ...m, currentMotion: event.motion, currentExpression: event.expression }
-                          : m
-                      ),
-                      eventLog: [
-                        { id: createId("event"), date, kind: event.kind, title: event.title, message: event.message, areaId: current.currentArea, malkongIds: event.malkongs.map((m) => m.id), createdAt: now },
-                        ...current.eventLog
-                      ].slice(0, 40),
-                      lastEventAt: now
-                    };
-                  });
-                }}
-              >
-                이벤트 실행
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setState((current) => {
-                    const prevTitleIds = new Set(current.titles.map((t) => t.id));
-                    const updated = { ...current, diaryStreak: current.diaryStreak + 1 };
-                    return evaluateProgress(updated, prevTitleIds);
-                  });
-                }}
-              >
-                연속일기 +1일
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setState((current) => {
-                    const prevTitleIds = new Set(current.titles.map((t) => t.id));
-                    const allEmotions: EmotionTag[] = ["joy", "tired", "sad", "anxious", "calm", "hopeful"];
-                    const updated = { ...current, seenEmotions: allEmotions };
-                    return evaluateProgress(updated, prevTitleIds);
-                  });
-                }}
-              >
-                감정 탐험 완료
-              </button>
+              }))}>아이템+포인트 지급</button>
+              <button type="button" onClick={() => setState((current) => ({
+                ...current, unlockedAreas: Array.from(new Set([...current.unlockedAreas, "kitchen", "bedroom"]))
+              }))}>부엌/침실 해금</button>
+              <button type="button" onClick={() => { setState((current) => { const event = pickEvent(current, date); if (!event) return current; const now = new Date().toISOString(); return { ...current, ownedMalkong: current.ownedMalkong.map((m) => event.malkongs.some((p) => p.id === m.id) ? { ...m, currentMotion: event.motion, currentExpression: event.expression } : m), eventLog: [{ id: createId("event"), date, kind: event.kind, title: event.title, message: event.message, areaId: current.currentArea, malkongIds: event.malkongs.map((m) => m.id), createdAt: now }, ...current.eventLog].slice(0, 40), lastEventAt: now }; }); }}>이벤트 실행</button>
+              <button type="button" onClick={() => { setState((current) => { const prevTitleIds = new Set(current.titles.map((t) => t.id)); return evaluateProgress({ ...current, diaryStreak: current.diaryStreak + 1 }, prevTitleIds); }); }}>연속일기 +1일</button>
+              <button type="button" onClick={() => { setState((current) => { const prevTitleIds = new Set(current.titles.map((t) => t.id)); return evaluateProgress({ ...current, seenEmotions: ["joy", "tired", "sad", "anxious", "calm", "hopeful"] as EmotionTag[] }, prevTitleIds); }); }}>감정 탐험 완료</button>
+              <button type="button" onClick={clearLocalData} style={{ color: "#b04040" }}>전체 초기화</button>
             </div>
             <div className="admin-section">
               <span>모션 테스트</span>
               <div className="admin-chip-grid">
                 {(Object.keys(MOTION_LABELS) as MalkongMotion[]).map((motion) => (
-                  <button type="button" key={motion} onClick={() => updateSelectedMalkong({ currentMotion: motion })}>
-                    {MOTION_LABELS[motion]}
-                  </button>
+                  <button type="button" key={motion} onClick={() => updateSelectedMalkong({ currentMotion: motion })}>{MOTION_LABELS[motion]}</button>
                 ))}
               </div>
             </div>
@@ -1238,15 +1145,13 @@ export default function App() {
               <span>표정 테스트</span>
               <div className="admin-chip-grid">
                 {(Object.keys(EXPRESSION_LABELS) as MalkongExpression[]).map((expression) => (
-                  <button type="button" key={expression} onClick={() => updateSelectedMalkong({ currentExpression: expression })}>
-                    {EXPRESSION_LABELS[expression]}
-                  </button>
+                  <button type="button" key={expression} onClick={() => updateSelectedMalkong({ currentExpression: expression })}>{EXPRESSION_LABELS[expression]}</button>
                 ))}
               </div>
             </div>
           </div>
-        ) : null}
-      </section>
+        </div>
+      )}
     </main>
   );
 }

@@ -51,39 +51,33 @@ button:disabled {
 
 .app-shell {
   width: min(100%, 430px);
-  min-height: 100vh;
+  height: 100dvh;
   margin: 0 auto;
-  padding: max(14px, env(safe-area-inset-top)) 14px max(18px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 
 /* ── Header ────────────────────────────────────────────────── */
 
 .app-header {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 10px;
-  padding: 12px 16px;
-  border: 2.5px solid #d4a99a;
-  border-radius: 24px;
+  padding: max(10px, env(safe-area-inset-top)) 16px 10px;
   background: #fffaf1;
-  box-shadow: 0 6px 0 #e8c4b2, 0 3px 16px rgba(180, 120, 90, 0.12);
-}
-
-.app-header p {
-  margin: 0 0 3px;
-  color: #99756a;
-  font-size: 12px;
-  font-weight: 800;
+  border-bottom: 2px solid #f0d8cc;
 }
 
 .app-header h1 {
   margin: 0;
   color: #5a4038;
-  font-size: 20px;
+  font-size: 18px;
   font-weight: 900;
   letter-spacing: 0;
+  cursor: pointer;
 }
 
 .header-count {
@@ -99,16 +93,102 @@ button:disabled {
   font-weight: 900;
 }
 
+/* ── Tab content + Home panel ───────────────────────────────── */
+
+.tab-content {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  padding: 12px 14px;
+}
+
+.home-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  gap: 8px;
+}
+
+.home-top-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.area-strip {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 2px 0;
+  flex: 1;
+  min-width: 0;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.area-strip::-webkit-scrollbar { display: none; }
+
+.area-strip button {
+  flex-shrink: 0;
+  height: 34px;
+  padding: 0 14px;
+  border: 2px solid #d8b49e;
+  border-radius: 999px;
+  background: #fff5e9;
+  color: #6d5147;
+  font-size: 12px;
+  font-weight: 900;
+  box-shadow: 0 2px 0 #e8c4b2;
+  white-space: nowrap;
+}
+
+.area-strip button.active {
+  border-color: #5f9a92;
+  background: #e0f2ee;
+  color: #3f6e69;
+  box-shadow: 0 2px 0 #a0ccc9;
+}
+
+.area-strip button:disabled {
+  background: #f1e5d8;
+  color: #b0987e;
+  box-shadow: none;
+  opacity: 0.7;
+}
+
+.decor-toggle {
+  flex-shrink: 0;
+  height: 34px;
+  padding: 0 14px;
+  border: 2px solid #d8b49e;
+  border-radius: 999px;
+  background: #fff5e9;
+  color: #6d5147;
+  font-size: 13px;
+  font-weight: 900;
+  box-shadow: 0 2px 0 #e8c4b2;
+  white-space: nowrap;
+}
+
+.decor-toggle.active {
+  border-color: #5f9a92;
+  background: #5f9a92;
+  color: #fffaf2;
+  box-shadow: 0 2px 0 #3f6e69;
+}
+
 /* ── Game panel ─────────────────────────────────────────────── */
 
 .game-panel {
-  height: min(66vh, 700px);
-  min-height: 470px;
+  flex: 1;
+  min-height: 0;
   overflow: hidden;
   border: 2.5px solid #d4a99a;
   border-radius: 24px;
   background: #fff1df;
-  box-shadow: 0 8px 0 #e0b49a, 0 4px 20px rgba(180, 120, 90, 0.14);
+  box-shadow: 0 6px 0 #e0b49a, 0 4px 20px rgba(180, 120, 90, 0.14);
 }
 
 .game-canvas {
@@ -121,22 +201,22 @@ button:disabled {
   image-rendering: pixelated;
 }
 
-/* ── Side panels ────────────────────────────────────────────── */
+/* ── Tab panels ─────────────────────────────────────────────── */
 
-.diary-panel,
-.collection-panel,
-.minimap-panel {
-  margin-top: 12px;
-  padding: 14px;
+.diary-panel {
+  padding: 16px;
   border: 2.5px solid #d4a99a;
   border-radius: 24px;
   background: #fffaf1;
   box-shadow: 0 5px 0 #e8c4b2, 0 3px 14px rgba(180, 120, 90, 0.1);
+  display: grid;
+  gap: 0;
 }
 
-.minimap-panel {
+.care-tab-panel,
+.record-tab-panel {
   display: grid;
-  gap: 10px;
+  gap: 0;
 }
 
 .minimap-heading {
@@ -324,11 +404,127 @@ input:focus {
   line-height: 1.45;
 }
 
-/* ── Mode tabs ──────────────────────────────────────────────── */
+/* ── Sub tabs (care/record inner tabs) ──────────────────────── */
+
+.sub-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+  margin-bottom: 12px;
+  padding: 5px;
+  border: 2px solid #e8d0c0;
+  border-radius: 999px;
+  background: #fff5ea;
+}
+
+.sub-tabs-3 {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.sub-tabs button,
+.malkong-picker button,
+.item-list button,
+.placed-list button {
+  min-width: 0;
+  min-height: 38px;
+  padding: 7px 8px;
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: #9a7a6c;
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.sub-tabs button.active,
+.malkong-picker button.selected {
+  border-color: #5f9a92;
+  background: #e0f2ee;
+  color: #3f6e69;
+  box-shadow: 0 2px 8px rgba(95, 154, 146, 0.2);
+}
+
+/* ── Bottom tab bar ─────────────────────────────────────────── */
+
+.bottom-tabs {
+  flex-shrink: 0;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  padding: 6px 10px max(10px, env(safe-area-inset-bottom));
+  background: #fffaf1;
+  border-top: 2px solid #f0d8cc;
+}
+
+.bottom-tabs button {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 8px 4px;
+  border: 0;
+  border-radius: 18px;
+  background: transparent;
+  color: #b09080;
+  transition: background 0.15s, color 0.15s;
+}
+
+.bottom-tabs button.active {
+  background: #e0f2ee;
+  color: #3f6e69;
+}
+
+.tab-icon {
+  font-size: 22px;
+  line-height: 1;
+}
+
+.tab-label {
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: -0.3px;
+}
+
+.tab-dot {
+  position: absolute;
+  top: 6px;
+  right: calc(50% - 14px);
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #f3a7b4;
+  border: 1.5px solid #fffaf1;
+}
+
+.tab-dot.diary-dot {
+  background: #7ba8a3;
+}
+
+/* ── Admin overlay ──────────────────────────────────────────── */
+
+.admin-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 150;
+  background: rgba(90, 64, 56, 0.45);
+  backdrop-filter: blur(3px);
+  display: grid;
+  place-items: end center;
+  padding-bottom: max(16px, env(safe-area-inset-bottom));
+}
+
+.admin-overlay .admin-panel {
+  width: min(100%, 420px);
+  max-height: 70dvh;
+  overflow-y: auto;
+  margin: 0 14px;
+  border-radius: 24px 24px 20px 20px;
+}
+
+/* ── Mode tabs (legacy, keep for compat) ────────────────────── */
 
 .mode-tabs {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
   gap: 6px;
   margin-top: 11px;
   padding: 5px;
@@ -647,24 +843,6 @@ input:focus {
   body {
     display: grid;
     place-items: start center;
-  }
-
-  .app-shell {
-    display: grid;
-    grid-template-columns: 520px 330px;
-    gap: 14px;
-    width: 890px;
-    padding-top: 24px;
-  }
-
-  .game-panel {
-    grid-row: span 3;
-    height: 720px;
-  }
-
-  .diary-panel,
-  .collection-panel {
-    margin-top: 0;
   }
 }
 
