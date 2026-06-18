@@ -933,7 +933,7 @@ export class MalkongScene extends Phaser.Scene {
 
     const ctx = canvas.getContext();
     ctx.imageSmoothingEnabled = false;
-    drawPartBasedMalkong(ctx, profile.render);
+    drawPixelMalkong(ctx, profile.render);
     canvas.refresh();
   }
 
@@ -949,227 +949,359 @@ export class MalkongScene extends Phaser.Scene {
 
     const ctx = canvas.getContext();
     ctx.imageSmoothingEnabled = false;
-    drawExpression(ctx, expression);
+    drawPixelExpression(ctx, expression);
     canvas.refresh();
   }
 }
 
+// ─── Pixel-art character drawing ─────────────────────────────────────────────
+// Grid: PX=4 → each art pixel = 4 screen pixels → 16×16 grid on 64×64 canvas.
+const PX = 4;
+const CHEEK_PX = "#f4aab8";
+const EYE_DARK = "#3a2828";
+const EYE_SHINE = "#ffffff";
+
 type RenderProfile = ReturnType<typeof getBreedProfile>["render"];
 
-function drawPartBasedMalkong(ctx: CanvasRenderingContext2D, render: RenderProfile) {
+function px(ctx: CanvasRenderingContext2D, gx: number, gy: number, gw: number, gh: number, c: string) {
+  ctx.fillStyle = c;
+  ctx.fillRect(gx * PX, gy * PX, gw * PX, gh * PX);
+}
+
+function drawPixelMalkong(ctx: CanvasRenderingContext2D, render: RenderProfile) {
+  ctx.clearRect(0, 0, SPRITE_SIZE, SPRITE_SIZE);
+  const O = render.outline, W = render.body, B = render.belly, A = render.accent;
+  if (render.ear === "long")    return drawRabbitArt(ctx, O, W, B, A);
+  if (render.ear === "floppy")  return drawFluffyDogArt(ctx, O, W, B, A, render.pattern);
+  if (render.ear === "upright") return drawUprightDogArt(ctx, O, W, B, A, render.pattern);
+  if (render.ear === "penguin") return drawPenguinArt(ctx, O, W, B, A);
+  /* "pointy" = cat */          return drawCatArt(ctx, O, W, B, A, render.pattern);
+}
+
+// ── RABBIT (long upright ears, round oval body) ───────────────────────────────
+function drawRabbitArt(ctx: CanvasRenderingContext2D, O: string, W: string, B: string, A: string) {
+  // Left ear: cols 3-5, rows 0-5
+  px(ctx, 3, 0, 3, 6, W);
+  px(ctx, 3, 1, 1, 5, A);       // pink inner (col 3 = inner side of left ear)
+  px(ctx, 2, 0, 4, 1, O);       // ear top
+  px(ctx, 2, 0, 1, 6, O);       // ear left edge
+  px(ctx, 5, 0, 1, 6, O);       // ear right edge
+
+  // Right ear: cols 10-12, rows 0-5
+  px(ctx, 10, 0, 3, 6, W);
+  px(ctx, 12, 1, 1, 5, A);      // pink inner (col 12 = inner side of right ear)
+  px(ctx, 9, 0, 4, 1, O);       // ear top
+  px(ctx, 9, 0, 1, 6, O);       // ear left edge
+  px(ctx, 12, 0, 1, 6, O);      // ear right edge
+
+  // Body oval: 3 nested rects approximate an oval
+  px(ctx, 3, 4, 10, 9, W);      // core block: cols 3-12, rows 4-12
+  px(ctx, 2, 5, 12, 7, W);      // mid:  cols 2-13, rows 5-11
+  px(ctx, 1, 6, 14, 5, W);      // wide: cols 1-14, rows 6-10
+
+  // Belly
+  px(ctx, 4, 9, 8, 3, B);
+
+  // Cheeks
+  px(ctx, 2, 8, 2, 2, CHEEK_PX);
+  px(ctx, 12, 8, 2, 2, CHEEK_PX);
+
+  // Nose
+  px(ctx, 7, 9, 2, 1, A);
+
+  // Outline drawn last so border is always clean
+  px(ctx, 3, 4, 10, 1, O);      // head top
+  px(ctx, 3, 12, 10, 1, O);     // head bottom
+  px(ctx, 2, 5, 1, 7, O);       // left: rows 5-11, col 2
+  px(ctx, 13, 5, 1, 7, O);      // right: rows 5-11, col 13
+  px(ctx, 1, 6, 1, 5, O);       // left wider: rows 6-10, col 1
+  px(ctx, 14, 6, 1, 5, O);      // right wider: rows 6-10, col 14
+}
+
+// ── CAT (pointy ears, round compact face) ─────────────────────────────────────
+function drawCatArt(ctx: CanvasRenderingContext2D, O: string, W: string, B: string, A: string, pattern: string | null) {
+  // Left pointy ear: tip at col 2, base cols 1-4, rows 0-2
+  px(ctx, 2, 0, 2, 1, W);       // tip (cols 2-3)
+  px(ctx, 1, 1, 4, 2, W);       // base (cols 1-4)
+  px(ctx, 2, 0, 2, 2, A);       // inner ear accent
+  px(ctx, 2, 0, 2, 1, O);       // tip outline
+  px(ctx, 1, 1, 1, 2, O);       // left edge
+  px(ctx, 4, 1, 1, 2, O);       // right edge
+
+  // Right pointy ear: tip at col 12, base cols 11-14
+  px(ctx, 12, 0, 2, 1, W);
+  px(ctx, 11, 1, 4, 2, W);
+  px(ctx, 12, 0, 2, 2, A);
+  px(ctx, 12, 0, 2, 1, O);
+  px(ctx, 11, 1, 1, 2, O);
+  px(ctx, 14, 1, 1, 2, O);
+
+  // Head oval (slightly flatter than rabbit)
+  px(ctx, 3, 2, 10, 9, W);      // core: cols 3-12, rows 2-10
+  px(ctx, 2, 3, 12, 7, W);      // mid:  cols 2-13, rows 3-9
+  px(ctx, 1, 4, 14, 5, W);      // wide: cols 1-14, rows 4-8
+
+  // Muzzle / belly area
+  px(ctx, 4, 8, 8, 3, B);
+
+  // Tuxedo white chest stripe
+  if (pattern === "tuxedo") {
+    px(ctx, 5, 3, 6, 6, B);
+  }
+  // Calico patches
+  if (pattern === "calico") {
+    px(ctx, 3, 3, 4, 3, A);
+    px(ctx, 9, 5, 4, 4, O);
+  }
+
+  // Cheeks
+  px(ctx, 2, 7, 2, 2, CHEEK_PX);
+  px(ctx, 12, 7, 2, 2, CHEEK_PX);
+
+  // Nose
+  px(ctx, 7, 8, 2, 1, A);
+
+  // Whisker dots
+  px(ctx, 3, 8, 1, 1, O);
+  px(ctx, 12, 8, 1, 1, O);
+
+  // Outline
+  px(ctx, 3, 2, 10, 1, O);      // top
+  px(ctx, 3, 10, 10, 1, O);     // bottom
+  px(ctx, 2, 3, 1, 7, O);       // left col 2
+  px(ctx, 13, 3, 1, 7, O);      // right col 13
+  px(ctx, 1, 4, 1, 5, O);       // left wider col 1
+  px(ctx, 14, 4, 1, 5, O);      // right wider
+}
+
+// ── FLUFFY DOG (floppy hanging ears, big round head) ─────────────────────────
+function drawFluffyDogArt(ctx: CanvasRenderingContext2D, O: string, W: string, B: string, A: string, pattern: string | null) {
+  // Left floppy ear: cols 0-2, rows 3-9, hanging down
+  px(ctx, 0, 3, 3, 7, W);
+  px(ctx, 0, 3, 3, 1, O);       // ear top
+  px(ctx, 0, 3, 1, 7, O);       // ear left
+  px(ctx, 2, 4, 1, 6, O);       // ear inner edge (where it meets head)
+  px(ctx, 0, 9, 3, 1, O);       // ear bottom
+
+  // Right floppy ear: cols 13-15, rows 3-9
+  px(ctx, 13, 3, 3, 7, W);
+  px(ctx, 13, 3, 3, 1, O);
+  px(ctx, 15, 3, 1, 7, O);
+  px(ctx, 13, 4, 1, 6, O);
+  px(ctx, 13, 9, 3, 1, O);
+
+  // Large round head
+  px(ctx, 2, 1, 12, 11, W);     // core
+  px(ctx, 1, 2, 14, 9, W);      // wide
+
+  // Muzzle (belly colour)
+  px(ctx, 4, 8, 8, 4, B);
+
+  // Cheeks
+  px(ctx, 2, 7, 2, 2, CHEEK_PX);
+  px(ctx, 12, 7, 2, 2, CHEEK_PX);
+
+  // Spots pattern (poodle)
+  if (pattern === "spots") {
+    px(ctx, 3, 3, 3, 2, A);
+    px(ctx, 10, 6, 3, 2, A);
+  }
+
+  // Big dog nose
+  px(ctx, 5, 9, 6, 2, O);
+  px(ctx, 6, 9, 4, 1, A);       // nostril highlight
+
+  // Outline
+  px(ctx, 2, 1, 12, 1, O);
+  px(ctx, 2, 11, 12, 1, O);
+  px(ctx, 1, 2, 1, 9, O);
+  px(ctx, 14, 2, 1, 9, O);
+  px(ctx, 2, 1, 1, 1, O);       // top-left corner
+  px(ctx, 13, 1, 1, 1, O);      // top-right corner
+}
+
+// ── UPRIGHT DOG (husky / shiba / corgi — pricked ears) ───────────────────────
+function drawUprightDogArt(ctx: CanvasRenderingContext2D, O: string, W: string, B: string, A: string, pattern: string | null) {
+  // Left upright ear: cols 1-4, rows 0-5, triangular
+  px(ctx, 2, 0, 2, 1, W);       // tip
+  px(ctx, 1, 1, 4, 4, W);       // body
+  px(ctx, 1, 0, 4, 1, O);       // top outline
+  px(ctx, 0, 0, 1, 5, O);       // left edge
+  px(ctx, 4, 0, 1, 5, O);       // right edge
+
+  // Right upright ear: cols 11-14, rows 0-5
+  px(ctx, 12, 0, 2, 1, W);
+  px(ctx, 11, 1, 4, 4, W);
+  px(ctx, 11, 0, 4, 1, O);
+  px(ctx, 11, 0, 1, 5, O);
+  px(ctx, 15, 0, 1, 5, O);
+
+  // Head body (wider face than cat)
+  px(ctx, 2, 3, 12, 9, W);      // core: cols 2-13, rows 3-11
+  px(ctx, 1, 4, 14, 7, W);      // wide: cols 1-14, rows 4-10
+
+  // Husky / mask pattern: darker eye patches
+  if (pattern === "husky" || pattern === "mask") {
+    px(ctx, 2, 5, 4, 3, A);     // left eye area darker
+    px(ctx, 10, 5, 4, 3, A);    // right eye area
+  }
+
+  // Muzzle
+  px(ctx, 4, 9, 8, 3, B);
+
+  // Cheeks
+  px(ctx, 2, 7, 2, 2, CHEEK_PX);
+  px(ctx, 12, 7, 2, 2, CHEEK_PX);
+
+  // Dog nose
+  px(ctx, 6, 9, 4, 2, O);
+  px(ctx, 7, 9, 2, 1, A);
+
+  // Outline
+  px(ctx, 2, 3, 12, 1, O);
+  px(ctx, 2, 11, 12, 1, O);
+  px(ctx, 1, 4, 1, 7, O);
+  px(ctx, 14, 4, 1, 7, O);
+  px(ctx, 2, 3, 1, 1, O);       // top corner
+  px(ctx, 13, 3, 1, 1, O);
+}
+
+// ── PENGUIN (oval body, white belly, orange beak, wing flippers) ──────────────
+function drawPenguinArt(ctx: CanvasRenderingContext2D, O: string, W: string, B: string, A: string) {
+  const BEAK = "#f0a830";
+
+  // Dark oval body
+  px(ctx, 3, 0, 10, 14, W);
+  px(ctx, 2, 1, 12, 12, W);
+  px(ctx, 1, 2, 14, 10, W);
+
+  // White belly
+  px(ctx, 5, 2, 6, 10, B);
+
+  // Eyes (white circle + dark pupil on dark body)
+  px(ctx, 3, 3, 2, 2, B);       // left eye white
+  px(ctx, 4, 3, 1, 1, O);       // left pupil
+  px(ctx, 11, 3, 2, 2, B);      // right eye white
+  px(ctx, 11, 3, 1, 1, O);      // right pupil
+
+  // Beak
+  px(ctx, 6, 6, 4, 3, BEAK);
+  px(ctx, 7, 8, 2, 1, "#c87820"); // lower beak edge
+
+  // Cheeks
+  px(ctx, 3, 6, 2, 2, CHEEK_PX);
+  px(ctx, 11, 6, 2, 2, CHEEK_PX);
+
+  // Wing flippers (accent colour)
+  px(ctx, 0, 4, 2, 6, A);
+  px(ctx, 0, 4, 2, 1, O);       // wing top
+  px(ctx, 0, 9, 2, 1, O);       // wing bottom
+  px(ctx, 14, 4, 2, 6, A);
+  px(ctx, 14, 4, 2, 1, O);
+  px(ctx, 14, 9, 2, 1, O);
+
+  // Body outline
+  px(ctx, 3, 0, 10, 1, O);      // top
+  px(ctx, 3, 13, 10, 1, O);     // bottom
+  px(ctx, 2, 1, 1, 11, O);      // left col 2
+  px(ctx, 13, 1, 1, 11, O);     // right col 13
+  px(ctx, 1, 2, 1, 10, O);      // left wider col 1
+  px(ctx, 14, 2, 1, 10, O);     // right wider
+}
+
+// ── Pixel-art expression overlay ──────────────────────────────────────────────
+// Eye positions in art-grid units (×PX for screen coords):
+//   Left eye: gx=5, gy=7  →  screen (20, 28)
+//   Right eye: gx=9, gy=7 →  screen (36, 28)
+//   Mouth:     gx=7, gy=10 → screen (28, 40)
+function drawPixelExpression(ctx: CanvasRenderingContext2D, expression: MalkongExpression) {
   ctx.clearRect(0, 0, SPRITE_SIZE, SPRITE_SIZE);
 
-  ctx.lineWidth = 3;
-  ctx.lineJoin = "round";
-  ctx.lineCap = "round";
+  const ELX = 5, ERX = 9, EYY = 7;
+  const MX = 7, MY = 10;
+  const MOUTH = "#c06070";
 
-  drawTail(ctx, render);
-  drawEars(ctx, render);
-
-  ctx.fillStyle = render.body;
-  ctx.strokeStyle = render.outline;
-  ctx.beginPath();
-  ctx.ellipse(32, 35, 22, 25, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-
-  ctx.fillStyle = render.belly;
-  ctx.beginPath();
-  ctx.ellipse(32, 43, 13, 12, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  drawPattern(ctx, render);
-}
-
-function drawEars(ctx: CanvasRenderingContext2D, render: RenderProfile) {
-  ctx.fillStyle = render.body;
-  ctx.strokeStyle = render.outline;
-
-  if (render.ear === "floppy") {
-    drawRoundedPart(ctx, 12, 10, 13, 27, 0.32);
-    drawRoundedPart(ctx, 39, 10, 13, 27, -0.32);
-  } else if (render.ear === "pointy") {
-    drawTriangle(ctx, 16, 18, 24, 3, 29, 24);
-    drawTriangle(ctx, 48, 18, 40, 3, 35, 24);
-  } else if (render.ear === "long") {
-    drawRoundedPart(ctx, 17, 0, 11, 34, -0.08);
-    drawRoundedPart(ctx, 36, 0, 11, 34, 0.08);
-    ctx.fillStyle = render.accent;
-    drawRoundedPart(ctx, 20, 7, 5, 23, -0.08, false);
-    drawRoundedPart(ctx, 39, 7, 5, 23, 0.08, false);
-  } else if (render.ear === "round") {
-    drawCirclePart(ctx, 19, 17, 9);
-    drawCirclePart(ctx, 45, 17, 9);
-  } else {
-    ctx.fillStyle = render.accent;
-    drawCirclePart(ctx, 22, 18, 6);
-    drawCirclePart(ctx, 42, 18, 6);
-  }
-}
-
-function drawTail(ctx: CanvasRenderingContext2D, render: RenderProfile) {
-  ctx.fillStyle = render.body;
-  ctx.strokeStyle = render.outline;
-
-  if (render.tail === "curl") {
-    ctx.beginPath();
-    ctx.arc(50, 40, 7, 0.2 * Math.PI, 1.75 * Math.PI);
-    ctx.stroke();
-  } else if (render.tail === "fluffy") {
-    drawCirclePart(ctx, 51, 43, 8);
-  } else if (render.tail === "short") {
-    drawCirclePart(ctx, 51, 42, 5);
-  }
-}
-
-function drawPattern(ctx: CanvasRenderingContext2D, render: RenderProfile) {
-  ctx.fillStyle = render.accent;
-
-  if (render.pattern === "spots") {
-    ctx.beginPath();
-    ctx.ellipse(24, 29, 7, 6, -0.4, 0, Math.PI * 2);
-    ctx.ellipse(42, 39, 6, 8, 0.2, 0, Math.PI * 2);
-    ctx.fill();
-  } else if (render.pattern === "mask" || render.pattern === "husky") {
-    ctx.beginPath();
-    ctx.ellipse(23, 29, 9, 7, -0.2, 0, Math.PI * 2);
-    ctx.ellipse(41, 29, 9, 7, 0.2, 0, Math.PI * 2);
-    ctx.fill();
-  } else if (render.pattern === "tuxedo") {
-    ctx.fillStyle = render.belly;
-    ctx.beginPath();
-    ctx.moveTo(25, 27);
-    ctx.lineTo(39, 27);
-    ctx.lineTo(34, 47);
-    ctx.lineTo(30, 47);
-    ctx.closePath();
-    ctx.fill();
-  } else if (render.pattern === "calico") {
-    ctx.beginPath();
-    ctx.ellipse(22, 26, 8, 7, -0.5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "#3c3a44";
-    ctx.beginPath();
-    ctx.ellipse(42, 34, 7, 9, 0.3, 0, Math.PI * 2);
-    ctx.fill();
-  } else if (render.pattern === "cheeks") {
-    ctx.fillStyle = "rgba(243, 126, 151, 0.42)";
-    ctx.beginPath();
-    ctx.arc(18, 38, 4, 0, Math.PI * 2);
-    ctx.arc(46, 38, 4, 0, Math.PI * 2);
-    ctx.fill();
-  }
-}
-
-function drawRoundedPart(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  width: number,
-  height: number,
-  rotation: number,
-  stroke = true
-) {
-  ctx.save();
-  ctx.translate(x + width / 2, y + height / 2);
-  ctx.rotate(rotation);
-  ctx.beginPath();
-  ctx.roundRect(-width / 2, -height / 2, width, height, 7);
-  ctx.fill();
-  if (stroke) {
-    ctx.stroke();
-  }
-  ctx.restore();
-}
-
-function drawCirclePart(ctx: CanvasRenderingContext2D, x: number, y: number, radius: number) {
-  ctx.beginPath();
-  ctx.arc(x, y, radius, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-}
-
-function drawTriangle(ctx: CanvasRenderingContext2D, x1: number, y1: number, x2: number, y2: number, x3: number, y3: number) {
-  ctx.beginPath();
-  ctx.moveTo(x1, y1);
-  ctx.lineTo(x2, y2);
-  ctx.lineTo(x3, y3);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-}
-
-function drawExpression(ctx: CanvasRenderingContext2D, expression: MalkongExpression) {
-  ctx.clearRect(0, 0, SPRITE_SIZE, SPRITE_SIZE);
-  const index = EXPRESSION_ORDER.indexOf(expression);
-  const eyeY = expression === "sleepy" || expression === "relaxed" ? 33 : 31;
-  const mouthY = 42;
-
-  ctx.lineWidth = 2.5;
-  ctx.lineCap = "round";
-  ctx.strokeStyle = "#3f2b2a";
-  ctx.fillStyle = "#3f2b2a";
-
-  if (expression === "sleepy" || expression === "relaxed" || expression === "full") {
-    drawClosedEye(ctx, 23, eyeY);
-    drawClosedEye(ctx, 41, eyeY);
-  } else if (expression === "surprised" || expression === "flustered") {
-    ctx.beginPath();
-    ctx.arc(23, eyeY, 3.2, 0, Math.PI * 2);
-    ctx.arc(41, eyeY, 3.2, 0, Math.PI * 2);
-    ctx.fill();
-  } else if (expression === "grumpy") {
-    ctx.beginPath();
-    ctx.moveTo(18, eyeY - 4);
-    ctx.lineTo(27, eyeY - 1);
-    ctx.moveTo(46, eyeY - 4);
-    ctx.lineTo(37, eyeY - 1);
-    ctx.stroke();
-  } else {
-    ctx.beginPath();
-    ctx.arc(23, eyeY, expression === "delighted" ? 3.6 : 3, 0, Math.PI * 2);
-    ctx.arc(41, eyeY, expression === "delighted" ? 3.6 : 3, 0, Math.PI * 2);
-    ctx.fill();
+  // ── Eyes ──
+  switch (expression) {
+    case "sleepy":
+    case "relaxed":
+    case "full":
+      // Horizontal dash (half-closed)
+      px(ctx, ELX, EYY, 2, 1, EYE_DARK);
+      px(ctx, ERX, EYY, 2, 1, EYE_DARK);
+      break;
+    case "happy":
+      // Upward squint arcs
+      px(ctx, ELX, EYY, 2, 1, EYE_DARK);
+      px(ctx, ELX + 1, EYY - 1, 1, 1, EYE_DARK);
+      px(ctx, ERX, EYY, 2, 1, EYE_DARK);
+      px(ctx, ERX, EYY - 1, 1, 1, EYE_DARK);
+      break;
+    case "delighted":
+      // Shiny round eyes
+      px(ctx, ELX, EYY - 1, 2, 2, EYE_DARK);
+      px(ctx, ELX, EYY - 1, 1, 1, EYE_SHINE);
+      px(ctx, ERX, EYY - 1, 2, 2, EYE_DARK);
+      px(ctx, ERX, EYY - 1, 1, 1, EYE_SHINE);
+      break;
+    case "surprised":
+    case "flustered":
+      // Wide-open 3×3 eyes
+      px(ctx, ELX - 1, EYY - 1, 3, 3, EYE_DARK);
+      px(ctx, ELX - 1, EYY - 1, 1, 1, EYE_SHINE);
+      px(ctx, ERX - 1, EYY - 1, 3, 3, EYE_DARK);
+      px(ctx, ERX - 1, EYY - 1, 1, 1, EYE_SHINE);
+      break;
+    case "grumpy":
+      // Squinted eyes + "brow" pixel above
+      px(ctx, ELX, EYY, 2, 1, EYE_DARK);
+      px(ctx, ELX, EYY - 1, 2, 1, EYE_DARK);
+      px(ctx, ERX, EYY, 2, 1, EYE_DARK);
+      px(ctx, ERX, EYY - 1, 2, 1, EYE_DARK);
+      break;
+    default:
+      // Normal dot eyes with shine
+      px(ctx, ELX, EYY, 2, 2, EYE_DARK);
+      px(ctx, ELX, EYY, 1, 1, EYE_SHINE);
+      px(ctx, ERX, EYY, 2, 2, EYE_DARK);
+      px(ctx, ERX, EYY, 1, 1, EYE_SHINE);
   }
 
-  ctx.strokeStyle = "#7b3f45";
-  if (expression === "happy" || expression === "delighted" || expression === "relaxed") {
-    ctx.beginPath();
-    ctx.arc(32, mouthY - 3, expression === "delighted" ? 7 : 5, 0.05 * Math.PI, 0.95 * Math.PI);
-    ctx.stroke();
-  } else if (expression === "surprised" || expression === "expecting") {
-    ctx.beginPath();
-    ctx.arc(32, mouthY, expression === "surprised" ? 4 : 2.8, 0, Math.PI * 2);
-    ctx.stroke();
-  } else if (expression === "grumpy") {
-    ctx.beginPath();
-    ctx.arc(32, mouthY + 5, 5, 1.08 * Math.PI, 1.92 * Math.PI);
-    ctx.stroke();
-  } else if (expression === "sleepy") {
-    ctx.beginPath();
-    ctx.moveTo(28, mouthY);
-    ctx.lineTo(35, mouthY);
-    ctx.lineTo(30, mouthY + 4);
-    ctx.lineTo(36, mouthY + 4);
-    ctx.stroke();
-  } else {
-    ctx.beginPath();
-    ctx.moveTo(29, mouthY);
-    ctx.quadraticCurveTo(32, mouthY + 2 + (index % 2), 35, mouthY);
-    ctx.stroke();
+  // ── Mouth ──
+  switch (expression) {
+    case "happy":
+    case "delighted":
+      // U-shaped smile
+      px(ctx, MX - 1, MY - 1, 1, 1, MOUTH);
+      px(ctx, MX, MY, 2, 1, MOUTH);
+      px(ctx, MX + 2, MY - 1, 1, 1, MOUTH);
+      break;
+    case "grumpy":
+      // ∩-shaped frown
+      px(ctx, MX - 1, MY + 1, 1, 1, MOUTH);
+      px(ctx, MX, MY, 2, 1, MOUTH);
+      px(ctx, MX + 2, MY + 1, 1, 1, MOUTH);
+      break;
+    case "surprised":
+      // Small O mouth
+      px(ctx, MX, MY - 1, 2, 1, MOUTH);
+      px(ctx, MX - 1, MY, 1, 2, MOUTH);
+      px(ctx, MX + 2, MY, 1, 2, MOUTH);
+      px(ctx, MX, MY + 2, 2, 1, MOUTH);
+      break;
+    case "sleepy":
+      // Wavy tiny
+      px(ctx, MX, MY, 1, 1, MOUTH);
+      px(ctx, MX + 1, MY + 1, 1, 1, MOUTH);
+      break;
+    default:
+      // Neutral line
+      px(ctx, MX, MY, 2, 1, MOUTH);
   }
 
-  if (expression === "delighted" || expression === "flustered" || expression === "happy") {
-    ctx.fillStyle = "rgba(243, 126, 151, 0.42)";
-    ctx.beginPath();
-    ctx.arc(17, 39, 4, 0, Math.PI * 2);
-    ctx.arc(47, 39, 4, 0, Math.PI * 2);
-    ctx.fill();
+  // ── Expression blush ──
+  if (expression === "happy" || expression === "delighted" || expression === "flustered") {
+    px(ctx, 3, 9, 2, 1, CHEEK_PX);
+    px(ctx, 11, 9, 2, 1, CHEEK_PX);
   }
-}
-
-function drawClosedEye(ctx: CanvasRenderingContext2D, x: number, y: number) {
-  ctx.beginPath();
-  ctx.arc(x, y - 2, 4, 0.15 * Math.PI, 0.85 * Math.PI);
-  ctx.stroke();
 }

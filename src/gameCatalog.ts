@@ -98,7 +98,7 @@ export interface BreedRenderProfile {
   belly: string;
   accent: string;
   outline: string;
-  ear: "floppy" | "pointy" | "round" | "long" | "penguin";
+  ear: "floppy" | "pointy" | "round" | "long" | "upright" | "penguin";
   tail: "curl" | "fluffy" | "short" | "none";
   pattern: "none" | "spots" | "mask" | "tuxedo" | "calico" | "husky" | "cheeks";
 }
@@ -273,7 +273,7 @@ export const BREED_PROFILES: BreedProfile[] = [
     favoriteAreas: ["yard", "kitchen"],
     story: "먼 곳을 바라보는 걸 좋아하지만 사실은 집 안의 새 냄새가 제일 궁금한 말콩이.",
     lines: ["저쪽에 새 냄새가 있어.", "마당 한 바퀴만 더 돌자."],
-    render: { body: "#8fa1b5", belly: "#fff3e5", accent: "#4e6178", outline: "#344150", ear: "pointy", tail: "fluffy", pattern: "husky" }
+    render: { body: "#8fa1b5", belly: "#fff3e5", accent: "#4e6178", outline: "#344150", ear: "upright", tail: "fluffy", pattern: "husky" }
   },
   {
     id: "welsh-corgi",
@@ -285,7 +285,7 @@ export const BREED_PROFILES: BreedProfile[] = [
     favoriteAreas: ["kitchen", "living-room"],
     story: "짧은 다리로 부엌까지 가장 빠르게 도착하는 간식 탐지 말콩이.",
     lines: ["테이블 밑은 내가 지킬게.", "혹시 바삭한 소리 났어?"],
-    render: { body: "#d69a55", belly: "#fff0cf", accent: "#9f5f34", outline: "#684226", ear: "pointy", tail: "short", pattern: "cheeks" }
+    render: { body: "#d69a55", belly: "#fff0cf", accent: "#9f5f34", outline: "#684226", ear: "upright", tail: "short", pattern: "cheeks" }
   },
   {
     id: "shiba",
@@ -297,7 +297,7 @@ export const BREED_PROFILES: BreedProfile[] = [
     favoriteAreas: ["yard", "living-room"],
     story: "혼자 있는 척하지만 유저가 돌아오면 가장 먼저 귀를 세우는 말콩이.",
     lines: ["기다린 건 아니야. 그냥 여기 있었어.", "마당은 괜찮네."],
-    render: { body: "#c98545", belly: "#fff1d6", accent: "#8f4f2c", outline: "#5f3924", ear: "pointy", tail: "curl", pattern: "cheeks" }
+    render: { body: "#c98545", belly: "#fff1d6", accent: "#8f4f2c", outline: "#5f3924", ear: "upright", tail: "curl", pattern: "cheeks" }
   },
   {
     id: "golden-retriever",
