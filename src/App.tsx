@@ -211,6 +211,8 @@ export default function App() {
   const [headerTapCount, setHeaderTapCount] = useState(0);
   const [adminVisible, setAdminVisible] = useState(false);
   const [newTitleId, setNewTitleId] = useState<TitleId | null>(null);
+  const [justInvited, setJustInvited] = useState<{ name: string; story: string; bodyColor: string; outlineColor: string } | null>(null);
+  const [treatEffect, setTreatEffect] = useState<{ id: string; icon: string; malkongX: number; malkongY: number } | null>(null);
   const date = todayKey();
 
   useEffect(() => {
@@ -552,6 +554,12 @@ export default function App() {
       return next;
     });
     platformBridge.haptic?.("soft");
+    if (selectedMalkong) {
+      const icon = id === "berry-cookie" ? "🍪" : "🥛";
+      const effectId = createId("treat");
+      setTreatEffect({ id: effectId, icon, malkongX: selectedMalkong.x, malkongY: selectedMalkong.y });
+      window.setTimeout(() => setTreatEffect((cur) => cur?.id === effectId ? null : cur), 1400);
+    }
   };
 
   const giveGift = (id: GiftId) => {
@@ -587,6 +595,12 @@ export default function App() {
       return next;
     });
     platformBridge.haptic?.("soft");
+    if (selectedMalkong) {
+      const icon = id === "tiny-ribbon" ? "🎀" : "🛏️";
+      const effectId = createId("gift");
+      setTreatEffect({ id: effectId, icon, malkongX: selectedMalkong.x, malkongY: selectedMalkong.y });
+      window.setTimeout(() => setTreatEffect((cur) => cur?.id === effectId ? null : cur), 1400);
+    }
   };
 
   const placeDecor = (itemId: DecorItemId) => {
@@ -627,12 +641,16 @@ export default function App() {
   };
 
   const inviteEncounter = (pendingId: string) => {
+    const encounter = state.pendingEncounters.find((e) => e.id === pendingId);
+    if (!encounter || state.points < encounter.inviteCost) return;
+    const breed = getBreedProfile(encounter.breedId);
+    const newMalkongId = createId("malkong");
+
     setState((current) => {
-      const encounter = current.pendingEncounters.find((e) => e.id === pendingId);
-      if (!encounter || current.points < encounter.inviteCost) return current;
-      const breed = getBreedProfile(encounter.breedId);
+      const enc = current.pendingEncounters.find((e) => e.id === pendingId);
+      if (!enc || current.points < enc.inviteCost) return current;
       const newMalkong: Malkong = {
-        id: createId("malkong"),
+        id: newMalkongId,
         species: breed.species,
         breedId: breed.id,
         name: breed.name,
@@ -649,18 +667,21 @@ export default function App() {
       const prevTitleIds = new Set(current.titles.map((t) => t.id));
       const updated: GameState = {
         ...current,
-        points: current.points - encounter.inviteCost,
+        points: current.points - enc.inviteCost,
         ownedMalkong: [...current.ownedMalkong, newMalkong],
         pendingEncounters: current.pendingEncounters.filter((e) => e.id !== pendingId),
-        claimedEncounterIds: [...current.claimedEncounterIds, encounter.encounterId]
+        claimedEncounterIds: [...current.claimedEncounterIds, enc.encounterId]
       };
-      setSelectedMalkongId(newMalkong.id);
-      platformBridge.haptic?.("soft");
       const next = evaluateProgress(updated, prevTitleIds);
       const newTitle = next.titles.find((t) => !prevTitleIds.has(t.id));
       if (newTitle) setNewTitleId(newTitle.id);
       return next;
     });
+
+    setSelectedMalkongId(newMalkongId);
+    platformBridge.haptic?.("soft");
+    setJustInvited({ name: breed.name, story: breed.story, bodyColor: breed.render.body, outlineColor: breed.render.outline });
+    window.setTimeout(() => setJustInvited(null), 4000);
   };
 
   const dismissEncounter = (pendingId: string) => {
@@ -825,6 +846,7 @@ export default function App() {
                 malkongs={currentAreaMalkongs}
                 placedDecor={currentAreaDecor}
                 mode={homeMode}
+                treatEffect={treatEffect}
                 onPlacementChange={onPlacementChange}
                 onDecorPlacementChange={onDecorPlacementChange}
                 onMalkongInteract={onMalkongInteract}
@@ -1237,6 +1259,22 @@ export default function App() {
           <span className="tab-label">기록</span>
         </button>
       </nav>
+
+      {/* ── Invite celebration overlay ── */}
+      {justInvited && (
+        <div className="invite-celebration" onClick={() => setJustInvited(null)}>
+          <div className="invite-card">
+            {[0,1,2,3,4,5].map((i) => (
+              <span key={i} className={`invite-sparkle invite-sparkle-${i}`}>✦</span>
+            ))}
+            <div className="invite-dot" style={{ background: justInvited.bodyColor, borderColor: justInvited.outlineColor }} />
+            <p className="invite-name">{justInvited.name}</p>
+            <p className="invite-msg">이사왔어요! 🎉</p>
+            <p className="invite-story">{justInvited.story}</p>
+            <p className="invite-tap">탭하면 닫혀요</p>
+          </div>
+        </div>
+      )}
 
       {/* ── Admin overlay ── */}
       {adminVisible && selectedMalkong && (

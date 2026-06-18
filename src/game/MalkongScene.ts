@@ -5,6 +5,7 @@ import type {
   EmotionTag,
   HouseAreaId,
   Malkong,
+  MalkongBreedId,
   MalkongExpression,
   MalkongMotion,
   MalkongPersonality,
@@ -116,6 +117,7 @@ export class MalkongScene extends Phaser.Scene {
     this.createDecor(this.registry.get("placedDecor") as PlacedDecor[]);
     this.createActors(this.registry.get("malkongs") as Malkong[]);
     this.game.events.on("sync-room", this.syncData, this);
+    this.game.events.on("show-treat", this.onShowTreat, this);
   }
 
   update(time: number, delta: number) {
@@ -148,6 +150,7 @@ export class MalkongScene extends Phaser.Scene {
 
   destroy() {
     this.game.events.off("sync-room", this.syncData, this);
+    this.game.events.off("show-treat", this.onShowTreat, this);
   }
 
   private syncCallbacks(data: SceneData) {
@@ -455,7 +458,7 @@ export class MalkongScene extends Phaser.Scene {
 
   private setExpression(actor: MalkongActor, expression: MalkongExpression) {
     const faceKey = `malkong-face-${actor.data.breedId}-${expression}`;
-    this.ensureFaceTexture(faceKey, expression);
+    this.ensureFaceTexture(faceKey, expression, actor.data.breedId);
     if (actor.face.texture.key !== faceKey) {
       actor.face.setTexture(faceKey);
     }
@@ -820,7 +823,7 @@ export class MalkongScene extends Phaser.Scene {
     const initialExpression = malkong.currentExpression ?? "neutral";
     const faceKey = `malkong-face-${malkong.breedId}-${initialExpression}`;
     this.ensureTextures(malkong, textureKey);
-    this.ensureFaceTexture(faceKey, initialExpression);
+    this.ensureFaceTexture(faceKey, initialExpression, malkong.breedId);
 
     const x = (malkong.x / 100) * WORLD_WIDTH;
     const y = FLOOR_TOP + ((malkong.y / 100) * (WORLD_HEIGHT - FLOOR_TOP));
@@ -920,6 +923,22 @@ export class MalkongScene extends Phaser.Scene {
     return actor;
   }
 
+  private onShowTreat(data: { icon: string; malkongX: number; malkongY: number }) {
+    const worldX = (data.malkongX / 100) * WORLD_WIDTH;
+    const worldY = FLOOR_TOP + (data.malkongY / 100) * (WORLD_HEIGHT - FLOOR_TOP);
+    const txt = this.add.text(worldX, worldY - 24, data.icon, { fontSize: "34px" })
+      .setOrigin(0.5)
+      .setDepth(600);
+    this.tweens.add({
+      targets: txt,
+      y: worldY - 96,
+      alpha: 0,
+      duration: 1200,
+      ease: "Power2",
+      onComplete: () => txt.destroy()
+    });
+  }
+
   private ensureTextures(malkong: Malkong, textureKey: string) {
     if (this.textures.exists(textureKey)) {
       return;
@@ -937,7 +956,7 @@ export class MalkongScene extends Phaser.Scene {
     canvas.refresh();
   }
 
-  private ensureFaceTexture(textureKey: string, expression: MalkongExpression) {
+  private ensureFaceTexture(textureKey: string, expression: MalkongExpression, breedId?: MalkongBreedId) {
     if (this.textures.exists(textureKey)) {
       return;
     }
@@ -949,7 +968,7 @@ export class MalkongScene extends Phaser.Scene {
 
     const ctx = canvas.getContext();
     ctx.imageSmoothingEnabled = false;
-    drawPixelExpression(ctx, expression);
+    drawPixelExpression(ctx, expression, breedId);
     canvas.refresh();
   }
 }
@@ -1288,11 +1307,15 @@ function drawPenguinArt(ctx: CanvasRenderingContext2D, O: string, W: string, B: 
 // ── Pixel-art expression overlay ──────────────────────────────────────────────
 // Eye positions (art-grid, 32×32 canvas):
 //   Left eye: gx=10, gy=14   Right eye: gx=18, gy=14   Mouth: gx=14, gy=20
-function drawPixelExpression(ctx: CanvasRenderingContext2D, expression: MalkongExpression) {
+function drawPixelExpression(ctx: CanvasRenderingContext2D, expression: MalkongExpression, breedId?: MalkongBreedId) {
   ctx.clearRect(0, 0, SPRITE_SIZE, SPRITE_SIZE);
 
-  const ELX = 10, ERX = 18, EYY = 14;
-  const MX = 14, MY = 20;
+  const isPenguin = breedId === "snow-penguin";
+  const ELX = isPenguin ? 8 : 10;
+  const ERX = isPenguin ? 18 : 18;
+  const EYY = isPenguin ? 9 : 14;
+  const MX  = isPenguin ? 12 : 14;
+  const MY  = isPenguin ? 14 : 20;
   const MOUTH = "#c06070";
   const ZZZ = "#aab8cc";
   const SWEAT = "#c0ddf0";

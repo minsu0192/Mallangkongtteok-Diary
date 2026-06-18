@@ -1313,6 +1313,82 @@ input:focus {
 
 /* ── Collection hint ────────────────────────────────────────── */
 
+/* ── Invite celebration overlay ─────────────────────────────── */
+
+.invite-celebration {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  display: grid;
+  place-items: center;
+  background: rgba(243, 167, 180, 0.52);
+  backdrop-filter: blur(5px);
+  animation: invite-fade-in 0.22s ease;
+}
+
+.invite-card {
+  position: relative;
+  width: min(88%, 360px);
+  padding: 38px 24px 30px;
+  border: 2.5px solid #f3a7b4;
+  border-radius: 32px;
+  background: #fffaf1;
+  box-shadow: 0 14px 0 #f0c0c8, 0 6px 28px rgba(240, 150, 170, 0.28);
+  text-align: center;
+  display: grid;
+  gap: 10px;
+  animation: invite-card-pop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.invite-dot {
+  width: 72px;
+  height: 72px;
+  border: 3.5px solid #5d4037;
+  border-radius: 50%;
+  margin: 0 auto;
+  animation: invite-dot-bounce 0.6s ease 0.15s both;
+}
+
+.invite-name  { margin: 0; color: #49342e; font-size: 20px; font-weight: 900; }
+.invite-msg   { margin: 0; color: #8f3e52; font-size: 18px; font-weight: 900; }
+.invite-story { margin: 0; color: #7c5c51; font-size: 13px; font-weight: 800; line-height: 1.5; }
+.invite-tap   { margin: 0; color: #b09080; font-size: 11px; font-weight: 800; }
+
+.invite-sparkle {
+  position: absolute;
+  color: #ffe87a;
+  font-size: 18px;
+  font-weight: 900;
+  animation: invite-sparkle-fly 1.3s ease-out both;
+}
+.invite-sparkle-0 { top: -10px; left: 15%;  animation-delay: 0.08s; }
+.invite-sparkle-1 { top: -10px; right: 15%; animation-delay: 0.18s; }
+.invite-sparkle-2 { top: 28%; left: -12px;  animation-delay: 0.13s; }
+.invite-sparkle-3 { top: 28%; right: -12px; animation-delay: 0.24s; }
+.invite-sparkle-4 { bottom: 18%; left: 10%; animation-delay: 0.04s; }
+.invite-sparkle-5 { bottom: 18%; right: 10%; animation-delay: 0.30s; }
+
+@keyframes invite-sparkle-fly {
+  from { opacity: 0; transform: scale(0) rotate(-30deg); }
+  40%  { opacity: 1; transform: scale(1.4) rotate(10deg); }
+  to   { opacity: 0; transform: scale(0.6) rotate(30deg) translateY(-22px); }
+}
+@keyframes invite-card-pop {
+  from { transform: scale(0.7); opacity: 0; }
+  to   { transform: scale(1); opacity: 1; }
+}
+@keyframes invite-dot-bounce {
+  from { transform: scale(0); }
+  60%  { transform: scale(1.2); }
+  to   { transform: scale(1); }
+}
+@keyframes invite-fade-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+/* ── Collection hint ────────────────────────────────────────── */
+
 .collection-hint {
   grid-column: 1 / -1;
   margin: 4px 0 0;

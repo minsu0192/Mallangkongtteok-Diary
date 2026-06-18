@@ -3,6 +3,13 @@ import Phaser from "phaser";
 import { MalkongScene } from "./MalkongScene";
 import type { EmotionTag, HouseAreaId, Malkong, PlacedDecor } from "../types";
 
+interface TreatEffect {
+  id: string;
+  icon: string;
+  malkongX: number;
+  malkongY: number;
+}
+
 interface GameCanvasProps {
   currentArea: HouseAreaId;
   unlockedAreas: HouseAreaId[];
@@ -10,6 +17,7 @@ interface GameCanvasProps {
   malkongs: Malkong[];
   placedDecor: PlacedDecor[];
   mode: "care" | "decorate" | "collection";
+  treatEffect?: TreatEffect | null;
   onPlacementChange: (id: string, x: number, y: number) => void;
   onDecorPlacementChange: (id: string, x: number, y: number) => void;
   onMalkongInteract: (id: string) => void;
@@ -22,6 +30,7 @@ export function GameCanvas({
   malkongs,
   placedDecor,
   mode,
+  treatEffect,
   onPlacementChange,
   onDecorPlacementChange,
   onMalkongInteract
@@ -88,6 +97,12 @@ export function GameCanvas({
       onMalkongInteract
     });
   }, [currentArea, unlockedAreas, emotion, malkongs, placedDecor, mode, onPlacementChange, onDecorPlacementChange, onMalkongInteract]);
+
+  useEffect(() => {
+    if (treatEffect) {
+      gameRef.current?.events.emit("show-treat", treatEffect);
+    }
+  }, [treatEffect]);
 
   return <div ref={hostRef} className="game-canvas" aria-label="말콩이 방" />;
 }
