@@ -129,6 +129,32 @@ export interface MalkongEventEntry {
   createdAt: string;
 }
 
+export type TitleId =
+  | "first-diary"
+  | "three-day-streak"
+  | "seven-day-streak"
+  | "emotion-explorer"
+  | "treat-master"
+  | "interior-expert"
+  | "close-bond"
+  | "full-keeper";
+
+export interface EarnedTitle {
+  id: TitleId;
+  earnedAt: string;
+}
+
+export interface PendingEncounter {
+  id: string;
+  encounterId: string;
+  breedId: MalkongBreedId;
+  inviteCost: number;
+  arrivedAt: string;
+  message: string;
+}
+
+export type OnboardingStep = "intro" | "diary" | "care" | "decor" | "done";
+
 export interface GameState {
   diaryEntries: DiaryEntry[];
   ownedMalkong: Malkong[];
@@ -142,4 +168,12 @@ export interface GameState {
   healingLogs: HealingLogEntry[];
   eventLog: MalkongEventEntry[];
   lastEventAt?: string;
+  points: number;
+  titles: EarnedTitle[];
+  pendingEncounters: PendingEncounter[];
+  onboardingStep: OnboardingStep;
+  diaryStreak: number;
+  lastDiaryDate: string | undefined;
+  seenEmotions: EmotionTag[];
+  claimedEncounterIds: string[];
 }

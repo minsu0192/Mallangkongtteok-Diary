@@ -4,12 +4,13 @@ import type {
   EmotionTag,
   GiftId,
   HouseAreaId,
-  MalkongEventKind,
   MalkongBreedId,
+  MalkongEventKind,
   MalkongExpression,
   MalkongMotion,
   MalkongPersonality,
   MalkongSpecies,
+  TitleId,
   TreatId
 } from "./types";
 
@@ -606,3 +607,159 @@ export function getConsumable(id: TreatId | GiftId) {
 export function getDecorItem(id: DecorItemId) {
   return DECOR_CATALOG.find((item) => item.id === id) ?? DECOR_CATALOG[0];
 }
+
+export interface TitleCatalogItem {
+  id: TitleId;
+  name: string;
+  description: string;
+  icon: string;
+  hint: string;
+}
+
+export const TITLE_CATALOG: TitleCatalogItem[] = [
+  {
+    id: "first-diary",
+    name: "첫 마음",
+    description: "처음으로 오늘의 마음을 남겼어요",
+    icon: "📖",
+    hint: "일기를 한 번 써보세요"
+  },
+  {
+    id: "three-day-streak",
+    name: "사흘 친구",
+    description: "3일 연속으로 마음을 적었어요",
+    icon: "🌱",
+    hint: "3일 연속 일기 쓰기"
+  },
+  {
+    id: "seven-day-streak",
+    name: "일주일 동반자",
+    description: "7일 연속으로 일기를 썼어요",
+    icon: "🌟",
+    hint: "7일 연속 일기 쓰기"
+  },
+  {
+    id: "emotion-explorer",
+    name: "감정 탐험가",
+    description: "6가지 감정을 모두 경험했어요",
+    icon: "🌈",
+    hint: "기쁨·피곤·슬픔·불안·평온·기대 모두 써보기"
+  },
+  {
+    id: "treat-master",
+    name: "간식 달인",
+    description: "말콩이에게 간식·선물을 10번 주었어요",
+    icon: "🍪",
+    hint: "케어 액션 10회"
+  },
+  {
+    id: "interior-expert",
+    name: "인테리어 고수",
+    description: "소품을 3개 이상 배치했어요",
+    icon: "🛋️",
+    hint: "소품 동시 배치 3개"
+  },
+  {
+    id: "close-bond",
+    name: "단짝 친구",
+    description: "말콩이와 친밀도 50을 달성했어요",
+    icon: "💕",
+    hint: "친밀도 50 달성"
+  },
+  {
+    id: "full-keeper",
+    name: "말콩이 집사",
+    description: "말콩이 3마리와 함께 살아요",
+    icon: "🏠",
+    hint: "말콩이 3마리 초대"
+  }
+];
+
+export interface EncounterCatalogItem {
+  id: string;
+  breedId: MalkongBreedId;
+  triggerTitleId?: TitleId;
+  triggerPoints?: number;
+  inviteCost: number;
+  arrivedMessage: string;
+}
+
+export const ENCOUNTER_CATALOG: EncounterCatalogItem[] = [
+  {
+    id: "meet-maltese",
+    breedId: "maltese",
+    triggerPoints: 30,
+    inviteCost: 15,
+    arrivedMessage: "말티즈 말콩이가 마당 풀밭에서 귀를 쫑긋 세우고 이쪽을 바라보고 있어요."
+  },
+  {
+    id: "meet-poodle",
+    breedId: "toy-poodle",
+    triggerTitleId: "three-day-streak",
+    inviteCost: 20,
+    arrivedMessage: "토이푸들 말콩이가 마당 울타리 앞에서 폴짝폴짝 뛰고 있어요."
+  },
+  {
+    id: "meet-cheese-cat",
+    breedId: "cheese-cat",
+    triggerPoints: 60,
+    inviteCost: 20,
+    arrivedMessage: "치즈냥이 말콩이가 창문으로 안을 슬쩍 들여다보고 있어요."
+  },
+  {
+    id: "meet-corgi",
+    breedId: "welsh-corgi",
+    triggerTitleId: "treat-master",
+    inviteCost: 25,
+    arrivedMessage: "코기 말콩이가 냄새를 맡으며 문 앞을 서성이고 있어요."
+  },
+  {
+    id: "meet-husky",
+    breedId: "siberian-husky",
+    triggerTitleId: "emotion-explorer",
+    inviteCost: 30,
+    arrivedMessage: "허스키 말콩이가 문 앞에 앉아 먼 곳을 바라보고 있어요."
+  },
+  {
+    id: "meet-tuxedo",
+    breedId: "tuxedo-cat",
+    triggerTitleId: "interior-expert",
+    inviteCost: 30,
+    arrivedMessage: "턱시도냥이 말콩이가 소품을 살피며 문간을 어슬렁거리고 있어요."
+  },
+  {
+    id: "meet-penguin",
+    breedId: "snow-penguin",
+    triggerPoints: 80,
+    inviteCost: 30,
+    arrivedMessage: "눈펭귄 말콩이가 느긋하게 마당 쪽에서 뒤뚱뒤뚱 걸어오고 있어요."
+  },
+  {
+    id: "meet-retriever",
+    breedId: "golden-retriever",
+    triggerTitleId: "close-bond",
+    inviteCost: 35,
+    arrivedMessage: "리트리버 말콩이가 꼬리를 흔들며 현관 앞에 앉아 기다리고 있어요."
+  },
+  {
+    id: "meet-calico",
+    breedId: "calico-cat",
+    triggerPoints: 120,
+    inviteCost: 35,
+    arrivedMessage: "삼색냥이 말콩이가 좋아하는 자리를 찾는 듯 집 주변을 맴돌고 있어요."
+  },
+  {
+    id: "meet-shiba",
+    breedId: "shiba",
+    triggerTitleId: "seven-day-streak",
+    inviteCost: 40,
+    arrivedMessage: "시바 말콩이가 먼 발치에서 이쪽을 무심한 듯 바라보고 있어요."
+  },
+  {
+    id: "meet-russian-blue",
+    breedId: "russian-blue",
+    triggerTitleId: "full-keeper",
+    inviteCost: 45,
+    arrivedMessage: "러시안블루 말콩이가 조용히 문 앞에 앉아 기다리고 있어요."
+  }
+];

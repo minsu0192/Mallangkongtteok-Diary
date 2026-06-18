@@ -1,39 +1,44 @@
-import type { Achievement, GameState, HouseAreaId, Inventory, Malkong, PlacedDecor } from "./types";
+import type {
+  Achievement,
+  EarnedTitle,
+  EmotionTag,
+  GameState,
+  HouseAreaId,
+  Inventory,
+  Malkong,
+  MalkongBreedId,
+  OnboardingStep,
+  PendingEncounter,
+  PlacedDecor,
+  TitleId
+} from "./types";
 
-const STORAGE_KEY = "mallangkongtteok-diary:v0.1";
+const STORAGE_KEY = "mallangkongtteok-diary:v0.2";
 
-const initialMalkong: Malkong[] = [
-  {
-    id: "starter-rabbit",
-    species: "rabbit-pink",
-    breedId: "white-rabbit",
-    name: "분홍토끼 말콩이",
-    bornFromDate: "starter",
-    areaId: "living-room",
-    x: 44,
-    y: 55,
-    affection: 8,
-    personality: "cheerful",
-    favoriteDecor: "round-rug",
-    currentMotion: "idle",
-    currentExpression: "neutral"
-  }
-];
+const starterMalkong: Malkong = {
+  id: "starter-rabbit",
+  species: "rabbit-white",
+  breedId: "white-rabbit",
+  name: "흰토끼 말콩이",
+  bornFromDate: "starter",
+  areaId: "living-room",
+  x: 44,
+  y: 55,
+  affection: 8,
+  personality: "sleepy",
+  favoriteDecor: "round-rug",
+  currentMotion: "idle",
+  currentExpression: "neutral"
+};
 
 export const defaultInventory: Inventory = {
   treats: {
     "berry-cookie": 3,
-    "milk-drop": 3
+    "milk-drop": 2
   },
-  gifts: {
-    "tiny-ribbon": 1,
-    "warm-blanket": 1
-  },
+  gifts: {},
   decor: {
-    "round-rug": 1,
-    "bean-cushion": 1,
-    "leaf-plant": 1,
-    "low-table": 1
+    "round-rug": 1
   }
 };
 
@@ -49,7 +54,7 @@ const initialDecor: PlacedDecor[] = [
 
 export const defaultGameState: GameState = {
   diaryEntries: [],
-  ownedMalkong: initialMalkong,
+  ownedMalkong: [starterMalkong],
   inventory: defaultInventory,
   placedDecor: initialDecor,
   achievements: [],
@@ -59,7 +64,15 @@ export const defaultGameState: GameState = {
   dailyEmotion: undefined,
   healingLogs: [],
   eventLog: [],
-  lastEventAt: undefined
+  lastEventAt: undefined,
+  points: 0,
+  titles: [],
+  pendingEncounters: [],
+  onboardingStep: "intro",
+  diaryStreak: 0,
+  lastDiaryDate: undefined,
+  seenEmotions: [],
+  claimedEncounterIds: []
 };
 
 const knownAreas: HouseAreaId[] = [
@@ -72,18 +85,42 @@ const knownAreas: HouseAreaId[] = [
   "third-floor"
 ];
 
+const knownTitleIds: TitleId[] = [
+  "first-diary",
+  "three-day-streak",
+  "seven-day-streak",
+  "emotion-explorer",
+  "treat-master",
+  "interior-expert",
+  "close-bond",
+  "full-keeper"
+];
+
+const knownEmotions: EmotionTag[] = ["joy", "tired", "sad", "anxious", "calm", "hopeful"];
+
 function normalizeArea(value: unknown): HouseAreaId {
   return typeof value === "string" && knownAreas.includes(value as HouseAreaId)
     ? (value as HouseAreaId)
     : "living-room";
 }
 
+function normalizeBreedId(value: unknown): MalkongBreedId {
+  const knownBreeds: MalkongBreedId[] = [
+    "maltese", "toy-poodle", "siberian-husky", "welsh-corgi", "shiba",
+    "golden-retriever", "cheese-cat", "tuxedo-cat", "russian-blue",
+    "calico-cat", "white-rabbit", "snow-penguin"
+  ];
+  return typeof value === "string" && knownBreeds.includes(value as MalkongBreedId)
+    ? (value as MalkongBreedId)
+    : "white-rabbit";
+}
+
 function normalizeMalkong(malkong: Partial<Malkong>, index: number): Malkong {
   return {
     id: malkong.id ?? `malkong-${index}`,
-    species: malkong.species ?? "rabbit-pink",
-    breedId: malkong.breedId ?? "white-rabbit",
-    name: malkong.name ?? "분홍토끼 말콩이",
+    species: malkong.species ?? "rabbit-white",
+    breedId: normalizeBreedId(malkong.breedId),
+    name: malkong.name ?? "흰토끼 말콩이",
     bornFromDate: malkong.bornFromDate ?? "starter",
     areaId: normalizeArea(malkong.areaId),
     x: typeof malkong.x === "number" ? malkong.x : 44,
@@ -100,9 +137,9 @@ function normalizeMalkong(malkong: Partial<Malkong>, index: number): Malkong {
 
 function mergeInventory(inventory: Partial<Inventory> | undefined): Inventory {
   return {
-    treats: { ...defaultInventory.treats, ...(inventory?.treats ?? {}) },
-    gifts: { ...defaultInventory.gifts, ...(inventory?.gifts ?? {}) },
-    decor: { ...defaultInventory.decor, ...(inventory?.decor ?? {}) }
+    treats: { ...(inventory?.treats ?? {}) },
+    gifts: { ...(inventory?.gifts ?? {}) },
+    decor: { ...(inventory?.decor ?? {}) }
   };
 }
 
@@ -110,7 +147,6 @@ function normalizeDecor(items: unknown): PlacedDecor[] {
   if (!Array.isArray(items)) {
     return initialDecor;
   }
-
   return items
     .filter((item): item is Partial<PlacedDecor> => typeof item === "object" && item !== null)
     .map((item, index) => ({
@@ -123,30 +159,62 @@ function normalizeDecor(items: unknown): PlacedDecor[] {
 }
 
 function normalizeAchievements(items: unknown): Achievement[] {
-  if (!Array.isArray(items)) {
-    return [];
-  }
-
+  if (!Array.isArray(items)) return [];
   return items.filter((item): item is Achievement => {
     return typeof item === "object" && item !== null && "id" in item && "achievedAt" in item;
   });
 }
 
-function normalizeHealingLogs(items: unknown): GameState["healingLogs"] {
-  if (!Array.isArray(items)) {
-    return [];
-  }
+function normalizeTitles(items: unknown): EarnedTitle[] {
+  if (!Array.isArray(items)) return [];
+  return items.filter((item): item is EarnedTitle => {
+    return (
+      typeof item === "object" &&
+      item !== null &&
+      "id" in item &&
+      "earnedAt" in item &&
+      knownTitleIds.includes((item as EarnedTitle).id)
+    );
+  });
+}
 
+function normalizePendingEncounters(items: unknown): PendingEncounter[] {
+  if (!Array.isArray(items)) return [];
+  return items.filter((item): item is PendingEncounter => {
+    return (
+      typeof item === "object" &&
+      item !== null &&
+      "id" in item &&
+      "encounterId" in item &&
+      "breedId" in item &&
+      "inviteCost" in item &&
+      "arrivedAt" in item &&
+      "message" in item
+    );
+  });
+}
+
+function normalizeOnboardingStep(value: unknown): OnboardingStep {
+  const valid: OnboardingStep[] = ["intro", "diary", "care", "decor", "done"];
+  return typeof value === "string" && valid.includes(value as OnboardingStep)
+    ? (value as OnboardingStep)
+    : "done";
+}
+
+function normalizeSeenEmotions(items: unknown): EmotionTag[] {
+  if (!Array.isArray(items)) return [];
+  return items.filter((item): item is EmotionTag => knownEmotions.includes(item as EmotionTag));
+}
+
+function normalizeHealingLogs(items: unknown): GameState["healingLogs"] {
+  if (!Array.isArray(items)) return [];
   return items.filter((item): item is GameState["healingLogs"][number] => {
     return typeof item === "object" && item !== null && "id" in item && "date" in item && "message" in item;
   });
 }
 
 function normalizeEventLog(items: unknown): GameState["eventLog"] {
-  if (!Array.isArray(items)) {
-    return [];
-  }
-
+  if (!Array.isArray(items)) return [];
   return items.filter((item): item is GameState["eventLog"][number] => {
     return typeof item === "object" && item !== null && "id" in item && "title" in item && "message" in item;
   });
@@ -163,7 +231,7 @@ export function loadGameState(): GameState {
     const parsed = JSON.parse(raw) as Partial<GameState>;
     const ownedMalkong = Array.isArray(parsed.ownedMalkong)
       ? parsed.ownedMalkong.map((malkong, index) => normalizeMalkong(malkong, index))
-      : initialMalkong;
+      : [starterMalkong];
 
     return {
       diaryEntries: Array.isArray(parsed.diaryEntries) ? parsed.diaryEntries : [],
@@ -179,7 +247,17 @@ export function loadGameState(): GameState {
       dailyEmotion: parsed.dailyEmotion,
       healingLogs: normalizeHealingLogs(parsed.healingLogs),
       eventLog: normalizeEventLog(parsed.eventLog),
-      lastEventAt: parsed.lastEventAt
+      lastEventAt: parsed.lastEventAt,
+      points: typeof parsed.points === "number" ? Math.max(0, parsed.points) : 0,
+      titles: normalizeTitles(parsed.titles),
+      pendingEncounters: normalizePendingEncounters(parsed.pendingEncounters),
+      onboardingStep: normalizeOnboardingStep(parsed.onboardingStep),
+      diaryStreak: typeof parsed.diaryStreak === "number" ? Math.max(0, parsed.diaryStreak) : 0,
+      lastDiaryDate: typeof parsed.lastDiaryDate === "string" ? parsed.lastDiaryDate : undefined,
+      seenEmotions: normalizeSeenEmotions(parsed.seenEmotions),
+      claimedEncounterIds: Array.isArray(parsed.claimedEncounterIds)
+        ? parsed.claimedEncounterIds.filter((id): id is string => typeof id === "string")
+        : []
     };
   } catch {
     return defaultGameState;

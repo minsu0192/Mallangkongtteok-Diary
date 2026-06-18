@@ -3,12 +3,14 @@ import {
   DECOR_CATALOG,
   EMOTION_CATALOG,
   EMOTION_LABELS,
+  ENCOUNTER_CATALOG,
   EVENT_CATALOG,
   EXPRESSION_LABELS,
   GIFT_CATALOG,
   HOUSE_AREA_CATALOG,
   MOTION_LABELS,
   PERSONALITY_LABELS,
+  TITLE_CATALOG,
   TREAT_CATALOG,
   getBreedProfile,
   getDecorItem,
@@ -23,6 +25,7 @@ import type {
   AchievementId,
   DecorItemId,
   DiaryEntry,
+  EarnedTitle,
   EmotionTag,
   GameState,
   GiftId,
@@ -30,14 +33,15 @@ import type {
   InventoryBucket,
   Malkong,
   MalkongExpression,
+  MalkongEventKind,
   MalkongMotion,
   MalkongPersonality,
-  MalkongEventKind,
   PlacedDecor,
+  TitleId,
   TreatId
 } from "./types";
 
-type PanelMode = "care" | "decorate" | "collection" | "memory";
+type PanelMode = "care" | "decorate" | "collection" | "titles" | "memory";
 
 function todayKey() {
   const now = new Date();
@@ -45,6 +49,12 @@ function todayKey() {
   const month = String(now.getMonth() + 1).padStart(2, "0");
   const day = String(now.getDate()).padStart(2, "0");
   return `${year}-${month}-${day}`;
+}
+
+function yesterdayKey(fromDate: string) {
+  const d = new Date(fromDate + "T00:00:00");
+  d.setDate(d.getDate() - 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
 function createId(prefix: string) {
@@ -60,16 +70,11 @@ function getCount<T extends string>(bucket: InventoryBucket<T>, id: T) {
 }
 
 function changeCount<T extends string>(bucket: InventoryBucket<T>, id: T, delta: number) {
-  return {
-    ...bucket,
-    [id]: Math.max(0, (bucket[id] ?? 0) + delta)
-  };
+  return { ...bucket, [id]: Math.max(0, (bucket[id] ?? 0) + delta) };
 }
 
 function addAchievement(items: Achievement[], id: AchievementId, now: string) {
-  if (items.some((item) => item.id === id)) {
-    return items;
-  }
+  if (items.some((item) => item.id === id)) return items;
   return [...items, { id, achievedAt: now }];
 }
 
@@ -78,29 +83,95 @@ function evaluateAchievements(state: GameState): GameState {
   let achievements = state.achievements;
   let unlockedAreas = state.unlockedAreas;
 
-  if (state.ownedMalkong.some((malkong) => (malkong.lastGiftedAt ?? "").length > 0)) {
+  if (state.ownedMalkong.some((m) => (m.lastGiftedAt ?? "").length > 0)) {
     achievements = addAchievement(achievements, "first-gift", now);
   }
   if (state.placedDecor.length > 0) {
     achievements = addAchievement(achievements, "first-decor", now);
   }
-  if (state.ownedMalkong.some((malkong) => malkong.affection >= 30)) {
+  if (state.ownedMalkong.some((m) => m.affection >= 30)) {
     achievements = addAchievement(achievements, "close-friend", now);
   }
   if (state.ownedMalkong.length >= 3 && state.placedDecor.length >= 3) {
     achievements = addAchievement(achievements, "full-house", now);
   }
-
   if (state.careActionCount >= 5 && !unlockedAreas.includes("kitchen")) {
     unlockedAreas = [...unlockedAreas, "kitchen"];
   }
-  if (state.ownedMalkong.some((malkong) => malkong.affection >= 30) && !unlockedAreas.includes("bedroom")) {
+  if (state.ownedMalkong.some((m) => m.affection >= 30) && !unlockedAreas.includes("bedroom")) {
     unlockedAreas = [...unlockedAreas, "bedroom"];
   }
 
   return achievements === state.achievements && unlockedAreas === state.unlockedAreas
     ? state
     : { ...state, achievements, unlockedAreas };
+}
+
+function evaluateTitles(state: GameState): EarnedTitle[] {
+  const now = new Date().toISOString();
+  const existing = new Set(state.titles.map((t) => t.id));
+  const next: EarnedTitle[] = [];
+
+  const check = (id: TitleId, condition: boolean) => {
+    if (condition && !existing.has(id)) {
+      next.push({ id, earnedAt: now });
+    }
+  };
+
+  check("first-diary", state.diaryEntries.length >= 1);
+  check("three-day-streak", state.diaryStreak >= 3);
+  check("seven-day-streak", state.diaryStreak >= 7);
+  check("emotion-explorer", state.seenEmotions.length >= 6);
+  check("treat-master", state.careActionCount >= 10);
+  check("interior-expert", state.placedDecor.length >= 3);
+  check("close-bond", state.ownedMalkong.some((m) => m.affection >= 50));
+  check("full-keeper", state.ownedMalkong.length >= 3);
+
+  return [...state.titles, ...next];
+}
+
+function checkNewEncounters(state: GameState, prevTitleIds: Set<TitleId>): GameState["pendingEncounters"] {
+  const claimed = new Set(state.claimedEncounterIds);
+  const pendingIds = new Set(state.pendingEncounters.map((e) => e.encounterId));
+  const newEncounters: GameState["pendingEncounters"] = [];
+  const now = new Date().toISOString();
+
+  for (const encounter of ENCOUNTER_CATALOG) {
+    if (claimed.has(encounter.id) || pendingIds.has(encounter.id)) continue;
+
+    let triggered = false;
+
+    if (encounter.triggerTitleId) {
+      const titleNowExists = state.titles.some((t) => t.id === encounter.triggerTitleId);
+      const titleWasNew = !prevTitleIds.has(encounter.triggerTitleId);
+      if (titleNowExists && titleWasNew) triggered = true;
+    }
+
+    if (!triggered && encounter.triggerPoints !== undefined && state.points >= encounter.triggerPoints) {
+      triggered = true;
+    }
+
+    if (triggered) {
+      newEncounters.push({
+        id: createId("encounter"),
+        encounterId: encounter.id,
+        breedId: encounter.breedId,
+        inviteCost: encounter.inviteCost,
+        arrivedAt: now,
+        message: encounter.arrivedMessage
+      });
+    }
+  }
+
+  return [...state.pendingEncounters, ...newEncounters];
+}
+
+function evaluateProgress(state: GameState, prevTitleIds: Set<TitleId>): GameState {
+  const withAchievements = evaluateAchievements(state);
+  const nextTitles = evaluateTitles(withAchievements);
+  const withTitles = { ...withAchievements, titles: nextTitles };
+  const nextEncounters = checkNewEncounters(withTitles, prevTitleIds);
+  return { ...withTitles, pendingEncounters: nextEncounters };
 }
 
 function cloneDefaultState(): GameState {
@@ -117,7 +188,6 @@ function detectEmotion(text: string): EmotionTag {
     { tag: "hopeful", words: ["기대", "설레", "해보고", "될 것", "바라", "꿈"] },
     { tag: "calm", words: ["평온", "괜찮", "잔잔", "차분", "포근", "편안"] }
   ];
-
   return rules.find((rule) => rule.words.some((word) => normalized.includes(word)))?.tag ?? "calm";
 }
 
@@ -126,82 +196,83 @@ function getEmotionItem(tag: EmotionTag) {
 }
 
 export default function App() {
-  const [state, setState] = useState<GameState>(() => evaluateAchievements(loadGameState()));
+  const [state, setState] = useState<GameState>(() => {
+    const loaded = loadGameState();
+    return evaluateProgress(loaded, new Set(loaded.titles.map((t) => t.id)));
+  });
   const [diaryText, setDiaryText] = useState("");
   const [mode, setMode] = useState<PanelMode>("care");
   const [selectedMalkongId, setSelectedMalkongId] = useState(state.ownedMalkong[0]?.id ?? "");
   const [headerTapCount, setHeaderTapCount] = useState(0);
   const [adminVisible, setAdminVisible] = useState(false);
+  const [newTitleId, setNewTitleId] = useState<TitleId | null>(null);
   const date = todayKey();
 
   useEffect(() => {
     saveGameState(state);
   }, [state]);
 
+  // Flash new title badge
+  useEffect(() => {
+    if (newTitleId) {
+      const timer = window.setTimeout(() => setNewTitleId(null), 3000);
+      return () => window.clearTimeout(timer);
+    }
+  }, [newTitleId]);
+
+  // Autonomous malkong movement
   useEffect(() => {
     const timer = window.setInterval(() => {
       setState((current) => {
-        if (current.unlockedAreas.length < 2 || Math.random() > 0.28) {
-          return current;
-        }
-
-        const movable = current.ownedMalkong.filter((malkong) => !["pickedUp", "wiggle", "happyHold"].includes(malkong.currentMotion ?? "idle"));
-        if (movable.length === 0) {
-          return current;
-        }
-
+        if (current.unlockedAreas.length < 2 || Math.random() > 0.28) return current;
+        const movable = current.ownedMalkong.filter(
+          (m) => !["pickedUp", "wiggle", "happyHold"].includes(m.currentMotion ?? "idle")
+        );
+        if (movable.length === 0) return current;
         const picked = movable[Math.floor(Math.random() * movable.length)];
         const nextArea = pickPreferredArea(picked, current.unlockedAreas);
-        if (nextArea === picked.areaId) {
-          return current;
-        }
-
+        if (nextArea === picked.areaId) return current;
         return {
           ...current,
-          ownedMalkong: current.ownedMalkong.map((malkong) =>
-            malkong.id === picked.id
-              ? { ...malkong, areaId: nextArea, x: 46 + Math.floor(Math.random() * 16), y: 54 + Math.floor(Math.random() * 18) }
-              : malkong
+          ownedMalkong: current.ownedMalkong.map((m) =>
+            m.id === picked.id
+              ? { ...m, areaId: nextArea, x: 46 + Math.floor(Math.random() * 16), y: 54 + Math.floor(Math.random() * 18) }
+              : m
           )
         };
       });
     }, 45_000);
-
     return () => window.clearInterval(timer);
   }, []);
 
+  // Random event system
   useEffect(() => {
     const timer = window.setInterval(() => {
       setState((current) => {
-        if (Math.random() > 0.38) {
-          return current;
-        }
-
+        if (Math.random() > 0.38) return current;
         const event = pickEvent(current, date);
-        if (!event) {
-          return current;
-        }
-
+        if (!event) return current;
         const now = new Date().toISOString();
-        const eventEntry = {
-          id: createId("event"),
-          date,
-          kind: event.kind,
-          title: event.title,
-          message: event.message,
-          areaId: current.currentArea,
-          malkongIds: event.malkongs.map((malkong) => malkong.id),
-          createdAt: now
-        };
-
         return {
           ...current,
-          ownedMalkong: current.ownedMalkong.map((malkong) =>
-            event.malkongs.some((picked) => picked.id === malkong.id)
-              ? { ...malkong, currentMotion: event.motion, currentExpression: event.expression }
-              : malkong
+          ownedMalkong: current.ownedMalkong.map((m) =>
+            event.malkongs.some((p) => p.id === m.id)
+              ? { ...m, currentMotion: event.motion, currentExpression: event.expression }
+              : m
           ),
-          eventLog: [eventEntry, ...current.eventLog].slice(0, 40),
+          eventLog: [
+            {
+              id: createId("event"),
+              date,
+              kind: event.kind,
+              title: event.title,
+              message: event.message,
+              areaId: current.currentArea,
+              malkongIds: event.malkongs.map((m) => m.id),
+              createdAt: now
+            },
+            ...current.eventLog
+          ].slice(0, 40),
           healingLogs: [
             {
               id: createId("healing"),
@@ -216,111 +287,118 @@ export default function App() {
         };
       });
     }, 35_000);
-
     return () => window.clearInterval(timer);
   }, [date]);
 
   const todayEntry = useMemo(
-    () => state.diaryEntries.find((entry) => entry.date === date),
+    () => state.diaryEntries.find((e) => e.date === date),
     [date, state.diaryEntries]
   );
 
-  const visibleMalkongs = useMemo(() => {
-    return [...state.ownedMalkong]
-      .filter((malkong) => malkong.areaId === state.currentArea)
-      .sort((a, b) => b.affection - a.affection)
-      .slice(0, 6);
-  }, [state.currentArea, state.ownedMalkong]);
+  const visibleMalkongs = useMemo(
+    () =>
+      [...state.ownedMalkong]
+        .filter((m) => m.areaId === state.currentArea)
+        .sort((a, b) => b.affection - a.affection)
+        .slice(0, 6),
+    [state.currentArea, state.ownedMalkong]
+  );
 
-  const selectedMalkong = useMemo(() => {
-    return state.ownedMalkong.find((malkong) => malkong.id === selectedMalkongId) ?? state.ownedMalkong[0];
-  }, [selectedMalkongId, state.ownedMalkong]);
+  const selectedMalkong = useMemo(
+    () => state.ownedMalkong.find((m) => m.id === selectedMalkongId) ?? state.ownedMalkong[0],
+    [selectedMalkongId, state.ownedMalkong]
+  );
   const selectedBreed = selectedMalkong ? getBreedProfile(selectedMalkong.breedId) : undefined;
 
   const latestAchievement = state.achievements.at(-1);
   const todayEmotion = state.dailyEmotion?.date === date ? getEmotionItem(state.dailyEmotion.tag) : undefined;
-  const latestHealingLog = state.healingLogs[0];
   const latestEvent = state.eventLog[0];
-  const currentArea = HOUSE_AREA_CATALOG.find((area) => area.id === state.currentArea) ?? HOUSE_AREA_CATALOG[0];
+  const currentArea = HOUSE_AREA_CATALOG.find((a) => a.id === state.currentArea) ?? HOUSE_AREA_CATALOG[0];
   const currentAreaMalkongs = visibleMalkongs;
   const currentAreaDecor = useMemo(
-    () => state.placedDecor.filter((decor) => decor.areaId === state.currentArea),
+    () => state.placedDecor.filter((d) => d.areaId === state.currentArea),
     [state.currentArea, state.placedDecor]
   );
   const memoryDays = useMemo(() => {
     const dates = Array.from(
       new Set([
-        ...state.diaryEntries.map((entry) => entry.date),
-        ...state.eventLog.map((event) => event.date),
-        ...state.healingLogs.map((log) => log.date)
+        ...state.diaryEntries.map((e) => e.date),
+        ...state.eventLog.map((e) => e.date),
+        ...state.healingLogs.map((l) => l.date)
       ])
     ).sort((a, b) => b.localeCompare(a));
-
-    return dates.slice(0, 12).map((memoryDate) => ({
-      date: memoryDate,
-      diary: state.diaryEntries.find((entry) => entry.date === memoryDate),
-      events: state.eventLog.filter((event) => event.date === memoryDate).slice(0, 3),
-      logs: state.healingLogs.filter((log) => log.date === memoryDate).slice(0, 2)
+    return dates.slice(0, 12).map((d) => ({
+      date: d,
+      diary: state.diaryEntries.find((e) => e.date === d),
+      events: state.eventLog.filter((e) => e.date === d).slice(0, 3),
+      logs: state.healingLogs.filter((l) => l.date === d).slice(0, 2)
     }));
   }, [state.diaryEntries, state.eventLog, state.healingLogs]);
+
   const selectedRecentEvents = selectedMalkong
-    ? state.eventLog.filter((event) => event.malkongIds.includes(selectedMalkong.id)).slice(0, 3)
+    ? state.eventLog.filter((e) => e.malkongIds.includes(selectedMalkong.id)).slice(0, 3)
     : [];
+
+  const pointsPreview = useMemo(() => {
+    if (todayEntry) return null;
+    const yesterday = yesterdayKey(date);
+    const potentialStreak = state.lastDiaryDate === yesterday ? state.diaryStreak + 1 : 1;
+    const bonus = potentialStreak >= 7 ? 20 : potentialStreak >= 3 ? 10 : potentialStreak >= 2 ? 5 : 0;
+    return { base: 10, bonus, streak: potentialStreak };
+  }, [date, todayEntry, state.lastDiaryDate, state.diaryStreak]);
+
+  // ── Handlers ──────────────────────────────────────────────────────────────
 
   const onSubmitDiary = () => {
     const text = diaryText.trim();
-    if (!text) {
-      return;
-    }
+    if (!text) return;
 
     setState((current) => {
-      const existing = current.diaryEntries.find((entry) => entry.date === date);
+      const existing = current.diaryEntries.find((e) => e.date === date);
       const emotion = detectEmotion(text);
       const emotionItem = getEmotionItem(emotion);
-      const nextEntries: DiaryEntry[] = existing
-        ? current.diaryEntries.map((entry) => (entry.date === date ? { ...entry, text, emotion } : entry))
-        : [
-            {
-              id: createId("diary"),
-              date,
-              text,
-              emotion,
-              createdAt: new Date().toISOString()
-            },
-            ...current.diaryEntries
-          ];
 
-      if (existing) {
-        return {
-          ...current,
-          diaryEntries: nextEntries,
-          dailyEmotion: { date, tag: emotion }
-        };
+      const nextEntries: DiaryEntry[] = existing
+        ? current.diaryEntries.map((e) => (e.date === date ? { ...e, text, emotion } : e))
+        : [{ id: createId("diary"), date, text, emotion, createdAt: new Date().toISOString() }, ...current.diaryEntries];
+
+      let newStreak = current.diaryStreak;
+      let newLastDiaryDate = current.lastDiaryDate;
+      let pointsEarned = 0;
+      let treatBonus = { ...current.inventory.treats };
+      let giftBonus = { ...current.inventory.gifts };
+
+      if (!existing) {
+        const yesterday = yesterdayKey(date);
+        newStreak = current.lastDiaryDate === yesterday ? current.diaryStreak + 1 : 1;
+        newLastDiaryDate = date;
+
+        pointsEarned = 10;
+        if (newStreak >= 7) pointsEarned += 20;
+        else if (newStreak >= 3) pointsEarned += 10;
+        else if (newStreak >= 2) pointsEarned += 5;
+
+        treatBonus = changeCount(treatBonus, emotionItem.rewardTreatId, 2);
+        if (current.diaryEntries.length % 3 === 2) {
+          giftBonus = changeCount(giftBonus, "tiny-ribbon", 1);
+        }
+        if (current.diaryEntries.length % 5 === 4) {
+          giftBonus = changeCount(giftBonus, "warm-blanket", 1);
+        }
       }
 
-      const item = pickBreedProfile(`${date}:${text}`);
-      const newMalkong: Malkong = {
-        id: createId("malkong"),
-        species: item.species,
-        breedId: item.id,
-        name: item.name,
-        bornFromDate: date,
-        areaId: current.currentArea,
-        x: 35 + ((current.ownedMalkong.length * 17) % 34),
-        y: 48 + ((current.ownedMalkong.length * 11) % 24),
-        affection: 5,
-        personality: item.defaultPersonality,
-        favoriteDecor: item.favoriteDecor,
-        currentMotion: "idle",
-        currentExpression: emotionItem.expression
-      };
+      const nextSeenEmotions = Array.from(new Set([...current.seenEmotions, emotion])) as EmotionTag[];
 
-      platformBridge.haptic?.("soft");
-
-      return evaluateAchievements({
+      const baseState: GameState = {
         ...current,
         diaryEntries: nextEntries,
         dailyEmotion: { date, tag: emotion },
+        points: current.points + pointsEarned,
+        diaryStreak: newStreak,
+        lastDiaryDate: newLastDiaryDate,
+        seenEmotions: nextSeenEmotions,
+        inventory: { ...current.inventory, treats: treatBonus, gifts: giftBonus },
+        onboardingStep: current.onboardingStep === "diary" ? "care" : current.onboardingStep,
         healingLogs: [
           {
             id: createId("healing"),
@@ -330,37 +408,36 @@ export default function App() {
             createdAt: new Date().toISOString()
           },
           ...current.healingLogs
-        ].slice(0, 30),
-        ownedMalkong: [...current.ownedMalkong, newMalkong],
-        inventory: {
-          treats: changeCount(current.inventory.treats, emotionItem.rewardTreatId, 1),
-          gifts: current.diaryEntries.length % 2 === 0 ? changeCount(current.inventory.gifts, "tiny-ribbon", 1) : current.inventory.gifts,
-          decor:
-            current.diaryEntries.length % 3 === 0
-              ? changeCount(current.inventory.decor, DECOR_CATALOG[current.diaryEntries.length % DECOR_CATALOG.length].id, 1)
-              : current.inventory.decor
-        }
-      });
+        ].slice(0, 30)
+      };
+
+      const prevTitleIds = new Set(current.titles.map((t) => t.id));
+      const next = evaluateProgress(baseState, prevTitleIds);
+
+      // Surface new title notification
+      const newTitle = next.titles.find((t) => !prevTitleIds.has(t.id));
+      if (newTitle) {
+        setNewTitleId(newTitle.id);
+      }
+
+      return next;
     });
 
     setDiaryText("");
+    platformBridge.haptic?.("soft");
   };
 
   const onPlacementChange = useCallback((id: string, x: number, y: number) => {
     setState((current) => ({
       ...current,
-      ownedMalkong: current.ownedMalkong.map((malkong) =>
-        malkong.id === id ? { ...malkong, x, y } : malkong
-      )
+      ownedMalkong: current.ownedMalkong.map((m) => (m.id === id ? { ...m, x, y } : m))
     }));
   }, []);
 
   const onDecorPlacementChange = useCallback((instanceId: string, x: number, y: number) => {
     setState((current) => ({
       ...current,
-      placedDecor: current.placedDecor.map((decor) =>
-        decor.instanceId === instanceId ? { ...decor, x, y } : decor
-      )
+      placedDecor: current.placedDecor.map((d) => (d.instanceId === instanceId ? { ...d, x, y } : d))
     }));
   }, []);
 
@@ -368,104 +445,99 @@ export default function App() {
     setSelectedMalkongId(id);
     setState((current) => {
       const now = Date.now();
-      return evaluateAchievements({
+      const prevTitleIds = new Set(current.titles.map((t) => t.id));
+      const updated = {
         ...current,
-        ownedMalkong: current.ownedMalkong.map((malkong) => {
-          if (malkong.id !== id) {
-            return malkong;
-          }
-
-          const last = malkong.lastInteractedAt ? new Date(malkong.lastInteractedAt).getTime() : 0;
+        ownedMalkong: current.ownedMalkong.map((m) => {
+          if (m.id !== id) return m;
+          const last = m.lastInteractedAt ? new Date(m.lastInteractedAt).getTime() : 0;
           const canGain = now - last > 30_000;
           return {
-            ...malkong,
-            affection: canGain ? clampAffection(malkong.affection + 1) : malkong.affection,
-            currentMotion: "hop",
-            currentExpression: canGain ? "happy" : "neutral",
+            ...m,
+            affection: canGain ? clampAffection(m.affection + 1) : m.affection,
+            currentMotion: "hop" as MalkongMotion,
+            currentExpression: canGain ? ("happy" as MalkongExpression) : ("neutral" as MalkongExpression),
             lastInteractedAt: new Date(now).toISOString()
           };
-        })
-      });
+        }),
+        points: current.points + 1
+      };
+      return evaluateProgress(updated, prevTitleIds);
     });
   }, []);
 
   const giveTreat = (id: TreatId) => {
-    if (!selectedMalkong || getCount(state.inventory.treats, id) <= 0) {
-      return;
-    }
+    if (!selectedMalkong || getCount(state.inventory.treats, id) <= 0) return;
+    const item = TREAT_CATALOG.find((t) => t.id === id);
+    if (!item) return;
 
-    const item = TREAT_CATALOG.find((treat) => treat.id === id);
-    if (!item) {
-      return;
-    }
-
-    setState((current) =>
-      evaluateAchievements({
+    setState((current) => {
+      const prevTitleIds = new Set(current.titles.map((t) => t.id));
+      const updated = {
         ...current,
-        inventory: {
-          ...current.inventory,
-          treats: changeCount(current.inventory.treats, id, -1)
-        },
+        inventory: { ...current.inventory, treats: changeCount(current.inventory.treats, id, -1) },
         careActionCount: current.careActionCount + 1,
-        ownedMalkong: current.ownedMalkong.map((malkong) =>
-          malkong.id === selectedMalkong.id
+        points: current.points + 2,
+        onboardingStep: (current.onboardingStep === "care" ? "decor" : current.onboardingStep) as GameState["onboardingStep"],
+        ownedMalkong: current.ownedMalkong.map((m) =>
+          m.id === selectedMalkong.id
             ? {
-                ...malkong,
+                ...m,
                 affection: clampAffection(
-                  malkong.affection + item.affection + (item.preferredBy?.includes(malkong.species) ? 2 : 0)
+                  m.affection + item.affection + (item.preferredBy?.includes(m.species) ? 2 : 0)
                 ),
-                currentMotion: "hop",
-                currentExpression: "full",
+                currentMotion: "hop" as MalkongMotion,
+                currentExpression: "full" as MalkongExpression,
                 lastGiftedAt: new Date().toISOString()
               }
-            : malkong
+            : m
         )
-      })
-    );
+      };
+      const next = evaluateProgress(updated, prevTitleIds);
+      const newTitle = next.titles.find((t) => !prevTitleIds.has(t.id));
+      if (newTitle) setNewTitleId(newTitle.id);
+      return next;
+    });
     platformBridge.haptic?.("soft");
   };
 
   const giveGift = (id: GiftId) => {
-    if (!selectedMalkong || getCount(state.inventory.gifts, id) <= 0) {
-      return;
-    }
+    if (!selectedMalkong || getCount(state.inventory.gifts, id) <= 0) return;
+    const item = GIFT_CATALOG.find((g) => g.id === id);
+    if (!item) return;
 
-    const item = GIFT_CATALOG.find((gift) => gift.id === id);
-    if (!item) {
-      return;
-    }
-
-    setState((current) =>
-      evaluateAchievements({
+    setState((current) => {
+      const prevTitleIds = new Set(current.titles.map((t) => t.id));
+      const updated = {
         ...current,
-        inventory: {
-          ...current.inventory,
-          gifts: changeCount(current.inventory.gifts, id, -1)
-        },
+        inventory: { ...current.inventory, gifts: changeCount(current.inventory.gifts, id, -1) },
         careActionCount: current.careActionCount + 1,
-        ownedMalkong: current.ownedMalkong.map((malkong) =>
-          malkong.id === selectedMalkong.id
+        points: current.points + 5,
+        onboardingStep: (current.onboardingStep === "care" ? "decor" : current.onboardingStep) as GameState["onboardingStep"],
+        ownedMalkong: current.ownedMalkong.map((m) =>
+          m.id === selectedMalkong.id
             ? {
-                ...malkong,
+                ...m,
                 affection: clampAffection(
-                  malkong.affection + item.affection + (item.preferredBy?.includes(malkong.species) ? 3 : 0)
+                  m.affection + item.affection + (item.preferredBy?.includes(m.species) ? 3 : 0)
                 ),
-                currentMotion: "hop",
-                currentExpression: "delighted",
+                currentMotion: "hop" as MalkongMotion,
+                currentExpression: "delighted" as MalkongExpression,
                 lastGiftedAt: new Date().toISOString()
               }
-            : malkong
+            : m
         )
-      })
-    );
+      };
+      const next = evaluateProgress(updated, prevTitleIds);
+      const newTitle = next.titles.find((t) => !prevTitleIds.has(t.id));
+      if (newTitle) setNewTitleId(newTitle.id);
+      return next;
+    });
     platformBridge.haptic?.("soft");
   };
 
   const placeDecor = (itemId: DecorItemId) => {
-    if (getCount(state.inventory.decor, itemId) <= 0) {
-      return;
-    }
-
+    if (getCount(state.inventory.decor, itemId) <= 0) return;
     const item = getDecorItem(itemId);
     const placed: PlacedDecor = {
       instanceId: createId("decor"),
@@ -475,32 +547,83 @@ export default function App() {
       y: item.defaultY
     };
 
-    setState((current) =>
-      evaluateAchievements({
+    setState((current) => {
+      const prevTitleIds = new Set(current.titles.map((t) => t.id));
+      const updated = {
         ...current,
-        inventory: {
-          ...current.inventory,
-          decor: changeCount(current.inventory.decor, itemId, -1)
-        },
-        placedDecor: [...current.placedDecor, placed]
-      })
-    );
+        inventory: { ...current.inventory, decor: changeCount(current.inventory.decor, itemId, -1) },
+        placedDecor: [...current.placedDecor, placed],
+        points: current.points + 3,
+        onboardingStep: (current.onboardingStep === "decor" ? "done" : current.onboardingStep) as GameState["onboardingStep"]
+      };
+      const next = evaluateProgress(updated, prevTitleIds);
+      const newTitle = next.titles.find((t) => !prevTitleIds.has(t.id));
+      if (newTitle) setNewTitleId(newTitle.id);
+      return next;
+    });
   };
 
   const collectDecor = (instanceId: string) => {
-    const placed = state.placedDecor.find((decor) => decor.instanceId === instanceId);
-    if (!placed) {
-      return;
-    }
-
+    const placed = state.placedDecor.find((d) => d.instanceId === instanceId);
+    if (!placed) return;
     setState((current) => ({
       ...current,
-      inventory: {
-        ...current.inventory,
-        decor: changeCount(current.inventory.decor, placed.itemId, 1)
-      },
-      placedDecor: current.placedDecor.filter((decor) => decor.instanceId !== instanceId)
+      inventory: { ...current.inventory, decor: changeCount(current.inventory.decor, placed.itemId, 1) },
+      placedDecor: current.placedDecor.filter((d) => d.instanceId !== instanceId)
     }));
+  };
+
+  const inviteEncounter = (pendingId: string) => {
+    setState((current) => {
+      const encounter = current.pendingEncounters.find((e) => e.id === pendingId);
+      if (!encounter || current.points < encounter.inviteCost) return current;
+      const breed = getBreedProfile(encounter.breedId);
+      const newMalkong: Malkong = {
+        id: createId("malkong"),
+        species: breed.species,
+        breedId: breed.id,
+        name: breed.name,
+        bornFromDate: date,
+        areaId: current.currentArea,
+        x: 38 + ((current.ownedMalkong.length * 17) % 34),
+        y: 50 + ((current.ownedMalkong.length * 11) % 24),
+        affection: 5,
+        personality: breed.defaultPersonality,
+        favoriteDecor: breed.favoriteDecor,
+        currentMotion: "hop",
+        currentExpression: "happy"
+      };
+      const prevTitleIds = new Set(current.titles.map((t) => t.id));
+      const updated: GameState = {
+        ...current,
+        points: current.points - encounter.inviteCost,
+        ownedMalkong: [...current.ownedMalkong, newMalkong],
+        pendingEncounters: current.pendingEncounters.filter((e) => e.id !== pendingId),
+        claimedEncounterIds: [...current.claimedEncounterIds, encounter.encounterId]
+      };
+      setSelectedMalkongId(newMalkong.id);
+      platformBridge.haptic?.("soft");
+      const next = evaluateProgress(updated, prevTitleIds);
+      const newTitle = next.titles.find((t) => !prevTitleIds.has(t.id));
+      if (newTitle) setNewTitleId(newTitle.id);
+      return next;
+    });
+  };
+
+  const dismissEncounter = (pendingId: string) => {
+    setState((current) => {
+      const encounter = current.pendingEncounters.find((e) => e.id === pendingId);
+      if (!encounter) return current;
+      return {
+        ...current,
+        pendingEncounters: current.pendingEncounters.filter((e) => e.id !== pendingId),
+        claimedEncounterIds: [...current.claimedEncounterIds, encounter.encounterId]
+      };
+    });
+  };
+
+  const advanceOnboarding = (step: GameState["onboardingStep"]) => {
+    setState((current) => ({ ...current, onboardingStep: step }));
   };
 
   const clearLocalData = () => {
@@ -519,15 +642,10 @@ export default function App() {
   };
 
   const updateSelectedMalkong = (patch: Partial<Malkong>) => {
-    if (!selectedMalkong) {
-      return;
-    }
-
+    if (!selectedMalkong) return;
     setState((current) => ({
       ...current,
-      ownedMalkong: current.ownedMalkong.map((malkong) =>
-        malkong.id === selectedMalkong.id ? { ...malkong, ...patch } : malkong
-      )
+      ownedMalkong: current.ownedMalkong.map((m) => (m.id === selectedMalkong.id ? { ...m, ...patch } : m))
     }));
   };
 
@@ -548,48 +666,76 @@ export default function App() {
       currentMotion: "idle",
       currentExpression: "neutral"
     };
-
-    setState((current) => ({
-      ...current,
-      ownedMalkong: [...current.ownedMalkong, newMalkong]
-    }));
+    setState((current) => ({ ...current, ownedMalkong: [...current.ownedMalkong, newMalkong] }));
     setSelectedMalkongId(newMalkong.id);
   };
 
   const moveToArea = (areaId: HouseAreaId) => {
-    if (!state.unlockedAreas.includes(areaId)) {
-      return;
-    }
-    setState((current) => ({
-      ...current,
-      currentArea: areaId
-    }));
+    if (!state.unlockedAreas.includes(areaId)) return;
+    setState((current) => ({ ...current, currentArea: areaId }));
   };
 
   const sendSelectedToArea = (areaId: HouseAreaId) => {
-    if (!selectedMalkong || !state.unlockedAreas.includes(areaId)) {
-      return;
-    }
-
+    if (!selectedMalkong || !state.unlockedAreas.includes(areaId)) return;
     setState((current) => ({
       ...current,
-      ownedMalkong: current.ownedMalkong.map((malkong) =>
-        malkong.id === selectedMalkong.id ? { ...malkong, areaId, x: 48, y: 58 } : malkong
+      ownedMalkong: current.ownedMalkong.map((m) =>
+        m.id === selectedMalkong.id ? { ...m, areaId, x: 48, y: 58 } : m
       ),
       currentArea: areaId
     }));
   };
 
+  // ── Render ────────────────────────────────────────────────────────────────
+
   return (
     <main className="app-shell">
+      {/* ── Onboarding overlay ── */}
+      {state.onboardingStep === "intro" && (
+        <div className="onboarding-full">
+          <div className="onboarding-card">
+            <div className="onboarding-icon">🐇</div>
+            <h2 className="onboarding-title">안녕, 나는 흰토끼 말콩이야!</h2>
+            <p className="onboarding-desc">
+              너의 하루 한 줄이 나한테 큰 선물이야.<br />
+              일기를 쓰면 <strong>콩떡 포인트</strong>와 <strong>간식</strong>을 받을 수 있어.
+            </p>
+            <p className="onboarding-sub">
+              포인트로 새 친구들을 초대하고, 칭호를 모아봐!
+            </p>
+            <button
+              type="button"
+              className="onboarding-btn"
+              onClick={() => advanceOnboarding("diary")}
+            >
+              시작할게요 🌱
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ── New title toast ── */}
+      {newTitleId && (() => {
+        const titleItem = TITLE_CATALOG.find((t) => t.id === newTitleId);
+        return titleItem ? (
+          <div className="title-toast">
+            <span>{titleItem.icon}</span>
+            <span>칭호 획득: {titleItem.name}</span>
+          </div>
+        ) : null;
+      })()}
+
       <header className="app-header">
         <div>
           <p>오늘의 작은 마음</p>
           <h1>말랑콩떡 다이어리</h1>
         </div>
-        <button type="button" className="header-count" onClick={revealAdmin} aria-label="말콩이 수">
-          {state.ownedMalkong.length}
-        </button>
+        <div className="header-right">
+          <div className="points-badge">🪙 {state.points}</div>
+          <button type="button" className="header-count" onClick={revealAdmin} aria-label="말콩이 수">
+            {state.ownedMalkong.length}
+          </button>
+        </div>
       </header>
 
       <section className="game-panel">
@@ -599,7 +745,7 @@ export default function App() {
           emotion={todayEmotion?.id}
           malkongs={currentAreaMalkongs}
           placedDecor={currentAreaDecor}
-          mode={mode === "memory" ? "care" : mode}
+          mode={mode === "memory" || mode === "titles" ? "care" : mode}
           onPlacementChange={onPlacementChange}
           onDecorPlacementChange={onDecorPlacementChange}
           onMalkongInteract={onMalkongInteract}
@@ -614,7 +760,7 @@ export default function App() {
         <div className="minimap-grid">
           {HOUSE_AREA_CATALOG.map((area) => {
             const isUnlocked = state.unlockedAreas.includes(area.id);
-            const count = state.ownedMalkong.filter((malkong) => malkong.areaId === area.id).length;
+            const count = state.ownedMalkong.filter((m) => m.areaId === area.id).length;
             return (
               <button
                 type="button"
@@ -631,7 +777,13 @@ export default function App() {
         </div>
       </section>
 
+      {/* ── Diary panel ── */}
       <section className="diary-panel" aria-label="오늘의 일기">
+        {state.onboardingStep === "diary" && (
+          <div className="onboarding-tip-bubble">
+            ✏️ 오늘 마음을 한 줄 써봐! 포인트와 간식을 받을 수 있어
+          </div>
+        )}
         <div className="date-row">
           <span>{date}</span>
           <span>{todayEmotion ? EMOTION_LABELS[todayEmotion.id] : "감정 대기"}</span>
@@ -646,17 +798,28 @@ export default function App() {
             value={diaryText}
             placeholder={todayEntry?.text ?? "오늘은 포근해서 괜찮았어"}
             maxLength={48}
-            onChange={(event) => setDiaryText(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") {
-                onSubmitDiary();
-              }
+            onChange={(e) => setDiaryText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") onSubmitDiary();
             }}
           />
           <button type="button" onClick={onSubmitDiary} disabled={!diaryText.trim()}>
             콩떡
           </button>
         </div>
+
+        {pointsPreview ? (
+          <p className="diary-reward-preview">
+            📝 +{pointsPreview.base + pointsPreview.bonus}pt · 간식 2개
+            {pointsPreview.streak >= 2 ? ` · ${pointsPreview.streak}일 연속 보너스!` : ""}
+          </p>
+        ) : (
+          todayEntry && (
+            <p className="diary-streak-note">
+              ✅ 오늘 완료 · {state.diaryStreak}일 연속
+            </p>
+          )
+        )}
 
         {todayEntry ? <p className="today-entry">"{todayEntry.text}"</p> : null}
         {todayEmotion ? <p className="emotion-note">{todayEmotion.tone}</p> : null}
@@ -666,9 +829,54 @@ export default function App() {
             <span>{latestEvent.message}</span>
           </div>
         ) : null}
-        {latestAchievement ? <p className="achievement-toast">업적 {latestAchievement.id}</p> : null}
+        {latestAchievement ? (
+          <p className="achievement-toast">업적 달성!</p>
+        ) : null}
       </section>
 
+      {/* ── Encounter banner ── */}
+      {state.pendingEncounters.length > 0 && (
+        <section className="encounter-banner" aria-label="새 말콩이 방문">
+          <p className="encounter-heading">🐾 누군가 찾아왔어요!</p>
+          {state.pendingEncounters.map((encounter) => {
+            const breed = getBreedProfile(encounter.breedId);
+            const canAfford = state.points >= encounter.inviteCost;
+            return (
+              <div className="encounter-card" key={encounter.id}>
+                <div className="encounter-breed-dot"
+                  style={{ background: breed.render.body, borderColor: breed.render.outline }}
+                />
+                <div className="encounter-info">
+                  <strong>{breed.name}</strong>
+                  <span>{encounter.message}</span>
+                  <span className={`encounter-cost ${canAfford ? "can-afford" : "cant-afford"}`}>
+                    초대 비용 {encounter.inviteCost}pt · 보유 {state.points}pt
+                  </span>
+                </div>
+                <div className="encounter-actions">
+                  <button
+                    type="button"
+                    className="encounter-invite"
+                    onClick={() => inviteEncounter(encounter.id)}
+                    disabled={!canAfford}
+                  >
+                    초대
+                  </button>
+                  <button
+                    type="button"
+                    className="encounter-dismiss"
+                    onClick={() => dismissEncounter(encounter.id)}
+                  >
+                    나중에
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </section>
+      )}
+
+      {/* ── Collection / care / titles panel ── */}
       <section className="collection-panel" aria-label="말콩이 관리">
         <div className="panel-heading">
           <h2>
@@ -676,48 +884,54 @@ export default function App() {
               ? "말콩이 돌보기"
               : mode === "decorate"
                 ? "집 꾸미기"
-                : mode === "memory"
-                  ? "추억장"
-                  : "말콩이 도감"}
+                : mode === "titles"
+                  ? "칭호"
+                  : mode === "memory"
+                    ? "추억장"
+                    : "말콩이 도감"}
           </h2>
           <button type="button" onClick={clearLocalData}>
             정리
           </button>
         </div>
 
-        <div className="mode-tabs" role="tablist" aria-label="관리 모드">
+        <div className="mode-tabs" role="tablist">
           <button type="button" className={mode === "care" ? "active" : ""} onClick={() => setMode("care")}>
             돌보기
           </button>
           <button type="button" className={mode === "decorate" ? "active" : ""} onClick={() => setMode("decorate")}>
-            꾸미기
+            {state.onboardingStep === "decor" ? "🛋️집꾸미기" : "집꾸미기"}
           </button>
           <button type="button" className={mode === "collection" ? "active" : ""} onClick={() => setMode("collection")}>
             도감
+          </button>
+          <button type="button" className={mode === "titles" ? "active" : ""} onClick={() => setMode("titles")}>
+            칭호{state.titles.length > 0 ? ` ${state.titles.length}` : ""}
           </button>
           <button type="button" className={mode === "memory" ? "active" : ""} onClick={() => setMode("memory")}>
             추억
           </button>
         </div>
 
-        {latestHealingLog ? (
-          <div className="healing-log">
-            <strong>오늘의 말콩 순간</strong>
-            <span>{latestHealingLog.message}</span>
+        {/* Onboarding tip for care */}
+        {state.onboardingStep === "care" && mode === "care" && (
+          <div className="onboarding-tip-bubble" style={{ marginTop: 10 }}>
+            🍪 말콩이를 선택하고 간식이나 선물을 줘봐!
           </div>
-        ) : null}
+        )}
 
+        {/* ── Care panel ── */}
         {mode === "care" && selectedMalkong ? (
           <div className="care-panel">
             <div className="malkong-picker">
-              {state.ownedMalkong.map((malkong) => (
+              {state.ownedMalkong.map((m) => (
                 <button
                   type="button"
-                  key={malkong.id}
-                  className={malkong.id === selectedMalkong.id ? "selected" : ""}
-                  onClick={() => setSelectedMalkongId(malkong.id)}
+                  key={m.id}
+                  className={m.id === selectedMalkong.id ? "selected" : ""}
+                  onClick={() => setSelectedMalkongId(m.id)}
                 >
-                  {malkong.name.replace(" 말콩이", "")}
+                  {m.name.replace(" 말콩이", "")}
                 </button>
               ))}
             </div>
@@ -731,8 +945,7 @@ export default function App() {
                 {EXPRESSION_LABELS[selectedMalkong.currentExpression ?? "neutral"]}
               </span>
               <span>좋아하는 소품 {getDecorItem(selectedMalkong.favoriteDecor ?? "round-rug").name}</span>
-              <span>현재 위치 {HOUSE_AREA_CATALOG.find((area) => area.id === selectedMalkong.areaId)?.name ?? "거실"}</span>
-              <span>최근 순간 {selectedRecentEvents[0]?.title ?? "아직 기록 없음"}</span>
+              <span>위치 {HOUSE_AREA_CATALOG.find((a) => a.id === selectedMalkong.areaId)?.name ?? "거실"}</span>
               {selectedBreed ? <span>{selectedBreed.story}</span> : null}
               <div className="affection-meter">
                 <span style={{ width: `${selectedMalkong.affection}%` }} />
@@ -760,7 +973,7 @@ export default function App() {
             ) : null}
 
             <div className="area-send-row">
-              {HOUSE_AREA_CATALOG.filter((area) => state.unlockedAreas.includes(area.id)).map((area) => (
+              {HOUSE_AREA_CATALOG.filter((a) => state.unlockedAreas.includes(a.id)).map((area) => (
                 <button type="button" key={area.id} onClick={() => sendSelectedToArea(area.id)}>
                   {area.name} 보내기
                 </button>
@@ -777,20 +990,42 @@ export default function App() {
                   <button
                     type="button"
                     key={item.id}
-                    onClick={() => (item.kind === "treat" ? giveTreat(item.id as TreatId) : giveGift(item.id as GiftId))}
+                    onClick={() =>
+                      item.kind === "treat" ? giveTreat(item.id as TreatId) : giveGift(item.id as GiftId)
+                    }
                     disabled={count <= 0}
                   >
                     <span>{item.name}</span>
-                    <small>+{item.affection} · {count}</small>
+                    <small>+{item.affection} 친밀 · {count}개</small>
                   </button>
                 );
               })}
             </div>
+
+            {state.inventory.treats["berry-cookie"] === 0 &&
+              state.inventory.treats["milk-drop"] === 0 &&
+              state.inventory.gifts["tiny-ribbon"] === 0 &&
+              state.inventory.gifts["warm-blanket"] === 0 && (
+                <p className="empty-state">일기를 쓰면 간식을 받을 수 있어요 ✏️</p>
+              )}
           </div>
         ) : null}
 
+        {/* ── Decorate panel ── */}
         {mode === "decorate" ? (
           <div className="decor-panel">
+            {state.onboardingStep === "decor" && (
+              <div className="onboarding-tip-bubble" style={{ marginBottom: 10 }}>
+                🛋️ 소품을 배치해봐! 말콩이가 좋아할 거야
+                <button
+                  type="button"
+                  className="onboarding-skip"
+                  onClick={() => advanceOnboarding("done")}
+                >
+                  건너뛰기
+                </button>
+              </div>
+            )}
             <div className="item-list">
               {DECOR_CATALOG.map((item) => {
                 const count = getCount(state.inventory.decor, item.id);
@@ -802,6 +1037,9 @@ export default function App() {
                 );
               })}
             </div>
+            {DECOR_CATALOG.every((item) => getCount(state.inventory.decor, item.id) === 0) && (
+              <p className="empty-state">일기를 쓰면 소품을 받을 수 있어요 ✏️</p>
+            )}
             <div className="placed-list">
               {currentAreaDecor.map((decor) => (
                 <button type="button" key={decor.instanceId} onClick={() => collectDecor(decor.instanceId)}>
@@ -812,21 +1050,66 @@ export default function App() {
           </div>
         ) : null}
 
+        {/* ── Collection panel ── */}
         {mode === "collection" ? (
           <div className="catalog-grid">
             {MALKONG_CATALOG.map((item) => {
-              const count = state.ownedMalkong.filter((malkong) => malkong.species === item.species).length;
+              const owned = state.ownedMalkong.filter((m) => m.species === item.species).length;
               return (
-                <div className={count > 0 ? "catalog-item owned" : "catalog-item"} key={item.species}>
+                <div key={item.species} className={owned > 0 ? "catalog-item owned" : "catalog-item"}>
                   <span className="catalog-dot" style={{ background: item.body }} />
                   <span>{item.name.replace(" 말콩이", "")}</span>
-                  <strong>{count}</strong>
+                  <strong>{owned > 0 ? owned : "?"}</strong>
                 </div>
               );
             })}
+            <p className="collection-hint">새 말콩이는 칭호 달성이나 포인트를 모으면 찾아와요 🐾</p>
           </div>
         ) : null}
 
+        {/* ── Titles panel ── */}
+        {mode === "titles" ? (
+          <div className="title-grid">
+            {TITLE_CATALOG.map((titleItem) => {
+              const earned = state.titles.find((t) => t.id === titleItem.id);
+              return (
+                <div key={titleItem.id} className={earned ? "title-card earned" : "title-card"}>
+                  <span className="title-icon">{titleItem.icon}</span>
+                  <div className="title-info">
+                    <strong>{titleItem.name}</strong>
+                    <span>{earned ? titleItem.description : titleItem.hint}</span>
+                    {earned && <small>{earned.earnedAt.slice(0, 10)} 달성</small>}
+                  </div>
+                </div>
+              );
+            })}
+            <div className="encounter-unlock-list">
+              <p className="encounter-unlock-heading">칭호·포인트로 만나는 친구들</p>
+              {ENCOUNTER_CATALOG.map((enc) => {
+                const breed = getBreedProfile(enc.breedId);
+                const claimed = state.claimedEncounterIds.includes(enc.id);
+                const pending = state.pendingEncounters.some((p) => p.encounterId === enc.id);
+                const triggerTitle = enc.triggerTitleId
+                  ? TITLE_CATALOG.find((t) => t.id === enc.triggerTitleId)
+                  : undefined;
+                return (
+                  <div key={enc.id} className={`encounter-unlock-item ${claimed ? "claimed" : pending ? "pending" : ""}`}>
+                    <span
+                      className="catalog-dot"
+                      style={{ background: breed.render.body, borderColor: breed.render.outline }}
+                    />
+                    <span className="encounter-unlock-name">{breed.name.replace(" 말콩이", "")}</span>
+                    <span className="encounter-unlock-condition">
+                      {claimed ? "✅ 입주" : pending ? "🐾 방문중" : triggerTitle ? `${triggerTitle.icon} ${triggerTitle.name}` : `🪙 ${enc.triggerPoints}pt`}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ) : null}
+
+        {/* ── Memory panel ── */}
         {mode === "memory" ? (
           <div className="memory-panel">
             {memoryDays.length === 0 ? (
@@ -842,58 +1125,42 @@ export default function App() {
                   {memory.events.map((event) => (
                     <small key={event.id}>{event.title} · {event.message}</small>
                   ))}
-                  {memory.logs.map((log) => (
-                    <small key={log.id}>{log.message}</small>
-                  ))}
                 </article>
               ))
             )}
           </div>
         ) : null}
 
+        {/* ── Admin panel ── */}
         {adminVisible && selectedMalkong ? (
           <div className="admin-panel" aria-label="개발자 관리자 창">
             <div className="admin-heading">
               <strong>개발자 창</strong>
-              <button type="button" onClick={() => setAdminVisible(false)}>
-                닫기
-              </button>
+              <button type="button" onClick={() => setAdminVisible(false)}>닫기</button>
             </div>
             <div className="admin-grid">
-              <button
-                type="button"
-                onClick={() => updateSelectedMalkong({ affection: clampAffection(selectedMalkong.affection + 10) })}
-              >
+              <button type="button" onClick={() => updateSelectedMalkong({ affection: clampAffection(selectedMalkong.affection + 10) })}>
                 친밀도 +10
               </button>
-              <button
-                type="button"
-                onClick={() => updateSelectedMalkong({ affection: clampAffection(selectedMalkong.affection - 10) })}
-              >
+              <button type="button" onClick={() => updateSelectedMalkong({ affection: clampAffection(selectedMalkong.affection - 10) })}>
                 친밀도 -10
               </button>
-              <button type="button" onClick={summonStarterFriend}>
-                말콩이 소환
-              </button>
+              <button type="button" onClick={summonStarterFriend}>말콩이 소환</button>
               <button
                 type="button"
                 onClick={() =>
-                  setState((current) =>
-                    evaluateAchievements({
-                      ...current,
-                      inventory: {
-                        treats: changeCount(current.inventory.treats, "berry-cookie", 5),
-                        gifts: changeCount(current.inventory.gifts, "tiny-ribbon", 3),
-                        decor: DECOR_CATALOG.reduce(
-                          (bucket, item) => changeCount(bucket, item.id, 1),
-                          current.inventory.decor
-                        )
-                      }
-                    })
-                  )
+                  setState((current) => ({
+                    ...current,
+                    points: current.points + 50,
+                    inventory: {
+                      treats: changeCount(changeCount(current.inventory.treats, "berry-cookie", 5) as InventoryBucket<TreatId>, "milk-drop", 3),
+                      gifts: changeCount(changeCount(current.inventory.gifts, "tiny-ribbon", 3) as InventoryBucket<GiftId>, "warm-blanket", 2),
+                      decor: DECOR_CATALOG.reduce((b, item) => changeCount(b, item.id, 1), current.inventory.decor)
+                    }
+                  }))
                 }
               >
-                아이템 지급
+                아이템+포인트 지급
               </button>
               <button
                 type="button"
@@ -908,60 +1175,60 @@ export default function App() {
               </button>
               <button
                 type="button"
-                onClick={() =>
+                onClick={() => {
                   setState((current) => {
                     const event = pickEvent(current, date);
-                    if (!event) {
-                      return current;
-                    }
+                    if (!event) return current;
                     const now = new Date().toISOString();
                     return {
                       ...current,
-                      ownedMalkong: current.ownedMalkong.map((malkong) =>
-                        event.malkongs.some((picked) => picked.id === malkong.id)
-                          ? { ...malkong, currentMotion: event.motion, currentExpression: event.expression }
-                          : malkong
+                      ownedMalkong: current.ownedMalkong.map((m) =>
+                        event.malkongs.some((p) => p.id === m.id)
+                          ? { ...m, currentMotion: event.motion, currentExpression: event.expression }
+                          : m
                       ),
                       eventLog: [
-                        {
-                          id: createId("event"),
-                          date,
-                          kind: event.kind,
-                          title: event.title,
-                          message: event.message,
-                          areaId: current.currentArea,
-                          malkongIds: event.malkongs.map((malkong) => malkong.id),
-                          createdAt: now
-                        },
+                        { id: createId("event"), date, kind: event.kind, title: event.title, message: event.message, areaId: current.currentArea, malkongIds: event.malkongs.map((m) => m.id), createdAt: now },
                         ...current.eventLog
                       ].slice(0, 40),
-                      healingLogs: [
-                        {
-                          id: createId("healing"),
-                          date,
-                          emotion: current.dailyEmotion?.tag ?? "calm",
-                          message: event.message,
-                          createdAt: now
-                        },
-                        ...current.healingLogs
-                      ].slice(0, 30),
                       lastEventAt: now
                     };
-                  })
-                }
+                  });
+                }}
               >
                 이벤트 실행
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setState((current) => {
+                    const prevTitleIds = new Set(current.titles.map((t) => t.id));
+                    const updated = { ...current, diaryStreak: current.diaryStreak + 1 };
+                    return evaluateProgress(updated, prevTitleIds);
+                  });
+                }}
+              >
+                연속일기 +1일
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setState((current) => {
+                    const prevTitleIds = new Set(current.titles.map((t) => t.id));
+                    const allEmotions: EmotionTag[] = ["joy", "tired", "sad", "anxious", "calm", "hopeful"];
+                    const updated = { ...current, seenEmotions: allEmotions };
+                    return evaluateProgress(updated, prevTitleIds);
+                  });
+                }}
+              >
+                감정 탐험 완료
               </button>
             </div>
             <div className="admin-section">
               <span>모션 테스트</span>
               <div className="admin-chip-grid">
                 {(Object.keys(MOTION_LABELS) as MalkongMotion[]).map((motion) => (
-                  <button
-                    type="button"
-                    key={motion}
-                    onClick={() => updateSelectedMalkong({ currentMotion: motion })}
-                  >
+                  <button type="button" key={motion} onClick={() => updateSelectedMalkong({ currentMotion: motion })}>
                     {MOTION_LABELS[motion]}
                   </button>
                 ))}
@@ -971,11 +1238,7 @@ export default function App() {
               <span>표정 테스트</span>
               <div className="admin-chip-grid">
                 {(Object.keys(EXPRESSION_LABELS) as MalkongExpression[]).map((expression) => (
-                  <button
-                    type="button"
-                    key={expression}
-                    onClick={() => updateSelectedMalkong({ currentExpression: expression })}
-                  >
+                  <button type="button" key={expression} onClick={() => updateSelectedMalkong({ currentExpression: expression })}>
                     {EXPRESSION_LABELS[expression]}
                   </button>
                 ))}
@@ -988,10 +1251,7 @@ export default function App() {
   );
 }
 
-function pickPersonality(index: number): MalkongPersonality {
-  const personalities: MalkongPersonality[] = ["cheerful", "shy", "sleepy", "curious", "foodie"];
-  return personalities[index % personalities.length];
-}
+// ── Bottom helpers ────────────────────────────────────────────────────────────
 
 function pickPreferredArea(malkong: Malkong, unlockedAreas: HouseAreaId[]) {
   const preferences: Record<MalkongPersonality, HouseAreaId[]> = {
@@ -1001,53 +1261,40 @@ function pickPreferredArea(malkong: Malkong, unlockedAreas: HouseAreaId[]) {
     curious: ["yard", "kitchen", "living-room"],
     foodie: ["kitchen", "living-room"]
   };
-
-  const candidates = preferences[malkong.personality].filter((area) => unlockedAreas.includes(area));
-  const fallback = unlockedAreas.filter((area) => area !== malkong.areaId);
+  const candidates = preferences[malkong.personality].filter((a) => unlockedAreas.includes(a));
+  const fallback = unlockedAreas.filter((a) => a !== malkong.areaId);
   const pool = candidates.length > 0 ? candidates : fallback;
   return pool[Math.floor(Math.random() * pool.length)] ?? malkong.areaId;
 }
 
 function pickEvent(state: GameState, date: string) {
-  const malkongs = state.ownedMalkong.filter((malkong) => malkong.areaId === state.currentArea);
-  if (malkongs.length === 0) {
-    return undefined;
-  }
+  const malkongs = state.ownedMalkong.filter((m) => m.areaId === state.currentArea);
+  if (malkongs.length === 0) return undefined;
 
   const decorIds = state.placedDecor
-    .filter((decor) => decor.areaId === state.currentArea)
-    .map((decor) => decor.itemId);
+    .filter((d) => d.areaId === state.currentArea)
+    .map((d) => d.itemId);
   const emotion = state.dailyEmotion?.date === date ? state.dailyEmotion.tag : undefined;
 
   const candidates = EVENT_CATALOG.filter((event) => {
-    if (event.areaIds && !event.areaIds.includes(state.currentArea)) {
-      return false;
-    }
-    if (event.emotions && (!emotion || !event.emotions.includes(emotion))) {
-      return false;
-    }
-    if (event.decorIds && !event.decorIds.some((decorId) => decorIds.includes(decorId))) {
-      return false;
-    }
-    if (event.requiresPair && malkongs.length < 2) {
-      return false;
-    }
-    if (event.personalities && !malkongs.some((malkong) => event.personalities?.includes(malkong.personality))) {
-      return false;
-    }
+    if (event.areaIds && !event.areaIds.includes(state.currentArea)) return false;
+    if (event.emotions && (!emotion || !event.emotions.includes(emotion))) return false;
+    if (event.decorIds && !event.decorIds.some((id) => decorIds.includes(id))) return false;
+    if (event.requiresPair && malkongs.length < 2) return false;
+    if (event.personalities && !malkongs.some((m) => event.personalities?.includes(m.personality))) return false;
     return true;
   });
 
   const event = candidates[Math.floor(Math.random() * candidates.length)];
-  if (!event) {
-    return undefined;
-  }
+  if (!event) return undefined;
 
-  const matchingMalkongs = event.personalities
-    ? malkongs.filter((malkong) => event.personalities?.includes(malkong.personality))
+  const matching = event.personalities
+    ? malkongs.filter((m) => event.personalities?.includes(m.personality))
     : malkongs;
-  const picked = matchingMalkongs[0] ?? malkongs[0];
-  const pair = event.requiresPair ? [picked, malkongs.find((malkong) => malkong.id !== picked.id) ?? picked] : [picked];
+  const picked = matching[0] ?? malkongs[0];
+  const pair = event.requiresPair
+    ? [picked, malkongs.find((m) => m.id !== picked.id) ?? picked]
+    : [picked];
 
   return {
     kind: event.kind as MalkongEventKind,
