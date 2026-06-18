@@ -1,13 +1,13 @@
 {
   "permissions": {
     "allow": [
-      "Bash(npm run *)",
-      "Bash(node scripts/generate-upload-package.mjs)",
-      "Bash(git add *)",
-      "Bash(git commit -q -m ' *)",
-      "Bash(git push *)",
-      "Bash(npx tsc *)",
-      "Bash(echo \"=== tsc exit: $? ===\")"
+      "Bash(gh auth *)",
+      "Bash(git remote *)",
+      "Bash(git fetch *)",
+      "Bash(git pull *)",
+      "Bash(git reset *)",
+      "Bash(npm install *)",
+      "Bash(pnpm install *)"
     ]
   }
 }
