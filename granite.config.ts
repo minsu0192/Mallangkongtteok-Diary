@@ -1,4 +1,5 @@
 import { defineConfig } from "@apps-in-toss/web-framework/config";
+import { sentry } from "@granite-js/plugin-sentry";
 
 export default defineConfig({
   appName: "mallangkongtteokdiary",
@@ -16,5 +17,8 @@ export default defineConfig({
     }
   },
   permissions: [],
-  outdir: "dist"
+  outdir: "dist",
+  plugins: [
+    sentry({ useClient: false })
+  ]
 });
