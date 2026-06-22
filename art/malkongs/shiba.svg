@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="시바 말콩이">
+  <defs>
+    <linearGradient id="body" x1="0" y1="0" x2=".8" y2="1"><stop stop-color="#fff" stop-opacity=".3"/><stop offset=".18" stop-color="#cb8247"/><stop offset=".78" stop-color="#cb8247"/><stop offset="1" stop-color="#9d5731"/></linearGradient>
+    <filter id="soft"><feGaussianBlur stdDeviation="9"/></filter>
+  </defs>
+  <path d="M392 341c78-44 100 29 57 58-28 19-57-4-33-27 12-11 20-2 13 6" fill="none" stroke="#663f2b" stroke-width="38" stroke-linecap="round"/><path d="M392 341c72-38 86 23 53 45" fill="none" stroke="#cb8247" stroke-width="24" stroke-linecap="round"/>
+  <g stroke="#663f2b" stroke-width="12" stroke-linejoin="round">
+      <path fill="#cb8247" d="M112 199 120 83Q119 65 136 77l92 99Z"/>
+      <path fill="#cb8247" d="M400 199 392 83q1-18-16-6l-92 99Z"/>
+      <path fill="#9d5731" stroke="none" d="m139 143-7-43 48 55Z"/>
+      <path fill="#9d5731" stroke="none" d="m373 143 7-43-48 55Z"/>
+    </g>
+  <path fill="url(#body)" stroke="#663f2b" stroke-width="13" d="M256 117c-117 0-174 88-159 203 13 102 70 140 159 140s146-38 159-140c15-115-42-203-159-203Z"/>
+  <path fill="#fff0d2" d="M164 243q92 61 184 0l-19 109q-73 45-146 0Z"/><path d="M145 277q35 32 69 9M367 277q-35 32-69 9" fill="none" stroke="#9d5731" stroke-width="14" stroke-linecap="round"/>
+
+  <ellipse cx="166" cy="300" rx="30" ry="14" fill="#f3a9b7" opacity=".58"/>
+  <ellipse cx="346" cy="300" rx="30" ry="14" fill="#f3a9b7" opacity=".58"/>
+  <ellipse cx="207" cy="175" rx="56" ry="28" fill="#fff" opacity=".19" filter="url(#soft)"/>
+  <path d="M180 421q76 24 152 0" fill="none" stroke="#663f2b" stroke-width="10" stroke-linecap="round" opacity=".24"/>
+</svg>

@@ -18,6 +18,8 @@ import {
   pickBreedProfile
 } from "./gameCatalog";
 import { GameCanvas } from "./game/GameCanvas";
+import { ArtReviewGallery } from "./ArtReviewGallery";
+import { MalkongPortrait } from "./MalkongPortrait";
 import { platformBridge } from "./platformBridge";
 import { defaultGameState, loadGameState, saveGameState } from "./storage";
 import type {
@@ -32,6 +34,7 @@ import type {
   HouseAreaId,
   InventoryBucket,
   Malkong,
+  MalkongBreedId,
   MalkongExpression,
   MalkongEventKind,
   MalkongMotion,
@@ -198,6 +201,11 @@ function getEmotionItem(tag: EmotionTag) {
 }
 
 export default function App() {
+  const reviewEnabled = import.meta.env.DEV && new URLSearchParams(window.location.search).get("art-review") === "1";
+  return reviewEnabled ? <ArtReviewGallery /> : <DiaryApp />;
+}
+
+function DiaryApp() {
   const [state, setState] = useState<GameState>(() => {
     const loaded = loadGameState();
     return evaluateProgress(loaded, new Set(loaded.titles.map((t) => t.id)));
@@ -211,7 +219,7 @@ export default function App() {
   const [headerTapCount, setHeaderTapCount] = useState(0);
   const [adminVisible, setAdminVisible] = useState(false);
   const [newTitleId, setNewTitleId] = useState<TitleId | null>(null);
-  const [justInvited, setJustInvited] = useState<{ name: string; story: string; bodyColor: string; outlineColor: string } | null>(null);
+  const [justInvited, setJustInvited] = useState<{ name: string; story: string; breedId: MalkongBreedId } | null>(null);
   const [treatEffect, setTreatEffect] = useState<{ id: string; icon: string; malkongX: number; malkongY: number } | null>(null);
   const date = todayKey();
 
@@ -680,7 +688,7 @@ export default function App() {
 
     setSelectedMalkongId(newMalkongId);
     platformBridge.haptic?.("soft");
-    setJustInvited({ name: breed.name, story: breed.story, bodyColor: breed.render.body, outlineColor: breed.render.outline });
+    setJustInvited({ name: breed.name, story: breed.story, breedId: breed.id });
     window.setTimeout(() => setJustInvited(null), 4000);
   };
 
@@ -860,9 +868,7 @@ export default function App() {
                   const canAfford = state.points >= encounter.inviteCost;
                   return (
                     <div className="encounter-card" key={encounter.id}>
-                      <div className="encounter-breed-dot"
-                        style={{ background: breed.render.body, borderColor: breed.render.outline }}
-                      />
+                      <MalkongPortrait breedId={breed.id} size="small" />
                       <div className="encounter-info">
                         <strong>{breed.name}</strong>
                         <span>{encounter.message}</span>
@@ -887,9 +893,7 @@ export default function App() {
               <section className="next-friend-hint">
                 <p className="hint-label">🐾 다음 친구 힌트</p>
                 <div className="hint-content">
-                  <div className="encounter-breed-dot"
-                    style={{ background: getBreedProfile(nextEncounterHint.enc.breedId).render.body, borderColor: getBreedProfile(nextEncounterHint.enc.breedId).render.outline }}
-                  />
+                  <MalkongPortrait breedId={nextEncounterHint.enc.breedId} size="small" muted />
                   <div className="hint-info">
                     <strong>{getBreedProfile(nextEncounterHint.enc.breedId).name}</strong>
                     {nextEncounterHint.kind === "points" ? (
@@ -1151,7 +1155,7 @@ export default function App() {
                     }
                     return (
                       <div key={enc.id} className={`encounter-unlock-item ${claimed ? "claimed" : pending ? "pending" : ""}`}>
-                        <span className="catalog-dot" style={{ background: breed.render.body, borderColor: breed.render.outline }} />
+                        <MalkongPortrait breedId={breed.id} size="small" muted={!claimed} />
                         <div className="encounter-unlock-body">
                           <span className="encounter-unlock-name">{breed.name.replace(" 말콩이", "")}</span>
                           <span className="encounter-unlock-condition">
@@ -1210,7 +1214,7 @@ export default function App() {
                   }
                   return (
                     <div key={breed.id} className={`catalog-item${owned ? " owned" : ""}`}>
-                      <span className="catalog-dot" style={{ background: breed.render.body, borderColor: breed.render.outline }} />
+                      <MalkongPortrait breedId={breed.id} size="small" muted={!owned} />
                       <div className="catalog-item-body">
                         <span>{breed.name.replace(" 말콩이", "")}</span>
                         {owned ? (
@@ -1267,7 +1271,7 @@ export default function App() {
             {[0,1,2,3,4,5].map((i) => (
               <span key={i} className={`invite-sparkle invite-sparkle-${i}`}>✦</span>
             ))}
-            <div className="invite-dot" style={{ background: justInvited.bodyColor, borderColor: justInvited.outlineColor }} />
+            <MalkongPortrait breedId={justInvited.breedId} expression="delighted" size="large" />
             <p className="invite-name">{justInvited.name}</p>
             <p className="invite-msg">이사왔어요! 🎉</p>
             <p className="invite-story">{justInvited.story}</p>
