@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="말티즈 말콩이">
+  <defs>
+    <linearGradient id="body" x1="0" y1="0" x2=".8" y2="1"><stop stop-color="#fff" stop-opacity=".3"/><stop offset=".18" stop-color="#fff9ee"/><stop offset=".78" stop-color="#fff9ee"/><stop offset="1" stop-color="#eadfd2"/></linearGradient>
+    <filter id="soft"><feGaussianBlur stdDeviation="9"/></filter>
+  </defs>
+  <path d="M388 342c78-50 106 28 53 69" fill="none" stroke="#755b52" stroke-width="48" stroke-linecap="round"/><path d="M388 342c67-40 85 21 45 58" fill="none" stroke="#eadfd2" stroke-width="32" stroke-linecap="round"/>
+  <g stroke="#755b52" stroke-width="12" stroke-linejoin="round">
+      <path fill="#eadfd2" d="M142 167c-48-36-94-9-95 58-1 58 35 96 80 72 27-15 34-85 15-130Z"/>
+      <path fill="#eadfd2" d="M370 167c48-36 94-9 95 58 1 58-35 96-80 72-27-15-34-85-15-130Z"/>
+      <circle fill="#fff9ee" cx="91" cy="184" r="29"/><circle fill="#fff9ee" cx="421" cy="184" r="29"/>
+    </g>
+  <path fill="url(#body)" stroke="#755b52" stroke-width="13" d="M256 117c-117 0-174 88-159 203 13 102 70 140 159 140s146-38 159-140c15-115-42-203-159-203Z"/>
+  <g fill="#fff" opacity=".55"><circle cx="175" cy="169" r="24"/><circle cx="211" cy="150" r="27"/><circle cx="256" cy="145" r="29"/><circle cx="301" cy="150" r="27"/><circle cx="337" cy="169" r="24"/></g>
+
+  <ellipse cx="166" cy="300" rx="30" ry="14" fill="#f3a9b7" opacity=".58"/>
+  <ellipse cx="346" cy="300" rx="30" ry="14" fill="#f3a9b7" opacity=".58"/>
+  <ellipse cx="207" cy="175" rx="56" ry="28" fill="#fff" opacity=".19" filter="url(#soft)"/>
+  <path d="M180 421q76 24 152 0" fill="none" stroke="#755b52" stroke-width="10" stroke-linecap="round" opacity=".24"/>
+</svg>

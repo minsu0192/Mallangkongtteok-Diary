@@ -5,9 +5,12 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
-    "build": "tsc && vite build && ait build",
-    "build:web": "tsc && vite build",
-    "preview": "vite preview --host 0.0.0.0"
+    "build": "npm run art:validate:release && tsc && vite build && ait build",
+    "build:web": "npm run art:validate && tsc && vite build",
+    "preview": "vite preview --host 0.0.0.0",
+    "art:generate": "node scripts/generate-malkong-art.mjs",
+    "art:validate": "node scripts/validate-malkong-art.mjs",
+    "art:validate:release": "node scripts/validate-malkong-art.mjs --release"
   },
   "dependencies": {
     "@granite-js/plugin-sentry": "^1.0.32",

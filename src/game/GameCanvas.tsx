@@ -49,7 +49,10 @@ export function GameCanvas({
       width: 520,
       height: 720,
       backgroundColor: "#fff1df",
-      pixelArt: true,
+      pixelArt: false,
+      antialias: true,
+      antialiasGL: true,
+      roundPixels: false,
       transparent: false,
       scale: {
         mode: Phaser.Scale.FIT,
