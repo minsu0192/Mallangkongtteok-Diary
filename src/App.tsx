@@ -8,6 +8,7 @@ import {
   EVENT_CATALOG,
   EXPRESSION_LABELS,
   GIFT_CATALOG,
+  HOME_CATALOG,
   HOUSE_AREA_CATALOG,
   MOTION_LABELS,
   PERSONALITY_LABELS,
@@ -15,6 +16,7 @@ import {
   TREAT_CATALOG,
   getBreedProfile,
   getDecorItem,
+  getHomeItem,
   pickBreedProfile
 } from "./gameCatalog";
 import { GameCanvas } from "./game/GameCanvas";
@@ -31,6 +33,7 @@ import type {
   EmotionTag,
   GameState,
   GiftId,
+  HomeType,
   HouseAreaId,
   InventoryBucket,
   Malkong,
@@ -78,15 +81,33 @@ function changeCount<T extends string>(bucket: InventoryBucket<T>, id: T, delta:
   return { ...bucket, [id]: Math.max(0, (bucket[id] ?? 0) + delta) };
 }
 
+function addActivityLog(state: GameState, message: string): GameState {
+  const now = new Date().toISOString();
+  return {
+    ...state,
+    activityLogs: [
+      { id: createId("activity"), date: todayKey(), message, createdAt: now },
+      ...state.activityLogs
+    ].slice(0, 80)
+  };
+}
+
 function addAchievement(items: Achievement[], id: AchievementId, now: string) {
   if (items.some((item) => item.id === id)) return items;
   return [...items, { id, achievedAt: now }];
 }
 
+function getHomeAreas(homeType: HomeType) {
+  return getHomeItem(homeType).areas;
+}
+
+function addHomeType(items: HomeType[], id: HomeType) {
+  return items.includes(id) ? items : [...items, id];
+}
+
 function evaluateAchievements(state: GameState): GameState {
   const now = new Date().toISOString();
   let achievements = state.achievements;
-  let unlockedAreas = state.unlockedAreas;
 
   if (state.ownedMalkong.some((m) => (m.lastGiftedAt ?? "").length > 0)) {
     achievements = addAchievement(achievements, "first-gift", now);
@@ -100,16 +121,7 @@ function evaluateAchievements(state: GameState): GameState {
   if (state.ownedMalkong.length >= 3 && state.placedDecor.length >= 3) {
     achievements = addAchievement(achievements, "full-house", now);
   }
-  if (state.careActionCount >= 5 && !unlockedAreas.includes("kitchen")) {
-    unlockedAreas = [...unlockedAreas, "kitchen"];
-  }
-  if (state.ownedMalkong.some((m) => m.affection >= 30) && !unlockedAreas.includes("bedroom")) {
-    unlockedAreas = [...unlockedAreas, "bedroom"];
-  }
-
-  return achievements === state.achievements && unlockedAreas === state.unlockedAreas
-    ? state
-    : { ...state, achievements, unlockedAreas };
+  return achievements === state.achievements ? state : { ...state, achievements };
 }
 
 function evaluateTitles(state: GameState): EarnedTitle[] {
@@ -210,7 +222,7 @@ function DiaryApp() {
     const loaded = loadGameState();
     return evaluateProgress(loaded, new Set(loaded.titles.map((t) => t.id)));
   });
-  const [diaryText, setDiaryText] = useState("");
+  const [playerNameDraft, setPlayerNameDraft] = useState(state.playerName);
   const [tab, setTab] = useState<TabId>("home");
   const [careTab, setCareTab] = useState<CareSubTab>("treat");
   const [recordTab, setRecordTab] = useState<RecordSubTab>("titles");
@@ -239,13 +251,14 @@ function DiaryApp() {
   useEffect(() => {
     const timer = window.setInterval(() => {
       setState((current) => {
-        if (current.unlockedAreas.length < 2 || Math.random() > 0.28) return current;
+        const homeAreas = getHomeAreas(current.homeType);
+        if (homeAreas.length < 2 || Math.random() > 0.28) return current;
         const movable = current.ownedMalkong.filter(
           (m) => !["pickedUp", "wiggle", "happyHold"].includes(m.currentMotion ?? "idle")
         );
         if (movable.length === 0) return current;
         const picked = movable[Math.floor(Math.random() * movable.length)];
-        const nextArea = pickPreferredArea(picked, current.unlockedAreas);
+        const nextArea = pickPreferredArea(picked, homeAreas);
         if (nextArea === picked.areaId) return current;
         return {
           ...current,
@@ -328,6 +341,8 @@ function DiaryApp() {
   const latestAchievement = state.achievements.at(-1);
   const todayEmotion = state.dailyEmotion?.date === date ? getEmotionItem(state.dailyEmotion.tag) : undefined;
   const latestEvent = state.eventLog[0];
+  const currentHome = getHomeItem(state.homeType);
+  const visibleHomeAreas = currentHome.areas;
   const currentArea = HOUSE_AREA_CATALOG.find((a) => a.id === state.currentArea) ?? HOUSE_AREA_CATALOG[0];
   const currentAreaMalkongs = visibleMalkongs;
   const currentAreaDecor = useMemo(
@@ -412,81 +427,68 @@ function DiaryApp() {
 
   // ── Handlers ──────────────────────────────────────────────────────────────
 
-  const onSubmitDiary = () => {
-    const text = diaryText.trim();
-    if (!text) return;
+  const generateDailyDiary = () => {
+    if (todayEntry) return;
 
     setState((current) => {
-      const existing = current.diaryEntries.find((e) => e.date === date);
-      const emotion = detectEmotion(text);
+      if (current.diaryEntries.some((entry) => entry.date === date)) return current;
+
+      const dayNumber = current.diaryEntries.length + 1;
+      const todayEvents = current.eventLog.filter((event) => event.date === date).slice(0, 3);
+      const todayLogs = current.activityLogs.filter((log) => log.date === date).slice(0, 4);
+      const activeNames = current.ownedMalkong
+        .filter((malkong) => malkong.areaId === current.currentArea)
+        .slice(0, 3)
+        .map((malkong) => malkong.name.replace(" 말콩이", ""));
+      const home = getHomeItem(current.homeType);
+      const area = HOUSE_AREA_CATALOG.find((item) => item.id === current.currentArea)?.name ?? "집";
+      const eventSentence = todayEvents.length > 0
+        ? todayEvents.map((event) => event.title).join(", ")
+        : todayLogs.length > 0
+          ? todayLogs.map((log) => log.message).join(", ")
+          : activeNames.length > 0
+            ? activeNames.join(", ") + "와 " + area + "에서 조용히 시간을 보냈다"
+            : area + "을 정리하며 말콩이들이 돌아올 자리를 준비했다";
+      const text = dayNumber + "일차. " + home.name + "의 " + area + "에서 " + eventSentence + ". 오늘도 작은 온기가 남았다.";
+      const emotion: EmotionTag = todayEvents.some((event) => event.kind === "social")
+        ? "joy"
+        : todayEvents.some((event) => event.kind === "decor")
+          ? "hopeful"
+          : "calm";
       const emotionItem = getEmotionItem(emotion);
+      const yesterday = yesterdayKey(date);
+      const newStreak = current.lastDiaryDate === yesterday ? current.diaryStreak + 1 : 1;
+      let pointsEarned = 10;
+      if (newStreak >= 7) pointsEarned += 20;
+      else if (newStreak >= 3) pointsEarned += 10;
+      else if (newStreak >= 2) pointsEarned += 5;
 
-      const nextEntries: DiaryEntry[] = existing
-        ? current.diaryEntries.map((e) => (e.date === date ? { ...e, text, emotion } : e))
-        : [{ id: createId("diary"), date, text, emotion, createdAt: new Date().toISOString() }, ...current.diaryEntries];
-
-      let newStreak = current.diaryStreak;
-      let newLastDiaryDate = current.lastDiaryDate;
-      let pointsEarned = 0;
-      let treatBonus = { ...current.inventory.treats };
       let giftBonus = { ...current.inventory.gifts };
-
-      if (!existing) {
-        const yesterday = yesterdayKey(date);
-        newStreak = current.lastDiaryDate === yesterday ? current.diaryStreak + 1 : 1;
-        newLastDiaryDate = date;
-
-        pointsEarned = 10;
-        if (newStreak >= 7) pointsEarned += 20;
-        else if (newStreak >= 3) pointsEarned += 10;
-        else if (newStreak >= 2) pointsEarned += 5;
-
-        treatBonus = changeCount(treatBonus, emotionItem.rewardTreatId, 2);
-        if (current.diaryEntries.length % 3 === 2) {
-          giftBonus = changeCount(giftBonus, "tiny-ribbon", 1);
-        }
-        if (current.diaryEntries.length % 5 === 4) {
-          giftBonus = changeCount(giftBonus, "warm-blanket", 1);
-        }
-      }
-
-      const nextSeenEmotions = Array.from(new Set([...current.seenEmotions, emotion])) as EmotionTag[];
+      if (current.diaryEntries.length % 3 === 2) giftBonus = changeCount(giftBonus, "tiny-ribbon", 1);
+      if (current.diaryEntries.length % 5 === 4) giftBonus = changeCount(giftBonus, "warm-blanket", 1);
 
       const baseState: GameState = {
         ...current,
-        diaryEntries: nextEntries,
+        diaryEntries: [{ id: createId("diary"), date, text, emotion, createdAt: new Date().toISOString() }, ...current.diaryEntries],
         dailyEmotion: { date, tag: emotion },
         points: current.points + pointsEarned,
         diaryStreak: newStreak,
-        lastDiaryDate: newLastDiaryDate,
-        seenEmotions: nextSeenEmotions,
-        inventory: { ...current.inventory, treats: treatBonus, gifts: giftBonus },
-        onboardingStep: current.onboardingStep === "diary" ? "care" : current.onboardingStep,
-        healingLogs: [
-          {
-            id: createId("healing"),
-            date,
-            emotion,
-            message: emotionItem.message,
-            createdAt: new Date().toISOString()
-          },
-          ...current.healingLogs
-        ].slice(0, 30)
+        lastDiaryDate: date,
+        seenEmotions: Array.from(new Set([...current.seenEmotions, emotion])) as EmotionTag[],
+        inventory: {
+          ...current.inventory,
+          treats: changeCount(current.inventory.treats, emotionItem.rewardTreatId, 2),
+          gifts: giftBonus
+        },
+        onboardingStep: current.onboardingStep === "diary" ? "care" : current.onboardingStep
       };
 
       const prevTitleIds = new Set(current.titles.map((t) => t.id));
       const next = evaluateProgress(baseState, prevTitleIds);
-
-      // Surface new title notification
       const newTitle = next.titles.find((t) => !prevTitleIds.has(t.id));
-      if (newTitle) {
-        setNewTitleId(newTitle.id);
-      }
-
+      if (newTitle) setNewTitleId(newTitle.id);
       return next;
     });
-
-    setDiaryText("");
     platformBridge.haptic?.("soft");
   };
 
@@ -525,7 +527,9 @@ function DiaryApp() {
         }),
         points: current.points + 1
       };
-      return evaluateProgress(updated, prevTitleIds);
+      const touched = current.ownedMalkong.find((m) => m.id === id);
+      const logged = touched ? addActivityLog(updated, touched.name.replace(" 말콩이", "") + "와 인사했다") : updated;
+      return evaluateProgress(logged, prevTitleIds);
     });
   }, []);
 
@@ -556,7 +560,8 @@ function DiaryApp() {
             : m
         )
       };
-      const next = evaluateProgress(updated, prevTitleIds);
+      const logged = addActivityLog(updated, selectedMalkong.name.replace(" 말콩이", "") + "에게 " + item.name + "을 건넸다");
+      const next = evaluateProgress(logged, prevTitleIds);
       const newTitle = next.titles.find((t) => !prevTitleIds.has(t.id));
       if (newTitle) setNewTitleId(newTitle.id);
       return next;
@@ -597,7 +602,8 @@ function DiaryApp() {
             : m
         )
       };
-      const next = evaluateProgress(updated, prevTitleIds);
+      const logged = addActivityLog(updated, selectedMalkong.name.replace(" 말콩이", "") + "에게 " + item.name + "을 선물했다");
+      const next = evaluateProgress(logged, prevTitleIds);
       const newTitle = next.titles.find((t) => !prevTitleIds.has(t.id));
       if (newTitle) setNewTitleId(newTitle.id);
       return next;
@@ -631,7 +637,8 @@ function DiaryApp() {
         points: current.points + 3,
         onboardingStep: (current.onboardingStep === "decor" ? "done" : current.onboardingStep) as GameState["onboardingStep"]
       };
-      const next = evaluateProgress(updated, prevTitleIds);
+      const logged = addActivityLog(updated, item.name + "을 " + currentArea.name + "에 놓았다");
+      const next = evaluateProgress(logged, prevTitleIds);
       const newTitle = next.titles.find((t) => !prevTitleIds.has(t.id));
       if (newTitle) setNewTitleId(newTitle.id);
       return next;
@@ -709,8 +716,9 @@ function DiaryApp() {
   };
 
   const clearLocalData = () => {
-    setState(cloneDefaultState());
-    setDiaryText("");
+    const next = cloneDefaultState();
+    setState(next);
+    setPlayerNameDraft(next.playerName);
     setSelectedMalkongId("starter-rabbit");
   };
 
@@ -752,13 +760,40 @@ function DiaryApp() {
     setSelectedMalkongId(newMalkong.id);
   };
 
+  const buyHome = (homeType: HomeType) => {
+    const home = getHomeItem(homeType);
+    if (state.unlockedHomeTypes.includes(homeType) || state.points < home.price) return;
+    setState((current) => {
+      if (current.unlockedHomeTypes.includes(homeType) || current.points < home.price) return current;
+      return addActivityLog({
+        ...current,
+        points: current.points - home.price,
+        unlockedHomeTypes: addHomeType(current.unlockedHomeTypes, homeType)
+      }, home.name + "을 구매했다");
+    });
+  };
+
+  const moveToHome = (homeType: HomeType) => {
+    if (!state.unlockedHomeTypes.includes(homeType)) return;
+    const areas = getHomeAreas(homeType);
+    setState((current) => ({
+      ...current,
+      homeType,
+      unlockedAreas: areas,
+      currentArea: areas.includes(current.currentArea) ? current.currentArea : areas[0],
+      ownedMalkong: current.ownedMalkong.map((m) =>
+        areas.includes(m.areaId) ? m : { ...m, areaId: areas[0], x: 44, y: 58 }
+      )
+    }));
+  };
+
   const moveToArea = (areaId: HouseAreaId) => {
-    if (!state.unlockedAreas.includes(areaId)) return;
+    if (!visibleHomeAreas.includes(areaId)) return;
     setState((current) => ({ ...current, currentArea: areaId }));
   };
 
   const sendSelectedToArea = (areaId: HouseAreaId) => {
-    if (!selectedMalkong || !state.unlockedAreas.includes(areaId)) return;
+    if (!selectedMalkong || !visibleHomeAreas.includes(areaId)) return;
     setState((current) => ({
       ...current,
       ownedMalkong: current.ownedMalkong.map((m) =>
@@ -785,8 +820,38 @@ function DiaryApp() {
             <p className="onboarding-sub">
               포인트로 새 친구들을 초대하고, 칭호를 모아봐!
             </p>
-            <button type="button" className="onboarding-btn" onClick={() => advanceOnboarding("diary")}>
+            <button type="button" className="onboarding-btn" onClick={() => advanceOnboarding("name")}>
               시작할게요 🌱
+            </button>
+          </div>
+        </div>
+      )}
+
+      {state.onboardingStep === "name" && (
+        <div className="onboarding-full">
+          <div className="onboarding-card">
+            <div className="onboarding-icon">🏷️</div>
+            <h2 className="onboarding-title">뭐라고 불러줄까?</h2>
+            <p className="onboarding-desc">말콩이들이 가끔 이름을 불러주며 다가올 거야.</p>
+            <input
+              className="name-input"
+              value={playerNameDraft}
+              placeholder="닉네임"
+              maxLength={12}
+              onChange={(e) => setPlayerNameDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && playerNameDraft.trim()) {
+                  setState((current) => ({ ...current, playerName: playerNameDraft.trim(), onboardingStep: "diary" }));
+                }
+              }}
+            />
+            <button
+              type="button"
+              className="onboarding-btn"
+              disabled={!playerNameDraft.trim()}
+              onClick={() => setState((current) => ({ ...current, playerName: playerNameDraft.trim(), onboardingStep: "diary" }))}
+            >
+              이 이름으로 시작
             </button>
           </div>
         </div>
@@ -822,18 +887,17 @@ function DiaryApp() {
           <div className="home-panel">
             <div className="home-top-bar">
               <div className="area-strip">
-                {HOUSE_AREA_CATALOG.map((area) => {
-                  const isUnlocked = state.unlockedAreas.includes(area.id);
+                {visibleHomeAreas.map((areaId) => {
+                  const area = HOUSE_AREA_CATALOG.find((item) => item.id === areaId) ?? HOUSE_AREA_CATALOG[0];
                   const count = state.ownedMalkong.filter((m) => m.areaId === area.id).length;
                   return (
                     <button
                       type="button"
                       key={area.id}
                       className={area.id === state.currentArea ? "active" : ""}
-                      disabled={!isUnlocked}
                       onClick={() => moveToArea(area.id)}
                     >
-                      {area.name}{isUnlocked ? ` ${count}` : " 🔒"}
+                      {area.name} {count}
                     </button>
                   );
                 })}
@@ -846,8 +910,26 @@ function DiaryApp() {
                 {homeMode === "decorate" ? "완료" : "🛋️"}
               </button>
             </div>
+            <div className="home-type-strip">
+              {HOME_CATALOG.map((home) => {
+                const isUnlocked = state.unlockedHomeTypes.includes(home.id);
+                return (
+                  <button
+                    type="button"
+                    key={home.id}
+                    className={home.id === state.homeType ? "active" : ""}
+                    onClick={() => isUnlocked ? moveToHome(home.id) : buyHome(home.id)}
+                    title={isUnlocked ? home.description : home.unlockHint}
+                  >
+                    {home.name}{isUnlocked ? "" : " " + home.price + "pt"}
+                  </button>
+                );
+              })}
+            </div>
             <div className="game-panel">
               <GameCanvas
+                homeType={state.homeType}
+                playerName={state.playerName}
                 currentArea={state.currentArea}
                 unlockedAreas={state.unlockedAreas}
                 emotion={todayEmotion?.id}
@@ -921,33 +1003,24 @@ function DiaryApp() {
           <div className="diary-panel">
             {state.onboardingStep === "diary" && (
               <div className="onboarding-tip-bubble">
-                ✏️ 오늘 마음을 한 줄 써봐! 포인트와 간식을 받을 수 있어
+                📔 오늘 말콩이 로그를 모아 일기로 정리해봐
               </div>
             )}
             <div className="date-row">
               <span>{date}</span>
-              <span>{todayEmotion ? EMOTION_LABELS[todayEmotion.id] : "감정 대기"}</span>
+              <span>{todayEntry ? state.diaryEntries.length + "일차 기록 완료" : "오늘 로그 정리 대기"}</span>
             </div>
-            <label htmlFor="diary-input">
-              {todayEntry ? "오늘 마음 다시 쓰기" : "오늘 마음 한 줄"}
-            </label>
-            <div className="input-row">
-              <input
-                id="diary-input"
-                value={diaryText}
-                placeholder={todayEntry?.text ?? "오늘은 포근해서 괜찮았어"}
-                maxLength={48}
-                onChange={(e) => setDiaryText(e.target.value)}
-                onKeyDown={(e) => { if (e.key === "Enter") onSubmitDiary(); }}
-              />
-              <button type="button" onClick={onSubmitDiary} disabled={!diaryText.trim()}>
-                콩떡
+            <div className="diary-generate-card">
+              <strong>{todayEntry ? "오늘의 일기" : "오늘 로그로 일기 쓰기"}</strong>
+              <p>{todayEntry ? todayEntry.text : "말콩이들의 이동, 이벤트, 돌봄 기록을 바탕으로 하루 일기를 자동으로 정리해요."}</p>
+              <button type="button" onClick={generateDailyDiary} disabled={!!todayEntry}>
+                {todayEntry ? "오늘 일기 완료" : state.diaryEntries.length + 1 + "일차 일기 생성"}
               </button>
             </div>
-            {pointsPreview ? (
+            {pointsPreview && !todayEntry ? (
               <p className="diary-reward-preview">
                 📝 +{pointsPreview.base + pointsPreview.bonus}pt · 간식 2개
-                {pointsPreview.streak >= 2 ? ` · ${pointsPreview.streak}일 연속 보너스!` : ""}
+                {pointsPreview.streak >= 2 ? " · " + pointsPreview.streak + "일 연속 보너스!" : ""}
               </p>
             ) : (
               todayEntry && <p className="diary-streak-note">✅ 오늘 완료 · {state.diaryStreak}일 연속</p>
@@ -1030,7 +1103,7 @@ function DiaryApp() {
                       </div>
                     )}
                     <div className="area-send-row">
-                      {HOUSE_AREA_CATALOG.filter((a) => state.unlockedAreas.includes(a.id)).map((area) => (
+                      {HOUSE_AREA_CATALOG.filter((a) => visibleHomeAreas.includes(a.id)).map((area) => (
                         <button type="button" key={area.id} onClick={() => sendSelectedToArea(area.id)}>
                           {area.name} 보내기
                         </button>
@@ -1074,7 +1147,7 @@ function DiaryApp() {
                   </div>
                 )}
                 <div className="item-list">
-                  {DECOR_CATALOG.map((item) => {
+                  {DECOR_CATALOG.filter((item) => item.homeTypes.includes(state.homeType)).map((item) => {
                     const count = getCount(state.inventory.decor, item.id);
                     return (
                       <button type="button" key={item.id} onClick={() => placeDecor(item.id)} disabled={count <= 0}>
@@ -1084,7 +1157,7 @@ function DiaryApp() {
                     );
                   })}
                 </div>
-                {DECOR_CATALOG.every((item) => getCount(state.inventory.decor, item.id) === 0) && (
+                {DECOR_CATALOG.filter((item) => item.homeTypes.includes(state.homeType)).every((item) => getCount(state.inventory.decor, item.id) === 0) && (
                   <p className="empty-state">일기를 쓰면 소품을 받을 수 있어요 ✏️</p>
                 )}
                 <div className="placed-list">
@@ -1252,7 +1325,7 @@ function DiaryApp() {
         <button type="button" className={tab === "diary" ? "active" : ""} onClick={() => setTab("diary")}>
           <span className="tab-icon">✏️</span>
           <span className="tab-label">일기</span>
-          {!todayEntry && <span className="tab-dot diary-dot" />}
+          {!todayEntry && state.activityLogs.length > 0 && <span className="tab-dot diary-dot" />}
         </button>
         <button type="button" className={tab === "care" ? "active" : ""} onClick={() => setTab("care")}>
           <span className="tab-icon">🐾</span>

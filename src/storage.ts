@@ -3,11 +3,14 @@ import type {
   EarnedTitle,
   EmotionTag,
   GameState,
+  DailyActivityLog,
+  HomeType,
   HouseAreaId,
   Inventory,
   Malkong,
   MalkongBreedId,
   OnboardingStep,
+  DecorItemId,
   PendingEncounter,
   PlacedDecor,
   TitleId
@@ -38,7 +41,9 @@ export const defaultInventory: Inventory = {
   },
   gifts: {},
   decor: {
-    "round-rug": 1
+    "round-rug": 1,
+    "floor-pillow": 1,
+    "toy-basket": 1
   }
 };
 
@@ -54,12 +59,16 @@ const initialDecor: PlacedDecor[] = [
 
 export const defaultGameState: GameState = {
   diaryEntries: [],
+  activityLogs: [],
+  playerName: "",
   ownedMalkong: [starterMalkong],
   inventory: defaultInventory,
   placedDecor: initialDecor,
   achievements: [],
+  homeType: "studio",
+  unlockedHomeTypes: ["studio"],
   currentArea: "living-room",
-  unlockedAreas: ["living-room", "yard"],
+  unlockedAreas: ["living-room", "kitchen"],
   careActionCount: 0,
   dailyEmotion: undefined,
   healingLogs: [],
@@ -82,8 +91,36 @@ const knownAreas: HouseAreaId[] = [
   "bedroom",
   "pool",
   "second-floor",
-  "third-floor"
+  "third-floor",
+  "garden",
+  "atelier",
+  "ballroom"
 ];
+
+const knownHomeTypes: HomeType[] = ["studio", "two-room", "duplex", "mansion", "palace"];
+
+const knownDecorIds: DecorItemId[] = [
+  "round-rug",
+  "bean-cushion",
+  "leaf-plant",
+  "low-table",
+  "window-cushion",
+  "toy-basket",
+  "blanket-nest",
+  "snack-tray",
+  "book-stack",
+  "mini-lamp",
+  "cat-tunnel",
+  "floor-pillow"
+];
+
+const homeAreas: Record<HomeType, HouseAreaId[]> = {
+  studio: ["living-room", "kitchen"],
+  "two-room": ["living-room", "bedroom", "kitchen", "yard"],
+  duplex: ["living-room", "bedroom", "kitchen", "yard", "second-floor", "pool"],
+  mansion: ["living-room", "bedroom", "kitchen", "yard", "second-floor", "pool", "garden", "atelier"],
+  palace: ["living-room", "bedroom", "kitchen", "yard", "second-floor", "third-floor", "pool", "garden", "atelier", "ballroom"]
+};
 
 const knownTitleIds: TitleId[] = [
   "first-diary",
@@ -102,6 +139,18 @@ function normalizeArea(value: unknown): HouseAreaId {
   return typeof value === "string" && knownAreas.includes(value as HouseAreaId)
     ? (value as HouseAreaId)
     : "living-room";
+}
+
+function normalizeHomeType(value: unknown): HomeType {
+  return typeof value === "string" && knownHomeTypes.includes(value as HomeType)
+    ? (value as HomeType)
+    : "studio";
+}
+
+function normalizeDecorId(value: unknown): DecorItemId {
+  return typeof value === "string" && knownDecorIds.includes(value as DecorItemId)
+    ? (value as DecorItemId)
+    : "round-rug";
 }
 
 function normalizeBreedId(value: unknown): MalkongBreedId {
@@ -127,7 +176,7 @@ function normalizeMalkong(malkong: Partial<Malkong>, index: number): Malkong {
     y: typeof malkong.y === "number" ? malkong.y : 55,
     affection: typeof malkong.affection === "number" ? Math.max(0, Math.min(100, malkong.affection)) : 5,
     personality: malkong.personality ?? "cheerful",
-    favoriteDecor: malkong.favoriteDecor ?? "round-rug",
+    favoriteDecor: normalizeDecorId(malkong.favoriteDecor),
     currentMotion: malkong.currentMotion ?? "idle",
     currentExpression: malkong.currentExpression ?? "neutral",
     lastGiftedAt: malkong.lastGiftedAt,
@@ -136,10 +185,16 @@ function normalizeMalkong(malkong: Partial<Malkong>, index: number): Malkong {
 }
 
 function mergeInventory(inventory: Partial<Inventory> | undefined): Inventory {
+  const decor = { ...(inventory?.decor ?? {}) } as Inventory["decor"];
+  for (const key of Object.keys(decor)) {
+    if (!knownDecorIds.includes(key as DecorItemId)) {
+      delete decor[key as DecorItemId];
+    }
+  }
   return {
     treats: { ...(inventory?.treats ?? {}) },
     gifts: { ...(inventory?.gifts ?? {}) },
-    decor: { ...(inventory?.decor ?? {}) }
+    decor
   };
 }
 
@@ -151,7 +206,7 @@ function normalizeDecor(items: unknown): PlacedDecor[] {
     .filter((item): item is Partial<PlacedDecor> => typeof item === "object" && item !== null)
     .map((item, index) => ({
       instanceId: item.instanceId ?? `decor-${index}`,
-      itemId: item.itemId ?? "round-rug",
+      itemId: normalizeDecorId(item.itemId),
       areaId: normalizeArea(item.areaId),
       x: typeof item.x === "number" ? item.x : 50,
       y: typeof item.y === "number" ? item.y : 66
@@ -195,7 +250,7 @@ function normalizePendingEncounters(items: unknown): PendingEncounter[] {
 }
 
 function normalizeOnboardingStep(value: unknown): OnboardingStep {
-  const valid: OnboardingStep[] = ["intro", "diary", "care", "decor", "done"];
+  const valid: OnboardingStep[] = ["intro", "name", "diary", "care", "decor", "done"];
   return typeof value === "string" && valid.includes(value as OnboardingStep)
     ? (value as OnboardingStep)
     : "done";
@@ -209,6 +264,13 @@ function normalizeSeenEmotions(items: unknown): EmotionTag[] {
 function normalizeHealingLogs(items: unknown): GameState["healingLogs"] {
   if (!Array.isArray(items)) return [];
   return items.filter((item): item is GameState["healingLogs"][number] => {
+    return typeof item === "object" && item !== null && "id" in item && "date" in item && "message" in item;
+  });
+}
+
+function normalizeActivityLogs(items: unknown): DailyActivityLog[] {
+  if (!Array.isArray(items)) return [];
+  return items.filter((item): item is DailyActivityLog => {
     return typeof item === "object" && item !== null && "id" in item && "date" in item && "message" in item;
   });
 }
@@ -232,17 +294,29 @@ export function loadGameState(): GameState {
     const ownedMalkong = Array.isArray(parsed.ownedMalkong)
       ? parsed.ownedMalkong.map((malkong, index) => normalizeMalkong(malkong, index))
       : [starterMalkong];
+    const homeType = normalizeHomeType(parsed.homeType);
+    const unlockedHomeTypes = Array.isArray(parsed.unlockedHomeTypes)
+      ? (Array.from(new Set(["studio" as HomeType, ...parsed.unlockedHomeTypes.map(normalizeHomeType)])) as HomeType[])
+      : (["studio"] as HomeType[]);
+    const rawAreas = Array.isArray(parsed.unlockedAreas)
+      ? parsed.unlockedAreas.map(normalizeArea)
+      : homeAreas[homeType];
+    const unlockedAreas = Array.from(new Set([...homeAreas[homeType], ...rawAreas]))
+      .filter((area) => homeAreas[homeType].includes(area));
+    const currentArea = normalizeArea(parsed.currentArea);
 
     return {
       diaryEntries: Array.isArray(parsed.diaryEntries) ? parsed.diaryEntries : [],
+      activityLogs: normalizeActivityLogs(parsed.activityLogs),
+      playerName: typeof parsed.playerName === "string" ? parsed.playerName.slice(0, 12) : "",
       ownedMalkong,
       inventory: mergeInventory(parsed.inventory),
       placedDecor: normalizeDecor(parsed.placedDecor),
       achievements: normalizeAchievements(parsed.achievements),
-      currentArea: normalizeArea(parsed.currentArea),
-      unlockedAreas: Array.isArray(parsed.unlockedAreas)
-        ? Array.from(new Set(["living-room", "yard", ...parsed.unlockedAreas.map(normalizeArea)]))
-        : ["living-room", "yard"],
+      homeType,
+      unlockedHomeTypes,
+      currentArea: unlockedAreas.includes(currentArea) ? currentArea : homeAreas[homeType][0],
+      unlockedAreas,
       careActionCount: typeof parsed.careActionCount === "number" ? Math.max(0, parsed.careActionCount) : 0,
       dailyEmotion: parsed.dailyEmotion,
       healingLogs: normalizeHealingLogs(parsed.healingLogs),

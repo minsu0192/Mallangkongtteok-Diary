@@ -1,9 +1,11 @@
 import Phaser from "phaser";
 import { getBreedProfile, getDecorItem } from "../gameCatalog";
+import { MALKONG_WORLD_PROFILES } from "../malkongWorld.generated";
 import { FACE_ART, MALKONG_ART } from "../malkongArt";
 import { platformBridge } from "../platformBridge";
 import type {
   EmotionTag,
+  HomeType,
   HouseAreaId,
   Malkong,
   MalkongExpression,
@@ -15,6 +17,8 @@ import type {
 interface SceneData {
   malkongs: Malkong[];
   placedDecor: PlacedDecor[];
+  homeType: HomeType;
+  playerName: string;
   currentArea: HouseAreaId;
   unlockedAreas: HouseAreaId[];
   emotion?: EmotionTag;
@@ -84,6 +88,8 @@ export class MalkongScene extends Phaser.Scene {
   private actors = new Map<string, MalkongActor>();
   private decorActors = new Map<string, DecorActor>();
   private backgroundObjects: Phaser.GameObjects.GameObject[] = [];
+  private homeType: HomeType = "studio";
+  private playerName = "";
   private currentArea: HouseAreaId = "living-room";
   private unlockedAreas: HouseAreaId[] = ["living-room", "yard"];
   private emotion?: EmotionTag;
@@ -112,6 +118,8 @@ export class MalkongScene extends Phaser.Scene {
     this.syncCallbacks(data);
     this.registry.set("malkongs", data.malkongs);
     this.registry.set("placedDecor", data.placedDecor);
+    this.registry.set("homeType", data.homeType);
+    this.registry.set("playerName", data.playerName);
     this.registry.set("currentArea", data.currentArea);
     this.registry.set("unlockedAreas", data.unlockedAreas);
     this.registry.set("emotion", data.emotion);
@@ -119,6 +127,8 @@ export class MalkongScene extends Phaser.Scene {
 
   create() {
     this.cameras.main.setBackgroundColor("#fff1df");
+    this.homeType = this.registry.get("homeType") as HomeType;
+    this.playerName = (this.registry.get("playerName") as string | undefined) ?? "";
     this.currentArea = this.registry.get("currentArea") as HouseAreaId;
     this.unlockedAreas = this.registry.get("unlockedAreas") as HouseAreaId[];
     this.emotion = this.registry.get("emotion") as EmotionTag | undefined;
@@ -164,6 +174,8 @@ export class MalkongScene extends Phaser.Scene {
   }
 
   private syncCallbacks(data: SceneData) {
+    this.homeType = data.homeType;
+    this.playerName = data.playerName;
     this.currentArea = data.currentArea;
     this.unlockedAreas = data.unlockedAreas;
     this.emotion = data.emotion;
@@ -175,14 +187,15 @@ export class MalkongScene extends Phaser.Scene {
 
   private syncData(data: SceneData) {
     const areaChanged = this.currentArea !== data.currentArea;
+    const homeChanged = this.homeType !== data.homeType;
     const emotionChanged = this.emotion !== data.emotion;
     this.syncCallbacks(data);
 
-    if (areaChanged || emotionChanged) {
+    if (areaChanged || homeChanged || emotionChanged) {
       this.createAreaBackground(data.currentArea);
     }
 
-    if (areaChanged) {
+    if (areaChanged || homeChanged) {
       for (const actor of this.actors.values()) {
         actor.container.destroy(true);
       }
@@ -332,28 +345,47 @@ export class MalkongScene extends Phaser.Scene {
   }
 
   private pickPreferredDecor(actor: MalkongActor) {
-    const areaPreferred = [...this.decorActors.values()].find((decor) => {
-      if (this.currentArea === "kitchen") {
-        return decor.data.itemId === "low-table";
-      }
-      if (this.currentArea === "bedroom") {
-        return decor.data.itemId === "round-rug" || decor.data.itemId === "bean-cushion";
-      }
-      if (this.currentArea === "yard") {
-        return decor.data.itemId === "leaf-plant" || decor.data.itemId === "round-rug";
-      }
-      return false;
+    const decors = [...this.decorActors.values()];
+    if (decors.length === 0) return undefined;
+
+    const personalityTags: Record<MalkongPersonality, string[]> = {
+      cheerful: ["play", "social"],
+      shy: ["hide", "rest", "warm"],
+      sleepy: ["rest", "warm", "hide"],
+      curious: ["inspect", "play"],
+      foodie: ["food", "social"]
+    };
+    const areaTags: Partial<Record<HouseAreaId, string[]>> = {
+      kitchen: ["food", "social"],
+      bedroom: ["rest", "warm", "hide"],
+      yard: ["inspect", "play"],
+      garden: ["inspect", "play"],
+      pool: ["play", "social"],
+      atelier: ["inspect", "rest"],
+      ballroom: ["play", "social"],
+      "second-floor": ["rest", "inspect"],
+      "third-floor": ["rest", "social"]
+    };
+
+    const weighted = decors.map((decor) => {
+      const item = getDecorItem(decor.data.itemId);
+      const tags = new Set(item.tags);
+      let score = 1;
+      for (const tag of personalityTags[actor.data.personality]) if (tags.has(tag as never)) score += 3;
+      for (const tag of areaTags[this.currentArea] ?? []) if (tags.has(tag as never)) score += 2;
+      if (decor.data.itemId === actor.data.favoriteDecor) score += 2;
+      if (decor.data.itemId === "round-rug") score -= 1.5;
+      score += Math.random() * 2.5;
+      return { decor, score: Math.max(0.2, score) };
     });
 
-    if (areaPreferred && Math.random() < 0.58) {
-      return areaPreferred;
+    const total = weighted.reduce((sum, item) => sum + item.score, 0);
+    let roll = Math.random() * total;
+    for (const item of weighted) {
+      roll -= item.score;
+      if (roll <= 0) return item.decor;
     }
-
-    const preferred = [...this.decorActors.values()].find((decor) => decor.data.itemId === actor.data.favoriteDecor);
-    if (preferred && Math.random() < 0.72) {
-      return preferred;
-    }
-    return Phaser.Math.RND.pick([...this.decorActors.values()]);
+    return weighted[weighted.length - 1]?.decor;
   }
 
   private getDecorVisitChance(actor: MalkongActor) {
@@ -367,15 +399,12 @@ export class MalkongScene extends Phaser.Scene {
   }
 
   private getInteractionOffset(itemId: PlacedDecor["itemId"]) {
-    if (itemId === "low-table") {
-      return { x: -42, y: 40 };
-    }
-    if (itemId === "round-rug") {
-      return { x: 0, y: 4 };
-    }
-    if (itemId === "bean-cushion") {
-      return { x: 0, y: 8 };
-    }
+    if (itemId === "low-table" || itemId === "snack-tray") return { x: -42, y: 40 };
+    if (itemId === "round-rug" || itemId === "floor-pillow") return { x: 0, y: 4 };
+    if (itemId === "bean-cushion" || itemId === "window-cushion") return { x: 0, y: 8 };
+    if (itemId === "blanket-nest" || itemId === "cat-tunnel") return { x: 0, y: 10 };
+    if (itemId === "toy-basket") return { x: -24, y: 34 };
+    if (itemId === "book-stack" || itemId === "mini-lamp") return { x: -30, y: 36 };
     return { x: -26, y: 42 };
   }
 
@@ -499,9 +528,44 @@ export class MalkongScene extends Phaser.Scene {
       curious: ["저건 뭐지?", "킁킁", "탐험 가자"],
       foodie: ["냠냠", "간식 있어?", "배고파아"]
     };
+    const name = this.playerName.trim();
+    if (name && Math.random() < 0.12) {
+      const calledName = this.getNicknameCall(name, actor);
+      const calls = [calledName + "!", calledName + ", 여기 봐", calledName + ", 같이 있어줘", calledName + ", 오늘도 왔네"];
+      return Phaser.Math.RND.pick(calls);
+    }
     const lines = getBreedProfile(actor.data.breedId).lines;
     const pool = [...lines, ...(ambient[actor.data.personality] ?? [])];
     return Phaser.Math.RND.pick(pool);
+  }
+
+  private getNicknameCall(name: string, actor: MalkongActor) {
+    const profile = MALKONG_WORLD_PROFILES.find((item) => item.breedId === actor.data.breedId);
+    const mbti = profile?.mbti ?? "";
+    const formalByPersonality = actor.data.personality === "shy" || actor.data.personality === "curious";
+    const formalByMbti = mbti.includes("J") || mbti.startsWith("I");
+    const playfulByPersonality = actor.data.personality === "cheerful" || actor.data.personality === "foodie";
+
+    if ((formalByPersonality || formalByMbti) && Math.random() < 0.45) {
+      return name + "님";
+    }
+    if (playfulByPersonality && Math.random() < 0.22) {
+      return name + "쨩";
+    }
+    return this.getVocativeName(name);
+  }
+
+  private getVocativeName(name: string) {
+    const last = name.at(-1);
+    if (!last) return name;
+    const code = last.charCodeAt(0);
+    const hangulStart = 0xac00;
+    const hangulEnd = 0xd7a3;
+    if (code >= hangulStart && code <= hangulEnd) {
+      const hasFinalConsonant = (code - hangulStart) % 28 !== 0;
+      return name + (hasFinalConsonant ? "아" : "야");
+    }
+    return name + "야";
   }
 
   private createAreaBackground(areaId: HouseAreaId) {
@@ -510,14 +574,26 @@ export class MalkongScene extends Phaser.Scene {
     }
     this.backgroundObjects = [];
 
-    if (areaId === "yard") {
+    if (areaId === "yard" || areaId === "garden") {
       this.createYard();
+      if (areaId === "garden") this.addRoomPlaque("저택 정원", 0x6d8f62);
     } else if (areaId === "kitchen") {
       this.createKitchen();
     } else if (areaId === "bedroom") {
       this.createBedroom();
+    } else if (areaId === "second-floor" || areaId === "third-floor") {
+      this.createUpperFloor(areaId);
+    } else if (areaId === "pool") {
+      this.createPool();
+    } else if (areaId === "atelier") {
+      this.createAtelier();
+    } else if (areaId === "ballroom") {
+      this.createBallroom();
     } else {
       this.createCozyRoom();
+      if (this.homeType === "studio") this.addRoomPlaque("원룸", 0xd08b7b);
+      if (this.homeType === "mansion") this.addRoomPlaque("저택 거실", 0x9b7a52);
+      if (this.homeType === "palace") this.addRoomPlaque("궁전 홀", 0xb58ad9);
     }
     this.createSoftRoomLighting();
     this.createEmotionWash();
@@ -679,6 +755,109 @@ export class MalkongScene extends Phaser.Scene {
     this.backgroundObjects.push(title);
   }
 
+  private addRoomPlaque(label: string, color: number) {
+    const text = this.add
+      .text(WORLD_WIDTH / 2, 28, label, {
+        fontFamily: COZY_FONT,
+        fontSize: "20px",
+        color: "#5d4037",
+        fontStyle: "700",
+        backgroundColor: "#fff8ea",
+        padding: { x: 10, y: 5 }
+      })
+      .setOrigin(0.5, 0)
+      .setResolution(TEXT_RESOLUTION);
+    const dot = this.add.circle(WORLD_WIDTH / 2 - 56, 43, 5, color, 0.9);
+    this.backgroundObjects.push(text, dot);
+  }
+
+  private createUpperFloor(areaId: HouseAreaId) {
+    const g = this.add.graphics();
+    this.backgroundObjects.push(g);
+    g.fillStyle(areaId === "third-floor" ? 0xf8ecff : 0xf5efe4, 1);
+    g.fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+    g.fillStyle(0xd7c2a8, 1);
+    g.fillRoundedRect(28, 36, WORLD_WIDTH - 56, 154, 22);
+    g.fillStyle(0xfffbef, 1);
+    for (let x = 58; x <= 378; x += 160) {
+      g.fillRoundedRect(x, 62, 104, 82, 12);
+      g.lineStyle(3, 0xc7a985, 0.55);
+      g.strokeRoundedRect(x, 62, 104, 82, 12);
+      g.lineBetween(x + 52, 62, x + 52, 144);
+      g.lineBetween(x, 103, x + 104, 103);
+    }
+    g.fillStyle(0xe9c49a, 1);
+    g.fillRect(0, FLOOR_TOP, WORLD_WIDTH, WORLD_HEIGHT - FLOOR_TOP);
+    g.fillStyle(0xd59d68, 0.26);
+    for (let x = 24; x < WORLD_WIDTH; x += 54) g.fillRoundedRect(x, FLOOR_TOP + 18, 28, 170, 8);
+    g.fillStyle(0x9d6b53, 0.22);
+    g.fillRoundedRect(336, 198, 120, 72, 18);
+    g.lineStyle(6, 0x9d6b53, 0.45);
+    for (let i = 0; i < 5; i++) g.lineBetween(354 + i * 20, 210 + i * 8, 454 + i * 8, 270);
+    this.addRoomPlaque(areaId === "third-floor" ? "궁전 3층" : "이층 라운지", areaId === "third-floor" ? 0xb58ad9 : 0xd49b6f);
+  }
+
+  private createPool() {
+    const g = this.add.graphics();
+    this.backgroundObjects.push(g);
+    g.fillStyle(0xe9fbff, 1);
+    g.fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+    g.fillStyle(0xbde0fe, 1);
+    g.fillRoundedRect(24, 38, WORLD_WIDTH - 48, 148, 22);
+    g.fillStyle(0x8ecae6, 1);
+    g.fillRect(0, FLOOR_TOP, WORLD_WIDTH, WORLD_HEIGHT - FLOOR_TOP);
+    g.fillStyle(0xffffff, 0.5);
+    for (let y = FLOOR_TOP + 28; y < WORLD_HEIGHT; y += 54) {
+      g.lineStyle(3, 0xffffff, 0.42);
+      g.beginPath();
+      for (let x = 0; x <= WORLD_WIDTH; x += 26) g.lineTo(x, y + Math.sin(x / 24) * 8);
+      g.strokePath();
+    }
+    g.fillStyle(0xfff1c1, 1);
+    g.fillRoundedRect(36, 202, 120, 34, 16);
+    g.fillRoundedRect(364, 202, 120, 34, 16);
+    this.addRoomPlaque("수영장", 0x4ea8de);
+  }
+
+  private createAtelier() {
+    const g = this.add.graphics();
+    this.backgroundObjects.push(g);
+    g.fillStyle(0xfff8e8, 1);
+    g.fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+    g.fillStyle(0xe8d6b8, 1);
+    g.fillRoundedRect(24, 38, WORLD_WIDTH - 48, 148, 18);
+    g.fillStyle(0xffffff, 1);
+    g.fillRoundedRect(58, 58, 92, 104, 10);
+    g.fillStyle(0xf4a261, 1);
+    g.fillCircle(92, 88, 12);
+    g.fillStyle(0x84a59d, 1);
+    g.fillCircle(118, 122, 14);
+    g.fillStyle(0xd8b384, 1);
+    g.fillRect(0, FLOOR_TOP, WORLD_WIDTH, WORLD_HEIGHT - FLOOR_TOP);
+    g.fillStyle(0x9b6f4e, 0.18);
+    for (let x = 34; x < WORLD_WIDTH; x += 80) g.fillRoundedRect(x, 244, 44, 130, 8);
+    this.addRoomPlaque("작업실", 0xc4865a);
+  }
+
+  private createBallroom() {
+    const g = this.add.graphics();
+    this.backgroundObjects.push(g);
+    g.fillStyle(0xfaf1ff, 1);
+    g.fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+    g.fillStyle(0xd7bde8, 1);
+    g.fillRoundedRect(18, 30, WORLD_WIDTH - 36, 166, 26);
+    g.fillStyle(0xfff7de, 1);
+    for (let x = 78; x < WORLD_WIDTH; x += 122) {
+      g.fillCircle(x, 82, 20);
+      g.fillRoundedRect(x - 18, 96, 36, 64, 18);
+    }
+    g.fillStyle(0xf1d7a7, 1);
+    g.fillRect(0, FLOOR_TOP, WORLD_WIDTH, WORLD_HEIGHT - FLOOR_TOP);
+    g.lineStyle(2, 0xffffff, 0.35);
+    for (let x = -80; x < WORLD_WIDTH; x += 58) g.lineBetween(x, FLOOR_TOP, x + 220, WORLD_HEIGHT);
+    this.addRoomPlaque("궁전 무도회장", 0xb58ad9);
+  }
+
   private createBedroom() {
     const g = this.add.graphics();
     this.backgroundObjects.push(g);
@@ -735,30 +914,7 @@ export class MalkongScene extends Phaser.Scene {
     const y = FLOOR_TOP + ((decor.y / 100) * (WORLD_HEIGHT - FLOOR_TOP));
     const graphics = this.add.graphics();
 
-    if (decor.itemId === "round-rug") {
-      graphics.fillStyle(item.color, 1);
-      graphics.fillEllipse(0, 0, 142, 58);
-      graphics.lineStyle(4, item.accent, 0.9);
-      graphics.strokeEllipse(0, 0, 120, 40);
-      graphics.lineStyle(2, 0xffffff, 0.45);
-      graphics.strokeEllipse(0, 0, 92, 26);
-    } else if (decor.itemId === "bean-cushion") {
-      graphics.fillStyle(0x8f5262, 0.22);
-      graphics.fillEllipse(0, 12, 84, 22);
-      graphics.fillStyle(item.color, 1);
-      graphics.fillRoundedRect(-44, -22, 88, 42, 18);
-      graphics.fillStyle(item.accent, 1);
-      graphics.fillRoundedRect(-29, -12, 58, 22, 11);
-    } else if (decor.itemId === "leaf-plant") {
-      graphics.fillStyle(item.accent, 1);
-      graphics.fillRoundedRect(-16, 13, 32, 26, 6);
-      graphics.fillStyle(item.color, 1);
-      graphics.fillEllipse(-13, 0, 26, 44);
-      graphics.fillEllipse(13, -10, 26, 52);
-      graphics.fillEllipse(4, 7, 30, 38);
-      graphics.lineStyle(2, 0xffffff, 0.38);
-      graphics.lineBetween(0, -22, 0, 31);
-    } else {
+    const drawTable = () => {
       graphics.fillStyle(0x8f624a, 0.22);
       graphics.fillEllipse(0, 25, 106, 24);
       graphics.fillStyle(item.color, 1);
@@ -768,6 +924,71 @@ export class MalkongScene extends Phaser.Scene {
       graphics.fillStyle(0x8f624a, 1);
       graphics.fillRect(-36, 13, 9, 28);
       graphics.fillRect(27, 13, 9, 28);
+    };
+
+    if (decor.itemId === "round-rug" || decor.itemId === "floor-pillow") {
+      graphics.fillStyle(item.color, 1);
+      graphics.fillEllipse(0, 0, decor.itemId === "floor-pillow" ? 118 : 142, decor.itemId === "floor-pillow" ? 46 : 58);
+      graphics.lineStyle(4, item.accent, 0.9);
+      graphics.strokeEllipse(0, 0, 100, 30);
+    } else if (decor.itemId === "bean-cushion" || decor.itemId === "window-cushion") {
+      graphics.fillStyle(0x8f5262, 0.18);
+      graphics.fillEllipse(0, 13, 90, 22);
+      graphics.fillStyle(item.color, 1);
+      graphics.fillRoundedRect(-46, -24, 92, 46, 18);
+      graphics.fillStyle(item.accent, 1);
+      graphics.fillRoundedRect(-30, -12, 60, 24, 12);
+      if (decor.itemId === "window-cushion") {
+        graphics.lineStyle(3, 0xffffff, 0.65);
+        graphics.lineBetween(-38, -28, 38, -28);
+      }
+    } else if (decor.itemId === "leaf-plant") {
+      graphics.fillStyle(item.accent, 1);
+      graphics.fillRoundedRect(-16, 13, 32, 26, 6);
+      graphics.fillStyle(item.color, 1);
+      graphics.fillEllipse(-13, 0, 26, 44);
+      graphics.fillEllipse(13, -10, 26, 52);
+      graphics.fillEllipse(4, 7, 30, 38);
+      graphics.lineStyle(2, 0xffffff, 0.38);
+      graphics.lineBetween(0, -22, 0, 31);
+    } else if (decor.itemId === "toy-basket") {
+      graphics.fillStyle(0x8f624a, 0.18);
+      graphics.fillEllipse(0, 22, 88, 22);
+      graphics.fillStyle(item.color, 1);
+      graphics.fillRoundedRect(-42, -6, 84, 44, 12);
+      graphics.fillStyle(item.accent, 1);
+      graphics.fillCircle(-20, -16, 13);
+      graphics.fillCircle(10, -18, 11);
+      graphics.fillCircle(28, -8, 9);
+    } else if (decor.itemId === "blanket-nest" || decor.itemId === "cat-tunnel") {
+      graphics.fillStyle(item.color, 1);
+      graphics.fillEllipse(0, 8, 116, 54);
+      graphics.fillStyle(item.accent, 0.95);
+      graphics.fillEllipse(0, 8, 72, 32);
+      graphics.fillStyle(0x5d4037, 0.18);
+      graphics.fillEllipse(0, 11, 42, 20);
+    } else if (decor.itemId === "snack-tray") {
+      graphics.fillStyle(item.color, 1);
+      graphics.fillRoundedRect(-44, -8, 88, 28, 12);
+      graphics.fillStyle(item.accent, 1);
+      graphics.fillCircle(-20, -10, 10);
+      graphics.fillCircle(6, -12, 9);
+      graphics.fillCircle(25, -7, 8);
+    } else if (decor.itemId === "book-stack") {
+      for (let i = 0; i < 4; i++) {
+        graphics.fillStyle(i % 2 ? item.accent : item.color, 1);
+        graphics.fillRoundedRect(-38 + i * 4, 18 - i * 13, 78, 12, 4);
+      }
+    } else if (decor.itemId === "mini-lamp") {
+      graphics.fillStyle(item.accent, 1);
+      graphics.fillRoundedRect(-8, -2, 16, 40, 5);
+      graphics.fillStyle(item.color, 1);
+      graphics.fillTriangle(-32, -4, 32, -4, 18, -40);
+      graphics.fillTriangle(-32, -4, 32, -4, -18, -40);
+      graphics.fillStyle(0xfff8cc, 0.28);
+      graphics.fillEllipse(0, -8, 92, 72);
+    } else {
+      drawTable();
     }
 
     const label = this.add

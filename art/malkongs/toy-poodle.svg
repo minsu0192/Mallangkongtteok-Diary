@@ -9,11 +9,11 @@
       <path fill="#a86439" d="M370 167c48-36 94-9 95 58 1 58-35 96-80 72-27-15-34-85-15-130Z"/>
       <circle fill="#c98550" cx="91" cy="184" r="29"/><circle fill="#c98550" cx="421" cy="184" r="29"/>
     </g>
-  <path fill="url(#body)" stroke="#684331" stroke-width="13" d="M256 117c-117 0-174 88-159 203 13 102 70 140 159 140s146-38 159-140c15-115-42-203-159-203Z"/>
+  <path fill="url(#body)" stroke="#684331" stroke-width="13" d="M256 138c-137 0-202 66-188 174 12 92 82 136 188 136s176-44 188-136c14-108-51-174-188-174Z"/>
   <g fill="none" stroke="#a86439" stroke-width="11" stroke-linecap="round" opacity=".75"><path d="M150 176q26-31 51 0t52 0t52 0t53 0"/><path d="M137 331q25-29 49 0t49 0t49 0t49 0t48 0"/></g>
 
-  <ellipse cx="166" cy="300" rx="30" ry="14" fill="#f3a9b7" opacity=".58"/>
-  <ellipse cx="346" cy="300" rx="30" ry="14" fill="#f3a9b7" opacity=".58"/>
+  <ellipse cx="154" cy="296" rx="34" ry="13" fill="#f3a9b7" opacity=".58"/>
+  <ellipse cx="358" cy="296" rx="34" ry="13" fill="#f3a9b7" opacity=".58"/>
   <ellipse cx="207" cy="175" rx="56" ry="28" fill="#fff" opacity=".19" filter="url(#soft)"/>
-  <path d="M180 421q76 24 152 0" fill="none" stroke="#684331" stroke-width="10" stroke-linecap="round" opacity=".24"/>
+  <path d="M158 420q98 30 196 0" fill="none" stroke="#684331" stroke-width="10" stroke-linecap="round" opacity=".24"/>
 </svg>
