@@ -13,7 +13,9 @@ import type {
   MalkongPersonality,
   MalkongSpecies,
   TitleId,
-  TreatId
+  TreatId,
+  WearableItemId,
+  WearableSlot
 } from "./types";
 
 export type ConsumableKind = "treat" | "gift";
@@ -37,6 +39,15 @@ export interface DecorCatalogItem {
   tags: DecorTag[];
   homeTypes: HomeType[];
   interactions: DecorInteraction[];
+}
+
+export interface WearableCatalogItem {
+  id: WearableItemId;
+  name: string;
+  slot: WearableSlot;
+  icon: string;
+  description: string;
+  price: number;
 }
 
 export interface AchievementCatalogItem {
@@ -174,7 +185,7 @@ export const EMOTION_CATALOG: EmotionCatalogItem[] = [
     tone: "햇살이 집 안에 오래 머물러요",
     rewardTreatId: "berry-cookie",
     expression: "delighted",
-    message: "말콩이들이 오늘의 기쁜 마음을 폴짝폴짝 나눠 가졌어요."
+    message: "말랑이가 오늘의 기쁜 마음을 폴짝폴짝 나눠 가졌어요."
   },
   {
     id: "tired",
@@ -182,7 +193,7 @@ export const EMOTION_CATALOG: EmotionCatalogItem[] = [
     tone: "조명이 낮아지고 쉬는 시간이 길어져요",
     rewardTreatId: "milk-drop",
     expression: "sleepy",
-    message: "말콩이가 조용히 옆자리를 비워 두었어요."
+    message: "말랑이가 조용히 옆자리를 비워 두었어요."
   },
   {
     id: "sad",
@@ -190,7 +201,7 @@ export const EMOTION_CATALOG: EmotionCatalogItem[] = [
     tone: "집이 조금 더 부드럽고 조용해져요",
     rewardTreatId: "milk-drop",
     expression: "relaxed",
-    message: "말콩이가 말없이 곁에 앉아 있어 주었어요."
+    message: "말랑이가 말없이 곁에 앉아 있어 주었어요."
   },
   {
     id: "anxious",
@@ -198,7 +209,7 @@ export const EMOTION_CATALOG: EmotionCatalogItem[] = [
     tone: "작은 숨 고르기 이벤트가 잘 생겨요",
     rewardTreatId: "milk-drop",
     expression: "flustered",
-    message: "말콩이가 천천히 고개를 갸웃하며 기다려 주었어요."
+    message: "말랑이가 천천히 고개를 갸웃하며 기다려 주었어요."
   },
   {
     id: "calm",
@@ -206,15 +217,15 @@ export const EMOTION_CATALOG: EmotionCatalogItem[] = [
     tone: "집 전체가 잔잔한 하루로 흘러가요",
     rewardTreatId: "berry-cookie",
     expression: "relaxed",
-    message: "말콩이들이 포근한 자리에서 느긋하게 쉬었어요."
+    message: "말랑이가 포근한 자리에서 느긋하게 쉬었어요."
   },
   {
     id: "hopeful",
     name: "기대",
-    tone: "말콩이들이 새 소품과 공간을 더 자주 살펴봐요",
+    tone: "말랑이가 새 소품과 공간을 더 자주 살펴봐요",
     rewardTreatId: "berry-cookie",
     expression: "expecting",
-    message: "말콩이가 반짝이는 눈으로 다음 일을 기다렸어요."
+    message: "말랑이가 반짝이는 눈으로 다음 일을 기다렸어요."
   }
 ];
 
@@ -426,7 +437,7 @@ export const EVENT_CATALOG: MalkongEventCatalogItem[] = [
     id: "quiet-company",
     kind: "emotion",
     title: "말없는 옆자리",
-    message: "말콩이가 조용히 다가와 옆에 앉았어요.",
+    message: "말랑이가 조용히 다가와 옆에 앉았어요.",
     motion: "sit",
     expression: "relaxed",
     emotions: ["sad", "anxious", "tired"],
@@ -436,7 +447,7 @@ export const EVENT_CATALOG: MalkongEventCatalogItem[] = [
     id: "happy-hop",
     kind: "emotion",
     title: "기쁨 폴짝",
-    message: "기쁜 기운을 받은 말콩이가 작은 원을 그리며 폴짝였어요.",
+    message: "기쁜 기운을 받은 말랑이가 작은 원을 그리며 폴짝였어요.",
     motion: "hop",
     expression: "delighted",
     emotions: ["joy", "hopeful"],
@@ -446,7 +457,7 @@ export const EVENT_CATALOG: MalkongEventCatalogItem[] = [
     id: "rug-nap",
     kind: "decor",
     title: "러그 낮잠",
-    message: "러그 위에서 말콩이가 납작하게 누워 숨을 고르고 있어요.",
+    message: "러그 위에서 말랑이가 납작하게 누워 숨을 고르고 있어요.",
     motion: "lieDown",
     expression: "sleepy",
     decorIds: ["round-rug"],
@@ -456,7 +467,7 @@ export const EVENT_CATALOG: MalkongEventCatalogItem[] = [
     id: "table-wait",
     kind: "decor",
     title: "테이블 기다림",
-    message: "말콩이가 테이블 옆에 앉아 반짝이는 눈으로 기다려요.",
+    message: "말랑이가 테이블 옆에 앉아 반짝이는 눈으로 기다려요.",
     motion: "sit",
     expression: "expecting",
     areaIds: ["kitchen", "living-room"],
@@ -467,7 +478,7 @@ export const EVENT_CATALOG: MalkongEventCatalogItem[] = [
     id: "yard-sniff",
     kind: "random",
     title: "마당 냄새 탐험",
-    message: "마당에서 말콩이가 꽃밭 근처를 킁킁 살펴봤어요.",
+    message: "마당에서 말랑이가 꽃밭 근처를 킁킁 살펴봤어요.",
     motion: "inspect",
     expression: "expecting",
     areaIds: ["yard"],
@@ -477,7 +488,7 @@ export const EVENT_CATALOG: MalkongEventCatalogItem[] = [
     id: "soft-greeting",
     kind: "social",
     title: "살짝 인사",
-    message: "두 말콩이가 마주 보고 고개를 갸웃했어요.",
+    message: "두 말랑이가 마주 보고 고개를 갸웃했어요.",
     motion: "sit",
     expression: "happy",
     requiresPair: true
@@ -496,7 +507,7 @@ export const HOME_CATALOG: HomeCatalogItem[] = [
   {
     id: "two-room",
     name: "투룸",
-    description: "침실과 마당이 분리되어 말콩이들이 각자 쉴 자리가 생긴 집",
+    description: "침실과 마당이 분리되어 말랑이가 각자 쉴 자리가 생긴 집",
     unlockHint: "상점에서 120pt로 구매",
     price: 120,
     areas: ["living-room", "bedroom", "kitchen", "yard"]
@@ -535,7 +546,7 @@ export const HOUSE_AREA_CATALOG: HouseAreaCatalogItem[] = [
   {
     id: "living-room",
     name: "거실",
-    description: "말콩이들이 쉬고 모이는 포근한 시작 공간",
+    description: "말랑이가 쉬고 모이는 포근한 시작 공간",
     availableInB1: true,
     unlockHint: "처음부터 열려 있어요",
     homeTypes: ["studio", "two-room", "duplex", "mansion", "palace"]
@@ -559,7 +570,7 @@ export const HOUSE_AREA_CATALOG: HouseAreaCatalogItem[] = [
   {
     id: "bedroom",
     name: "침실",
-    description: "잠꾸러기 말콩이들이 좋아할 조용한 공간",
+    description: "잠꾸러기 말랑이가 좋아할 조용한 공간",
     availableInB1: false,
     unlockHint: "친밀도 30 이상",
     homeTypes: ["two-room", "duplex", "mansion", "palace"]
@@ -790,11 +801,26 @@ export const DECOR_CATALOG: DecorCatalogItem[] = [
   }
 ];
 
+export const WEARABLE_CATALOG: WearableCatalogItem[] = [
+  { id: "crown", name: "말랑 왕관", slot: "head", icon: "👑", description: "변신 폼 위에 얹는 반짝 왕관", price: 45 },
+  { id: "baseball-cap", name: "야구 모자", slot: "head", icon: "🧢", description: "폴짝일 때 챙이 같이 흔들리는 캐주얼 모자", price: 25 },
+  { id: "ribbon-wig", name: "리본 가발", slot: "head", icon: "🎀", description: "둥글고 넙적한 실루엣을 더 강조하는 리본 헤어", price: 35 },
+  { id: "chef-hat", name: "요리사 모자", slot: "head", icon: "👨‍🍳", description: "간식 시간에 잘 어울리는 폭신한 모자", price: 35 },
+  { id: "round-glasses", name: "동그란 안경", slot: "face", icon: "👓", description: "눈 주변을 또렷하게 보여주는 둥근 안경", price: 20 },
+  { id: "sleep-mask", name: "수면 안대", slot: "face", icon: "🌙", description: "낮잠 모션과 어울리는 포근한 안대", price: 20 },
+  { id: "star-pin", name: "별 핀", slot: "neck", icon: "⭐", description: "가슴 쪽에 작게 빛나는 포인트 장식", price: 18 },
+  { id: "flower-collar", name: "꽃 목장식", slot: "neck", icon: "🌸", description: "목 주변을 둥글게 감싸는 꽃 장식", price: 30 }
+];
+
+export function getWearableItem(id: WearableItemId) {
+  return WEARABLE_CATALOG.find((item) => item.id === id) ?? WEARABLE_CATALOG[0];
+}
+
 export const ACHIEVEMENT_CATALOG: AchievementCatalogItem[] = [
-  { id: "first-gift", name: "첫 마음", description: "말콩이에게 간식이나 선물 주기" },
+  { id: "first-gift", name: "첫 마음", description: "내 말랑이에게 간식이나 선물 주기" },
   { id: "first-decor", name: "새 자리", description: "집에 소품 배치하기" },
   { id: "close-friend", name: "친한 사이", description: "친밀도 30 달성하기" },
-  { id: "full-house", name: "북적북적", description: "말콩이 3마리와 소품 3개 모으기" }
+  { id: "full-house", name: "폼 수집가", description: "3개 폼을 해금하고 소품 3개 모으기" }
 ];
 
 export function getConsumable(id: TreatId | GiftId) {
@@ -845,7 +871,7 @@ export const TITLE_CATALOG: TitleCatalogItem[] = [
   {
     id: "treat-master",
     name: "간식 달인",
-    description: "말콩이에게 간식·선물을 10번 주었어요",
+    description: "내 말랑이에게 간식·선물을 10번 주었어요",
     icon: "🍪",
     hint: "케어 액션 10회"
   },
@@ -859,104 +885,15 @@ export const TITLE_CATALOG: TitleCatalogItem[] = [
   {
     id: "close-bond",
     name: "단짝 친구",
-    description: "말콩이와 친밀도 50을 달성했어요",
+    description: "내 말랑이와 친밀도 50을 달성했어요",
     icon: "💕",
     hint: "친밀도 50 달성"
   },
   {
     id: "full-keeper",
-    name: "말콩이 집사",
-    description: "말콩이 3마리와 함께 살아요",
-    icon: "🏠",
-    hint: "말콩이 3마리 초대"
-  }
-];
-
-export interface EncounterCatalogItem {
-  id: string;
-  breedId: MalkongBreedId;
-  triggerTitleId?: TitleId;
-  triggerPoints?: number;
-  inviteCost: number;
-  arrivedMessage: string;
-}
-
-export const ENCOUNTER_CATALOG: EncounterCatalogItem[] = [
-  {
-    id: "meet-maltese",
-    breedId: "maltese",
-    triggerPoints: 30,
-    inviteCost: 15,
-    arrivedMessage: "말티즈 말콩이가 마당 풀밭에서 귀를 쫑긋 세우고 이쪽을 바라보고 있어요."
-  },
-  {
-    id: "meet-poodle",
-    breedId: "toy-poodle",
-    triggerTitleId: "three-day-streak",
-    inviteCost: 20,
-    arrivedMessage: "토이푸들 말콩이가 마당 울타리 앞에서 폴짝폴짝 뛰고 있어요."
-  },
-  {
-    id: "meet-cheese-cat",
-    breedId: "cheese-cat",
-    triggerPoints: 60,
-    inviteCost: 20,
-    arrivedMessage: "치즈냥이 말콩이가 창문으로 안을 슬쩍 들여다보고 있어요."
-  },
-  {
-    id: "meet-corgi",
-    breedId: "welsh-corgi",
-    triggerTitleId: "treat-master",
-    inviteCost: 25,
-    arrivedMessage: "코기 말콩이가 냄새를 맡으며 문 앞을 서성이고 있어요."
-  },
-  {
-    id: "meet-husky",
-    breedId: "siberian-husky",
-    triggerTitleId: "emotion-explorer",
-    inviteCost: 30,
-    arrivedMessage: "허스키 말콩이가 문 앞에 앉아 먼 곳을 바라보고 있어요."
-  },
-  {
-    id: "meet-tuxedo",
-    breedId: "tuxedo-cat",
-    triggerTitleId: "interior-expert",
-    inviteCost: 30,
-    arrivedMessage: "턱시도냥이 말콩이가 소품을 살피며 문간을 어슬렁거리고 있어요."
-  },
-  {
-    id: "meet-penguin",
-    breedId: "snow-penguin",
-    triggerPoints: 80,
-    inviteCost: 30,
-    arrivedMessage: "눈펭귄 말콩이가 느긋하게 마당 쪽에서 뒤뚱뒤뚱 걸어오고 있어요."
-  },
-  {
-    id: "meet-retriever",
-    breedId: "golden-retriever",
-    triggerTitleId: "close-bond",
-    inviteCost: 35,
-    arrivedMessage: "리트리버 말콩이가 꼬리를 흔들며 현관 앞에 앉아 기다리고 있어요."
-  },
-  {
-    id: "meet-calico",
-    breedId: "calico-cat",
-    triggerPoints: 120,
-    inviteCost: 35,
-    arrivedMessage: "삼색냥이 말콩이가 좋아하는 자리를 찾는 듯 집 주변을 맴돌고 있어요."
-  },
-  {
-    id: "meet-shiba",
-    breedId: "shiba",
-    triggerTitleId: "seven-day-streak",
-    inviteCost: 40,
-    arrivedMessage: "시바 말콩이가 먼 발치에서 이쪽을 무심한 듯 바라보고 있어요."
-  },
-  {
-    id: "meet-russian-blue",
-    breedId: "russian-blue",
-    triggerTitleId: "full-keeper",
-    inviteCost: 45,
-    arrivedMessage: "러시안블루 말콩이가 조용히 문 앞에 앉아 기다리고 있어요."
+    name: "폼 수집가",
+    description: "말랑이의 폼 3개를 해금했어요",
+    icon: "✨",
+    hint: "변신 폼 3개 해금"
   }
 ];

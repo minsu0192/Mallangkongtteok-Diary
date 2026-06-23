@@ -11,7 +11,8 @@ import type {
   MalkongExpression,
   MalkongMotion,
   MalkongPersonality,
-  PlacedDecor
+  PlacedDecor,
+  WearableItemId
 } from "../types";
 
 interface SceneData {
@@ -33,6 +34,7 @@ interface MalkongActor {
   container: Phaser.GameObjects.Container;
   body: Phaser.GameObjects.Image;
   face: Phaser.GameObjects.Image;
+  wearableLayer: Phaser.GameObjects.Container;
   shadow: Phaser.GameObjects.Ellipse;
   anchorX: number;
   anchorY: number;
@@ -66,7 +68,7 @@ interface DecorActor {
 const WORLD_WIDTH = 520;
 const WORLD_HEIGHT = 720;
 const FLOOR_TOP = 218;
-const SPRITE_SCALE = 0.19;
+const SPRITE_SCALE = 0.22;
 const COZY_FONT =
   '"Cafe24Ssurround", "Jua", "Apple SD Gothic Neo", "NanumSquareRound", "Malgun Gothic", sans-serif';
 const TEXT_RESOLUTION = Math.min(3, Math.max(2, Math.round(window.devicePixelRatio || 2)));
@@ -138,6 +140,7 @@ export class MalkongScene extends Phaser.Scene {
     this.createActors(this.registry.get("malkongs") as Malkong[]);
     this.game.events.on("sync-room", this.syncData, this);
     this.game.events.on("show-treat", this.onShowTreat, this);
+    this.game.events.on("show-evolution", this.onShowEvolution, this);
   }
 
   update(time: number, delta: number) {
@@ -171,6 +174,7 @@ export class MalkongScene extends Phaser.Scene {
   destroy() {
     this.game.events.off("sync-room", this.syncData, this);
     this.game.events.off("show-treat", this.onShowTreat, this);
+    this.game.events.off("show-evolution", this.onShowEvolution, this);
   }
 
   private syncCallbacks(data: SceneData) {
@@ -218,6 +222,7 @@ export class MalkongScene extends Phaser.Scene {
       const actor = this.actors.get(malkong.id);
       if (actor) {
         actor.data = malkong;
+        this.syncActorVisuals(actor);
         if (malkong.currentMotion && malkong.currentMotion !== actor.motion) {
           this.setActorState(actor, malkong.currentMotion, malkong.currentExpression ?? actor.expression, this.time.now, 2400);
         } else if (malkong.currentExpression && malkong.currentExpression !== actor.expression) {
@@ -440,6 +445,9 @@ export class MalkongScene extends Phaser.Scene {
     actor.face.y = -3;
     actor.shadow.setScale(1);
     actor.shadow.setAlpha(0.18);
+    actor.wearableLayer.setRotation(actor.body.rotation);
+    actor.wearableLayer.setScale(actor.body.scaleX / SPRITE_SCALE, actor.body.scaleY / SPRITE_SCALE);
+    actor.wearableLayer.y = actor.body.y;
 
     if (actor.motion === "walk") {
       actor.body.rotation = wave * 0.055;
@@ -492,6 +500,90 @@ export class MalkongScene extends Phaser.Scene {
       const breathing = Math.sin(elapsed / 520) * 0.02;
       actor.body.scaleY = SPRITE_SCALE * (1 + breathing);
       actor.face.scaleY = SPRITE_SCALE * (1 + breathing);
+    }
+  }
+
+  private syncActorVisuals(actor: MalkongActor) {
+    const bodyKey = `malkong-${actor.data.breedId}`;
+    if (this.textures.exists(bodyKey) && actor.body.texture.key !== bodyKey) {
+      actor.body.setTexture(bodyKey);
+    }
+    this.renderWearables(actor.wearableLayer, actor.data.equippedWearables ?? {});
+  }
+
+  private renderWearables(layer: Phaser.GameObjects.Container, equipped: Partial<Record<string, WearableItemId>>) {
+    layer.removeAll(true);
+    const addGraphics = () => {
+      const g = this.add.graphics();
+      layer.add(g);
+      return g;
+    };
+
+    const head = equipped.head;
+    if (head === "crown") {
+      const g = addGraphics();
+      g.fillStyle(0xffd15c, 1);
+      g.fillTriangle(-34, -72, -22, -42, -10, -72);
+      g.fillTriangle(-12, -72, 0, -38, 12, -72);
+      g.fillTriangle(10, -72, 22, -42, 34, -72);
+      g.fillRoundedRect(-34, -50, 68, 16, 5);
+      g.lineStyle(3, 0xa66b25, 0.85);
+      g.strokeRoundedRect(-34, -50, 68, 16, 5);
+    } else if (head === "baseball-cap") {
+      const g = addGraphics();
+      g.fillStyle(0x4f8fd6, 1);
+      g.fillEllipse(-4, -50, 72, 38);
+      g.fillStyle(0x2f65aa, 1);
+      g.fillRoundedRect(12, -48, 44, 12, 7);
+    } else if (head === "ribbon-wig") {
+      const g = addGraphics();
+      g.fillStyle(0x8b5a44, 1);
+      g.fillEllipse(0, -44, 86, 44);
+      g.fillStyle(0xff7aa8, 1);
+      g.fillTriangle(-15, -76, -48, -56, -18, -46);
+      g.fillTriangle(15, -76, 48, -56, 18, -46);
+      g.fillCircle(0, -58, 12);
+    } else if (head === "chef-hat") {
+      const g = addGraphics();
+      g.fillStyle(0xffffff, 1);
+      g.fillCircle(-24, -58, 20);
+      g.fillCircle(0, -66, 23);
+      g.fillCircle(24, -58, 20);
+      g.fillRoundedRect(-38, -52, 76, 22, 8);
+      g.lineStyle(2, 0xd9c9b9, 0.8);
+      g.strokeRoundedRect(-38, -52, 76, 22, 8);
+    }
+
+    const face = equipped.face;
+    if (face === "round-glasses") {
+      const g = addGraphics();
+      g.lineStyle(5, 0x5b463d, 1);
+      g.strokeCircle(-19, -18, 16);
+      g.strokeCircle(19, -18, 16);
+      g.lineBetween(-3, -18, 3, -18);
+    } else if (face === "sleep-mask") {
+      const g = addGraphics();
+      g.fillStyle(0x6d5aa8, 0.95);
+      g.fillRoundedRect(-38, -30, 76, 25, 12);
+      g.lineStyle(3, 0xf7d6ff, 0.8);
+      g.lineBetween(-46, -18, 46, -18);
+    }
+
+    const neck = equipped.neck;
+    if (neck === "star-pin") {
+      const g = addGraphics();
+      g.fillStyle(0xffd34f, 1);
+      g.fillCircle(28, 17, 12);
+      g.fillStyle(0xfff2a0, 1);
+      g.fillCircle(28, 17, 5);
+    } else if (neck === "flower-collar") {
+      const g = addGraphics();
+      const colors = [0xff9eb5, 0xffcf66, 0xb8e986, 0xa8d8ff, 0xf3b6ff];
+      for (let i = 0; i < 7; i++) {
+        const angle = -Math.PI * 0.92 + i * 0.31;
+        g.fillStyle(colors[i % colors.length], 1);
+        g.fillCircle(Math.cos(angle) * 36, 20 + Math.sin(angle) * 10, 8);
+      }
     }
   }
 
@@ -566,6 +658,27 @@ export class MalkongScene extends Phaser.Scene {
       return name + (hasFinalConsonant ? "아" : "야");
     }
     return name + "야";
+  }
+
+  private onShowEvolution() {
+    const actor = Array.from(this.actors.values())[0];
+    if (!actor) return;
+    const burst = this.add.graphics().setDepth(actor.container.depth + 20);
+    burst.lineStyle(4, 0xffd36b, 0.9);
+    burst.strokeCircle(actor.container.x, actor.container.y - 34, 34);
+    burst.lineStyle(2, 0xffffff, 0.9);
+    burst.strokeCircle(actor.container.x, actor.container.y - 34, 54);
+    const label = this.add.text(actor.container.x, actor.container.y - 108, "변신!", {
+      fontFamily: COZY_FONT,
+      fontSize: "28px",
+      color: "#8b4c39",
+      fontStyle: "900",
+      stroke: "#fff7df",
+      strokeThickness: 6
+    }).setOrigin(0.5).setResolution(TEXT_RESOLUTION).setDepth(actor.container.depth + 22);
+    this.tweens.add({ targets: actor.container, scaleX: 1.18, scaleY: 1.18, yoyo: true, duration: 260, repeat: 2 });
+    this.tweens.add({ targets: [burst, label], alpha: 0, y: "-=30", duration: 1100, ease: "Cubic.easeOut", onComplete: () => { burst.destroy(); label.destroy(); } });
+    this.setActorState(actor, "hop", "delighted", this.time.now, 1600);
   }
 
   private createAreaBackground(areaId: HouseAreaId) {
@@ -928,16 +1041,16 @@ export class MalkongScene extends Phaser.Scene {
 
     if (decor.itemId === "round-rug" || decor.itemId === "floor-pillow") {
       graphics.fillStyle(item.color, 1);
-      graphics.fillEllipse(0, 0, decor.itemId === "floor-pillow" ? 118 : 142, decor.itemId === "floor-pillow" ? 46 : 58);
+      graphics.fillEllipse(0, 0, decor.itemId === "floor-pillow" ? 158 : 194, decor.itemId === "floor-pillow" ? 58 : 78);
       graphics.lineStyle(4, item.accent, 0.9);
-      graphics.strokeEllipse(0, 0, 100, 30);
+      graphics.strokeEllipse(0, 0, decor.itemId === "floor-pillow" ? 128 : 156, decor.itemId === "floor-pillow" ? 36 : 48);
     } else if (decor.itemId === "bean-cushion" || decor.itemId === "window-cushion") {
       graphics.fillStyle(0x8f5262, 0.18);
-      graphics.fillEllipse(0, 13, 90, 22);
+      graphics.fillEllipse(0, 15, 120, 26);
       graphics.fillStyle(item.color, 1);
-      graphics.fillRoundedRect(-46, -24, 92, 46, 18);
+      graphics.fillRoundedRect(-62, -30, 124, 58, 22);
       graphics.fillStyle(item.accent, 1);
-      graphics.fillRoundedRect(-30, -12, 60, 24, 12);
+      graphics.fillRoundedRect(-42, -16, 84, 32, 16);
       if (decor.itemId === "window-cushion") {
         graphics.lineStyle(3, 0xffffff, 0.65);
         graphics.lineBetween(-38, -28, 38, -28);
@@ -1070,6 +1183,8 @@ export class MalkongScene extends Phaser.Scene {
     const shadow = this.add.ellipse(0, 33, 58, 15, 0x70564f, 0.16);
     const body = this.add.image(0, 0, textureKey).setScale(SPRITE_SCALE).setOrigin(0.5, 0.64);
     const face = this.add.image(0, -3, faceKey).setScale(SPRITE_SCALE).setOrigin(0.5, 0.64);
+    const wearableLayer = this.add.container(0, 0);
+    this.renderWearables(wearableLayer, malkong.equippedWearables ?? {});
     const bubbleBg = this.add.graphics();
     const bubbleText = this.add
       .text(0, 0, "", {
@@ -1083,7 +1198,7 @@ export class MalkongScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setResolution(TEXT_RESOLUTION);
     const bubble = this.add.container(0, -64, [bubbleBg, bubbleText]).setVisible(false).setAlpha(0);
-    const container = this.add.container(x, y, [shadow, body, face, bubble]);
+    const container = this.add.container(x, y, [shadow, body, face, wearableLayer, bubble]);
 
     container.setSize(96, 104);
     container.setInteractive({ draggable: true, useHandCursor: true });
@@ -1094,6 +1209,7 @@ export class MalkongScene extends Phaser.Scene {
       container,
       body,
       face,
+      wearableLayer,
       shadow,
       anchorX: x,
       anchorY: y,

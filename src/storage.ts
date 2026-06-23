@@ -9,9 +9,11 @@ import type {
   Inventory,
   Malkong,
   MalkongBreedId,
+  WearableItemId,
+  WearableSlot,
+  EquippedWearables,
   OnboardingStep,
   DecorItemId,
-  PendingEncounter,
   PlacedDecor,
   TitleId
 } from "./types";
@@ -22,7 +24,7 @@ const starterMalkong: Malkong = {
   id: "starter-rabbit",
   species: "rabbit-white",
   breedId: "white-rabbit",
-  name: "흰토끼 말콩이",
+  name: "콩떡이",
   bornFromDate: "starter",
   areaId: "living-room",
   x: 44,
@@ -31,7 +33,8 @@ const starterMalkong: Malkong = {
   personality: "sleepy",
   favoriteDecor: "round-rug",
   currentMotion: "idle",
-  currentExpression: "neutral"
+  currentExpression: "neutral",
+  equippedWearables: {}
 };
 
 export const defaultInventory: Inventory = {
@@ -44,6 +47,10 @@ export const defaultInventory: Inventory = {
     "round-rug": 1,
     "floor-pillow": 1,
     "toy-basket": 1
+  },
+  wearables: {
+    "baseball-cap": 1,
+    "round-glasses": 1
   }
 };
 
@@ -61,6 +68,10 @@ export const defaultGameState: GameState = {
   diaryEntries: [],
   activityLogs: [],
   playerName: "",
+  petName: "",
+  currentFormId: "white-rabbit",
+  unlockedFormIds: ["white-rabbit"],
+  evolutionEffectId: undefined,
   ownedMalkong: [starterMalkong],
   inventory: defaultInventory,
   placedDecor: initialDecor,
@@ -76,12 +87,10 @@ export const defaultGameState: GameState = {
   lastEventAt: undefined,
   points: 0,
   titles: [],
-  pendingEncounters: [],
   onboardingStep: "intro",
   diaryStreak: 0,
   lastDiaryDate: undefined,
-  seenEmotions: [],
-  claimedEncounterIds: []
+  seenEmotions: []
 };
 
 const knownAreas: HouseAreaId[] = [
@@ -113,6 +122,19 @@ const knownDecorIds: DecorItemId[] = [
   "cat-tunnel",
   "floor-pillow"
 ];
+
+const knownWearableIds: WearableItemId[] = [
+  "crown",
+  "baseball-cap",
+  "ribbon-wig",
+  "round-glasses",
+  "sleep-mask",
+  "star-pin",
+  "chef-hat",
+  "flower-collar"
+];
+
+const knownWearableSlots: WearableSlot[] = ["head", "face", "neck"];
 
 const homeAreas: Record<HomeType, HouseAreaId[]> = {
   studio: ["living-room", "kitchen"],
@@ -153,15 +175,33 @@ function normalizeDecorId(value: unknown): DecorItemId {
     : "round-rug";
 }
 
+const knownBreedIds: MalkongBreedId[] = [
+  "maltese", "toy-poodle", "siberian-husky", "welsh-corgi", "shiba",
+  "golden-retriever", "cheese-cat", "tuxedo-cat", "russian-blue",
+  "calico-cat", "white-rabbit", "snow-penguin"
+];
+
 function normalizeBreedId(value: unknown): MalkongBreedId {
-  const knownBreeds: MalkongBreedId[] = [
-    "maltese", "toy-poodle", "siberian-husky", "welsh-corgi", "shiba",
-    "golden-retriever", "cheese-cat", "tuxedo-cat", "russian-blue",
-    "calico-cat", "white-rabbit", "snow-penguin"
-  ];
-  return typeof value === "string" && knownBreeds.includes(value as MalkongBreedId)
+  return typeof value === "string" && knownBreedIds.includes(value as MalkongBreedId)
     ? (value as MalkongBreedId)
     : "white-rabbit";
+}
+
+function normalizeWearableId(value: unknown): WearableItemId | undefined {
+  return typeof value === "string" && knownWearableIds.includes(value as WearableItemId)
+    ? (value as WearableItemId)
+    : undefined;
+}
+
+function normalizeEquippedWearables(value: unknown): EquippedWearables {
+  if (typeof value !== "object" || value === null) return {};
+  const source = value as Partial<Record<WearableSlot, unknown>>;
+  const next: EquippedWearables = {};
+  for (const slot of knownWearableSlots) {
+    const wearableId = normalizeWearableId(source[slot]);
+    if (wearableId) next[slot] = wearableId;
+  }
+  return next;
 }
 
 function normalizeMalkong(malkong: Partial<Malkong>, index: number): Malkong {
@@ -177,6 +217,7 @@ function normalizeMalkong(malkong: Partial<Malkong>, index: number): Malkong {
     affection: typeof malkong.affection === "number" ? Math.max(0, Math.min(100, malkong.affection)) : 5,
     personality: malkong.personality ?? "cheerful",
     favoriteDecor: normalizeDecorId(malkong.favoriteDecor),
+    equippedWearables: normalizeEquippedWearables(malkong.equippedWearables),
     currentMotion: malkong.currentMotion ?? "idle",
     currentExpression: malkong.currentExpression ?? "neutral",
     lastGiftedAt: malkong.lastGiftedAt,
@@ -191,10 +232,17 @@ function mergeInventory(inventory: Partial<Inventory> | undefined): Inventory {
       delete decor[key as DecorItemId];
     }
   }
+  const wearables = { ...(inventory?.wearables ?? {}) } as Inventory["wearables"];
+  for (const key of Object.keys(wearables)) {
+    if (!knownWearableIds.includes(key as WearableItemId)) {
+      delete wearables[key as WearableItemId];
+    }
+  }
   return {
     treats: { ...(inventory?.treats ?? {}) },
     gifts: { ...(inventory?.gifts ?? {}) },
-    decor
+    decor,
+    wearables
   };
 }
 
@@ -229,22 +277,6 @@ function normalizeTitles(items: unknown): EarnedTitle[] {
       "id" in item &&
       "earnedAt" in item &&
       knownTitleIds.includes((item as EarnedTitle).id)
-    );
-  });
-}
-
-function normalizePendingEncounters(items: unknown): PendingEncounter[] {
-  if (!Array.isArray(items)) return [];
-  return items.filter((item): item is PendingEncounter => {
-    return (
-      typeof item === "object" &&
-      item !== null &&
-      "id" in item &&
-      "encounterId" in item &&
-      "breedId" in item &&
-      "inviteCost" in item &&
-      "arrivedAt" in item &&
-      "message" in item
     );
   });
 }
@@ -291,9 +323,24 @@ export function loadGameState(): GameState {
 
   try {
     const parsed = JSON.parse(raw) as Partial<GameState>;
-    const ownedMalkong = Array.isArray(parsed.ownedMalkong)
+    const migratedMalkongs = Array.isArray(parsed.ownedMalkong)
       ? parsed.ownedMalkong.map((malkong, index) => normalizeMalkong(malkong, index))
       : [starterMalkong];
+    const currentFormId = normalizeBreedId(parsed.currentFormId ?? migratedMalkongs[0]?.breedId);
+    const unlockedFormIds = Array.isArray(parsed.unlockedFormIds)
+      ? Array.from(new Set([currentFormId, ...parsed.unlockedFormIds.map(normalizeBreedId)]))
+      : Array.from(new Set([currentFormId, ...migratedMalkongs.map((m) => m.breedId)]));
+    const migratedName = migratedMalkongs[0]?.name?.replace(" 말콩이", "").slice(0, 12) ?? "";
+    const petName = typeof parsed.petName === "string" && parsed.petName.trim().length > 0
+      ? parsed.petName.trim().slice(0, 12)
+      : migratedName;
+    const ownedMalkong = [{
+      ...(migratedMalkongs[0] ?? starterMalkong),
+      breedId: currentFormId,
+      name: petName || (migratedMalkongs[0]?.name ?? starterMalkong.name),
+      areaId: normalizeArea((migratedMalkongs[0] ?? starterMalkong).areaId),
+      equippedWearables: normalizeEquippedWearables(migratedMalkongs[0]?.equippedWearables)
+    }];
     const homeType = normalizeHomeType(parsed.homeType);
     const unlockedHomeTypes = Array.isArray(parsed.unlockedHomeTypes)
       ? (Array.from(new Set(["studio" as HomeType, ...parsed.unlockedHomeTypes.map(normalizeHomeType)])) as HomeType[])
@@ -309,6 +356,10 @@ export function loadGameState(): GameState {
       diaryEntries: Array.isArray(parsed.diaryEntries) ? parsed.diaryEntries : [],
       activityLogs: normalizeActivityLogs(parsed.activityLogs),
       playerName: typeof parsed.playerName === "string" ? parsed.playerName.slice(0, 12) : "",
+      petName,
+      currentFormId,
+      unlockedFormIds: unlockedFormIds.filter((id) => knownBreedIds.includes(id)),
+      evolutionEffectId: undefined,
       ownedMalkong,
       inventory: mergeInventory(parsed.inventory),
       placedDecor: normalizeDecor(parsed.placedDecor),
@@ -324,14 +375,10 @@ export function loadGameState(): GameState {
       lastEventAt: parsed.lastEventAt,
       points: typeof parsed.points === "number" ? Math.max(0, parsed.points) : 0,
       titles: normalizeTitles(parsed.titles),
-      pendingEncounters: normalizePendingEncounters(parsed.pendingEncounters),
       onboardingStep: normalizeOnboardingStep(parsed.onboardingStep),
       diaryStreak: typeof parsed.diaryStreak === "number" ? Math.max(0, parsed.diaryStreak) : 0,
       lastDiaryDate: typeof parsed.lastDiaryDate === "string" ? parsed.lastDiaryDate : undefined,
-      seenEmotions: normalizeSeenEmotions(parsed.seenEmotions),
-      claimedEncounterIds: Array.isArray(parsed.claimedEncounterIds)
-        ? parsed.claimedEncounterIds.filter((id): id is string => typeof id === "string")
-        : []
+      seenEmotions: normalizeSeenEmotions(parsed.seenEmotions)
     };
   } catch {
     return defaultGameState;

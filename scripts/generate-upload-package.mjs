@@ -281,7 +281,7 @@ for (let i = 1; i <= 3; i += 1) {
   shot.roundedRect(42, 752, 552, 108, 16, colors.cream);
   shot.text(i === 1 ? "ONE LINE" : i === 2 ? "SOFT DRAG" : "COLLECT", 70, 782, 9, colors.ink);
   shot.roundedRect(42, 888, 552, 96, 16, i === 3 ? colors.mint : colors.yellow);
-  shot.text(i === 3 ? "8 FRIENDS" : "TODAY OK", 70, 920, 8, colors.ink);
+  shot.text(i === 3 ? "12 FORMS" : "TODAY OK", 70, 920, 8, colors.ink);
   shot.save(join(assetsDir, `screenshot-${i}-636x1048.png`));
 }
 
@@ -294,11 +294,11 @@ writeFileSync(
 - 앱 이름: 말랑콩떡 다이어리
 - appName: mallangkongtteokdiary
 - 앱 유형: 게임
-- 부제: 하루 한 줄 감정 일기로 말콩이를 모아요
-- 카테고리 제안: 캐주얼 / 힐링 / 수집
+- 부제: 하루 한 줄 감정 일기로 내 말랑이를 키워요
+- 카테고리 제안: 캐주얼 / 힐링 / 육성 / 수집
 - 주요 색상: #F6B8C6
-- 고객센터 이메일: TODO
-- 개인정보처리방침 URL: TODO
+- 고객센터 이메일: 미정
+- 개인정보처리방침 URL: 미정
 
 ## 업로드 파일
 
@@ -318,7 +318,7 @@ writeFileSync(
 - 일기 데이터는 기기 로컬 저장
 - 확률형 아이템 없음
 
-## 제출 전 TODO
+## 제출 전 확인
 
 1. 고객센터 이메일을 확정한다.
 2. 개인정보처리방침 URL을 배포 가능한 주소로 준비한다.
@@ -355,7 +355,7 @@ writeFileSync(
 
 ## 문의
 
-- 고객센터 이메일: TODO
+- 고객센터 이메일: 미정
 `
 );
 

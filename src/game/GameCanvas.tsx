@@ -20,6 +20,7 @@ interface GameCanvasProps {
   placedDecor: PlacedDecor[];
   mode: "care" | "decorate" | "collection";
   treatEffect?: TreatEffect | null;
+  evolutionEffectId?: string;
   onPlacementChange: (id: string, x: number, y: number) => void;
   onDecorPlacementChange: (id: string, x: number, y: number) => void;
   onMalkongInteract: (id: string) => void;
@@ -35,6 +36,7 @@ export function GameCanvas({
   placedDecor,
   mode,
   treatEffect,
+  evolutionEffectId,
   onPlacementChange,
   onDecorPlacementChange,
   onMalkongInteract
@@ -115,5 +117,11 @@ export function GameCanvas({
     }
   }, [treatEffect]);
 
-  return <div ref={hostRef} className="game-canvas" aria-label="말콩이 방" />;
+  useEffect(() => {
+    if (evolutionEffectId) {
+      gameRef.current?.events.emit("show-evolution", { id: evolutionEffectId });
+    }
+  }, [evolutionEffectId]);
+
+  return <div ref={hostRef} className="game-canvas" aria-label="말랑이 방" />;
 }

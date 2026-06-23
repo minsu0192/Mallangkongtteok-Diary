@@ -35,6 +35,7 @@ export interface Malkong {
   affection: number;
   personality: MalkongPersonality;
   favoriteDecor?: DecorItemId;
+  equippedWearables?: EquippedWearables;
   currentMotion?: MalkongMotion;
   currentExpression?: MalkongExpression;
   lastGiftedAt?: string;
@@ -57,6 +58,17 @@ export type DecorItemId =
   | "cat-tunnel"
   | "floor-pillow";
 export type DecorTag = "rest" | "play" | "hide" | "food" | "inspect" | "warm" | "social";
+export type WearableItemId =
+  | "crown"
+  | "baseball-cap"
+  | "ribbon-wig"
+  | "round-glasses"
+  | "sleep-mask"
+  | "star-pin"
+  | "chef-hat"
+  | "flower-collar";
+export type WearableSlot = "head" | "face" | "neck";
+export type EquippedWearables = Partial<Record<WearableSlot, WearableItemId>>;
 export type AchievementId = "first-gift" | "first-decor" | "close-friend" | "full-house";
 export type InventoryBucket<T extends string> = Partial<Record<T, number>>;
 export type HomeType = "studio" | "two-room" | "duplex" | "mansion" | "palace";
@@ -114,6 +126,7 @@ export interface Inventory {
   treats: InventoryBucket<TreatId>;
   gifts: InventoryBucket<GiftId>;
   decor: InventoryBucket<DecorItemId>;
+  wearables: InventoryBucket<WearableItemId>;
 }
 
 export interface PlacedDecor {
@@ -168,14 +181,6 @@ export interface EarnedTitle {
   earnedAt: string;
 }
 
-export interface PendingEncounter {
-  id: string;
-  encounterId: string;
-  breedId: MalkongBreedId;
-  inviteCost: number;
-  arrivedAt: string;
-  message: string;
-}
 
 export type OnboardingStep = "intro" | "name" | "diary" | "care" | "decor" | "done";
 
@@ -183,6 +188,10 @@ export interface GameState {
   diaryEntries: DiaryEntry[];
   activityLogs: DailyActivityLog[];
   playerName: string;
+  petName: string;
+  currentFormId: MalkongBreedId;
+  unlockedFormIds: MalkongBreedId[];
+  evolutionEffectId?: string;
   ownedMalkong: Malkong[];
   inventory: Inventory;
   placedDecor: PlacedDecor[];
@@ -198,12 +207,10 @@ export interface GameState {
   lastEventAt?: string;
   points: number;
   titles: EarnedTitle[];
-  pendingEncounters: PendingEncounter[];
   onboardingStep: OnboardingStep;
   diaryStreak: number;
   lastDiaryDate: string | undefined;
   seenEmotions: EmotionTag[];
-  claimedEncounterIds: string[];
 }
 
 export type MalkongWorldDialogueContext =

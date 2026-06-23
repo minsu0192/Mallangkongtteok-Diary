@@ -4,7 +4,7 @@ import {
   DECOR_CATALOG,
   EMOTION_CATALOG,
   EMOTION_LABELS,
-  ENCOUNTER_CATALOG,
+  WEARABLE_CATALOG,
   EVENT_CATALOG,
   EXPRESSION_LABELS,
   GIFT_CATALOG,
@@ -17,7 +17,7 @@ import {
   getBreedProfile,
   getDecorItem,
   getHomeItem,
-  pickBreedProfile
+  getWearableItem
 } from "./gameCatalog";
 import { GameCanvas } from "./game/GameCanvas";
 import { ArtReviewGallery } from "./ArtReviewGallery";
@@ -44,11 +44,13 @@ import type {
   MalkongPersonality,
   PlacedDecor,
   TitleId,
-  TreatId
+  TreatId,
+  WearableItemId,
+  WearableSlot
 } from "./types";
 
 type TabId = "home" | "diary" | "care" | "record";
-type CareSubTab = "treat" | "decor";
+type CareSubTab = "treat" | "decor" | "wearable";
 type RecordSubTab = "titles" | "memory" | "collection";
 
 function todayKey() {
@@ -118,7 +120,7 @@ function evaluateAchievements(state: GameState): GameState {
   if (state.ownedMalkong.some((m) => m.affection >= 30)) {
     achievements = addAchievement(achievements, "close-friend", now);
   }
-  if (state.ownedMalkong.length >= 3 && state.placedDecor.length >= 3) {
+  if (state.unlockedFormIds.length >= 3 && state.placedDecor.length >= 3) {
     achievements = addAchievement(achievements, "full-house", now);
   }
   return achievements === state.achievements ? state : { ...state, achievements };
@@ -142,53 +144,15 @@ function evaluateTitles(state: GameState): EarnedTitle[] {
   check("treat-master", state.careActionCount >= 10);
   check("interior-expert", state.placedDecor.length >= 3);
   check("close-bond", state.ownedMalkong.some((m) => m.affection >= 50));
-  check("full-keeper", state.ownedMalkong.length >= 3);
+  check("full-keeper", state.unlockedFormIds.length >= 3);
 
   return [...state.titles, ...next];
 }
 
-function checkNewEncounters(state: GameState, prevTitleIds: Set<TitleId>): GameState["pendingEncounters"] {
-  const claimed = new Set(state.claimedEncounterIds);
-  const pendingIds = new Set(state.pendingEncounters.map((e) => e.encounterId));
-  const newEncounters: GameState["pendingEncounters"] = [];
-  const now = new Date().toISOString();
-
-  for (const encounter of ENCOUNTER_CATALOG) {
-    if (claimed.has(encounter.id) || pendingIds.has(encounter.id)) continue;
-
-    let triggered = false;
-
-    if (encounter.triggerTitleId) {
-      const titleNowExists = state.titles.some((t) => t.id === encounter.triggerTitleId);
-      const titleWasNew = !prevTitleIds.has(encounter.triggerTitleId);
-      if (titleNowExists && titleWasNew) triggered = true;
-    }
-
-    if (!triggered && encounter.triggerPoints !== undefined && state.points >= encounter.triggerPoints) {
-      triggered = true;
-    }
-
-    if (triggered) {
-      newEncounters.push({
-        id: createId("encounter"),
-        encounterId: encounter.id,
-        breedId: encounter.breedId,
-        inviteCost: encounter.inviteCost,
-        arrivedAt: now,
-        message: encounter.arrivedMessage
-      });
-    }
-  }
-
-  return [...state.pendingEncounters, ...newEncounters];
-}
-
-function evaluateProgress(state: GameState, prevTitleIds: Set<TitleId>): GameState {
+function evaluateProgress(state: GameState, _prevTitleIds: Set<TitleId>): GameState {
   const withAchievements = evaluateAchievements(state);
   const nextTitles = evaluateTitles(withAchievements);
-  const withTitles = { ...withAchievements, titles: nextTitles };
-  const nextEncounters = checkNewEncounters(withTitles, prevTitleIds);
-  return { ...withTitles, pendingEncounters: nextEncounters };
+  return { ...withAchievements, titles: nextTitles };
 }
 
 function cloneDefaultState(): GameState {
@@ -222,18 +186,21 @@ function DiaryApp() {
     const loaded = loadGameState();
     return evaluateProgress(loaded, new Set(loaded.titles.map((t) => t.id)));
   });
-  const [playerNameDraft, setPlayerNameDraft] = useState(state.playerName);
+  const [playerNameDraft, setPlayerNameDraft] = useState(state.petName || state.ownedMalkong[0]?.name || "");
   const [tab, setTab] = useState<TabId>("home");
   const [careTab, setCareTab] = useState<CareSubTab>("treat");
   const [recordTab, setRecordTab] = useState<RecordSubTab>("titles");
   const [homeMode, setHomeMode] = useState<"care" | "decorate">("care");
-  const [selectedMalkongId, setSelectedMalkongId] = useState(state.ownedMalkong[0]?.id ?? "");
+  const [selectedMalkongId, setSelectedMalkongId] = useState(state.ownedMalkong[0]?.id ?? "starter-rabbit");
   const [headerTapCount, setHeaderTapCount] = useState(0);
   const [adminVisible, setAdminVisible] = useState(false);
   const [newTitleId, setNewTitleId] = useState<TitleId | null>(null);
-  const [justInvited, setJustInvited] = useState<{ name: string; story: string; breedId: MalkongBreedId } | null>(null);
   const [treatEffect, setTreatEffect] = useState<{ id: string; icon: string; malkongX: number; malkongY: number } | null>(null);
   const date = todayKey();
+  const pet = state.ownedMalkong[0];
+  const petName = state.petName || pet?.name || "콩떡이";
+  const currentForm = getBreedProfile(state.currentFormId);
+  const equippedWearables = pet?.equippedWearables ?? {};
 
   useEffect(() => {
     saveGameState(state);
@@ -253,7 +220,7 @@ function DiaryApp() {
       setState((current) => {
         const homeAreas = getHomeAreas(current.homeType);
         if (homeAreas.length < 2 || Math.random() > 0.28) return current;
-        const movable = current.ownedMalkong.filter(
+        const movable = current.ownedMalkong.slice(0, 1).filter(
           (m) => !["pickedUp", "wiggle", "happyHold"].includes(m.currentMotion ?? "idle")
         );
         if (movable.length === 0) return current;
@@ -324,11 +291,7 @@ function DiaryApp() {
   );
 
   const visibleMalkongs = useMemo(
-    () =>
-      [...state.ownedMalkong]
-        .filter((m) => m.areaId === state.currentArea)
-        .sort((a, b) => b.affection - a.affection)
-        .slice(0, 6),
+    () => state.ownedMalkong.slice(0, 1).filter((m) => m.areaId === state.currentArea),
     [state.currentArea, state.ownedMalkong]
   );
 
@@ -377,53 +340,6 @@ function DiaryApp() {
     return { base: 10, bonus, streak: potentialStreak };
   }, [date, todayEntry, state.lastDiaryDate, state.diaryStreak]);
 
-  const nextEncounterHint = useMemo(() => {
-    const claimed = new Set(state.claimedEncounterIds);
-    const pendingIds = new Set(state.pendingEncounters.map((e) => e.encounterId));
-    const earnedTitleIds = new Set(state.titles.map((t) => t.id));
-    const maxAffection = state.ownedMalkong.length > 0 ? Math.max(...state.ownedMalkong.map((m) => m.affection)) : 0;
-
-    const candidates = ENCOUNTER_CATALOG
-      .filter((enc) => !claimed.has(enc.id) && !pendingIds.has(enc.id))
-      .map((enc) => {
-        if (enc.triggerPoints !== undefined) {
-          const needed = Math.max(0, enc.triggerPoints - state.points);
-          return { enc, kind: "points" as const, needed, progress: state.points, target: enc.triggerPoints };
-        }
-        const tid = enc.triggerTitleId!;
-        const titleItem = TITLE_CATALOG.find((t) => t.id === tid);
-        const earned = earnedTitleIds.has(tid);
-        let prog = 0, tgt = 1;
-        if (tid === "three-day-streak")  { prog = state.diaryStreak; tgt = 3; }
-        else if (tid === "seven-day-streak") { prog = state.diaryStreak; tgt = 7; }
-        else if (tid === "treat-master") { prog = state.careActionCount; tgt = 10; }
-        else if (tid === "emotion-explorer") { prog = state.seenEmotions.length; tgt = 6; }
-        else if (tid === "interior-expert")  { prog = state.placedDecor.length; tgt = 3; }
-        else if (tid === "close-bond")   { prog = maxAffection; tgt = 50; }
-        else if (tid === "full-keeper")  { prog = state.ownedMalkong.length; tgt = 3; }
-        const needed = earned ? 0 : Math.max(0, tgt - prog);
-        return { enc, kind: "title" as const, needed, progress: prog, target: tgt, titleItem };
-      });
-
-    candidates.sort((a, b) => a.needed - b.needed);
-    return candidates[0] ?? null;
-  }, [state.claimedEncounterIds, state.pendingEncounters, state.titles, state.points,
-      state.diaryStreak, state.careActionCount, state.seenEmotions, state.placedDecor, state.ownedMalkong]);
-
-  const streakEncounterHint = useMemo(() => {
-    const claimed = new Set(state.claimedEncounterIds);
-    const pendingIds = new Set(state.pendingEncounters.map((e) => e.encounterId));
-    const withGap = ENCOUNTER_CATALOG
-      .filter((enc) => (enc.triggerTitleId === "three-day-streak" || enc.triggerTitleId === "seven-day-streak")
-        && !claimed.has(enc.id) && !pendingIds.has(enc.id))
-      .map((enc) => {
-        const target = enc.triggerTitleId === "three-day-streak" ? 3 : 7;
-        return { enc, target, gap: Math.max(0, target - state.diaryStreak) };
-      })
-      .filter((item) => item.gap > 0);
-    withGap.sort((a, b) => a.gap - b.gap);
-    return withGap[0] ?? null;
-  }, [state.claimedEncounterIds, state.pendingEncounters, state.diaryStreak]);
 
   // ── Handlers ──────────────────────────────────────────────────────────────
 
@@ -436,10 +352,7 @@ function DiaryApp() {
       const dayNumber = current.diaryEntries.length + 1;
       const todayEvents = current.eventLog.filter((event) => event.date === date).slice(0, 3);
       const todayLogs = current.activityLogs.filter((log) => log.date === date).slice(0, 4);
-      const activeNames = current.ownedMalkong
-        .filter((malkong) => malkong.areaId === current.currentArea)
-        .slice(0, 3)
-        .map((malkong) => malkong.name.replace(" 말콩이", ""));
+      const activeNames = current.ownedMalkong.slice(0, 1).map((malkong) => current.petName || malkong.name.replace(" 말콩이", ""));
       const home = getHomeItem(current.homeType);
       const area = HOUSE_AREA_CATALOG.find((item) => item.id === current.currentArea)?.name ?? "집";
       const eventSentence = todayEvents.length > 0
@@ -448,7 +361,7 @@ function DiaryApp() {
           ? todayLogs.map((log) => log.message).join(", ")
           : activeNames.length > 0
             ? activeNames.join(", ") + "와 " + area + "에서 조용히 시간을 보냈다"
-            : area + "을 정리하며 말콩이들이 돌아올 자리를 준비했다";
+            : area + "을 정리하며 " + (current.petName || "말랑이") + "가 쉴 자리를 준비했다";
       const text = dayNumber + "일차. " + home.name + "의 " + area + "에서 " + eventSentence + ". 오늘도 작은 온기가 남았다.";
       const emotion: EmotionTag = todayEvents.some((event) => event.kind === "social")
         ? "joy"
@@ -528,7 +441,7 @@ function DiaryApp() {
         points: current.points + 1
       };
       const touched = current.ownedMalkong.find((m) => m.id === id);
-      const logged = touched ? addActivityLog(updated, touched.name.replace(" 말콩이", "") + "와 인사했다") : updated;
+      const logged = touched ? addActivityLog(updated, (current.petName || touched.name.replace(" 말콩이", "")) + "와 인사했다") : updated;
       return evaluateProgress(logged, prevTitleIds);
     });
   }, []);
@@ -560,7 +473,7 @@ function DiaryApp() {
             : m
         )
       };
-      const logged = addActivityLog(updated, selectedMalkong.name.replace(" 말콩이", "") + "에게 " + item.name + "을 건넸다");
+      const logged = addActivityLog(updated, (state.petName || selectedMalkong.name.replace(" 말콩이", "")) + "에게 " + item.name + "을 건넸다");
       const next = evaluateProgress(logged, prevTitleIds);
       const newTitle = next.titles.find((t) => !prevTitleIds.has(t.id));
       if (newTitle) setNewTitleId(newTitle.id);
@@ -602,7 +515,7 @@ function DiaryApp() {
             : m
         )
       };
-      const logged = addActivityLog(updated, selectedMalkong.name.replace(" 말콩이", "") + "에게 " + item.name + "을 선물했다");
+      const logged = addActivityLog(updated, (state.petName || selectedMalkong.name.replace(" 말콩이", "")) + "에게 " + item.name + "을 선물했다");
       const next = evaluateProgress(logged, prevTitleIds);
       const newTitle = next.titles.find((t) => !prevTitleIds.has(t.id));
       if (newTitle) setNewTitleId(newTitle.id);
@@ -655,61 +568,6 @@ function DiaryApp() {
     }));
   };
 
-  const inviteEncounter = (pendingId: string) => {
-    const encounter = state.pendingEncounters.find((e) => e.id === pendingId);
-    if (!encounter || state.points < encounter.inviteCost) return;
-    const breed = getBreedProfile(encounter.breedId);
-    const newMalkongId = createId("malkong");
-
-    setState((current) => {
-      const enc = current.pendingEncounters.find((e) => e.id === pendingId);
-      if (!enc || current.points < enc.inviteCost) return current;
-      const newMalkong: Malkong = {
-        id: newMalkongId,
-        species: breed.species,
-        breedId: breed.id,
-        name: breed.name,
-        bornFromDate: date,
-        areaId: current.currentArea,
-        x: 38 + ((current.ownedMalkong.length * 17) % 34),
-        y: 50 + ((current.ownedMalkong.length * 11) % 24),
-        affection: 5,
-        personality: breed.defaultPersonality,
-        favoriteDecor: breed.favoriteDecor,
-        currentMotion: "hop",
-        currentExpression: "happy"
-      };
-      const prevTitleIds = new Set(current.titles.map((t) => t.id));
-      const updated: GameState = {
-        ...current,
-        points: current.points - enc.inviteCost,
-        ownedMalkong: [...current.ownedMalkong, newMalkong],
-        pendingEncounters: current.pendingEncounters.filter((e) => e.id !== pendingId),
-        claimedEncounterIds: [...current.claimedEncounterIds, enc.encounterId]
-      };
-      const next = evaluateProgress(updated, prevTitleIds);
-      const newTitle = next.titles.find((t) => !prevTitleIds.has(t.id));
-      if (newTitle) setNewTitleId(newTitle.id);
-      return next;
-    });
-
-    setSelectedMalkongId(newMalkongId);
-    platformBridge.haptic?.("soft");
-    setJustInvited({ name: breed.name, story: breed.story, breedId: breed.id });
-    window.setTimeout(() => setJustInvited(null), 4000);
-  };
-
-  const dismissEncounter = (pendingId: string) => {
-    setState((current) => {
-      const encounter = current.pendingEncounters.find((e) => e.id === pendingId);
-      if (!encounter) return current;
-      return {
-        ...current,
-        pendingEncounters: current.pendingEncounters.filter((e) => e.id !== pendingId),
-        claimedEncounterIds: [...current.claimedEncounterIds, encounter.encounterId]
-      };
-    });
-  };
 
   const advanceOnboarding = (step: GameState["onboardingStep"]) => {
     setState((current) => ({ ...current, onboardingStep: step }));
@@ -718,7 +576,7 @@ function DiaryApp() {
   const clearLocalData = () => {
     const next = cloneDefaultState();
     setState(next);
-    setPlayerNameDraft(next.playerName);
+    setPlayerNameDraft(next.petName || next.ownedMalkong[0]?.name || "");
     setSelectedMalkongId("starter-rabbit");
   };
 
@@ -739,25 +597,95 @@ function DiaryApp() {
     }));
   };
 
-  const summonStarterFriend = () => {
-    const item = pickBreedProfile(`admin:${state.ownedMalkong.length}`);
-    const newMalkong: Malkong = {
-      id: createId("admin-malkong"),
-      species: item.species,
-      breedId: item.id,
-      name: item.name,
-      bornFromDate: "admin",
-      areaId: state.currentArea,
-      x: 42 + ((state.ownedMalkong.length * 13) % 24),
-      y: 52 + ((state.ownedMalkong.length * 9) % 26),
-      affection: 18,
-      personality: item.defaultPersonality,
-      favoriteDecor: item.favoriteDecor,
-      currentMotion: "idle",
-      currentExpression: "neutral"
-    };
-    setState((current) => ({ ...current, ownedMalkong: [...current.ownedMalkong, newMalkong] }));
-    setSelectedMalkongId(newMalkong.id);
+
+  const updatePetName = (name: string, nextStep?: GameState["onboardingStep"]) => {
+    const trimmed = name.trim().slice(0, 12);
+    if (!trimmed) return;
+    setState((current) => ({
+      ...current,
+      petName: trimmed,
+      playerName: current.playerName || trimmed,
+      onboardingStep: nextStep ?? current.onboardingStep,
+      ownedMalkong: current.ownedMalkong.slice(0, 1).map((m) => ({ ...m, name: trimmed }))
+    }));
+  };
+
+  const performPetAction = (motion: MalkongMotion, expression: MalkongExpression, message: string, affectionGain = 1) => {
+    if (!selectedMalkong) return;
+    setState((current) => {
+      const prevTitleIds = new Set(current.titles.map((t) => t.id));
+      const updated = {
+        ...current,
+        careActionCount: current.careActionCount + 1,
+        points: current.points + 1,
+        ownedMalkong: current.ownedMalkong.slice(0, 1).map((m) => ({
+          ...m,
+          affection: clampAffection(m.affection + affectionGain),
+          currentMotion: motion,
+          currentExpression: expression,
+          lastInteractedAt: new Date().toISOString()
+        }))
+      };
+      return evaluateProgress(addActivityLog(updated, message), prevTitleIds);
+    });
+    platformBridge.haptic?.("soft");
+  };
+
+  const equipWearable = (id: WearableItemId) => {
+    if (getCount(state.inventory.wearables, id) <= 0) return;
+    const item = getWearableItem(id);
+    setState((current) => ({
+      ...current,
+      ownedMalkong: current.ownedMalkong.slice(0, 1).map((m) => ({
+        ...m,
+        equippedWearables: { ...(m.equippedWearables ?? {}), [item.slot]: id }
+      }))
+    }));
+  };
+
+  const unequipWearable = (slot: WearableSlot) => {
+    setState((current) => ({
+      ...current,
+      ownedMalkong: current.ownedMalkong.slice(0, 1).map((m) => {
+        const next = { ...(m.equippedWearables ?? {}) };
+        delete next[slot];
+        return { ...m, equippedWearables: next };
+      })
+    }));
+  };
+
+  const transformToForm = (formId?: MalkongBreedId) => {
+    if (!selectedMalkong) return;
+    const nextLocked = BREED_PROFILES.find((profile) => !state.unlockedFormIds.includes(profile.id));
+    const currentIndex = BREED_PROFILES.findIndex((profile) => profile.id === state.currentFormId);
+    const targetId = formId ?? nextLocked?.id ?? BREED_PROFILES[(currentIndex + 1) % BREED_PROFILES.length].id;
+    const target = getBreedProfile(targetId);
+    const alreadyUnlocked = state.unlockedFormIds.includes(target.id);
+    const unlockCost = alreadyUnlocked ? 0 : 20;
+    const availablePoints = state.points;
+    if (availablePoints < unlockCost) return;
+    const effectId = createId("evolution");
+    setState((current) => {
+      const prevTitleIds = new Set(current.titles.map((t) => t.id));
+      const updated = {
+        ...current,
+        points: current.points - unlockCost,
+        currentFormId: target.id,
+        unlockedFormIds: Array.from(new Set([...current.unlockedFormIds, target.id])),
+        evolutionEffectId: effectId,
+        ownedMalkong: current.ownedMalkong.slice(0, 1).map((m) => ({
+          ...m,
+          species: target.species,
+          breedId: target.id,
+          personality: target.defaultPersonality,
+          favoriteDecor: target.favoriteDecor,
+          currentMotion: "hop" as MalkongMotion,
+          currentExpression: "delighted" as MalkongExpression
+        }))
+      };
+      return evaluateProgress(addActivityLog(updated, (current.petName || "말랑이") + "가 " + target.name.replace(" 말콩이", "") + " 폼으로 변신했다"), prevTitleIds);
+    });
+    window.setTimeout(() => setState((current) => current.evolutionEffectId === effectId ? { ...current, evolutionEffectId: undefined } : current), 1800);
   };
 
   const buyHome = (homeType: HomeType) => {
@@ -812,13 +740,13 @@ function DiaryApp() {
         <div className="onboarding-full">
           <div className="onboarding-card">
             <div className="onboarding-icon">🐇</div>
-            <h2 className="onboarding-title">안녕, 나는 흰토끼 말콩이야!</h2>
+            <h2 className="onboarding-title">말랑이 키우기</h2>
             <p className="onboarding-desc">
-              너의 하루 한 줄이 나한테 큰 선물이야.<br />
-              일기를 쓰면 <strong>콩떡 포인트</strong>와 <strong>간식</strong>을 받을 수 있어.
+              한 마리의 말랑한 친구를 키우고, 12개의 폼으로 변신시켜요.<br />
+              그날 로그를 모아 <strong>1일차 일기</strong>처럼 자동 정리합니다.
             </p>
             <p className="onboarding-sub">
-              포인트로 새 친구들을 초대하고, 칭호를 모아봐!
+              포인트로 큰 집과 착용 소품을 사고, 변신 폼을 모아봐!
             </p>
             <button type="button" className="onboarding-btn" onClick={() => advanceOnboarding("name")}>
               시작할게요 🌱
@@ -831,17 +759,17 @@ function DiaryApp() {
         <div className="onboarding-full">
           <div className="onboarding-card">
             <div className="onboarding-icon">🏷️</div>
-            <h2 className="onboarding-title">뭐라고 불러줄까?</h2>
-            <p className="onboarding-desc">말콩이들이 가끔 이름을 불러주며 다가올 거야.</p>
+            <h2 className="onboarding-title">이 아이 이름을 정해줘</h2>
+            <p className="onboarding-desc">설정에서 언제든 바꿀 수 있고, 대화 중에 이름을 불러요.</p>
             <input
               className="name-input"
               value={playerNameDraft}
-              placeholder="닉네임"
+              placeholder="말랑이 이름"
               maxLength={12}
               onChange={(e) => setPlayerNameDraft(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && playerNameDraft.trim()) {
-                  setState((current) => ({ ...current, playerName: playerNameDraft.trim(), onboardingStep: "diary" }));
+                  updatePetName(playerNameDraft, "diary");
                 }
               }}
             />
@@ -849,7 +777,7 @@ function DiaryApp() {
               type="button"
               className="onboarding-btn"
               disabled={!playerNameDraft.trim()}
-              onClick={() => setState((current) => ({ ...current, playerName: playerNameDraft.trim(), onboardingStep: "diary" }))}
+              onClick={() => updatePetName(playerNameDraft, "diary")}
             >
               이 이름으로 시작
             </button>
@@ -870,11 +798,11 @@ function DiaryApp() {
 
       {/* ── Header ── */}
       <header className="app-header">
-        <h1 onClick={revealAdmin}>말랑콩떡 다이어리</h1>
+        <h1 onClick={revealAdmin}>말랑이 키우기</h1>
         <div className="header-right">
           <div className="points-badge">🪙 {state.points}</div>
-          <button type="button" className="header-count" onClick={revealAdmin} aria-label="말콩이 수">
-            {state.ownedMalkong.length}
+          <button type="button" className="header-count" onClick={revealAdmin} aria-label="해금 폼 수">
+            {state.unlockedFormIds.length}/12
           </button>
         </div>
       </header>
@@ -889,7 +817,7 @@ function DiaryApp() {
               <div className="area-strip">
                 {visibleHomeAreas.map((areaId) => {
                   const area = HOUSE_AREA_CATALOG.find((item) => item.id === areaId) ?? HOUSE_AREA_CATALOG[0];
-                  const count = state.ownedMalkong.filter((m) => m.areaId === area.id).length;
+                  const count = pet?.areaId === area.id ? 1 : 0;
                   return (
                     <button
                       type="button"
@@ -929,7 +857,7 @@ function DiaryApp() {
             <div className="game-panel">
               <GameCanvas
                 homeType={state.homeType}
-                playerName={state.playerName}
+                playerName={state.playerName || petName}
                 currentArea={state.currentArea}
                 unlockedAreas={state.unlockedAreas}
                 emotion={todayEmotion?.id}
@@ -937,64 +865,12 @@ function DiaryApp() {
                 placedDecor={currentAreaDecor}
                 mode={homeMode}
                 treatEffect={treatEffect}
+                evolutionEffectId={state.evolutionEffectId}
                 onPlacementChange={onPlacementChange}
                 onDecorPlacementChange={onDecorPlacementChange}
                 onMalkongInteract={onMalkongInteract}
               />
             </div>
-            {state.pendingEncounters.length > 0 && (
-              <section className="encounter-banner">
-                <p className="encounter-heading">🐾 누군가 찾아왔어요!</p>
-                {state.pendingEncounters.map((encounter) => {
-                  const breed = getBreedProfile(encounter.breedId);
-                  const canAfford = state.points >= encounter.inviteCost;
-                  return (
-                    <div className="encounter-card" key={encounter.id}>
-                      <MalkongPortrait breedId={breed.id} size="small" />
-                      <div className="encounter-info">
-                        <strong>{breed.name}</strong>
-                        <span>{encounter.message}</span>
-                        <span className={`encounter-cost ${canAfford ? "can-afford" : "cant-afford"}`}>
-                          초대 {encounter.inviteCost}pt · 보유 {state.points}pt
-                        </span>
-                      </div>
-                      <div className="encounter-actions">
-                        <button type="button" className="encounter-invite" onClick={() => inviteEncounter(encounter.id)} disabled={!canAfford}>
-                          초대
-                        </button>
-                        <button type="button" className="encounter-dismiss" onClick={() => dismissEncounter(encounter.id)}>
-                          나중에
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </section>
-            )}
-            {state.pendingEncounters.length === 0 && nextEncounterHint && (
-              <section className="next-friend-hint">
-                <p className="hint-label">🐾 다음 친구 힌트</p>
-                <div className="hint-content">
-                  <MalkongPortrait breedId={nextEncounterHint.enc.breedId} size="small" muted />
-                  <div className="hint-info">
-                    <strong>{getBreedProfile(nextEncounterHint.enc.breedId).name}</strong>
-                    {nextEncounterHint.kind === "points" ? (
-                      <>
-                        <span>{nextEncounterHint.progress}/{nextEncounterHint.target}pt · {nextEncounterHint.needed}pt 더 모으면 만날 수 있어!</span>
-                        <div className="hint-progress-bar">
-                          <span style={{ width: `${Math.min(100, (nextEncounterHint.progress / nextEncounterHint.target) * 100)}%` }} />
-                        </div>
-                      </>
-                    ) : (
-                      <span>
-                        {nextEncounterHint.titleItem?.icon} {nextEncounterHint.titleItem?.hint}
-                        {nextEncounterHint.target > 1 ? ` (${nextEncounterHint.progress}/${nextEncounterHint.target})` : ""}
-                      </span>
-                    )}
-                  </div>
-                </div>
-              </section>
-            )}
           </div>
         )}
 
@@ -1003,7 +879,7 @@ function DiaryApp() {
           <div className="diary-panel">
             {state.onboardingStep === "diary" && (
               <div className="onboarding-tip-bubble">
-                📔 오늘 말콩이 로그를 모아 일기로 정리해봐
+                📔 오늘 로그를 모아 1일차 일기로 정리해봐
               </div>
             )}
             <div className="date-row">
@@ -1012,7 +888,7 @@ function DiaryApp() {
             </div>
             <div className="diary-generate-card">
               <strong>{todayEntry ? "오늘의 일기" : "오늘 로그로 일기 쓰기"}</strong>
-              <p>{todayEntry ? todayEntry.text : "말콩이들의 이동, 이벤트, 돌봄 기록을 바탕으로 하루 일기를 자동으로 정리해요."}</p>
+              <p>{todayEntry ? todayEntry.text : "이동, 이벤트, 돌봄 기록을 바탕으로 하루 일기를 자동으로 정리해요."}</p>
               <button type="button" onClick={generateDailyDiary} disabled={!!todayEntry}>
                 {todayEntry ? "오늘 일기 완료" : state.diaryEntries.length + 1 + "일차 일기 생성"}
               </button>
@@ -1024,13 +900,6 @@ function DiaryApp() {
               </p>
             ) : (
               todayEntry && <p className="diary-streak-note">✅ 오늘 완료 · {state.diaryStreak}일 연속</p>
-            )}
-            {streakEncounterHint && (
-              <p className="streak-encounter-hint">
-                🌱 {streakEncounterHint.gap}일 더 쓰면{" "}
-                <strong>{getBreedProfile(streakEncounterHint.enc.breedId).name}</strong>를 만날 수 있어!
-                ({state.diaryStreak}/{streakEncounterHint.target}일)
-              </p>
             )}
             {todayEntry ? <p className="today-entry">"{todayEntry.text}"</p> : null}
             {todayEmotion ? <p className="emotion-note">{todayEmotion.tone}</p> : null}
@@ -1047,12 +916,15 @@ function DiaryApp() {
         {/* CARE tab */}
         {tab === "care" && (
           <div className="care-tab-panel">
-            <div className="sub-tabs">
+            <div className="sub-tabs sub-tabs-3">
               <button type="button" className={careTab === "treat" ? "active" : ""} onClick={() => setCareTab("treat")}>
                 돌보기
               </button>
               <button type="button" className={careTab === "decor" ? "active" : ""} onClick={() => setCareTab("decor")}>
                 {state.onboardingStep === "decor" ? "🛋️ 꾸미기" : "꾸미기"}
+              </button>
+              <button type="button" className={careTab === "wearable" ? "active" : ""} onClick={() => setCareTab("wearable")}>
+                착용
               </button>
             </div>
 
@@ -1060,20 +932,13 @@ function DiaryApp() {
               <>
                 {state.onboardingStep === "care" && (
                   <div className="onboarding-tip-bubble" style={{ marginTop: 10 }}>
-                    🍪 말콩이를 선택하고 간식이나 선물을 줘봐!
+                    🍪 간식, 놀이, 쓰다듬기로 친밀도를 올려봐!
                   </div>
                 )}
                 {selectedMalkong && (
                   <div className="care-panel">
-                    <div className="malkong-picker">
-                      {state.ownedMalkong.map((m) => (
-                        <button type="button" key={m.id} className={m.id === selectedMalkong.id ? "selected" : ""} onClick={() => setSelectedMalkongId(m.id)}>
-                          {m.name.replace(" 말콩이", "")}
-                        </button>
-                      ))}
-                    </div>
                     <div className="friend-card">
-                      <strong>{selectedMalkong.name}</strong>
+                      <strong>{petName}</strong>
                       <span>친밀도 {selectedMalkong.affection}/100</span>
                       <span>
                         {PERSONALITY_LABELS[selectedMalkong.personality]} ·{" "}
@@ -1081,6 +946,7 @@ function DiaryApp() {
                         {EXPRESSION_LABELS[selectedMalkong.currentExpression ?? "neutral"]}
                       </span>
                       <span>좋아하는 소품 {getDecorItem(selectedMalkong.favoriteDecor ?? "round-rug").name}</span>
+                      <span>현재 폼: {currentForm.name.replace(" 말콩이", "")}</span>
                       {selectedBreed ? <span>{selectedBreed.story}</span> : null}
                       <div className="affection-meter">
                         <span style={{ width: `${selectedMalkong.affection}%` }} />
@@ -1102,6 +968,13 @@ function DiaryApp() {
                         ))}
                       </div>
                     )}
+                    <div className="quick-care-row">
+                      <button type="button" onClick={() => performPetAction("happyHold", "happy", petName + "를 쓰다듬었다", 2)}>쓰다듬기</button>
+                      <button type="button" onClick={() => performPetAction("wiggle", "delighted", petName + "와 놀아줬다", 2)}>놀아주기</button>
+                      <button type="button" onClick={() => performPetAction("lieDown", "sleepy", petName + "가 낮잠을 잤다", 1)}>재우기</button>
+                      <button type="button" onClick={() => performPetAction("inspect", "surprised", petName + "가 목욕 후 반짝였다", 1)}>씻기</button>
+                      <button type="button" onClick={() => transformToForm()} disabled={state.unlockedFormIds.length < 12 && state.points < 20}>변신 시도{state.unlockedFormIds.length < 12 ? " 20pt" : ""}</button>
+                    </div>
                     <div className="area-send-row">
                       {HOUSE_AREA_CATALOG.filter((a) => visibleHomeAreas.includes(a.id)).map((area) => (
                         <button type="button" key={area.id} onClick={() => sendSelectedToArea(area.id)}>
@@ -1169,6 +1042,34 @@ function DiaryApp() {
                 </div>
               </div>
             )}
+
+            {careTab === "wearable" && (
+              <div className="decor-panel">
+                <div className="friend-card">
+                  <strong>{petName} 착용 소품</strong>
+                  <span>머리: {equippedWearables.head ? getWearableItem(equippedWearables.head).name : "없음"}</span>
+                  <span>얼굴: {equippedWearables.face ? getWearableItem(equippedWearables.face).name : "없음"}</span>
+                  <span>목: {equippedWearables.neck ? getWearableItem(equippedWearables.neck).name : "없음"}</span>
+                  <div className="area-send-row">
+                    <button type="button" onClick={() => unequipWearable("head")}>머리 해제</button>
+                    <button type="button" onClick={() => unequipWearable("face")}>얼굴 해제</button>
+                    <button type="button" onClick={() => unequipWearable("neck")}>목 해제</button>
+                  </div>
+                </div>
+                <div className="item-list">
+                  {WEARABLE_CATALOG.map((item) => {
+                    const count = getCount(state.inventory.wearables, item.id);
+                    const equipped = equippedWearables[item.slot] === item.id;
+                    return (
+                      <button type="button" key={item.id} onClick={() => equipWearable(item.id)} disabled={count <= 0}>
+                        <span>{item.icon} {item.name}{equipped ? " ✓" : ""}</span>
+                        <small>{item.description} · 보유 {count}</small>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
         )}
 
@@ -1202,45 +1103,12 @@ function DiaryApp() {
                     </div>
                   );
                 })}
-                <div className="encounter-unlock-list">
-                  <p className="encounter-unlock-heading">칭호·포인트로 만나는 친구들</p>
-                  {ENCOUNTER_CATALOG.map((enc) => {
-                    const breed = getBreedProfile(enc.breedId);
-                    const claimed = state.claimedEncounterIds.includes(enc.id);
-                    const pending = state.pendingEncounters.some((p) => p.encounterId === enc.id);
-                    const triggerTitle = enc.triggerTitleId ? TITLE_CATALOG.find((t) => t.id === enc.triggerTitleId) : undefined;
-                    const titleEarned = enc.triggerTitleId ? state.titles.some((t) => t.id === enc.triggerTitleId) : false;
-                    const maxAff = state.ownedMalkong.length > 0 ? Math.max(...state.ownedMalkong.map((m) => m.affection)) : 0;
-                    let progressLabel = "";
-                    if (!claimed && !pending) {
-                      if (enc.triggerPoints !== undefined) {
-                        progressLabel = `현재 ${state.points}pt / ${enc.triggerPoints}pt`;
-                      } else if (enc.triggerTitleId && !titleEarned) {
-                        const tid = enc.triggerTitleId;
-                        if (tid === "three-day-streak") progressLabel = `${state.diaryStreak}일 / 3일 연속`;
-                        else if (tid === "seven-day-streak") progressLabel = `${state.diaryStreak}일 / 7일 연속`;
-                        else if (tid === "treat-master") progressLabel = `${state.careActionCount}회 / 10회 케어`;
-                        else if (tid === "emotion-explorer") progressLabel = `${state.seenEmotions.length}가지 / 6가지 감정`;
-                        else if (tid === "interior-expert") progressLabel = `소품 ${state.placedDecor.length}개 / 3개`;
-                        else if (tid === "close-bond") progressLabel = `친밀도 ${maxAff} / 50`;
-                        else if (tid === "full-keeper") progressLabel = `말콩이 ${state.ownedMalkong.length}마리 / 3마리`;
-                      }
-                    }
-                    return (
-                      <div key={enc.id} className={`encounter-unlock-item ${claimed ? "claimed" : pending ? "pending" : ""}`}>
-                        <MalkongPortrait breedId={breed.id} size="small" muted={!claimed} />
-                        <div className="encounter-unlock-body">
-                          <span className="encounter-unlock-name">{breed.name.replace(" 말콩이", "")}</span>
-                          <span className="encounter-unlock-condition">
-                            {claimed ? "✅ 입주" : pending ? "🐾 방문중" : triggerTitle ? `${triggerTitle.icon} ${triggerTitle.name}` : `🪙 ${enc.triggerPoints}pt`}
-                          </span>
-                          {progressLabel && (
-                            <span className="encounter-unlock-progress">{progressLabel}</span>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
+                <div className="pet-settings">
+                  <p className="pet-settings-heading">설정</p>
+                  <div className="pet-name-editor">
+                    <input className="name-input" value={playerNameDraft} maxLength={12} onChange={(e) => setPlayerNameDraft(e.target.value)} placeholder="말랑이 이름" />
+                    <button type="button" onClick={() => updatePetName(playerNameDraft)}>이름 변경</button>
+                  </div>
                 </div>
               </div>
             )}
@@ -1269,46 +1137,21 @@ function DiaryApp() {
             {recordTab === "collection" && (
               <div className="catalog-grid">
                 {BREED_PROFILES.map((breed) => {
-                  const owned = state.ownedMalkong.some((m) => m.breedId === breed.id);
-                  const enc = ENCOUNTER_CATALOG.find((e) => e.breedId === breed.id);
-                  const pending = enc ? state.pendingEncounters.some((p) => p.encounterId === enc.id) : false;
-                  let progressText = "";
-                  let progressPct = 0;
-                  if (!owned && enc) {
-                    if (enc.triggerPoints !== undefined) {
-                      progressPct = Math.min(100, (state.points / enc.triggerPoints) * 100);
-                      progressText = `${state.points}/${enc.triggerPoints}pt`;
-                    } else if (enc.triggerTitleId) {
-                      const titleItem = TITLE_CATALOG.find((t) => t.id === enc.triggerTitleId);
-                      const earned = state.titles.some((t) => t.id === enc.triggerTitleId);
-                      progressText = earned ? "칭호 달성 완료!" : `${titleItem?.icon} ${titleItem?.name}`;
-                      progressPct = earned ? 100 : 0;
-                    }
-                  }
+                  const unlocked = state.unlockedFormIds.includes(breed.id);
+                  const current = state.currentFormId === breed.id;
+                  const canUnlock = state.points >= 20;
+                  const className = "catalog-item" + (unlocked ? " owned" : "") + (current ? " current" : "") + (!unlocked ? " locked" : "");
                   return (
-                    <div key={breed.id} className={`catalog-item${owned ? " owned" : ""}`}>
-                      <MalkongPortrait breedId={breed.id} size="small" muted={!owned} />
+                    <button type="button" key={breed.id} className={className} onClick={() => transformToForm(breed.id)} disabled={!unlocked && !canUnlock}>
+                      <MalkongPortrait breedId={breed.id} size="small" muted={!unlocked} equippedWearables={current ? equippedWearables : undefined} />
                       <div className="catalog-item-body">
                         <span>{breed.name.replace(" 말콩이", "")}</span>
-                        {owned ? (
-                          <strong>입주 ✓</strong>
-                        ) : pending ? (
-                          <strong className="catalog-status-pending">방문중</strong>
-                        ) : progressText ? (
-                          <div className="catalog-unlock-info">
-                            <small>{progressText}</small>
-                            {enc?.triggerPoints !== undefined && (
-                              <div className="catalog-progress-bar">
-                                <span style={{ width: `${progressPct}%` }} />
-                              </div>
-                            )}
-                          </div>
-                        ) : null}
+                        {current ? <strong>현재 폼</strong> : unlocked ? <strong>변신 가능</strong> : <small>{canUnlock ? "20pt로 해금" : "20pt 필요"}</small>}
                       </div>
-                    </div>
+                    </button>
                   );
                 })}
-                <p className="collection-hint">새 말콩이는 칭호 달성이나 포인트를 모으면 찾아와요 🐾</p>
+                <p className="collection-hint">잠긴 폼은 20pt로 해금하고, 해금된 폼은 바로 변신할 수 있어요.</p>
               </div>
             )}
           </div>
@@ -1320,7 +1163,6 @@ function DiaryApp() {
         <button type="button" className={tab === "home" ? "active" : ""} onClick={() => setTab("home")}>
           <span className="tab-icon">🏠</span>
           <span className="tab-label">홈</span>
-          {state.pendingEncounters.length > 0 && <span className="tab-dot" />}
         </button>
         <button type="button" className={tab === "diary" ? "active" : ""} onClick={() => setTab("diary")}>
           <span className="tab-icon">✏️</span>
@@ -1336,23 +1178,6 @@ function DiaryApp() {
           <span className="tab-label">기록</span>
         </button>
       </nav>
-
-      {/* ── Invite celebration overlay ── */}
-      {justInvited && (
-        <div className="invite-celebration" onClick={() => setJustInvited(null)}>
-          <div className="invite-card">
-            {[0,1,2,3,4,5].map((i) => (
-              <span key={i} className={`invite-sparkle invite-sparkle-${i}`}>✦</span>
-            ))}
-            <MalkongPortrait breedId={justInvited.breedId} expression="delighted" size="large" />
-            <p className="invite-name">{justInvited.name}</p>
-            <p className="invite-msg">이사왔어요! 🎉</p>
-            <p className="invite-story">{justInvited.story}</p>
-            <p className="invite-tap">탭하면 닫혀요</p>
-          </div>
-        </div>
-      )}
-
       {/* ── Admin overlay ── */}
       {adminVisible && selectedMalkong && (
         <div className="admin-overlay" onClick={(e) => e.target === e.currentTarget && setAdminVisible(false)}>
@@ -1364,13 +1189,14 @@ function DiaryApp() {
             <div className="admin-grid">
               <button type="button" onClick={() => updateSelectedMalkong({ affection: clampAffection(selectedMalkong.affection + 10) })}>친밀도 +10</button>
               <button type="button" onClick={() => updateSelectedMalkong({ affection: clampAffection(selectedMalkong.affection - 10) })}>친밀도 -10</button>
-              <button type="button" onClick={summonStarterFriend}>말콩이 소환</button>
+              <button type="button" onClick={() => transformToForm()}>폼 해금/변신</button>
               <button type="button" onClick={() => setState((current) => ({
                 ...current, points: current.points + 50,
                 inventory: {
                   treats: changeCount(changeCount(current.inventory.treats, "berry-cookie", 5) as InventoryBucket<TreatId>, "milk-drop", 3),
                   gifts: changeCount(changeCount(current.inventory.gifts, "tiny-ribbon", 3) as InventoryBucket<GiftId>, "warm-blanket", 2),
-                  decor: DECOR_CATALOG.reduce((b, item) => changeCount(b, item.id, 1), current.inventory.decor)
+                  decor: DECOR_CATALOG.reduce((b, item) => changeCount(b, item.id, 1), current.inventory.decor),
+                  wearables: WEARABLE_CATALOG.reduce((b, item) => changeCount(b, item.id, 1), current.inventory.wearables)
                 }
               }))}>아이템+포인트 지급</button>
               <button type="button" onClick={() => setState((current) => ({
@@ -1421,7 +1247,7 @@ function pickPreferredArea(malkong: Malkong, unlockedAreas: HouseAreaId[]) {
 }
 
 function pickEvent(state: GameState, date: string) {
-  const malkongs = state.ownedMalkong.filter((m) => m.areaId === state.currentArea);
+  const malkongs = state.ownedMalkong.slice(0, 1).filter((m) => m.areaId === state.currentArea);
   if (malkongs.length === 0) return undefined;
 
   const decorIds = state.placedDecor
