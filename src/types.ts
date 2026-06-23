@@ -177,3 +177,42 @@ export interface GameState {
   seenEmotions: EmotionTag[];
   claimedEncounterIds: string[];
 }
+
+export type MalkongWorldDialogueContext =
+  | "ambient"
+  | "tap"
+  | "emotion"
+  | "area"
+  | "decor"
+  | "care"
+  | "affection"
+  | "social";
+
+export type MalkongWorldContentStatus = "review" | "approved";
+export type MalkongWorldBondLevel = "stranger" | "friend" | "best-friend";
+export type MalkongWorldCareAction = "treat" | "gift" | "pickup" | "drop";
+export type MalkongWorldElement = "earth" | "fire" | "water" | "metal" | "wood";
+
+export interface MalkongWorldDialogueLine {
+  id: string;
+  text: string;
+  context: MalkongWorldDialogueContext;
+  emotions?: EmotionTag[];
+  areaIds?: HouseAreaId[];
+  decorIds?: DecorItemId[];
+  careActions?: MalkongWorldCareAction[];
+  bondLevels?: MalkongWorldBondLevel[];
+  partnerBreedIds?: MalkongBreedId[];
+}
+
+export interface MalkongWorldProfile {
+  breedId: MalkongBreedId;
+  mbti: string;
+  constellation: string;
+  element: MalkongWorldElement;
+  motto: string;
+  voiceGuide: string;
+  specialFriendBreedId: MalkongBreedId;
+  contentStatus: MalkongWorldContentStatus;
+  dialogue: readonly MalkongWorldDialogueLine[];
+}
