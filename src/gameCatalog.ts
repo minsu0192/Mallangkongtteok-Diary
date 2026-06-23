@@ -1,8 +1,10 @@
 import type {
   AchievementId,
   DecorItemId,
+  DecorTag,
   EmotionTag,
   GiftId,
+  HomeType,
   HouseAreaId,
   MalkongBreedId,
   MalkongEventKind,
@@ -32,6 +34,8 @@ export interface DecorCatalogItem {
   accent: number;
   defaultX: number;
   defaultY: number;
+  tags: DecorTag[];
+  homeTypes: HomeType[];
   interactions: DecorInteraction[];
 }
 
@@ -47,6 +51,16 @@ export interface HouseAreaCatalogItem {
   description: string;
   availableInB1: boolean;
   unlockHint: string;
+  homeTypes: HomeType[];
+}
+
+export interface HomeCatalogItem {
+  id: HomeType;
+  name: string;
+  description: string;
+  unlockHint: string;
+  price: number;
+  areas: HouseAreaId[];
 }
 
 export interface EmotionCatalogItem {
@@ -104,7 +118,16 @@ export interface BreedRenderProfile {
 }
 
 export interface DecorInteraction {
-  id: "sitBeside" | "lieOn" | "sitOn" | "inspect";
+  id:
+    | "sitBeside"
+    | "lieOn"
+    | "sitOn"
+    | "inspect"
+    | "playWith"
+    | "hideIn"
+    | "warmUp"
+    | "snackWait"
+    | "readBeside";
   motion: MalkongMotion;
   expression: MalkongExpression;
   durationMs: [number, number];
@@ -217,7 +240,7 @@ export const PERSONALITY_GUIDE: PersonalityGuideItem[] = [
   },
   {
     id: "sleepy",
-    summary: "러그와 쿠션을 좋아하고 긴 휴식 이벤트가 자주 나오는 성격",
+    summary: "담요 둥지와 따뜻한 조명을 좋아하고 긴 휴식 이벤트가 자주 나오는 성격",
     favoriteAreas: ["bedroom", "living-room"],
     favoriteMotions: ["lieDown", "idle"],
     sampleLines: ["여기 폭신해서 눈이 감겨.", "조금만 같이 쉬자."]
@@ -257,7 +280,7 @@ export const BREED_PROFILES: BreedProfile[] = [
     name: "토이푸들 말콩이",
     animalGroup: "dog",
     defaultPersonality: "cheerful",
-    favoriteDecor: "round-rug",
+    favoriteDecor: "toy-basket",
     favoriteAreas: ["living-room", "yard"],
     story: "빙글빙글 도는 놀이를 좋아하고 기쁜 날 가장 먼저 폴짝이는 말콩이.",
     lines: ["나 방금 멋지게 돌았지?", "오늘은 같이 뛰어도 될 것 같아!"],
@@ -269,7 +292,7 @@ export const BREED_PROFILES: BreedProfile[] = [
     name: "허스키 말콩이",
     animalGroup: "dog",
     defaultPersonality: "curious",
-    favoriteDecor: "leaf-plant",
+    favoriteDecor: "book-stack",
     favoriteAreas: ["yard", "kitchen"],
     story: "먼 곳을 바라보는 걸 좋아하지만 사실은 집 안의 새 냄새가 제일 궁금한 말콩이.",
     lines: ["저쪽에 새 냄새가 있어.", "마당 한 바퀴만 더 돌자."],
@@ -281,7 +304,7 @@ export const BREED_PROFILES: BreedProfile[] = [
     name: "웰시코기 말콩이",
     animalGroup: "dog",
     defaultPersonality: "foodie",
-    favoriteDecor: "low-table",
+    favoriteDecor: "snack-tray",
     favoriteAreas: ["kitchen", "living-room"],
     story: "짧은 다리로 부엌까지 가장 빠르게 도착하는 간식 탐지 말콩이.",
     lines: ["테이블 밑은 내가 지킬게.", "혹시 바삭한 소리 났어?"],
@@ -293,7 +316,7 @@ export const BREED_PROFILES: BreedProfile[] = [
     name: "시바 말콩이",
     animalGroup: "dog",
     defaultPersonality: "shy",
-    favoriteDecor: "round-rug",
+    favoriteDecor: "cat-tunnel",
     favoriteAreas: ["yard", "living-room"],
     story: "혼자 있는 척하지만 유저가 돌아오면 가장 먼저 귀를 세우는 말콩이.",
     lines: ["기다린 건 아니야. 그냥 여기 있었어.", "마당은 괜찮네."],
@@ -305,7 +328,7 @@ export const BREED_PROFILES: BreedProfile[] = [
     name: "리트리버 말콩이",
     animalGroup: "dog",
     defaultPersonality: "cheerful",
-    favoriteDecor: "leaf-plant",
+    favoriteDecor: "window-cushion",
     favoriteAreas: ["yard", "living-room"],
     story: "집 안의 분위기를 밝게 만드는 햇살 같은 말콩이.",
     lines: ["오늘도 네 편이야!", "햇빛 좋은 데로 같이 가자."],
@@ -317,7 +340,7 @@ export const BREED_PROFILES: BreedProfile[] = [
     name: "치즈고양이 말콩이",
     animalGroup: "cat",
     defaultPersonality: "foodie",
-    favoriteDecor: "low-table",
+    favoriteDecor: "snack-tray",
     favoriteAreas: ["kitchen", "living-room"],
     story: "테이블 근처에서 식빵 자세를 하고 간식 시간을 예측하는 말콩이.",
     lines: ["난 우연히 테이블 앞에 있었을 뿐이야.", "간식 소리 들렸어."],
@@ -329,7 +352,7 @@ export const BREED_PROFILES: BreedProfile[] = [
     name: "턱시도고양이 말콩이",
     animalGroup: "cat",
     defaultPersonality: "curious",
-    favoriteDecor: "leaf-plant",
+    favoriteDecor: "book-stack",
     favoriteAreas: ["living-room", "bedroom"],
     story: "차분한 얼굴로 가장 엉뚱한 구석을 탐색하는 말콩이.",
     lines: ["이 선반, 수상해.", "나는 그냥 확인 중이야."],
@@ -341,7 +364,7 @@ export const BREED_PROFILES: BreedProfile[] = [
     name: "러시안블루 말콩이",
     animalGroup: "cat",
     defaultPersonality: "shy",
-    favoriteDecor: "bean-cushion",
+    favoriteDecor: "mini-lamp",
     favoriteAreas: ["bedroom", "living-room"],
     story: "조용한 공간에서 마음을 천천히 열고 곁에 앉는 말콩이.",
     lines: ["오늘은 조용히 있어도 좋아.", "조금 가까이 앉을게."],
@@ -353,7 +376,7 @@ export const BREED_PROFILES: BreedProfile[] = [
     name: "삼색고양이 말콩이",
     animalGroup: "cat",
     defaultPersonality: "curious",
-    favoriteDecor: "round-rug",
+    favoriteDecor: "floor-pillow",
     favoriteAreas: ["living-room", "yard"],
     story: "좋아하는 자리가 매일 조금씩 바뀌는 기분파 말콩이.",
     lines: ["오늘의 자리는 여기야.", "새로운 구석을 발견했어."],
@@ -365,7 +388,7 @@ export const BREED_PROFILES: BreedProfile[] = [
     name: "흰토끼 말콩이",
     animalGroup: "rabbit",
     defaultPersonality: "sleepy",
-    favoriteDecor: "round-rug",
+    favoriteDecor: "blanket-nest",
     favoriteAreas: ["bedroom", "living-room"],
     story: "포근한 러그 위에서 작게 몸을 말고 쉬는 걸 좋아하는 말콩이.",
     lines: ["러그가 나를 부르는 것 같아.", "잠깐만 눈 감을게."],
@@ -377,7 +400,7 @@ export const BREED_PROFILES: BreedProfile[] = [
     name: "눈펭귄 말콩이",
     animalGroup: "penguin",
     defaultPersonality: "sleepy",
-    favoriteDecor: "round-rug",
+    favoriteDecor: "mini-lamp",
     favoriteAreas: ["living-room", "bedroom"],
     story: "느리지만 한 번 정한 친구 옆에는 오래 머무는 말콩이.",
     lines: ["천천히 가도 괜찮아.", "여기 온도가 마음에 들어."],
@@ -461,56 +484,134 @@ export const EVENT_CATALOG: MalkongEventCatalogItem[] = [
   }
 ];
 
+export const HOME_CATALOG: HomeCatalogItem[] = [
+  {
+    id: "studio",
+    name: "원룸",
+    description: "부엌과 거실이 붙어 있는 작고 포근한 시작 집",
+    unlockHint: "처음부터 열려 있어요",
+    price: 0,
+    areas: ["living-room", "kitchen"]
+  },
+  {
+    id: "two-room",
+    name: "투룸",
+    description: "침실과 마당이 분리되어 말콩이들이 각자 쉴 자리가 생긴 집",
+    unlockHint: "상점에서 120pt로 구매",
+    price: 120,
+    areas: ["living-room", "bedroom", "kitchen", "yard"]
+  },
+  {
+    id: "duplex",
+    name: "이층집",
+    description: "2층과 수영장까지 열린 넓고 개성 있는 말콩이 하우스",
+    unlockHint: "상점에서 260pt로 구매",
+    price: 260,
+    areas: ["living-room", "bedroom", "kitchen", "yard", "second-floor", "pool"]
+  },
+  {
+    id: "mansion",
+    name: "저택",
+    description: "정원과 작업실이 붙은 넓은 말콩이 저택",
+    unlockHint: "상점에서 520pt로 구매",
+    price: 520,
+    areas: ["living-room", "bedroom", "kitchen", "yard", "second-floor", "pool", "garden", "atelier"]
+  },
+  {
+    id: "palace",
+    name: "궁전",
+    description: "무도회장과 3층까지 열린 최고급 말콩이 궁전",
+    unlockHint: "상점에서 980pt로 구매",
+    price: 980,
+    areas: ["living-room", "bedroom", "kitchen", "yard", "second-floor", "third-floor", "pool", "garden", "atelier", "ballroom"]
+  }
+];
+
+export function getHomeItem(id: HomeType) {
+  return HOME_CATALOG.find((item) => item.id === id) ?? HOME_CATALOG[0];
+}
+
 export const HOUSE_AREA_CATALOG: HouseAreaCatalogItem[] = [
   {
     id: "living-room",
     name: "거실",
     description: "말콩이들이 쉬고 모이는 포근한 시작 공간",
     availableInB1: true,
-    unlockHint: "처음부터 열려 있어요"
+    unlockHint: "처음부터 열려 있어요",
+    homeTypes: ["studio", "two-room", "duplex", "mansion", "palace"]
   },
   {
     id: "yard",
     name: "마당",
     description: "잔디 위에서 폴짝이고 햇빛을 쬐는 공간",
     availableInB1: true,
-    unlockHint: "처음부터 열려 있어요"
+    unlockHint: "처음부터 열려 있어요",
+    homeTypes: ["two-room", "duplex", "mansion", "palace"]
   },
   {
     id: "kitchen",
     name: "부엌",
     description: "간식과 선물 반응이 커지는 공간",
     availableInB1: false,
-    unlockHint: "간식/선물 5회 사용"
+    unlockHint: "간식/선물 5회 사용",
+    homeTypes: ["studio", "two-room", "duplex", "mansion", "palace"]
   },
   {
     id: "bedroom",
     name: "침실",
     description: "잠꾸러기 말콩이들이 좋아할 조용한 공간",
     availableInB1: false,
-    unlockHint: "친밀도 30 이상"
+    unlockHint: "친밀도 30 이상",
+    homeTypes: ["two-room", "duplex", "mansion", "palace"]
   },
   {
     id: "pool",
     name: "수영장",
     description: "좋은 집 해금 보상 공간",
     availableInB1: false,
-    unlockHint: "후속 확장"
+    unlockHint: "후속 확장",
+    homeTypes: ["duplex", "mansion", "palace"]
   },
   {
     id: "second-floor",
     name: "2층",
     description: "집이 커지면 열리는 확장 공간",
     availableInB1: false,
-    unlockHint: "후속 확장"
+    unlockHint: "후속 확장",
+    homeTypes: ["duplex", "mansion", "palace"]
   },
   {
     id: "third-floor",
     name: "3층",
     description: "장기 성장용 확장 공간",
     availableInB1: false,
-    unlockHint: "후속 확장"
-  }
+    unlockHint: "후속 확장",
+    homeTypes: ["palace"]
+  },
+  {
+    id: "garden",
+    name: "정원",
+    description: "저택부터 열리는 꽃길과 분수의 야외 공간",
+    availableInB1: false,
+    unlockHint: "저택 구매",
+    homeTypes: ["mansion", "palace"]
+  },
+  {
+    id: "atelier",
+    name: "작업실",
+    description: "소품과 기록이 쌓이는 창작 방",
+    availableInB1: false,
+    unlockHint: "저택 구매",
+    homeTypes: ["mansion", "palace"]
+  },
+  {
+    id: "ballroom",
+    name: "무도회장",
+    description: "궁전에서 열리는 넓고 반짝이는 놀이 공간",
+    availableInB1: false,
+    unlockHint: "궁전 구매",
+    homeTypes: ["palace"]
+  },
 ];
 
 export const TREAT_CATALOG: ConsumableCatalogItem[] = [
@@ -559,7 +660,9 @@ export const DECOR_CATALOG: DecorCatalogItem[] = [
     accent: 0xf9efd7,
     defaultX: 50,
     defaultY: 70,
-    interactions: [{ id: "lieOn", motion: "lieDown", expression: "relaxed", durationMs: [9000, 18000] }]
+    tags: ["rest", "social"],
+    homeTypes: ["studio", "two-room", "duplex", "mansion", "palace"],
+    interactions: [{ id: "lieOn", motion: "lieDown", expression: "relaxed", durationMs: [7000, 13000] }]
   },
   {
     id: "bean-cushion",
@@ -568,9 +671,11 @@ export const DECOR_CATALOG: DecorCatalogItem[] = [
     accent: 0xffdce4,
     defaultX: 27,
     defaultY: 75,
+    tags: ["rest", "warm"],
+    homeTypes: ["studio", "two-room", "duplex", "mansion", "palace"],
     interactions: [
       { id: "sitOn", motion: "sit", expression: "happy", durationMs: [7000, 14000] },
-      { id: "lieOn", motion: "lieDown", expression: "sleepy", durationMs: [10000, 20000] }
+      { id: "lieOn", motion: "lieDown", expression: "sleepy", durationMs: [9000, 16000] }
     ]
   },
   {
@@ -580,6 +685,8 @@ export const DECOR_CATALOG: DecorCatalogItem[] = [
     accent: 0xd7b38a,
     defaultX: 80,
     defaultY: 42,
+    tags: ["inspect"],
+    homeTypes: ["studio", "two-room", "duplex", "mansion", "palace"],
     interactions: [{ id: "inspect", motion: "inspect", expression: "expecting", durationMs: [4500, 9000] }]
   },
   {
@@ -589,7 +696,97 @@ export const DECOR_CATALOG: DecorCatalogItem[] = [
     accent: 0xffd7a8,
     defaultX: 65,
     defaultY: 56,
+    tags: ["food", "social", "inspect"],
+    homeTypes: ["studio", "two-room", "duplex", "mansion", "palace"],
     interactions: [{ id: "sitBeside", motion: "sit", expression: "expecting", durationMs: [6500, 13000] }]
+  },
+  {
+    id: "window-cushion",
+    name: "창가 쿠션",
+    color: 0xffd6a5,
+    accent: 0x9dc7d8,
+    defaultX: 22,
+    defaultY: 58,
+    tags: ["rest", "warm", "inspect"],
+    homeTypes: ["two-room", "duplex", "mansion", "palace"],
+    interactions: [{ id: "warmUp", motion: "sit", expression: "relaxed", durationMs: [7000, 15000] }]
+  },
+  {
+    id: "toy-basket",
+    name: "장난감 바구니",
+    color: 0xf6bd60,
+    accent: 0x84a59d,
+    defaultX: 73,
+    defaultY: 76,
+    tags: ["play", "social"],
+    homeTypes: ["studio", "two-room", "duplex", "mansion", "palace"],
+    interactions: [{ id: "playWith", motion: "hop", expression: "delighted", durationMs: [5000, 10000] }]
+  },
+  {
+    id: "blanket-nest",
+    name: "담요 둥지",
+    color: 0xcdb4db,
+    accent: 0xffc8dd,
+    defaultX: 35,
+    defaultY: 78,
+    tags: ["rest", "hide", "warm"],
+    homeTypes: ["two-room", "duplex", "mansion", "palace"],
+    interactions: [{ id: "hideIn", motion: "lieDown", expression: "sleepy", durationMs: [9000, 18000] }]
+  },
+  {
+    id: "snack-tray",
+    name: "간식 트레이",
+    color: 0xf4a261,
+    accent: 0xfff1c1,
+    defaultX: 64,
+    defaultY: 63,
+    tags: ["food", "social"],
+    homeTypes: ["studio", "two-room", "duplex", "mansion", "palace"],
+    interactions: [{ id: "snackWait", motion: "sit", expression: "expecting", durationMs: [5500, 11000] }]
+  },
+  {
+    id: "book-stack",
+    name: "책 더미",
+    color: 0x8ecae6,
+    accent: 0xffb703,
+    defaultX: 20,
+    defaultY: 48,
+    tags: ["inspect", "rest"],
+    homeTypes: ["two-room", "duplex", "mansion", "palace"],
+    interactions: [{ id: "readBeside", motion: "inspect", expression: "expecting", durationMs: [5000, 9500] }]
+  },
+  {
+    id: "mini-lamp",
+    name: "미니 램프",
+    color: 0xfff3b0,
+    accent: 0xb08968,
+    defaultX: 82,
+    defaultY: 52,
+    tags: ["warm", "rest"],
+    homeTypes: ["two-room", "duplex", "mansion", "palace"],
+    interactions: [{ id: "warmUp", motion: "sit", expression: "relaxed", durationMs: [6500, 14000] }]
+  },
+  {
+    id: "cat-tunnel",
+    name: "숨숨 터널",
+    color: 0xa3b18a,
+    accent: 0x588157,
+    defaultX: 44,
+    defaultY: 82,
+    tags: ["hide", "play"],
+    homeTypes: ["two-room", "duplex", "mansion", "palace"],
+    interactions: [{ id: "hideIn", motion: "wiggle", expression: "happy", durationMs: [5000, 11000] }]
+  },
+  {
+    id: "floor-pillow",
+    name: "납작 방석",
+    color: 0xbde0fe,
+    accent: 0xa2d2ff,
+    defaultX: 56,
+    defaultY: 80,
+    tags: ["rest", "social"],
+    homeTypes: ["studio", "two-room", "duplex", "mansion", "palace"],
+    interactions: [{ id: "lieOn", motion: "lieDown", expression: "relaxed", durationMs: [7000, 15000] }]
   }
 ];
 

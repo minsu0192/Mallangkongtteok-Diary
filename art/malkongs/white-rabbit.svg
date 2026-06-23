@@ -10,11 +10,11 @@
       <path fill="#f3b9c9" stroke="none" d="M145 158c-18-39-21-89-4-98 18-9 35 45 34 104Z"/>
       <path fill="#f3b9c9" stroke="none" d="M338 164c1-58 19-112 36-102 18 10 11 61-10 99Z"/>
     </g>
-  <path fill="url(#body)" stroke="#876b73" stroke-width="13" d="M256 117c-117 0-174 88-159 203 13 102 70 140 159 140s146-38 159-140c15-115-42-203-159-203Z"/>
+  <path fill="url(#body)" stroke="#876b73" stroke-width="13" d="M256 138c-137 0-202 66-188 174 12 92 82 136 188 136s176-44 188-136c14-108-51-174-188-174Z"/>
   <path fill="#f3b9c9" opacity=".32" d="M156 302q100 58 200 0l-23 85q-77 45-154 0Z"/>
 
-  <ellipse cx="166" cy="300" rx="30" ry="14" fill="#f3a9b7" opacity=".58"/>
-  <ellipse cx="346" cy="300" rx="30" ry="14" fill="#f3a9b7" opacity=".58"/>
+  <ellipse cx="154" cy="296" rx="34" ry="13" fill="#f3a9b7" opacity=".58"/>
+  <ellipse cx="358" cy="296" rx="34" ry="13" fill="#f3a9b7" opacity=".58"/>
   <ellipse cx="207" cy="175" rx="56" ry="28" fill="#fff" opacity=".19" filter="url(#soft)"/>
-  <path d="M180 421q76 24 152 0" fill="none" stroke="#876b73" stroke-width="10" stroke-linecap="round" opacity=".24"/>
+  <path d="M158 420q98 30 196 0" fill="none" stroke="#876b73" stroke-width="10" stroke-linecap="round" opacity=".24"/>
 </svg>

@@ -16,6 +16,13 @@ export interface DiaryEntry {
   emotion?: EmotionTag;
 }
 
+export interface DailyActivityLog {
+  id: string;
+  date: string;
+  message: string;
+  createdAt: string;
+}
+
 export interface Malkong {
   id: string;
   species: MalkongSpecies;
@@ -36,9 +43,23 @@ export interface Malkong {
 
 export type TreatId = "berry-cookie" | "milk-drop";
 export type GiftId = "tiny-ribbon" | "warm-blanket";
-export type DecorItemId = "round-rug" | "bean-cushion" | "leaf-plant" | "low-table";
+export type DecorItemId =
+  | "round-rug"
+  | "bean-cushion"
+  | "leaf-plant"
+  | "low-table"
+  | "window-cushion"
+  | "toy-basket"
+  | "blanket-nest"
+  | "snack-tray"
+  | "book-stack"
+  | "mini-lamp"
+  | "cat-tunnel"
+  | "floor-pillow";
+export type DecorTag = "rest" | "play" | "hide" | "food" | "inspect" | "warm" | "social";
 export type AchievementId = "first-gift" | "first-decor" | "close-friend" | "full-house";
 export type InventoryBucket<T extends string> = Partial<Record<T, number>>;
+export type HomeType = "studio" | "two-room" | "duplex" | "mansion" | "palace";
 export type HouseAreaId =
   | "living-room"
   | "yard"
@@ -46,7 +67,10 @@ export type HouseAreaId =
   | "bedroom"
   | "pool"
   | "second-floor"
-  | "third-floor";
+  | "third-floor"
+  | "garden"
+  | "atelier"
+  | "ballroom";
 export type MalkongPersonality = "cheerful" | "shy" | "sleepy" | "curious" | "foodie";
 export type MalkongMotion =
   | "idle"
@@ -153,14 +177,18 @@ export interface PendingEncounter {
   message: string;
 }
 
-export type OnboardingStep = "intro" | "diary" | "care" | "decor" | "done";
+export type OnboardingStep = "intro" | "name" | "diary" | "care" | "decor" | "done";
 
 export interface GameState {
   diaryEntries: DiaryEntry[];
+  activityLogs: DailyActivityLog[];
+  playerName: string;
   ownedMalkong: Malkong[];
   inventory: Inventory;
   placedDecor: PlacedDecor[];
   achievements: Achievement[];
+  homeType: HomeType;
+  unlockedHomeTypes: HomeType[];
   currentArea: HouseAreaId;
   unlockedAreas: HouseAreaId[];
   careActionCount: number;

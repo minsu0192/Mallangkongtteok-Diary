@@ -5,11 +5,11 @@
   </defs>
 
 
-  <path fill="url(#body)" stroke="#465b72" stroke-width="13" d="M256 102c-103 0-158 88-148 201 9 105 60 157 148 157s139-52 148-157c10-113-45-201-148-201Z"/>
+  <path fill="url(#body)" stroke="#465b72" stroke-width="13" d="M256 132c-126 0-190 70-178 178 10 91 75 138 178 138s168-47 178-138c12-108-52-178-178-178Z"/>
   <path fill="#fff9ed" d="M166 145q90-63 180 0l45 174q-38 92-135 104-97-12-135-104Z"/><path fill="#607b98" d="M119 233q-68 36-72 126 53-8 100-61Zm274 0q68 36 72 126-53-8-100-61Z"/><path fill="#f0a447" stroke="#465b72" stroke-width="8" d="m232 274 24-18 24 18-24 19Z"/>
 
-  <ellipse cx="166" cy="300" rx="30" ry="14" fill="#f3a9b7" opacity=".58"/>
-  <ellipse cx="346" cy="300" rx="30" ry="14" fill="#f3a9b7" opacity=".58"/>
+  <ellipse cx="154" cy="296" rx="34" ry="13" fill="#f3a9b7" opacity=".58"/>
+  <ellipse cx="358" cy="296" rx="34" ry="13" fill="#f3a9b7" opacity=".58"/>
   <ellipse cx="207" cy="175" rx="56" ry="28" fill="#fff" opacity=".19" filter="url(#soft)"/>
-  <path d="M180 421q76 24 152 0" fill="none" stroke="#465b72" stroke-width="10" stroke-linecap="round" opacity=".24"/>
+  <path d="M158 420q98 30 196 0" fill="none" stroke="#465b72" stroke-width="10" stroke-linecap="round" opacity=".24"/>
 </svg>

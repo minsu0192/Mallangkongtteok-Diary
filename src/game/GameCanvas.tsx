@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import Phaser from "phaser";
 import { MalkongScene } from "./MalkongScene";
-import type { EmotionTag, HouseAreaId, Malkong, PlacedDecor } from "../types";
+import type { EmotionTag, HomeType, HouseAreaId, Malkong, PlacedDecor } from "../types";
 
 interface TreatEffect {
   id: string;
@@ -11,6 +11,8 @@ interface TreatEffect {
 }
 
 interface GameCanvasProps {
+  homeType: HomeType;
+  playerName: string;
   currentArea: HouseAreaId;
   unlockedAreas: HouseAreaId[];
   emotion?: EmotionTag;
@@ -24,6 +26,8 @@ interface GameCanvasProps {
 }
 
 export function GameCanvas({
+  homeType,
+  playerName,
   currentArea,
   unlockedAreas,
   emotion,
@@ -67,6 +71,8 @@ export function GameCanvas({
           createdGame.scene.add("malkong-room", MalkongScene, true, {
             malkongs,
             placedDecor,
+            homeType,
+            playerName,
             currentArea,
             unlockedAreas,
             emotion,
@@ -91,6 +97,8 @@ export function GameCanvas({
     gameRef.current?.events.emit("sync-room", {
       malkongs,
       placedDecor,
+      homeType,
+      playerName,
       currentArea,
       unlockedAreas,
       emotion,
@@ -99,7 +107,7 @@ export function GameCanvas({
       onDecorPlacementChange,
       onMalkongInteract
     });
-  }, [currentArea, unlockedAreas, emotion, malkongs, placedDecor, mode, onPlacementChange, onDecorPlacementChange, onMalkongInteract]);
+  }, [homeType, playerName, currentArea, unlockedAreas, emotion, malkongs, placedDecor, mode, onPlacementChange, onDecorPlacementChange, onMalkongInteract]);
 
   useEffect(() => {
     if (treatEffect) {

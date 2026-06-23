@@ -103,8 +103,8 @@ function whiskerMarkup(group, outline) {
 function bodySvg(breed) {
   const { body, shade, accent, outline, group, name } = breed;
   const mainBody = group === "penguin"
-    ? `<path fill="url(#body)" stroke="${outline}" stroke-width="13" d="M256 102c-103 0-158 88-148 201 9 105 60 157 148 157s139-52 148-157c10-113-45-201-148-201Z"/>`
-    : `<path fill="url(#body)" stroke="${outline}" stroke-width="13" d="M256 117c-117 0-174 88-159 203 13 102 70 140 159 140s146-38 159-140c15-115-42-203-159-203Z"/>`;
+    ? `<path fill="url(#body)" stroke="${outline}" stroke-width="13" d="M256 132c-126 0-190 70-178 178 10 91 75 138 178 138s168-47 178-138c12-108-52-178-178-178Z"/>`
+    : `<path fill="url(#body)" stroke="${outline}" stroke-width="13" d="M256 138c-137 0-202 66-188 174 12 92 82 136 188 136s176-44 188-136c14-108-51-174-188-174Z"/>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="${name} 말콩이">
   <defs>
     <linearGradient id="body" x1="0" y1="0" x2=".8" y2="1"><stop stop-color="#fff" stop-opacity=".3"/><stop offset=".18" stop-color="${body}"/><stop offset=".78" stop-color="${body}"/><stop offset="1" stop-color="${shade}"/></linearGradient>
@@ -115,10 +115,10 @@ function bodySvg(breed) {
   ${mainBody}
   ${patternMarkup(breed)}
   ${whiskerMarkup(group, outline)}
-  <ellipse cx="166" cy="300" rx="30" ry="14" fill="#f3a9b7" opacity=".58"/>
-  <ellipse cx="346" cy="300" rx="30" ry="14" fill="#f3a9b7" opacity=".58"/>
+  <ellipse cx="154" cy="296" rx="34" ry="13" fill="#f3a9b7" opacity=".58"/>
+  <ellipse cx="358" cy="296" rx="34" ry="13" fill="#f3a9b7" opacity=".58"/>
   <ellipse cx="207" cy="175" rx="56" ry="28" fill="#fff" opacity=".19" filter="url(#soft)"/>
-  <path d="M180 421q76 24 152 0" fill="none" stroke="${outline}" stroke-width="10" stroke-linecap="round" opacity=".24"/>
+  <path d="M158 420q98 30 196 0" fill="none" stroke="${outline}" stroke-width="10" stroke-linecap="round" opacity=".24"/>
 </svg>`;
 }
 
