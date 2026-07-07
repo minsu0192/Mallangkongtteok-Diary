@@ -127,11 +127,13 @@ button {
   --poke-y: 42%;
   --press: 0;
   --pull: 0;
+  --stretch: 0;
   position: relative;
   width: min(88vw, 430px);
   aspect-ratio: 1 / 0.86;
   border-radius: 53% 47% 58% 42% / 48% 56% 44% 52%;
   background:
+    radial-gradient(ellipse at var(--poke-x) var(--poke-y), rgba(255, 232, 170, calc(var(--stretch) * 0.16)) 0 9%, transparent 34%),
     radial-gradient(circle at var(--poke-x) var(--poke-y), rgba(69, 44, 31, calc(var(--press) * 0.42)) 0 7%, rgba(80, 46, 33, calc(var(--press) * 0.18)) 8% 17%, transparent 30%),
     radial-gradient(circle at 29% 23%, rgba(255, 241, 190, 0.68) 0 13%, transparent 28%),
     radial-gradient(circle at 66% 74%, rgba(111, 64, 35, 0.26), transparent 34%),
@@ -173,6 +175,20 @@ button {
 
 .mallow.settling {
   animation: jelly-settle 760ms cubic-bezier(.14, .88, .18, 1) both;
+}
+
+.mallow.stretching {
+  animation: none;
+  transition-duration: 34ms;
+  box-shadow:
+    inset 22px 28px 50px rgba(255, 232, 170, 0.48),
+    inset -26px -34px 52px rgba(73, 38, 24, 0.27),
+    0 34px 56px rgba(111, 70, 50, 0.28);
+}
+
+.mallow.stretching::after {
+  opacity: calc(0.54 + var(--stretch) * 0.22);
+  border-color: rgba(255, 249, 226, 0.48);
 }
 
 .mallow.squished {
