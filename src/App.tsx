@@ -152,8 +152,8 @@ export default function App() {
       const nextDistance = Math.max(1, distance(first, second));
       const nextAngle = Math.atan2(second.y - first.y, second.x - first.x);
       const rawRatio = nextDistance / pinchRef.current.distance;
-      const stretchRatio = clamp(rawRatio, 0.38, 3.6);
-      const tension = clamp(Math.abs(stretchRatio - 1), 0, 2.6);
+      const stretchRatio = clamp(rawRatio, 0.32, 7.2);
+      const tension = clamp(Math.abs(stretchRatio - 1), 0, 6.2);
       const nextPosition = {
         x: clamp(pinchRef.current.position.x + center.x - pinchRef.current.center.x, -width * 0.42, width * 0.42),
         y: clamp(pinchRef.current.position.y + center.y - pinchRef.current.center.y, -height * 0.42, height * 0.42)
@@ -162,8 +162,8 @@ export default function App() {
       setRotation(nextAngle + pinchRef.current.angleOffset);
       setStretch({
         active: true,
-        scaleX: stretchRatio >= 1 ? 1 + (stretchRatio - 1) * 1.18 : Math.max(0.48, stretchRatio),
-        scaleY: stretchRatio >= 1 ? Math.max(0.32, 1 - (stretchRatio - 1) * 0.38) : 1 + (1 - stretchRatio) * 0.58,
+        scaleX: stretchRatio >= 1 ? 1 + (stretchRatio - 1) * 1.85 : Math.max(0.34, stretchRatio),
+        scaleY: stretchRatio >= 1 ? Math.max(0.18, 1 - (stretchRatio - 1) * 0.46) : 1 + (1 - stretchRatio) * 0.82,
         tension,
         angle: nextAngle
       });
@@ -210,7 +210,7 @@ export default function App() {
       setVelocity({ x: -position.x * (2.8 + stretch.tension * 0.7), y: -position.y * (2.8 + stretch.tension * 0.7) });
       setSpinVelocity(spinVelocityRef.current * 0.8);
       setStretch({ active: false, scaleX: 1, scaleY: 1, tension: 0, angle: 0 });
-      setJelly({ x: 1 + stretch.tension * 0.22, y: Math.max(0.72, 1 - stretch.tension * 0.12), wobble: stretch.tension });
+      setJelly({ x: 1 + stretch.tension * 0.34, y: Math.max(0.58, 1 - stretch.tension * 0.16), wobble: stretch.tension });
       setMode("returning");
       return;
     }
@@ -235,7 +235,7 @@ export default function App() {
       const dt = Math.min(0.032, Math.max(0.001, (time - lastTimeRef.current) / 1000 || 0.016));
       lastTimeRef.current = time;
 
-      const steps = 20;
+      const steps = 80;
       const stepDt = dt / steps;
       for (let step = 0; step < steps; step += 1) {
       if (mode === "flying") {
@@ -320,9 +320,9 @@ export default function App() {
         const targetX = stretch.active ? stretch.scaleX : 1;
         const targetY = stretch.active ? stretch.scaleY : 1;
         return {
-          x: current.x + (targetX - current.x) * 0.42,
-          y: current.y + (targetY - current.y) * 0.42,
-          wobble: current.wobble * 0.82 + (stretch.active ? stretch.tension : 0) * 0.18
+          x: current.x + (targetX - current.x) * 0.58,
+          y: current.y + (targetY - current.y) * 0.58,
+          wobble: current.wobble * 0.78 + (stretch.active ? stretch.tension : 0) * 0.22
         };
       });
 
@@ -345,8 +345,10 @@ export default function App() {
     const impactScaleY = impactAxis === "x" ? 1.48 : 0.48;
     const touchStretchX = jelly.x;
     const touchStretchY = jelly.y;
-    const scaleX = (mode === "stuck" ? impactScaleX : 1 + Math.abs(pointer.dx) / 380 + pointer.pull * 0.42 + stretchFromSpeed + returnStretch) * touchStretchX;
-    const scaleY = (mode === "stuck" ? impactScaleY : (pointer.active ? 1 + Math.abs(pointer.dy) / 460 + pointer.pull * 0.18 - pointer.press * 0.34 : 1 - stretchFromSpeed * 0.38 - returnStretch * 0.24)) * touchStretchY;
+    const pressSquash = pointer.active && !stretch.active ? pointer.press * 0.58 : pointer.press * 0.18;
+    const pressSpread = pointer.active && !stretch.active ? pointer.press * 0.2 : 0;
+    const scaleX = (mode === "stuck" ? impactScaleX : 1 + pressSpread + Math.abs(pointer.dx) / 380 + pointer.pull * 0.42 + stretchFromSpeed + returnStretch) * touchStretchX;
+    const scaleY = (mode === "stuck" ? impactScaleY : (pointer.active ? 1 + Math.abs(pointer.dy) / 460 + pointer.pull * 0.18 - pressSquash : 1 - stretchFromSpeed * 0.38 - returnStretch * 0.24)) * touchStretchY;
     const splatX = mode === "stuck" ? splat.x * 24 : 0;
     const splatY = mode === "stuck" ? splat.y * 24 : 0;
 
