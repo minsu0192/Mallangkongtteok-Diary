@@ -4,7 +4,7 @@ type Vec = { x: number; y: number };
 type Mode = "idle" | "settling" | "held" | "flying" | "stuck" | "returning";
 type ImpactAxis = "x" | "y";
 type Dent = { id: number; x: number; y: number; strength: number };
-type StretchState = { active: boolean; scaleX: number; scaleY: number; tension: number };
+type StretchState = { active: boolean; scaleX: number; scaleY: number; tension: number; angle: number };
 
 type PointerState = {
   active: boolean;
@@ -52,7 +52,7 @@ export default function App() {
   const grabOffsetRef = useRef<Vec>({ x: 0, y: 0 });
   const lastPointerRef = useRef({ x: 0, y: 0, time: 0, angle: 0 });
   const activePointersRef = useRef(new Map<number, Vec>());
-  const pinchRef = useRef({ distance: 1, angle: 0, rotation: 0, center: { x: 0, y: 0 }, position: { x: 0, y: 0 } });
+  const pinchRef = useRef({ distance: 1, angle: 0, angleOffset: 0, center: { x: 0, y: 0 }, position: { x: 0, y: 0 } });
   const velocityRef = useRef<Vec>({ x: 0, y: 0 });
   const spinVelocityRef = useRef(0);
   const dentIdRef = useRef(0);
@@ -63,7 +63,8 @@ export default function App() {
   const [rotation, setRotation] = useState(0);
   const [spinVelocity, setSpinVelocity] = useState(0);
   const [pointer, setPointer] = useState<PointerState>(idlePointer);
-  const [stretch, setStretch] = useState<StretchState>({ active: false, scaleX: 1, scaleY: 1, tension: 0 });
+  const [stretch, setStretch] = useState<StretchState>({ active: false, scaleX: 1, scaleY: 1, tension: 0, angle: 0 });
+  const [jelly, setJelly] = useState({ x: 1, y: 1, wobble: 0 });
   const [splat, setSplat] = useState<Vec>({ x: 0, y: 0 });
   const [impactAxis, setImpactAxis] = useState<ImpactAxis>("x");
   const [dents, setDents] = useState<Dent[]>([]);
@@ -95,7 +96,7 @@ export default function App() {
     pinchRef.current = {
       distance: Math.max(1, distance(first, second)),
       angle: Math.atan2(second.y - first.y, second.x - first.x),
-      rotation,
+      angleOffset: rotation - Math.atan2(second.y - first.y, second.x - first.x),
       center,
       position
     };
@@ -104,7 +105,7 @@ export default function App() {
     setVelocity({ x: 0, y: 0 });
     setSpinVelocity(0);
     setMode("held");
-    setStretch({ active: true, scaleX: 1, scaleY: 1, tension: 0 });
+    setStretch({ active: true, scaleX: 1, scaleY: 1, tension: 0, angle: pinchRef.current.angle });
     return true;
   }, [position, rotation]);
 
@@ -129,7 +130,7 @@ export default function App() {
     const { width, height } = measure();
     const center = { x: width / 2 + position.x, y: height / 2 + position.y };
     const angle = Math.atan2(event.clientY - center.y, event.clientX - center.x);
-    grabOffsetRef.current = { x: event.clientX - center.x, y: event.clientY - center.y };
+    grabOffsetRef.current = { x: 0, y: 0 };
     lastPointerRef.current = { x: event.clientX, y: event.clientY, time: performance.now(), angle };
     velocityRef.current = { x: 0, y: 0 };
     spinVelocityRef.current = 0;
@@ -151,19 +152,20 @@ export default function App() {
       const nextDistance = Math.max(1, distance(first, second));
       const nextAngle = Math.atan2(second.y - first.y, second.x - first.x);
       const rawRatio = nextDistance / pinchRef.current.distance;
-      const stretchRatio = clamp(rawRatio, 0.52, 2.45);
-      const tension = clamp(Math.abs(stretchRatio - 1), 0, 1.45);
+      const stretchRatio = clamp(rawRatio, 0.38, 3.6);
+      const tension = clamp(Math.abs(stretchRatio - 1), 0, 2.6);
       const nextPosition = {
         x: clamp(pinchRef.current.position.x + center.x - pinchRef.current.center.x, -width * 0.42, width * 0.42),
         y: clamp(pinchRef.current.position.y + center.y - pinchRef.current.center.y, -height * 0.42, height * 0.42)
       };
       setPosition(nextPosition);
-      setRotation(pinchRef.current.rotation + angleDelta(nextAngle, pinchRef.current.angle));
+      setRotation(nextAngle + pinchRef.current.angleOffset);
       setStretch({
         active: true,
-        scaleX: stretchRatio >= 1 ? 1 + (stretchRatio - 1) * 0.72 : stretchRatio,
-        scaleY: stretchRatio >= 1 ? 1 - Math.min(0.42, (stretchRatio - 1) * 0.3) : 1 + (1 - stretchRatio) * 0.42,
-        tension
+        scaleX: stretchRatio >= 1 ? 1 + (stretchRatio - 1) * 1.18 : Math.max(0.48, stretchRatio),
+        scaleY: stretchRatio >= 1 ? Math.max(0.32, 1 - (stretchRatio - 1) * 0.38) : 1 + (1 - stretchRatio) * 0.58,
+        tension,
+        angle: nextAngle
       });
       updatePointerShape(center.x, center.y, true, { x: width / 2 + nextPosition.x, y: height / 2 + nextPosition.y });
       addDent(((first.x + second.x) / 2 / width) * 100, ((first.y + second.y) / 2 / height) * 100, 0.45 + tension * 0.28);
@@ -205,9 +207,10 @@ export default function App() {
         return;
       }
       setPointer((current) => ({ ...current, active: false, dx: 0, dy: 0, pull: 0, press: 0 }));
-      setVelocity({ x: -position.x * (2.2 + stretch.tension), y: -position.y * (2.2 + stretch.tension) });
+      setVelocity({ x: -position.x * (2.8 + stretch.tension * 0.7), y: -position.y * (2.8 + stretch.tension * 0.7) });
       setSpinVelocity(spinVelocityRef.current * 0.8);
-      setStretch({ active: false, scaleX: 1, scaleY: 1, tension: 0 });
+      setStretch({ active: false, scaleX: 1, scaleY: 1, tension: 0, angle: 0 });
+      setJelly({ x: 1 + stretch.tension * 0.22, y: Math.max(0.72, 1 - stretch.tension * 0.12), wobble: stretch.tension });
       setMode("returning");
       return;
     }
@@ -232,13 +235,16 @@ export default function App() {
       const dt = Math.min(0.032, Math.max(0.001, (time - lastTimeRef.current) / 1000 || 0.016));
       lastTimeRef.current = time;
 
+      const steps = 20;
+      const stepDt = dt / steps;
+      for (let step = 0; step < steps; step += 1) {
       if (mode === "flying") {
         const { width, height, size } = measure();
         const radius = size * 0.43;
-        setRotation((value) => value + spinVelocity * dt);
+        setRotation((value) => value + spinVelocity * stepDt);
         setPosition((current) => {
-          let nextVelocity = { x: velocity.x * 0.992, y: velocity.y + 880 * dt };
-          let next = { x: current.x + nextVelocity.x * dt, y: current.y + nextVelocity.y * dt };
+          let nextVelocity = { x: velocity.x * 0.992, y: velocity.y + 880 * stepDt };
+          let next = { x: current.x + nextVelocity.x * stepDt, y: current.y + nextVelocity.y * stepDt };
           const hitX = Math.abs(next.x) > width / 2 - radius;
           const hitY = next.y < -height / 2 + radius || next.y > height / 2 - radius;
 
@@ -264,30 +270,30 @@ export default function App() {
       if (mode === "stuck") {
         const { height, size } = measure();
         const floor = height / 2 - size * 0.43;
-        setRotation((value) => value + spinVelocity * dt * 0.32);
+        setRotation((value) => value + spinVelocity * stepDt * 0.32);
         setPosition((current) => {
-          const nextY = Math.min(floor, current.y + velocity.y * dt);
+          const nextY = Math.min(floor, current.y + velocity.y * stepDt);
           if (nextY >= floor) {
             setMode("returning");
             setSplat({ x: 0, y: 0 });
             setVelocity({ x: -current.x * 1.7, y: -nextY * 1.7 });
           } else {
-            setVelocity((currentVelocity) => ({ x: 0, y: Math.min(260, currentVelocity.y + 220 * dt) }));
+            setVelocity((currentVelocity) => ({ x: 0, y: Math.min(260, currentVelocity.y + 220 * stepDt) }));
           }
           return { x: current.x, y: nextY };
         });
       }
 
       if (mode === "returning") {
-        setRotation((value) => value + spinVelocity * dt);
+        setRotation((value) => value + spinVelocity * stepDt);
         setSpinVelocity((value) => value * 0.968);
         setPosition((current) => {
-          const spring = { x: -current.x * 24, y: -current.y * 24 };
+          const spring = { x: -current.x * 30, y: -current.y * 30 };
           const nextVelocity = {
-            x: (velocity.x + spring.x * dt) * 0.89,
-            y: (velocity.y + spring.y * dt) * 0.89
+            x: (velocity.x + spring.x * stepDt) * 0.89,
+            y: (velocity.y + spring.y * stepDt) * 0.89
           };
-          const next = { x: current.x + nextVelocity.x * dt, y: current.y + nextVelocity.y * dt };
+          const next = { x: current.x + nextVelocity.x * stepDt, y: current.y + nextVelocity.y * stepDt };
           setVelocity(nextVelocity);
           if (Math.hypot(next.x, next.y) < 1.4 && Math.hypot(nextVelocity.x, nextVelocity.y) < 14) {
             setMode("settling");
@@ -305,9 +311,20 @@ export default function App() {
       }
 
       if (mode === "idle" && Math.abs(spinVelocity) > 0.02) {
-        setRotation((value) => value + spinVelocity * dt);
+        setRotation((value) => value + spinVelocity * stepDt);
         setSpinVelocity((value) => value * 0.94);
       }
+      }
+
+      setJelly((current) => {
+        const targetX = stretch.active ? stretch.scaleX : 1;
+        const targetY = stretch.active ? stretch.scaleY : 1;
+        return {
+          x: current.x + (targetX - current.x) * 0.42,
+          y: current.y + (targetY - current.y) * 0.42,
+          wobble: current.wobble * 0.82 + (stretch.active ? stretch.tension : 0) * 0.18
+        };
+      });
 
       rafRef.current = requestAnimationFrame(tick);
     };
@@ -316,7 +333,7 @@ export default function App() {
     return () => {
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
     };
-  }, [measure, mode, spinVelocity, velocity]);
+  }, [measure, mode, spinVelocity, stretch, velocity]);
 
   const mallowStyle = useMemo(() => {
     const flightSpeed = Math.hypot(velocity.x, velocity.y);
@@ -326,8 +343,8 @@ export default function App() {
     const pullY = pointer.active ? clamp(pointer.dy / 15, -44, 44) : 0;
     const impactScaleX = impactAxis === "x" ? 0.58 : 1.62;
     const impactScaleY = impactAxis === "x" ? 1.48 : 0.48;
-    const touchStretchX = stretch.active ? stretch.scaleX : 1;
-    const touchStretchY = stretch.active ? stretch.scaleY : 1;
+    const touchStretchX = jelly.x;
+    const touchStretchY = jelly.y;
     const scaleX = (mode === "stuck" ? impactScaleX : 1 + Math.abs(pointer.dx) / 380 + pointer.pull * 0.42 + stretchFromSpeed + returnStretch) * touchStretchX;
     const scaleY = (mode === "stuck" ? impactScaleY : (pointer.active ? 1 + Math.abs(pointer.dy) / 460 + pointer.pull * 0.18 - pointer.press * 0.34 : 1 - stretchFromSpeed * 0.38 - returnStretch * 0.24)) * touchStretchY;
     const splatX = mode === "stuck" ? splat.x * 24 : 0;
@@ -338,10 +355,12 @@ export default function App() {
       "--poke-y": `${pointer.y}%`,
       "--press": pointer.press.toFixed(3),
       "--pull": pointer.pull.toFixed(3),
-      "--stretch": stretch.tension.toFixed(3),
+      "--stretch": Math.max(stretch.tension, jelly.wobble).toFixed(3),
+      "--jelly-x": jelly.x.toFixed(3),
+      "--jelly-y": jelly.y.toFixed(3),
       transform: `translate(${position.x + pullX + splatX}px, ${position.y + pullY + splatY}px) rotate(${rotation}rad) scale(${scaleX}, ${scaleY})`
     } as React.CSSProperties;
-  }, [impactAxis, mode, pointer, position, rotation, splat, stretch, velocity]);
+  }, [impactAxis, jelly, mode, pointer, position, rotation, splat, stretch, velocity]);
 
   return (
     <main className={isJumbo ? "mallow-app jumbo" : "mallow-app"}>

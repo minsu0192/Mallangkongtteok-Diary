@@ -187,8 +187,17 @@ button {
 }
 
 .mallow.stretching::after {
-  opacity: calc(0.54 + var(--stretch) * 0.22);
-  border-color: rgba(255, 249, 226, 0.48);
+  inset: -4% -8% -3%;
+  opacity: calc(0.58 + var(--stretch) * 0.24);
+  border-color: rgba(255, 249, 226, 0.52);
+  box-shadow:
+    inset 24px 0 30px rgba(255, 238, 184, calc(var(--stretch) * 0.12)),
+    inset -24px 0 30px rgba(82, 47, 30, calc(var(--stretch) * 0.1));
+}
+
+.mallow.stretching .highlight {
+  width: calc(22% + var(--stretch) * 8%);
+  opacity: calc(0.5 + var(--stretch) * 0.18);
 }
 
 .mallow.squished {
