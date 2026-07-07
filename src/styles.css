@@ -167,18 +167,28 @@ button {
   pointer-events: none;
 }
 
+.mallow.idle {
+  animation: mallow-breathe 3.6s cubic-bezier(.45, .05, .55, .95) infinite;
+}
+
+.mallow.settling {
+  animation: jelly-settle 760ms cubic-bezier(.14, .88, .18, 1) both;
+}
+
 .mallow.squished {
   border-radius: 60% 40% 62% 38% / 42% 65% 35% 58%;
   transition-duration: 42ms;
+  animation: none;
 }
 
 .mallow.flying {
   transition-duration: 0ms;
+  animation: none;
 }
 
 .mallow.stuck {
   transition-duration: 70ms;
-  animation: splat-wobble 560ms cubic-bezier(.12, .86, .15, 1) both;
+  animation: splat-wobble 560ms cubic-bezier(.12, .86, .15, 1) both, jelly-impact 680ms cubic-bezier(.1, .9, .18, 1.08) both;
 }
 
 .mallow.stuck.impact-x {
@@ -191,6 +201,7 @@ button {
 
 .mallow.returning {
   transition-duration: 0ms;
+  animation: none;
 }
 
 .highlight {
@@ -306,10 +317,39 @@ button {
   height: min(15vw, 92px);
 }
 
+@keyframes mallow-breathe {
+  0%   { scale: 1 1; }
+  30%  { scale: 1.022 0.982; }
+  55%  { scale: 0.988 1.016; }
+  78%  { scale: 1.012 0.993; }
+  100% { scale: 1 1; }
+}
+
+@keyframes jelly-settle {
+  0%   { scale: 1.18 0.84; }
+  18%  { scale: 0.88 1.14; }
+  38%  { scale: 1.09 0.93; }
+  54%  { scale: 0.96 1.06; }
+  68%  { scale: 1.04 0.97; }
+  80%  { scale: 0.99 1.02; }
+  90%  { scale: 1.01 0.995; }
+  100% { scale: 1 1; }
+}
+
+@keyframes jelly-impact {
+  0%   { scale: 0.72 1.36; }
+  20%  { scale: 1.22 0.82; }
+  42%  { scale: 0.91 1.12; }
+  62%  { scale: 1.06 0.95; }
+  78%  { scale: 0.98 1.03; }
+  100% { scale: 1 1; }
+}
+
 @keyframes splat-wobble {
-  0% { filter: saturate(1.04); }
-  36% { filter: saturate(1.1); }
-  100% { filter: saturate(1); }
+  0%   { filter: saturate(1.04); scale: 1; }
+  14%  { filter: saturate(1.14); }
+  36%  { filter: saturate(1.1); }
+  100% { filter: saturate(1); scale: 1; }
 }
 
 @keyframes mark-pop {

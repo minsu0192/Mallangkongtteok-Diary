@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 type Vec = { x: number; y: number };
-type Mode = "idle" | "held" | "flying" | "stuck" | "returning";
+type Mode = "idle" | "settling" | "held" | "flying" | "stuck" | "returning";
 type ImpactAxis = "x" | "y";
 type Dent = { id: number; x: number; y: number; strength: number };
 
@@ -200,23 +200,28 @@ export default function App() {
 
       if (mode === "returning") {
         setRotation((value) => value + spinVelocity * dt);
-        setSpinVelocity((value) => value * 0.965);
+        setSpinVelocity((value) => value * 0.968);
         setPosition((current) => {
-          const spring = { x: -current.x * 18, y: -current.y * 18 };
+          const spring = { x: -current.x * 24, y: -current.y * 24 };
           const nextVelocity = {
-            x: (velocity.x + spring.x * dt) * 0.86,
-            y: (velocity.y + spring.y * dt) * 0.86
+            x: (velocity.x + spring.x * dt) * 0.89,
+            y: (velocity.y + spring.y * dt) * 0.89
           };
           const next = { x: current.x + nextVelocity.x * dt, y: current.y + nextVelocity.y * dt };
           setVelocity(nextVelocity);
-          if (Math.hypot(next.x, next.y) < 1.8 && Math.hypot(nextVelocity.x, nextVelocity.y) < 18) {
-            setMode("idle");
+          if (Math.hypot(next.x, next.y) < 1.4 && Math.hypot(nextVelocity.x, nextVelocity.y) < 14) {
+            setMode("settling");
             setVelocity({ x: 0, y: 0 });
             setSpinVelocity(0);
+            window.setTimeout(() => setMode("idle"), 780);
             return { x: 0, y: 0 };
           }
           return next;
         });
+      }
+
+      if (mode === "settling") {
+        setRotation((value) => value * 0.88);
       }
 
       if (mode === "idle" && Math.abs(spinVelocity) > 0.02) {
@@ -241,8 +246,8 @@ export default function App() {
     const pullY = pointer.active ? clamp(pointer.dy / 15, -44, 44) : 0;
     const impactScaleX = impactAxis === "x" ? 0.58 : 1.62;
     const impactScaleY = impactAxis === "x" ? 1.48 : 0.48;
-    const scaleX = mode === "stuck" ? impactScaleX : 1 + Math.abs(pointer.dx) / 430 + pointer.pull * 0.34 + stretchFromSpeed + returnStretch;
-    const scaleY = mode === "stuck" ? impactScaleY : (pointer.active ? 1 + Math.abs(pointer.dy) / 520 + pointer.pull * 0.16 - pointer.press * 0.24 : 1 - stretchFromSpeed * 0.34 - returnStretch * 0.2);
+    const scaleX = mode === "stuck" ? impactScaleX : 1 + Math.abs(pointer.dx) / 380 + pointer.pull * 0.42 + stretchFromSpeed + returnStretch;
+    const scaleY = mode === "stuck" ? impactScaleY : (pointer.active ? 1 + Math.abs(pointer.dy) / 460 + pointer.pull * 0.18 - pointer.press * 0.34 : 1 - stretchFromSpeed * 0.38 - returnStretch * 0.24);
     const splatX = mode === "stuck" ? splat.x * 24 : 0;
     const splatY = mode === "stuck" ? splat.y * 24 : 0;
 
