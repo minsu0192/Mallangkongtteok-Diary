@@ -4,7 +4,7 @@ type Vec = { x: number; y: number };
 type Mode = "idle" | "settling" | "held" | "flying" | "stuck" | "returning";
 type ImpactAxis = "x" | "y";
 type Dent = { id: number; x: number; y: number; strength: number };
-type StretchState = { active: boolean; scaleX: number; scaleY: number; tension: number; angle: number };
+type StretchState = { active: boolean; scaleX: number; scaleY: number; tension: number; angle: number; distance: number };
 
 type PointerState = {
   active: boolean;
@@ -63,7 +63,8 @@ export default function App() {
   const [rotation, setRotation] = useState(0);
   const [spinVelocity, setSpinVelocity] = useState(0);
   const [pointer, setPointer] = useState<PointerState>(idlePointer);
-  const [stretch, setStretch] = useState<StretchState>({ active: false, scaleX: 1, scaleY: 1, tension: 0, angle: 0 });
+  const [stretch, setStretch] = useState<StretchState>({ active: false, scaleX: 1, scaleY: 1, tension: 0, angle: 0, distance: 0 });
+  const [pressDepth, setPressDepth] = useState(0);
   const [jelly, setJelly] = useState({ x: 1, y: 1, wobble: 0 });
   const [splat, setSplat] = useState<Vec>({ x: 0, y: 0 });
   const [impactAxis, setImpactAxis] = useState<ImpactAxis>("x");
@@ -105,7 +106,8 @@ export default function App() {
     setVelocity({ x: 0, y: 0 });
     setSpinVelocity(0);
     setMode("held");
-    setStretch({ active: true, scaleX: 1, scaleY: 1, tension: 0, angle: pinchRef.current.angle });
+    setStretch({ active: true, scaleX: 1, scaleY: 1, tension: 0, angle: pinchRef.current.angle, distance: pinchRef.current.distance });
+    setPressDepth(0);
     return true;
   }, [position, rotation]);
 
@@ -147,13 +149,13 @@ export default function App() {
     if (stretch.active && activePointersRef.current.size >= 2) {
       const touches = [...activePointersRef.current.values()];
       const [first, second] = touches;
-      const { width, height } = measure();
+      const { width, height, size } = measure();
       const center = midpoint(first, second);
       const nextDistance = Math.max(1, distance(first, second));
       const nextAngle = Math.atan2(second.y - first.y, second.x - first.x);
-      const rawRatio = nextDistance / pinchRef.current.distance;
-      const stretchRatio = clamp(rawRatio, 0.32, 7.2);
-      const tension = clamp(Math.abs(stretchRatio - 1), 0, 6.2);
+      const absolutePull = nextDistance / Math.max(1, size * 0.62);
+      const stretchRatio = clamp(absolutePull, 0.42, 8.6);
+      const tension = clamp(Math.max(0, absolutePull - 0.78), 0, 7.4);
       const nextPosition = {
         x: clamp(pinchRef.current.position.x + center.x - pinchRef.current.center.x, -width * 0.42, width * 0.42),
         y: clamp(pinchRef.current.position.y + center.y - pinchRef.current.center.y, -height * 0.42, height * 0.42)
@@ -162,13 +164,16 @@ export default function App() {
       setRotation(nextAngle + pinchRef.current.angleOffset);
       setStretch({
         active: true,
-        scaleX: stretchRatio >= 1 ? 1 + (stretchRatio - 1) * 1.85 : Math.max(0.34, stretchRatio),
-        scaleY: stretchRatio >= 1 ? Math.max(0.18, 1 - (stretchRatio - 1) * 0.46) : 1 + (1 - stretchRatio) * 0.82,
+        scaleX: stretchRatio >= 1 ? 1 + (stretchRatio - 1) * 1.42 : Math.max(0.42, stretchRatio),
+        scaleY: stretchRatio >= 1 ? Math.max(0.13, 1 - (stretchRatio - 1) * 0.33) : 1 + (1 - stretchRatio) * 0.5,
         tension,
-        angle: nextAngle
+        angle: nextAngle,
+        distance: nextDistance
       });
       updatePointerShape(center.x, center.y, true, { x: width / 2 + nextPosition.x, y: height / 2 + nextPosition.y });
-      addDent(((first.x + second.x) / 2 / width) * 100, ((first.y + second.y) / 2 / height) * 100, 0.45 + tension * 0.28);
+      addDent((first.x / width) * 100, (first.y / height) * 100, 0.52 + tension * 0.18);
+      addDent((second.x / width) * 100, (second.y / height) * 100, 0.52 + tension * 0.18);
+      addDent((center.x / width) * 100, (center.y / height) * 100, 0.25 + tension * 0.08);
       return;
     }
 
@@ -209,7 +214,7 @@ export default function App() {
       setPointer((current) => ({ ...current, active: false, dx: 0, dy: 0, pull: 0, press: 0 }));
       setVelocity({ x: -position.x * (2.8 + stretch.tension * 0.7), y: -position.y * (2.8 + stretch.tension * 0.7) });
       setSpinVelocity(spinVelocityRef.current * 0.8);
-      setStretch({ active: false, scaleX: 1, scaleY: 1, tension: 0, angle: 0 });
+      setStretch({ active: false, scaleX: 1, scaleY: 1, tension: 0, angle: 0, distance: 0 });
       setJelly({ x: 1 + stretch.tension * 0.34, y: Math.max(0.58, 1 - stretch.tension * 0.16), wobble: stretch.tension });
       setMode("returning");
       return;
@@ -316,13 +321,19 @@ export default function App() {
       }
       }
 
+      const speed = Math.hypot(velocityRef.current.x, velocityRef.current.y);
+      setPressDepth((current) => {
+        const target = mode === "held" && !stretch.active && speed < 520 ? pointer.press : 0;
+        return current + (target - current) * 0.24;
+      });
+
       setJelly((current) => {
         const targetX = stretch.active ? stretch.scaleX : 1;
         const targetY = stretch.active ? stretch.scaleY : 1;
         return {
-          x: current.x + (targetX - current.x) * 0.58,
-          y: current.y + (targetY - current.y) * 0.58,
-          wobble: current.wobble * 0.78 + (stretch.active ? stretch.tension : 0) * 0.22
+          x: current.x + (targetX - current.x) * 0.64,
+          y: current.y + (targetY - current.y) * 0.64,
+          wobble: current.wobble * 0.76 + (stretch.active ? stretch.tension : 0) * 0.24
         };
       });
 
@@ -345,8 +356,9 @@ export default function App() {
     const impactScaleY = impactAxis === "x" ? 1.48 : 0.48;
     const touchStretchX = jelly.x;
     const touchStretchY = jelly.y;
-    const pressSquash = pointer.active && !stretch.active ? pointer.press * 0.58 : pointer.press * 0.18;
-    const pressSpread = pointer.active && !stretch.active ? pointer.press * 0.2 : 0;
+    const localPress = Math.max(pressDepth, pointer.active && stretch.active ? pointer.press * 0.18 : 0);
+    const pressSquash = !stretch.active ? localPress * 0.34 : localPress * 0.12;
+    const pressSpread = !stretch.active ? localPress * 0.1 : 0;
     const scaleX = (mode === "stuck" ? impactScaleX : 1 + pressSpread + Math.abs(pointer.dx) / 380 + pointer.pull * 0.42 + stretchFromSpeed + returnStretch) * touchStretchX;
     const scaleY = (mode === "stuck" ? impactScaleY : (pointer.active ? 1 + Math.abs(pointer.dy) / 460 + pointer.pull * 0.18 - pressSquash : 1 - stretchFromSpeed * 0.38 - returnStretch * 0.24)) * touchStretchY;
     const splatX = mode === "stuck" ? splat.x * 24 : 0;
@@ -355,14 +367,15 @@ export default function App() {
     return {
       "--poke-x": `${pointer.x}%`,
       "--poke-y": `${pointer.y}%`,
-      "--press": pointer.press.toFixed(3),
+      "--press": Math.max(pointer.press * 0.45, pressDepth).toFixed(3),
       "--pull": pointer.pull.toFixed(3),
       "--stretch": Math.max(stretch.tension, jelly.wobble).toFixed(3),
+      "--stretch-distance": stretch.distance.toFixed(1),
       "--jelly-x": jelly.x.toFixed(3),
       "--jelly-y": jelly.y.toFixed(3),
       transform: `translate(${position.x + pullX + splatX}px, ${position.y + pullY + splatY}px) rotate(${rotation}rad) scale(${scaleX}, ${scaleY})`
     } as React.CSSProperties;
-  }, [impactAxis, jelly, mode, pointer, position, rotation, splat, stretch, velocity]);
+  }, [impactAxis, jelly, mode, pointer, position, pressDepth, rotation, splat, stretch, velocity]);
 
   return (
     <main className={isJumbo ? "mallow-app jumbo" : "mallow-app"}>
