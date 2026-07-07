@@ -2,10 +2,10 @@ import { defineConfig } from "@apps-in-toss/web-framework/config";
 import { sentry } from "@granite-js/plugin-sentry";
 
 export default defineConfig({
-  appName: "mallangkongtteokdiary",
+  appName: "mallangkong",
   brand: {
-    displayName: "말랑콩떡 다이어리",
-    primaryColor: "#F6B8C6",
+    displayName: "말랑콩떡이",
+    primaryColor: "#C88952",
     icon: ""
   },
   web: {
