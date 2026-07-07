@@ -86,20 +86,20 @@ const character: MalangSoftBodyProfile = {
   maxDeformation: 28
 };
 
-/** 말랑콩 방의 기본 촉감. 기존 몸통 전체 스프링(squash/wobble) 연출과 자연스럽게 어울리도록 중간값으로 튜닝. */
+/** 말랑콩 방의 기본 촉감. 묵직한 무게감으로 천천히, 출렁임 없이 둔탁하게 눌리고 복원되도록 튜닝. */
 const standard: MalangSoftBodyProfile = {
-  stiffness: 65,
-  damping: 9,
+  stiffness: 85,
+  damping: 20,
   pressRadius: 110,
   pressStrength: 70,
-  restoreSpeed: 1.1,
-  jiggleStrength: 0.55,
-  squashAmount: 0.55,
-  bounce: 0.22,
-  surfaceSoftness: 0.45,
-  volumePreservation: 0.55,
-  weight: 1.2,
-  maxDeformation: 60
+  restoreSpeed: 0.65,
+  jiggleStrength: 0.12,
+  squashAmount: 0.35,
+  bounce: 0.06,
+  surfaceSoftness: 0.3,
+  volumePreservation: 0.5,
+  weight: 2.6,
+  maxDeformation: 45
 };
 
 export const MALANG_PROFILE_PRESETS = {
