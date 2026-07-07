@@ -34,6 +34,7 @@ interface MalkongActor {
   container: Phaser.GameObjects.Container;
   body: Phaser.GameObjects.Image;
   face: Phaser.GameObjects.Image;
+  eyebrows: Phaser.GameObjects.Graphics;
   wearableLayer: Phaser.GameObjects.Container;
   shadow: Phaser.GameObjects.Ellipse;
   anchorX: number;
@@ -55,6 +56,19 @@ interface MalkongActor {
   bubbleBg: Phaser.GameObjects.Graphics;
   bubbleText: Phaser.GameObjects.Text;
   bubbleUntil: number;
+  // spring physics
+  squash: number;
+  squashVel: number;
+  wobble: number;
+  wobbleVel: number;
+  faceOffY: number;
+  faceOffVelY: number;
+  dragVelX: number;
+  dragVelY: number;
+  lastDragX: number;
+  lastDragY: number;
+  lastDragTime: number;
+  lastHopSquash: number;
 }
 
 interface DecorActor {
@@ -69,6 +83,13 @@ const WORLD_WIDTH = 520;
 const WORLD_HEIGHT = 720;
 const FLOOR_TOP = 218;
 const SPRITE_SCALE = 0.22;
+// spring physics constants
+const SQUASH_K = 60;
+const SQUASH_D = 8;
+const WOBBLE_K = 110;
+const WOBBLE_D = 15;
+const FACE_K = 200;
+const FACE_D = 26;
 const COZY_FONT =
   '"Cafe24Ssurround", "Jua", "Apple SD Gothic Neo", "NanumSquareRound", "Malgun Gothic", sans-serif';
 const TEXT_RESOLUTION = Math.min(3, Math.max(2, Math.round(window.devicePixelRatio || 2)));
@@ -155,6 +176,14 @@ export class MalkongScene extends Phaser.Scene {
         actor.anchorX = actor.container.x;
         actor.anchorY = actor.container.y;
       }
+
+      // integrate spring physics
+      actor.squashVel += (-SQUASH_K * (actor.squash - 1) - SQUASH_D * actor.squashVel) * t;
+      actor.squash = Phaser.Math.Clamp(actor.squash + actor.squashVel * t, 0.55, 1.6);
+      actor.wobbleVel += (-WOBBLE_K * actor.wobble - WOBBLE_D * actor.wobbleVel) * t;
+      actor.wobble = Phaser.Math.Clamp(actor.wobble + actor.wobbleVel * t, -0.5, 0.5);
+      actor.faceOffVelY += (-FACE_K * actor.faceOffY - FACE_D * actor.faceOffVelY) * t;
+      actor.faceOffY = Phaser.Math.Clamp(actor.faceOffY + actor.faceOffVelY * t, -24, 24);
 
       this.applyMotion(actor, time);
       actor.container.setDepth(actor.container.y + 30);
@@ -422,6 +451,20 @@ export class MalkongScene extends Phaser.Scene {
   ) {
     if (actor.motion !== motion) {
       actor.stateStartedAt = time;
+      // spring impulses on motion transition
+      if (motion === "hop") {
+        actor.squashVel -= 0.42;
+      } else if (motion === "sit") {
+        actor.squashVel -= 0.22;
+        actor.faceOffVelY += 3;
+      } else if (motion === "pickedUp") {
+        actor.squashVel += 0.55;
+        actor.faceOffVelY -= 4;
+      } else if (motion === "dropLand") {
+        // velocity-based impulse applied by dragend, nothing here
+      } else if (motion === "walk") {
+        actor.squashVel -= 0.12;
+      }
     }
     actor.motion = motion;
     actor.expression = expression;
@@ -432,75 +475,92 @@ export class MalkongScene extends Phaser.Scene {
   private applyMotion(actor: MalkongActor, time: number) {
     const elapsed = Math.max(0, time - actor.stateStartedAt);
     const wave = Math.sin(elapsed / 120);
-    const bounce = Math.abs(Math.sin(elapsed / 150));
-    const pullX = actor.anchorX - actor.container.x;
-    const pullY = actor.anchorY - actor.container.y;
-    const pull = Math.min(1, Math.hypot(pullX, pullY) / 95);
 
-    actor.body.rotation = 0;
-    actor.face.rotation = 0;
-    actor.body.setScale(SPRITE_SCALE);
-    actor.face.setScale(SPRITE_SCALE);
-    actor.body.y = 0;
-    actor.face.y = -3;
-    actor.shadow.setScale(1);
-    actor.shadow.setAlpha(0.18);
-    actor.wearableLayer.setRotation(actor.body.rotation);
-    actor.wearableLayer.setScale(actor.body.scaleX / SPRITE_SCALE, actor.body.scaleY / SPRITE_SCALE);
-    actor.wearableLayer.y = actor.body.y;
+    // spring-driven squash/stretch with volume conservation
+    const sq = Phaser.Math.Clamp(actor.squash, 0.58, 1.58);
+    const bsY = SPRITE_SCALE * sq;
+    const bsX = SPRITE_SCALE / Math.sqrt(Math.max(0.1, sq));
+    const rot = Phaser.Math.Clamp(actor.wobble, -0.38, 0.38);
 
-    if (actor.motion === "walk") {
-      actor.body.rotation = wave * 0.055;
-      actor.face.rotation = wave * 0.03;
-      actor.body.y = -bounce * 3;
-      actor.face.y = -3 - bounce * 3;
-      actor.shadow.setScale(1 - bounce * 0.08, 1 - bounce * 0.18);
-    } else if (actor.motion === "hop") {
-      const hop = Math.abs(Math.sin(elapsed / 170));
-      actor.body.scaleX = SPRITE_SCALE * (1 + hop * 0.08);
-      actor.body.scaleY = SPRITE_SCALE * (1 - hop * 0.05);
-      actor.body.y = -hop * 12;
-      actor.face.y = -3 - hop * 12;
-      actor.shadow.setScale(1 - hop * 0.22, 1 - hop * 0.3);
-    } else if (actor.motion === "sit") {
-      actor.body.scaleX = SPRITE_SCALE * 1.08;
-      actor.body.scaleY = SPRITE_SCALE * 0.9;
-      actor.body.y = 8;
-      actor.face.y = 3;
-      actor.shadow.setScale(1.18, 1.05);
-    } else if (actor.motion === "lieDown") {
-      actor.body.rotation = -0.58;
-      actor.face.rotation = -0.42;
-      actor.body.scaleX = SPRITE_SCALE * 1.18;
-      actor.body.scaleY = SPRITE_SCALE * 0.82;
-      actor.body.y = 11;
-      actor.face.y = 8;
-      actor.shadow.setScale(1.35, 1.05);
-    } else if (actor.motion === "inspect") {
-      actor.body.rotation = 0.12 + wave * 0.035;
-      actor.face.rotation = 0.18 + wave * 0.03;
-      actor.face.y = -5;
-    } else if (actor.motion === "wiggle" || actor.motion === "happyHold" || actor.motion === "pickedUp") {
-      actor.body.rotation = Phaser.Math.Clamp(pullX / 220, -0.24, 0.24) + wave * 0.11;
-      actor.face.rotation = actor.body.rotation * 0.45;
-      actor.body.scaleX = SPRITE_SCALE * (1 + pull * 0.1);
-      actor.body.scaleY = SPRITE_SCALE * (1 + pull * 0.1);
-      actor.face.scaleX = SPRITE_SCALE * (1 + pull * 0.06);
-      actor.face.scaleY = SPRITE_SCALE * (1 + pull * 0.07);
-      actor.body.y = -16 + wave * 2;
-      actor.face.y = -20 + wave * 2;
-      actor.shadow.setScale(0.68, 0.72);
-      actor.shadow.setAlpha(0.1);
-    } else if (actor.motion === "dropLand") {
-      actor.body.scaleX = SPRITE_SCALE * 1.12;
-      actor.body.scaleY = SPRITE_SCALE * 0.88;
-      actor.body.y = 8;
-      actor.face.y = 2;
-    } else {
-      const breathing = Math.sin(elapsed / 520) * 0.02;
-      actor.body.scaleY = SPRITE_SCALE * (1 + breathing);
-      actor.face.scaleY = SPRITE_SCALE * (1 + breathing);
+    let bodyY = 0;
+    let shadowSX = 1.0, shadowSY = 0.9, shadowA = 0.18;
+
+    switch (actor.motion) {
+      case "walk": {
+        const bounce = Math.abs(Math.sin(elapsed / 150));
+        bodyY = -bounce * 3;
+        shadowSX = 1 - bounce * 0.08;
+        shadowSY = 0.9 - bounce * 0.15;
+        break;
+      }
+      case "hop": {
+        const hop = Math.abs(Math.sin(elapsed / 170));
+        if (hop < 0.12 && time - actor.lastHopSquash > 280) {
+          actor.squashVel -= 0.36;
+          actor.faceOffVelY += 3.5;
+          actor.lastHopSquash = time;
+        }
+        bodyY = -hop * 14;
+        shadowSX = 1 - hop * 0.22;
+        shadowSY = 1 - hop * 0.28;
+        break;
+      }
+      case "sit":
+        bodyY = 8;
+        shadowSX = 1.18; shadowSY = 1.05;
+        break;
+      case "lieDown":
+        bodyY = 11;
+        shadowSX = 1.35; shadowSY = 1.05;
+        break;
+      case "inspect":
+        break;
+      case "wiggle":
+      case "happyHold":
+      case "pickedUp":
+        bodyY = -16 + wave * 2;
+        shadowSX = 0.68; shadowSY = 0.72; shadowA = 0.1;
+        break;
+      default: {
+        // idle: gentle breathing only when spring has settled
+        if (Math.abs(actor.squash - 1) < 0.025 && Math.abs(actor.squashVel) < 0.04) {
+          actor.squash = 1 + Math.sin(elapsed / 1800) * 0.022;
+          actor.squashVel = 0;
+        }
+        break;
+      }
     }
+
+    // body rotation: wobble spring + motion-specific tilt
+    let bodyRot = rot;
+    let faceRot = rot * 0.55;
+    if (actor.motion === "lieDown") {
+      bodyRot = -0.58 + rot * 0.3;
+      faceRot = -0.42 + rot * 0.2;
+    } else if (actor.motion === "inspect") {
+      bodyRot = 0.12 + wave * 0.035 + rot * 0.4;
+      faceRot = 0.18 + wave * 0.03 + rot * 0.25;
+    }
+
+    const faceY = bodyY - 3 + actor.faceOffY;
+
+    actor.body.setScale(bsX, bsY);
+    actor.body.rotation = bodyRot;
+    actor.body.y = bodyY;
+
+    actor.face.setScale(bsX, bsY);
+    actor.face.rotation = faceRot;
+    actor.face.y = faceY;
+
+    actor.eyebrows.y = faceY - 17;
+    actor.eyebrows.rotation = faceRot * 0.7;
+
+    actor.shadow.setScale(shadowSX * (bsX / SPRITE_SCALE), shadowSY);
+    actor.shadow.setAlpha(shadowA);
+
+    actor.wearableLayer.setRotation(bodyRot);
+    actor.wearableLayer.setScale(bsX / SPRITE_SCALE, bsY / SPRITE_SCALE);
+    actor.wearableLayer.y = bodyY;
   }
 
   private syncActorVisuals(actor: MalkongActor) {
@@ -591,6 +651,56 @@ export class MalkongScene extends Phaser.Scene {
     const faceKey = `malkong-face-${expression}`;
     if (actor.face.texture.key !== faceKey) {
       actor.face.setTexture(faceKey);
+    }
+    this.drawEyebrows(actor.eyebrows, expression);
+  }
+
+  private drawEyebrows(g: Phaser.GameObjects.Graphics, expression: MalkongExpression) {
+    g.clear();
+    g.lineStyle(4.5, 0x3a2318, 1);
+    // left eye center ≈ (-10, 0), right ≈ (10, 0) in Graphics local space
+    // eyebrows drawn at y=0 (Graphics.y is positioned above eyes by applyMotion)
+    const lx = -10, rx = 10, hw = 9;
+    switch (expression) {
+      case "neutral":
+      case "relaxed":
+        g.beginPath(); g.moveTo(lx - hw, 2); g.lineTo(lx + hw, 0); g.strokePath();
+        g.beginPath(); g.moveTo(rx - hw, 0); g.lineTo(rx + hw, 2); g.strokePath();
+        break;
+      case "happy":
+        g.beginPath(); g.moveTo(lx - hw, 2); g.lineTo(lx, -3); g.lineTo(lx + hw, 1); g.strokePath();
+        g.beginPath(); g.moveTo(rx - hw, 1); g.lineTo(rx, -3); g.lineTo(rx + hw, 2); g.strokePath();
+        break;
+      case "delighted":
+        g.lineStyle(5, 0x3a2318, 1);
+        g.beginPath(); g.moveTo(lx - hw, 0); g.lineTo(lx, -6); g.lineTo(lx + hw, 0); g.strokePath();
+        g.beginPath(); g.moveTo(rx - hw, 0); g.lineTo(rx, -6); g.lineTo(rx + hw, 0); g.strokePath();
+        break;
+      case "grumpy":
+        g.lineStyle(5, 0x3a2318, 1);
+        g.beginPath(); g.moveTo(lx - hw, -5); g.lineTo(lx + hw, 3); g.strokePath();
+        g.beginPath(); g.moveTo(rx - hw, 3); g.lineTo(rx + hw, -5); g.strokePath();
+        break;
+      case "surprised":
+        g.beginPath(); g.moveTo(lx - hw, -5); g.lineTo(lx, -9); g.lineTo(lx + hw, -5); g.strokePath();
+        g.beginPath(); g.moveTo(rx - hw, -5); g.lineTo(rx, -9); g.lineTo(rx + hw, -5); g.strokePath();
+        break;
+      case "sleepy":
+        g.beginPath(); g.moveTo(lx - hw, -2); g.lineTo(lx + hw, 5); g.strokePath();
+        g.beginPath(); g.moveTo(rx - hw, 5); g.lineTo(rx + hw, -2); g.strokePath();
+        break;
+      case "expecting":
+        g.beginPath(); g.moveTo(lx - hw, 2); g.lineTo(lx + hw, 0); g.strokePath();
+        g.beginPath(); g.moveTo(rx - hw, -4); g.lineTo(rx, -8); g.lineTo(rx + hw, -4); g.strokePath();
+        break;
+      case "flustered":
+        g.beginPath(); g.moveTo(lx - hw, 2); g.lineTo(lx - 3, -2); g.lineTo(lx + 3, 3); g.lineTo(lx + hw, 0); g.strokePath();
+        g.beginPath(); g.moveTo(rx - hw, 0); g.lineTo(rx - 3, 3); g.lineTo(rx + 3, -2); g.lineTo(rx + hw, 2); g.strokePath();
+        break;
+      case "full":
+        g.beginPath(); g.moveTo(lx - hw, 3); g.lineTo(lx + hw, 1); g.strokePath();
+        g.beginPath(); g.moveTo(rx - hw, 1); g.lineTo(rx + hw, 3); g.strokePath();
+        break;
     }
   }
 
@@ -1197,8 +1307,9 @@ export class MalkongScene extends Phaser.Scene {
       })
       .setOrigin(0.5)
       .setResolution(TEXT_RESOLUTION);
+    const eyebrows = this.add.graphics();
     const bubble = this.add.container(0, -64, [bubbleBg, bubbleText]).setVisible(false).setAlpha(0);
-    const container = this.add.container(x, y, [shadow, body, face, wearableLayer, bubble]);
+    const container = this.add.container(x, y, [shadow, body, face, eyebrows, wearableLayer, bubble]);
 
     container.setSize(96, 104);
     container.setInteractive({ draggable: true, useHandCursor: true });
@@ -1209,6 +1320,7 @@ export class MalkongScene extends Phaser.Scene {
       container,
       body,
       face,
+      eyebrows,
       wearableLayer,
       shadow,
       anchorX: x,
@@ -1229,8 +1341,22 @@ export class MalkongScene extends Phaser.Scene {
       bubble,
       bubbleBg,
       bubbleText,
-      bubbleUntil: 0
+      bubbleUntil: 0,
+      squash: 1,
+      squashVel: 0,
+      wobble: 0,
+      wobbleVel: 0,
+      faceOffY: 0,
+      faceOffVelY: 0,
+      dragVelX: 0,
+      dragVelY: 0,
+      lastDragX: x,
+      lastDragY: y,
+      lastDragTime: this.time.now,
+      lastHopSquash: -1000
     };
+
+    this.drawEyebrows(eyebrows, initialExpression);
 
     container.on("pointerdown", () => {
       actor.isDragging = true;
@@ -1242,22 +1368,54 @@ export class MalkongScene extends Phaser.Scene {
       actor.targetX = container.x;
       actor.targetY = container.y;
       actor.didDrag = false;
+      actor.dragVelX = 0;
+      actor.dragVelY = 0;
+      actor.lastDragX = container.x;
+      actor.lastDragY = container.y;
+      actor.lastDragTime = this.time.now;
       this.setActorState(actor, "pickedUp", "surprised", this.time.now, 500);
       platformBridge.haptic?.("light");
     });
 
     container.on("drag", (_pointer: Phaser.Input.Pointer, dragX: number, dragY: number) => {
+      const now = this.time.now;
+      const dragDt = Math.min((now - actor.lastDragTime) / 1000, 0.06);
+
+      if (dragDt > 0.004) {
+        const rawVX = (dragX - actor.lastDragX) / dragDt;
+        const rawVY = (dragY - actor.lastDragY) / dragDt;
+        const prevVX = actor.dragVelX;
+        actor.dragVelX = actor.dragVelX * 0.72 + rawVX * 0.28;
+        actor.dragVelY = actor.dragVelY * 0.72 + rawVY * 0.28;
+        // wobble from lateral acceleration
+        const accelX = actor.dragVelX - prevVX;
+        actor.wobbleVel += Phaser.Math.Clamp(accelX * 0.005, -0.6, 0.6);
+      }
+
+      actor.lastDragX = dragX;
+      actor.lastDragY = dragY;
+      actor.lastDragTime = now;
+
       actor.anchorX = Phaser.Math.Clamp(dragX, 38, WORLD_WIDTH - 38);
       actor.anchorY = Phaser.Math.Clamp(dragY, FLOOR_TOP + 34, WORLD_HEIGHT - 38);
       actor.didDrag = true;
-      container.x += (actor.anchorX - container.x) * 0.31;
-      container.y += (actor.anchorY - container.y) * 0.31;
+      container.x += (actor.anchorX - container.x) * 0.34;
+      container.y += (actor.anchorY - container.y) * 0.34;
     });
 
     container.on("dragend", () => {
       actor.isDragging = false;
       actor.targetX = actor.anchorX;
       actor.targetY = actor.anchorY;
+
+      // impact physics from drag velocity
+      const impactSpeed = Math.hypot(actor.dragVelX, actor.dragVelY);
+      actor.squashVel -= Phaser.Math.Clamp(0.48 + impactSpeed * 0.0025, 0.48, 1.8);
+      actor.wobbleVel += Phaser.Math.Clamp(actor.dragVelX * 0.006, -1.4, 1.4);
+      actor.faceOffVelY += Phaser.Math.Clamp(Math.abs(actor.dragVelY) * 0.055, 0, 12);
+      actor.dragVelX = 0;
+      actor.dragVelY = 0;
+
       this.setActorState(actor, "dropLand", "flustered", this.time.now, 420);
       actor.nextMoveAt = this.time.now + Phaser.Math.Between(6000, 11000);
 
