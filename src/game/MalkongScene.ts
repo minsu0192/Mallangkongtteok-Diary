@@ -3,6 +3,8 @@ import { getBreedProfile, getDecorItem } from "../gameCatalog";
 import { MALKONG_WORLD_PROFILES } from "../malkongWorld.generated";
 import { FACE_ART, MALKONG_ART } from "../malkongArt";
 import { platformBridge } from "../platformBridge";
+import { MalangSoftBodyMesh } from "./softbody/MalangSoftBodyMesh";
+import { DEFAULT_MALANG_PROFILE } from "./softbody/malangProfilePresets";
 import type {
   EmotionTag,
   HomeType,
@@ -32,7 +34,10 @@ interface SceneData {
 interface MalkongActor {
   data: Malkong;
   container: Phaser.GameObjects.Container;
-  body: Phaser.GameObjects.Image;
+  body: Phaser.GameObjects.Mesh | Phaser.GameObjects.Image;
+  softBody: MalangSoftBodyMesh;
+  pokeWorldX: number;
+  pokeWorldY: number;
   face: Phaser.GameObjects.Image;
   eyebrows: Phaser.GameObjects.Graphics;
   wearableLayer: Phaser.GameObjects.Container;
@@ -184,6 +189,12 @@ export class MalkongScene extends Phaser.Scene {
       actor.wobble = Phaser.Math.Clamp(actor.wobble + actor.wobbleVel * t, -0.5, 0.5);
       actor.faceOffVelY += (-FACE_K * actor.faceOffY - FACE_D * actor.faceOffVelY) * t;
       actor.faceOffY = Phaser.Math.Clamp(actor.faceOffY + actor.faceOffVelY * t, -24, 24);
+
+      // 손가락으로 누르는 동안은 계속 poke 지점을 다시 전달해야 눌린 채로 유지된다.
+      if (actor.isDragging) {
+        actor.softBody.applyPressFromWorld(actor.pokeWorldX, actor.pokeWorldY);
+      }
+      actor.softBody.update(t);
 
       this.applyMotion(actor, time);
       actor.container.setDepth(actor.container.y + 30);
@@ -499,6 +510,7 @@ export class MalkongScene extends Phaser.Scene {
           actor.squashVel -= 0.36;
           actor.faceOffVelY += 3.5;
           actor.lastHopSquash = time;
+          actor.softBody.applyFloorPulse(1);
         }
         bodyY = -hop * 14;
         shadowSX = 1 - hop * 0.22;
@@ -566,7 +578,7 @@ export class MalkongScene extends Phaser.Scene {
   private syncActorVisuals(actor: MalkongActor) {
     const bodyKey = `malkong-${actor.data.breedId}`;
     if (this.textures.exists(bodyKey) && actor.body.texture.key !== bodyKey) {
-      actor.body.setTexture(bodyKey);
+      actor.softBody.setTexture(bodyKey);
     }
     this.renderWearables(actor.wearableLayer, actor.data.equippedWearables ?? {});
   }
@@ -1291,7 +1303,8 @@ export class MalkongScene extends Phaser.Scene {
     const x = (malkong.x / 100) * WORLD_WIDTH;
     const y = FLOOR_TOP + ((malkong.y / 100) * (WORLD_HEIGHT - FLOOR_TOP));
     const shadow = this.add.ellipse(0, 33, 58, 15, 0x70564f, 0.16);
-    const body = this.add.image(0, 0, textureKey).setScale(SPRITE_SCALE).setOrigin(0.5, 0.64);
+    const softBody = new MalangSoftBodyMesh(this, textureKey, DEFAULT_MALANG_PROFILE);
+    const body = softBody.gameObject.setScale(SPRITE_SCALE);
     const face = this.add.image(0, -3, faceKey).setScale(SPRITE_SCALE).setOrigin(0.5, 0.64);
     const wearableLayer = this.add.container(0, 0);
     this.renderWearables(wearableLayer, malkong.equippedWearables ?? {});
@@ -1319,6 +1332,9 @@ export class MalkongScene extends Phaser.Scene {
       data: malkong,
       container,
       body,
+      softBody,
+      pokeWorldX: x,
+      pokeWorldY: y,
       face,
       eyebrows,
       wearableLayer,
@@ -1358,7 +1374,7 @@ export class MalkongScene extends Phaser.Scene {
 
     this.drawEyebrows(eyebrows, initialExpression);
 
-    container.on("pointerdown", () => {
+    container.on("pointerdown", (pointer: Phaser.Input.Pointer) => {
       actor.isDragging = true;
       actor.bubble.setVisible(false);
       actor.bubble.setAlpha(0);
@@ -1373,11 +1389,15 @@ export class MalkongScene extends Phaser.Scene {
       actor.lastDragX = container.x;
       actor.lastDragY = container.y;
       actor.lastDragTime = this.time.now;
+      actor.pokeWorldX = pointer.worldX;
+      actor.pokeWorldY = pointer.worldY;
       this.setActorState(actor, "pickedUp", "surprised", this.time.now, 500);
       platformBridge.haptic?.("light");
     });
 
-    container.on("drag", (_pointer: Phaser.Input.Pointer, dragX: number, dragY: number) => {
+    container.on("drag", (pointer: Phaser.Input.Pointer, dragX: number, dragY: number) => {
+      actor.pokeWorldX = pointer.worldX;
+      actor.pokeWorldY = pointer.worldY;
       const now = this.time.now;
       const dragDt = Math.min((now - actor.lastDragTime) / 1000, 0.06);
 
@@ -1413,6 +1433,7 @@ export class MalkongScene extends Phaser.Scene {
       actor.squashVel -= Phaser.Math.Clamp(0.48 + impactSpeed * 0.0025, 0.48, 1.8);
       actor.wobbleVel += Phaser.Math.Clamp(actor.dragVelX * 0.006, -1.4, 1.4);
       actor.faceOffVelY += Phaser.Math.Clamp(Math.abs(actor.dragVelY) * 0.055, 0, 12);
+      actor.softBody.applyFloorPulse(Phaser.Math.Clamp(0.6 + impactSpeed * 0.002, 0.6, 2.2));
       actor.dragVelX = 0;
       actor.dragVelY = 0;
 
