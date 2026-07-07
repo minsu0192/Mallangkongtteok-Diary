@@ -1,17 +1,17 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 type Vec = { x: number; y: number };
 type Point = Vec & { vx: number; vy: number; restX: number; restY: number };
 type Grab = { pointerId: number; pointIndex: number; x: number; y: number; lastX: number; lastY: number; pressure: number };
 type Dent = { x: number; y: number; age: number; life: number; power: number };
 
-const POINT_COUNT = 44;
-const SUBSTEPS = 18;
-const EDGE_STIFFNESS = 0.34;
-const SHAPE_STIFFNESS = 0.018;
+const POINT_COUNT = 72;
+const SUBSTEPS = 34;
+const EDGE_STIFFNESS = 0.38;
+const SHAPE_STIFFNESS = 0.015;
 const GRAB_STIFFNESS = 0.54;
 const CENTER_PULL = 0.018;
-const DAMPING = 0.982;
+const DAMPING = 0.986;
 
 function clamp(value: number, min: number, max: number) {
   return Math.max(min, Math.min(max, value));
@@ -48,6 +48,16 @@ function smoothClosedPath(ctx: CanvasRenderingContext2D, points: Point[]) {
   ctx.closePath();
 }
 
+function polygonArea(points: Point[]) {
+  let area = 0;
+  for (let i = 0; i < points.length; i += 1) {
+    const a = points[i];
+    const b = points[(i + 1) % points.length];
+    area += a.x * b.y - b.x * a.y;
+  }
+  return Math.abs(area) * 0.5;
+}
+
 function nearestPoint(points: Point[], target: Vec) {
   let best = 0;
   let bestDist = Infinity;
@@ -61,7 +71,15 @@ function nearestPoint(points: Point[], target: Vec) {
   return best;
 }
 
+const shopItems = [
+  { name: "소금빵 말랑이", price: "컬렉션", status: "준비중" },
+  { name: "찐빵 말랑이", price: "컬렉션", status: "준비중" },
+  { name: "고구마 말랑이", price: "컬렉션", status: "준비중" },
+  { name: "고양이 말랑이", price: "컬렉션", status: "준비중" }
+];
+
 export default function App() {
+  const [shopOpen, setShopOpen] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const pointsRef = useRef<Point[]>([]);
   const centerRef = useRef({ x: 0, y: 0, vx: 0, vy: 0 });
@@ -119,8 +137,8 @@ export default function App() {
 
       const grabs = [...grabsRef.current.values()];
       const activeStretch = grabs.length >= 2;
-      const shapeStrength = activeStretch ? SHAPE_STIFFNESS * 0.16 : SHAPE_STIFFNESS;
-      const edgeStrength = activeStretch ? EDGE_STIFFNESS * 0.74 : EDGE_STIFFNESS;
+      const shapeStrength = activeStretch ? SHAPE_STIFFNESS * 0.055 : SHAPE_STIFFNESS;
+      const edgeStrength = activeStretch ? EDGE_STIFFNESS * 0.46 : EDGE_STIFFNESS;
 
       const avg = points.reduce((sum, point) => ({ x: sum.x + point.x, y: sum.y + point.y }), { x: 0, y: 0 });
       const blobCenter = { x: avg.x / points.length, y: avg.y / points.length };
@@ -154,8 +172,31 @@ export default function App() {
           const a = points[i];
           const b = points[(i + 3) % points.length];
           const rest = distance({ x: center.x + a.restX, y: center.y + a.restY }, { x: center.x + b.restX, y: center.y + b.restY });
-          solveEdge(a, b, rest, edgeStrength * 0.33);
+          solveEdge(a, b, rest, edgeStrength * 0.31);
         }
+        for (let i = 0; i < points.length; i += 1) {
+          const a = points[i];
+          const b = points[(i + 8) % points.length];
+          const rest = distance({ x: center.x + a.restX, y: center.y + a.restY }, { x: center.x + b.restX, y: center.y + b.restY });
+          solveEdge(a, b, rest, edgeStrength * 0.08);
+        }
+      }
+
+      const currentArea = polygonArea(points);
+      const baseArea = Math.PI * rx * ry;
+      const desiredArea = baseArea * (activeStretch ? 0.72 : 1.02);
+      const pressure = clamp((desiredArea - currentArea) / desiredArea, -0.55, 0.55);
+      for (let i = 0; i < points.length; i += 1) {
+        const prev = points[(i - 1 + points.length) % points.length];
+        const next = points[(i + 1) % points.length];
+        const tangent = { x: next.x - prev.x, y: next.y - prev.y };
+        const normal = { x: tangent.y, y: -tangent.x };
+        const nlen = Math.hypot(normal.x, normal.y) || 1;
+        const point = points[i];
+        const outward = Math.sign((point.x - center.x) * normal.x + (point.y - center.y) * normal.y) || 1;
+        const force = pressure * (activeStretch ? 0.018 : 0.052) * outward;
+        point.vx += (normal.x / nlen) * force;
+        point.vy += (normal.y / nlen) * force;
       }
 
       if (grabs.length > 0) {
@@ -178,34 +219,56 @@ export default function App() {
         const inwardX = center.x - point.x;
         const inwardY = center.y - point.y;
         const inwardLen = Math.hypot(inwardX, inwardY) || 1;
-        const press = grab.pressure * (activeStretch ? 0.12 : 1);
-        point.x += (inwardX / inwardLen) * press * 9;
-        point.y += (inwardY / inwardLen) * press * 9;
+        const press = grab.pressure * (activeStretch ? 0.08 : 1);
+        point.x += (inwardX / inwardLen) * press * 10;
+        point.y += (inwardY / inwardLen) * press * 10;
+
+        if (!activeStretch) {
+          const dentRadius = Math.max(rx * 0.34, 74);
+          for (const nearby of points) {
+            const ndx = nearby.x - grab.x;
+            const ndy = nearby.y - grab.y;
+            const d = Math.hypot(ndx, ndy);
+            if (d > dentRadius) continue;
+            const weight = (1 - d / dentRadius) ** 2;
+            const ix = center.x - nearby.x;
+            const iy = center.y - nearby.y;
+            const ilen = Math.hypot(ix, iy) || 1;
+            nearby.vx += (ix / ilen) * weight * press * 0.34;
+            nearby.vy += (iy / ilen) * weight * press * 0.34;
+            nearby.x += (ix / ilen) * weight * press * 3.8;
+            nearby.y += (iy / ilen) * weight * press * 3.8;
+          }
+        }
       }
 
       if (activeStretch) {
         const [first, second] = grabs;
         const pullDistance = distance(first, second);
-        const targetLength = Math.max(rx * 1.25, pullDistance * 0.96);
         const axis = { x: second.x - first.x, y: second.y - first.y };
         const len = Math.hypot(axis.x, axis.y) || 1;
         axis.x /= len;
         axis.y /= len;
         const normal = { x: -axis.y, y: axis.x };
         const mid = { x: (first.x + second.x) / 2, y: (first.y + second.y) / 2 };
-        center.x += (mid.x - center.x) * 0.018;
-        center.y += (mid.y - center.y) * 0.018;
+        const stretchAmount = clamp(pullDistance / Math.max(1, rx * 1.18), 1, 6.2);
+        const targetLength = Math.max(rx * 1.85, pullDistance * 1.22);
+        const targetThickness = clamp(ry * (1.02 - (stretchAmount - 1) * 0.34), Math.max(14, ry * 0.1), ry * 0.78);
+        center.x += (mid.x - center.x) * 0.032;
+        center.y += (mid.y - center.y) * 0.032;
 
         for (const point of points) {
-          const relX = point.x - mid.x;
-          const relY = point.y - mid.y;
-          const along = relX * axis.x + relY * axis.y;
-          const across = relX * normal.x + relY * normal.y;
-          const restAlong = clamp(along, -targetLength / 2, targetLength / 2);
-          const stretchedX = mid.x + axis.x * restAlong + normal.x * across * 0.42;
-          const stretchedY = mid.y + axis.y * restAlong + normal.y * across * 0.42;
-          point.vx += (stretchedX - point.x) * 0.016;
-          point.vy += (stretchedY - point.y) * 0.016;
+          const theta = Math.atan2(point.restY / ry, point.restX / rx);
+          const endBias = Math.sign(Math.cos(theta)) * Math.abs(Math.cos(theta)) ** 0.68;
+          const side = Math.sin(theta);
+          const waist = 0.48 + 0.52 * Math.abs(endBias);
+          const targetX = mid.x + axis.x * endBias * targetLength * 0.5 + normal.x * side * targetThickness * waist;
+          const targetY = mid.y + axis.y * endBias * targetLength * 0.5 + normal.y * side * targetThickness * waist;
+          const pull = 0.068 + (stretchAmount - 1) * 0.018;
+          point.vx += (targetX - point.x) * pull;
+          point.vy += (targetY - point.y) * pull;
+          point.x += (targetX - point.x) * 0.028;
+          point.y += (targetY - point.y) * 0.028;
         }
       }
 
@@ -390,6 +453,32 @@ export default function App() {
   return (
     <main className="softbody-app">
       <canvas ref={canvasRef} className="softbody-canvas" aria-label="두 손가락으로 잡아당기고 꾹 누를 수 있는 말랑콩떡이" />
+      <button className="shop-button" type="button" onClick={() => setShopOpen(true)} aria-label="상점 열기">
+        상점
+      </button>
+      {shopOpen && (
+        <section className="shop-sheet" aria-label="말랑이 상점">
+          <div className="shop-header">
+            <div>
+              <strong>말랑이 상점</strong>
+              <span>새 말랑이는 차차 업데이트됩니다</span>
+            </div>
+            <button type="button" onClick={() => setShopOpen(false)} aria-label="상점 닫기">×</button>
+          </div>
+          <div className="shop-list">
+            {shopItems.map((item) => (
+              <article className="shop-card" key={item.name}>
+                <div className="shop-thumb" />
+                <div>
+                  <strong>{item.name}</strong>
+                  <span>{item.price}</span>
+                </div>
+                <em>{item.status}</em>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
     </main>
   );
 }
