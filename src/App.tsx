@@ -3,15 +3,15 @@ import { useEffect, useRef, useState } from "react";
 type Vec = { x: number; y: number };
 type Point = Vec & { vx: number; vy: number; restX: number; restY: number };
 type Grab = { pointerId: number; pointIndex: number; x: number; y: number; lastX: number; lastY: number; pressure: number };
-type Dent = { x: number; y: number; age: number; life: number; power: number };
+type Dent = { pointerId: number | null; x: number; y: number; age: number; life: number; power: number };
 
 const POINT_COUNT = 72;
 const SUBSTEPS = 34;
 const EDGE_STIFFNESS = 0.46;
 const SHAPE_STIFFNESS = 0.026;
 const GRAB_STIFFNESS = 0.64;
-const CENTER_PULL = 0.018;
-const DAMPING = 0.974;
+const CENTER_PULL = 0.09;
+const DAMPING = 0.95;
 
 function clamp(value: number, min: number, max: number) {
   return Math.max(min, Math.min(max, value));
@@ -112,8 +112,30 @@ export default function App() {
       }
     };
 
-    const addDent = (x: number, y: number, power = 1) => {
-      dentsRef.current = [...dentsRef.current.slice(-18), { x, y, age: 0, life: 0.95, power }];
+    // 누르고 있는 동안(pointerId!==null)은 새 자국을 계속 쌓지 않고 같은 자국 하나를 갱신만 한다.
+    // (전에는 hold 중 매 pointermove마다 새 자국을 추가해서 반투명 자국이 겹겹이 쌓여 거의
+    // 검은색으로 보였다.) 손을 떼면 releaseDent로 짧게 페이드아웃되는 잔상으로 전환한다.
+    const addDent = (pointerId: number | null, x: number, y: number, power = 1) => {
+      if (pointerId !== null) {
+        const existing = dentsRef.current.find((d) => d.pointerId === pointerId);
+        if (existing) {
+          existing.x = x;
+          existing.y = y;
+          existing.age = 0;
+          existing.power = power;
+          return;
+        }
+      }
+      dentsRef.current = [...dentsRef.current.slice(-8), { pointerId, x, y, age: 0, life: 0.95, power }];
+    };
+
+    const releaseDent = (pointerId: number) => {
+      const existing = dentsRef.current.find((d) => d.pointerId === pointerId);
+      if (existing) {
+        existing.pointerId = null;
+        existing.age = 0;
+        existing.life = 0.4;
+      }
     };
 
     const solveEdge = (a: Point, b: Point, rest: number, strength: number) => {
@@ -213,15 +235,21 @@ export default function App() {
         const dy = grab.y - point.y;
         point.vx += dx * GRAB_STIFFNESS;
         point.vy += dy * GRAB_STIFFNESS;
-        point.x += dx * (activeStretch ? 0.34 : 0.22);
-        point.y += dy * (activeStretch ? 0.34 : 0.22);
+        // 이전엔 0.22~0.34였는데, 34번의 substep에 걸쳐 매번 "남은 거리의 22~34%"씩 따라잡다 보니
+        // 사실상 한 프레임 안에 손가락 위치로 완전히 순간이동해서(관성 없이) 너무 가볍게 느껴졌다.
+        // 값을 낮춰 여러 프레임에 걸쳐 서서히 따라잡게 해서 무게감/관성을 준다.
+        point.x += dx * (activeStretch ? 0.018 : 0.011);
+        point.y += dy * (activeStretch ? 0.018 : 0.011);
 
         const inwardX = center.x - point.x;
         const inwardY = center.y - point.y;
         const inwardLen = Math.hypot(inwardX, inwardY) || 1;
         const press = grab.pressure * (activeStretch ? 0.08 : 1);
-        point.x += (inwardX / inwardLen) * press * 10;
-        point.y += (inwardY / inwardLen) * press * 10;
+        // 이 위치 이동은 step()이 프레임당 SUBSTEPS번 도는 것과 무관하게 "프레임당" 세기여야 한다.
+        // dt로 스케일되지 않는 고정 픽셀 이동이라 SUBSTEPS로 나누지 않으면 34배 세게 눌려서
+        // 손가락 반대편까지 뚫고 나가거나 안으로 뭉개져 사라지는 것처럼 보인다.
+        point.x += (inwardX / inwardLen) * press * (6 / SUBSTEPS);
+        point.y += (inwardY / inwardLen) * press * (6 / SUBSTEPS);
 
         if (!activeStretch) {
           const dentRadius = Math.max(rx * 0.34, 74);
@@ -236,8 +264,35 @@ export default function App() {
             const ilen = Math.hypot(ix, iy) || 1;
             nearby.vx += (ix / ilen) * weight * press * 0.34;
             nearby.vy += (iy / ilen) * weight * press * 0.34;
-            nearby.x += (ix / ilen) * weight * press * 3.8;
-            nearby.y += (iy / ilen) * weight * press * 3.8;
+            // 위와 같은 이유로 SUBSTEPS로 나눠서 프레임당 세기를 유지한다.
+            nearby.x += (ix / ilen) * weight * press * (2.2 / SUBSTEPS);
+            nearby.y += (iy / ilen) * weight * press * (2.2 / SUBSTEPS);
+          }
+        }
+      }
+
+      // 손가락으로 누른 지점이 몸통 안쪽 어디든, 그 점과 가장 가까운 테두리 점은 결국 손가락 위치로
+      // "끝까지" 끌려간다(스프링 상수는 도달 속도만 늦출 뿐 도달 자체는 못 막는다). 손가락이 몸통
+      // 안쪽 깊숙이 있으면 테두리가 거기까지 다 끌려와 마치 접히다 못해 사라지는 것처럼 보인다.
+      // 그래서 원래 위치(center+restX,restY) 기준으로 얼마나 눌릴 수 있는지 상한을 둬서, 오래
+      // 눌러도 "정해진 깊이까지만 접히고" 더는 안 들어가게 막는다.
+      if (!activeStretch) {
+        const maxDent = Math.min(rx, ry) * 0.4;
+        for (const point of points) {
+          const homeX = center.x + point.restX;
+          const homeY = center.y + point.restY;
+          const ddx = point.x - homeX;
+          const ddy = point.y - homeY;
+          const ddist = Math.hypot(ddx, ddy);
+          if (ddist > maxDent) {
+            const k = maxDent / ddist;
+            point.x = homeX + ddx * k;
+            point.y = homeY + ddy * k;
+            const vAlong = (point.vx * ddx + point.vy * ddy) / ddist;
+            if (vAlong > 0) {
+              point.vx -= (vAlong * ddx) / ddist;
+              point.vy -= (vAlong * ddy) / ddist;
+            }
           }
         }
       }
@@ -349,10 +404,12 @@ export default function App() {
       for (const dent of dentsRef.current) {
         const t = dent.age / dent.life;
         const r = rx * (0.18 + dent.power * 0.1) * (1 + t * 0.75);
+        // 몸통 자체의 가장 어두운 그라디언트 톤(#865030)과 같은 계열의 갈색 그림자로 표현한다.
+        // 예전엔 rgba(25,15,10,...)로 사실상 검정에 가까워서 눌린 자리가 "까맣게" 보였다.
         const g = ctx.createRadialGradient(dent.x, dent.y, 0, dent.x, dent.y, r);
-        g.addColorStop(0, `rgba(25,15,10,${(0.42 * dent.power * (1 - t)).toFixed(3)})`);
-        g.addColorStop(0.42, `rgba(72,42,28,${(0.22 * dent.power * (1 - t)).toFixed(3)})`);
-        g.addColorStop(1, "rgba(72,42,28,0)");
+        g.addColorStop(0, `rgba(107,58,32,${(0.34 * dent.power * (1 - t)).toFixed(3)})`);
+        g.addColorStop(0.42, `rgba(96,54,32,${(0.16 * dent.power * (1 - t)).toFixed(3)})`);
+        g.addColorStop(1, "rgba(96,54,32,0)");
         ctx.fillStyle = g;
         ctx.beginPath();
         ctx.ellipse(dent.x, dent.y, r * 1.12, r * 0.64, 0, 0, Math.PI * 2);
@@ -440,7 +497,7 @@ export default function App() {
         lastY: target.y,
         pressure: event.pressure || 0.65
       });
-      addDent(target.x, target.y, 1.1);
+      addDent(event.pointerId, target.x, target.y, 1.1);
     };
 
     const pointerMove = (event: PointerEvent) => {
@@ -453,7 +510,8 @@ export default function App() {
       grab.x = target.x;
       grab.y = target.y;
       grab.pressure = clamp((event.pressure || 0.65) + Math.max(0, 1 - speed / 18) * 0.45, 0.15, 1.35);
-      if (speed < 22 || grabsRef.current.size > 1) addDent(target.x, target.y, grabsRef.current.size > 1 ? 0.75 : grab.pressure);
+      // 이제 같은 pointerId의 자국은 새로 쌓이지 않고 갱신만 되므로 매번 호출해도 안전하다.
+      addDent(event.pointerId, target.x, target.y, grabsRef.current.size > 1 ? 0.75 : grab.pressure);
     };
 
     const pointerUp = (event: PointerEvent) => {
@@ -464,6 +522,7 @@ export default function App() {
         point.vy += (grab.y - grab.lastY) * 0.22;
       }
       grabsRef.current.delete(event.pointerId);
+      releaseDent(event.pointerId);
     };
 
     resize();

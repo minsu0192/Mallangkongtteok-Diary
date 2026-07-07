@@ -191,8 +191,17 @@ export class MalkongScene extends Phaser.Scene {
       actor.faceOffY = Phaser.Math.Clamp(actor.faceOffY + actor.faceOffVelY * t, -24, 24);
 
       // 손가락으로 누르는 동안은 계속 poke 지점을 다시 전달해야 눌린 채로 유지된다.
+      // 드래그로 실제로 밀고 있을 때는(속도가 있을 때) 누르는 힘을 더 세게 줘서 몸이 밀리는 게
+      // 뚜렷하게 보이게 한다 — 가만히 쥐고만 있을 때는 기본 세기 그대로.
       if (actor.isDragging) {
-        actor.softBody.applyPressFromWorld(actor.pokeWorldX, actor.pokeWorldY);
+        const dragSpeed = Math.hypot(actor.dragVelX, actor.dragVelY);
+        const pushBoost = 1 + Phaser.Math.Clamp(dragSpeed * 0.006, 0, 2.2);
+        actor.softBody.applyPressFromWorld(
+          actor.pokeWorldX,
+          actor.pokeWorldY,
+          undefined,
+          actor.softBody.profile.pressStrength * pushBoost
+        );
       }
       actor.softBody.update(t);
 
@@ -559,8 +568,8 @@ export class MalkongScene extends Phaser.Scene {
     // 손가락으로 몸통을 누르면 그 방향으로 얼굴도 살짝 같이 밀리게 해서 얼굴이 몸에 붙어있는
     // 느낌을 준다(그렇지 않으면 얼굴만 눌림과 무관한 고정된 그림처럼 보여 밋밋해진다).
     const push = actor.softBody.getNetDisplacement();
-    const pushX = Phaser.Math.Clamp(push.x * bsX * 0.7, -9, 9);
-    const pushY = Phaser.Math.Clamp(push.y * bsY * 0.7, -9, 9);
+    const pushX = Phaser.Math.Clamp(push.x * bsX * 1.6, -16, 16);
+    const pushY = Phaser.Math.Clamp(push.y * bsY * 1.6, -16, 16);
 
     actor.body.setScale(bsX, bsY);
     actor.body.rotation = bodyRot;
