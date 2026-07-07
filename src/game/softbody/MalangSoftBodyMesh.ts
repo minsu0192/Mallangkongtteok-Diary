@@ -1,6 +1,11 @@
 import Phaser from "phaser";
 import type { MalangSoftBodyProfile } from "./MalangSoftBodyProfile";
 
+interface Neighbor {
+  index: number;
+  restLen: number;
+}
+
 interface GridPoint {
   // 원래(휴지) 위치. 그리드 로컬 픽셀 공간, 절대 바뀌지 않는 기준점.
   ox: number;
@@ -10,8 +15,9 @@ interface GridPoint {
   y: number;
   vx: number;
   vy: number;
-  // 눌려서 안쪽으로 들어간 정도에 따른 정점 틴트(그림자). 0xffffff = 그림자 없음.
-  shade: number;
+  // 인접 격자점들(상하좌우 + 대각선). 한 점만 유별나게 눌려 들어가 이웃과 떨어져
+  // "찢어지듯 접혀 사라지는" 것을 막기 위한 구조 스프링 연결.
+  neighbors: Neighbor[];
 }
 
 interface ActivePress {
@@ -25,8 +31,10 @@ interface ActivePress {
 const SLEEP_EPS_SQ = 0.05;
 // 부피 보존 힘의 세기를 조절하는 튜닝 상수.
 const VOLUME_FORCE_SCALE = 0.9;
-// 눌린 지점의 정점 그림자 최대 어두움(0=변화 없음, 1=검정). 완전히 검게는 만들지 않는다.
-const MAX_SHADE_DARKEN = 0.42;
+// 이웃 격자점과의 구조 스프링 세기를 profile.stiffness 대비 얼마나 쓸지(0~1+). 높을수록 이웃과
+// 멀어지기 어려워져서(=쉽게 안 찢어져서) 눌린 지점 하나만 뚝 떨어져 사라지는 대신, 주변까지
+// 같이 끌려오며 부드럽게 접히는 느낌이 난다.
+const NEIGHBOR_COUPLING_SCALE = 0.7;
 
 function smoothStep01(t: number) {
   const c = Phaser.Math.Clamp(t, 0, 1);
@@ -103,6 +111,7 @@ export class MalangSoftBodyMesh {
     const height = frame.height;
 
     const { positions, uvs, indices } = this.buildGrid(width, height);
+    this.linkNeighbors();
 
     const mesh = scene.add.mesh(0, 0, textureKey, undefined, positions, uvs, indices);
     mesh.hideCCW = false;
@@ -158,7 +167,7 @@ export class MalangSoftBodyMesh {
         const meshX = (u - 0.5) * width;
         positions.push(meshX, meshY);
         uvs.push(u, v);
-        this.points.push({ ox: meshX, oy: meshY, x: meshX, y: meshY, vx: 0, vy: 0, shade: 0xffffff });
+        this.points.push({ ox: meshX, oy: meshY, x: meshX, y: meshY, vx: 0, vy: 0, neighbors: [] });
       }
     }
 
@@ -176,6 +185,32 @@ export class MalangSoftBodyMesh {
     }
 
     return { positions, uvs, indices };
+  }
+
+  /** 각 격자점에 상하좌우 + 대각선 이웃(최대 8개)과 그 휴지 거리(restLen)를 연결해둔다. */
+  private linkNeighbors() {
+    const cols = this.cols;
+    const rows = this.rows;
+    const stride = cols + 1;
+
+    for (let iy = 0; iy <= rows; iy++) {
+      for (let ix = 0; ix <= cols; ix++) {
+        const idx = iy * stride + ix;
+        const p = this.points[idx];
+        for (let dy = -1; dy <= 1; dy++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            if (dx === 0 && dy === 0) continue;
+            const nx = ix + dx;
+            const ny = iy + dy;
+            if (nx < 0 || nx > cols || ny < 0 || ny > rows) continue;
+            const nIdx = ny * stride + nx;
+            const other = this.points[nIdx];
+            const restLen = Math.hypot(other.ox - p.ox, other.oy - p.oy);
+            p.neighbors.push({ index: nIdx, restLen });
+          }
+        }
+      }
+    }
   }
 
   /**
@@ -236,6 +271,7 @@ export class MalangSoftBodyMesh {
     const invWeight = 1 / Math.max(0.05, profile.weight);
     // jiggleStrength가 높을수록 실질 감쇠를 낮춰서 복원 시 더 크게/오래 출렁이게 만든다.
     const effectiveDamping = profile.damping / (1 + profile.jiggleStrength);
+    const neighborStiffness = profile.stiffness * NEIGHBOR_COUPLING_SCALE;
 
     // 전체 부피 보존 기준값: 고정된 중심점 대비 평균 반지름이 원래보다 줄었는지(눌렸는지) 계산.
     let radiusSum = 0;
@@ -301,19 +337,26 @@ export class MalangSoftBodyMesh {
         const scale = (volumeError * profile.volumePreservation * VOLUME_FORCE_SCALE * (1 - maxFalloff)) / radialLen;
         volumeForceX = radialX * scale;
         volumeForceY = radialY * scale;
+      }
 
-        // ---- 가짜 3D 음영: 중심 쪽으로 눌려 들어간(concave) 정도를 정점 색으로 어둡게 표현한다.
-        // 완전히 검게 만들지 않고(MAX_SHADE_DARKEN 상한), 눌린 만큼만 부드럽게 그림자가 지도록 한다.
-        const inwardAmount = -(dispX * radialX + dispY * radialY) / radialLen;
-        const shadeT = Phaser.Math.Clamp(inwardAmount / Math.max(1, profile.maxDeformation * 0.6), 0, 1);
-        const brightness = 1 - smoothStep01(shadeT) * MAX_SHADE_DARKEN;
-        const channel = Phaser.Math.Clamp(Math.round(brightness * 255), 0, 255);
-        p.shade = (channel << 16) | (channel << 8) | channel;
+      // ---- 이웃 구조 스프링: 이웃과의 현재 거리가 원래 거리(restLen)에서 벗어난 만큼 서로 당기거나
+      // 밀어내서, 한 점만 확 눌려 이웃과 떨어진 채 찢어지듯 사라지지 않고 여러 점이 같이 접히게 한다 ----
+      let neighborForceX = 0;
+      let neighborForceY = 0;
+      for (const nb of p.neighbors) {
+        const other = this.points[nb.index];
+        const ndx = other.x - p.x;
+        const ndy = other.y - p.y;
+        const ndist = Math.hypot(ndx, ndy);
+        if (ndist < 0.0001) continue;
+        const stretch = ndist - nb.restLen;
+        neighborForceX += (ndx / ndist) * stretch * neighborStiffness;
+        neighborForceY += (ndy / ndist) * stretch * neighborStiffness;
       }
 
       // ---- 힘 합산 -> 가속도 -> 속도 -> 위치 (semi-implicit Euler) ----
-      const totalForceX = restoreForceX + dampingForceX + pressForceX + volumeForceX;
-      const totalForceY = restoreForceY + dampingForceY + pressForceY + volumeForceY;
+      const totalForceX = restoreForceX + dampingForceX + pressForceX + volumeForceX + neighborForceX;
+      const totalForceY = restoreForceY + dampingForceY + pressForceY + volumeForceY + neighborForceY;
 
       p.vx += totalForceX * invWeight * dt;
       p.vy += totalForceY * invWeight * dt;
@@ -359,7 +402,6 @@ export class MalangSoftBodyMesh {
       for (const v of dups) {
         v.x = p.x;
         v.y = p.y;
-        v.color = p.shade;
       }
     }
   }
