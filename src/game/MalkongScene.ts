@@ -556,15 +556,23 @@ export class MalkongScene extends Phaser.Scene {
 
     const faceY = bodyY - 3 + actor.faceOffY;
 
+    // 손가락으로 몸통을 누르면 그 방향으로 얼굴도 살짝 같이 밀리게 해서 얼굴이 몸에 붙어있는
+    // 느낌을 준다(그렇지 않으면 얼굴만 눌림과 무관한 고정된 그림처럼 보여 밋밋해진다).
+    const push = actor.softBody.getNetDisplacement();
+    const pushX = Phaser.Math.Clamp(push.x * bsX * 0.7, -9, 9);
+    const pushY = Phaser.Math.Clamp(push.y * bsY * 0.7, -9, 9);
+
     actor.body.setScale(bsX, bsY);
     actor.body.rotation = bodyRot;
     actor.body.y = bodyY;
 
     actor.face.setScale(bsX, bsY);
     actor.face.rotation = faceRot;
-    actor.face.y = faceY;
+    actor.face.x = pushX;
+    actor.face.y = faceY + pushY;
 
-    actor.eyebrows.y = faceY - 17;
+    actor.eyebrows.x = pushX;
+    actor.eyebrows.y = faceY - 17 + pushY;
     actor.eyebrows.rotation = faceRot * 0.7;
 
     actor.shadow.setScale(shadowSX * (bsX / SPRITE_SCALE), shadowSY);

@@ -10,6 +10,8 @@ interface GridPoint {
   y: number;
   vx: number;
   vy: number;
+  // 눌려서 안쪽으로 들어간 정도에 따른 정점 틴트(그림자). 0xffffff = 그림자 없음.
+  shade: number;
 }
 
 interface ActivePress {
@@ -23,6 +25,8 @@ interface ActivePress {
 const SLEEP_EPS_SQ = 0.05;
 // 부피 보존 힘의 세기를 조절하는 튜닝 상수.
 const VOLUME_FORCE_SCALE = 0.9;
+// 눌린 지점의 정점 그림자 최대 어두움(0=변화 없음, 1=검정). 완전히 검게는 만들지 않는다.
+const MAX_SHADE_DARKEN = 0.42;
 
 function smoothStep01(t: number) {
   const c = Phaser.Math.Clamp(t, 0, 1);
@@ -66,6 +70,10 @@ export class MalangSoftBodyMesh {
   private minOY = 0;
   private maxOY = 0;
 
+  // 전체 격자점 변위의 평균. "몸 전체가 어느 쪽으로 밀리고 있는지"를 얼굴 등 다른 파츠가 따라가는 데 쓴다.
+  private netDispX = 0;
+  private netDispY = 0;
+
   private readonly tempMatrix = new Phaser.GameObjects.Components.TransformMatrix();
 
   constructor(
@@ -75,8 +83,10 @@ export class MalangSoftBodyMesh {
     options?: { cols?: number; rows?: number; originY?: number }
   ) {
     this.profile = profile;
-    this.cols = options?.cols ?? 8;
-    this.rows = options?.rows ?? 10;
+    // 그리드가 거칠수록(=삼각형이 클수록) 살짝만 눌러도 테두리/음영처럼 색이 진한 텍스처 부분이
+    // 넓은 삼각형에 걸쳐 크게 늘어나(smear) 보기 흉하게 뭉개진다. 촘촘한 그리드로 늘어남을 잘게 나눈다.
+    this.cols = options?.cols ?? 12;
+    this.rows = options?.rows ?? 15;
     this.originY = options?.originY ?? 0.64;
 
     const supportsMesh = scene.sys.game.renderer?.type === Phaser.WEBGL;
@@ -148,7 +158,7 @@ export class MalangSoftBodyMesh {
         const meshX = (u - 0.5) * width;
         positions.push(meshX, meshY);
         uvs.push(u, v);
-        this.points.push({ ox: meshX, oy: meshY, x: meshX, y: meshY, vx: 0, vy: 0 });
+        this.points.push({ ox: meshX, oy: meshY, x: meshX, y: meshY, vx: 0, vy: 0, shade: 0xffffff });
       }
     }
 
@@ -185,6 +195,11 @@ export class MalangSoftBodyMesh {
       radius: radiusOverride ?? this.profile.pressRadius,
       strength: strengthOverride ?? this.profile.pressStrength
     });
+  }
+
+  /** 격자점 변위의 평균 벡터(그리드 로컬 픽셀 단위). 몸이 눌려서 전체적으로 쏠리는 방향/양을 나타낸다. */
+  getNetDisplacement(): { x: number; y: number } {
+    return { x: this.netDispX, y: this.netDispY };
   }
 
   /**
@@ -231,6 +246,8 @@ export class MalangSoftBodyMesh {
     const volumeError = this.originalAvgRadius - currentAvgRadius;
 
     const presses = this.activePresses;
+    let sumDispX = 0;
+    let sumDispY = 0;
 
     for (const p of this.points) {
       // ---- 이 격자점 근처에 눌리는 힘이 있는지, 얼마나 센지(falloff) 계산 ----
@@ -256,6 +273,8 @@ export class MalangSoftBodyMesh {
 
       const dispX = p.x - p.ox;
       const dispY = p.y - p.oy;
+      sumDispX += dispX;
+      sumDispY += dispY;
 
       // ---- 정지 상태 최적화: 눌리는 힘도 없고 이미 거의 정지했으면 건너뛴다 ----
       const settled = dispX * dispX + dispY * dispY < SLEEP_EPS_SQ && p.vx * p.vx + p.vy * p.vy < SLEEP_EPS_SQ;
@@ -282,6 +301,14 @@ export class MalangSoftBodyMesh {
         const scale = (volumeError * profile.volumePreservation * VOLUME_FORCE_SCALE * (1 - maxFalloff)) / radialLen;
         volumeForceX = radialX * scale;
         volumeForceY = radialY * scale;
+
+        // ---- 가짜 3D 음영: 중심 쪽으로 눌려 들어간(concave) 정도를 정점 색으로 어둡게 표현한다.
+        // 완전히 검게 만들지 않고(MAX_SHADE_DARKEN 상한), 눌린 만큼만 부드럽게 그림자가 지도록 한다.
+        const inwardAmount = -(dispX * radialX + dispY * radialY) / radialLen;
+        const shadeT = Phaser.Math.Clamp(inwardAmount / Math.max(1, profile.maxDeformation * 0.6), 0, 1);
+        const brightness = 1 - smoothStep01(shadeT) * MAX_SHADE_DARKEN;
+        const channel = Phaser.Math.Clamp(Math.round(brightness * 255), 0, 255);
+        p.shade = (channel << 16) | (channel << 8) | channel;
       }
 
       // ---- 힘 합산 -> 가속도 -> 속도 -> 위치 (semi-implicit Euler) ----
@@ -318,6 +345,9 @@ export class MalangSoftBodyMesh {
       p.y = newY;
     }
 
+    this.netDispX = sumDispX / this.points.length;
+    this.netDispY = sumDispY / this.points.length;
+
     this.syncVertices();
     this.activePresses = [];
   }
@@ -329,6 +359,7 @@ export class MalangSoftBodyMesh {
       for (const v of dups) {
         v.x = p.x;
         v.y = p.y;
+        v.color = p.shade;
       }
     }
   }

@@ -90,7 +90,7 @@ const character: MalangSoftBodyProfile = {
  * 무게(weight)와 감쇠(damping)는 별도로 높여 반응을 느리고 출렁임 없이 묵직하게 만든다. */
 const standard: MalangSoftBodyProfile = {
   stiffness: 130,
-  damping: 26,
+  damping: 55,
   pressRadius: 90,
   pressStrength: 55,
   restoreSpeed: 0.9,
@@ -99,7 +99,7 @@ const standard: MalangSoftBodyProfile = {
   bounce: 0.06,
   surfaceSoftness: 0.15,
   volumePreservation: 0.5,
-  weight: 2.8,
+  weight: 12,
   maxDeformation: 30
 };
 
