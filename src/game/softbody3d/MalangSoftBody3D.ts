@@ -20,6 +20,7 @@ import type { MalangSoftBody3DProfile } from "./MalangSoftBody3DProfile";
 
 const SLEEP_EPSILON_RATIO_SQ = 0.0001; // blobRadius^2 대비 비율. 이 미만 변위/속도는 "잠든" 정점으로 간주.
 const VOLUME_FORCE_SCALE = 30; // blobRadius가 대략 1 Three.js 단위 안팎일 때를 기준으로 튜닝된 상수.
+const RELEASE_STABILIZE_FRAMES = 10;
 
 export interface PressPoint {
   x: number;
@@ -74,6 +75,7 @@ export class MalangSoftBody3D {
   private readonly scratchStretchTarget = new THREE.Vector3();
   private stretchAmount = 1;
   private stretchPullDistance = 0;
+  private releaseStabilizeFrames = 0;
 
   constructor(build: MalangGeometryBuild, profile: MalangSoftBody3DProfile, blobRadius: number) {
     this.geometry = build.geometry;
@@ -139,6 +141,9 @@ export class MalangSoftBody3D {
    */
   setStretchTargets(grabs: THREE.Vector3[] | null) {
     if (!grabs || grabs.length < 2) {
+      if (this.stretchBlend > 0 && this.releaseStabilizeFrames <= 0) {
+        this.releaseStabilizeFrames = RELEASE_STABILIZE_FRAMES;
+      }
       this.stretchBlend = Math.max(0, this.stretchBlend - 0.14);
       if (this.stretchBlend <= 0) {
         this.stretchAxis = null;
@@ -169,6 +174,7 @@ export class MalangSoftBody3D {
     this.stretchPullDistance = pullDistance;
     this.stretchAmount = THREE.MathUtils.clamp(pullDistance / (this.blobRadius * 1.18), 1, 6.2);
     this.stretchBlend = Math.min(1, this.stretchBlend + 0.18);
+    this.releaseStabilizeFrames = 0;
   }
 
   private computeStretchTarget(ox: number, oy: number, oz: number, out: THREE.Vector3): THREE.Vector3 {
@@ -213,6 +219,9 @@ export class MalangSoftBody3D {
     const hasStretch = this.stretchBlend > 0.0001 && this.stretchAxis !== null;
     const stretchBlend = this.stretchBlend;
     const stretchFactor = 1 - 0.35 * stretchBlend;
+    const releaseStabilize = this.releaseStabilizeFrames / RELEASE_STABILIZE_FRAMES;
+    const releaseForceScale = 1 - 0.25 * releaseStabilize;
+    const releaseDampingScale = 1 + 0.45 * releaseStabilize;
 
     // 현재 중심/평균 반지름 (전역 부피 보존 힘의 기준값).
     let cx = 0;
@@ -235,7 +244,7 @@ export class MalangSoftBody3D {
     const volumeError = this.originalAvgRadius - currentAvgRadius;
 
     const invWeight = 1 / Math.max(0.05, profile.weight);
-    const effectiveDamping = profile.damping / (1 + profile.jiggleStrength);
+    const effectiveDamping = (profile.damping / (1 + profile.jiggleStrength)) * releaseDampingScale;
     const pressRadiusMul = 1 + 0.6 * profile.surfaceSoftness; // lerp(1, 1.6, surfaceSoftness)
 
     let meshChanged = false;
@@ -309,7 +318,7 @@ export class MalangSoftBody3D {
       }
 
       // 1) 복원 스프링 — surfaceSoftness가 높을수록 눌린 지점의 저항을 낮춰 더 깊이 들어가게 한다.
-      const localStiffness = profile.stiffness * (1 - 0.6 * profile.surfaceSoftness * nearestFalloff) * stretchFactor;
+      const localStiffness = profile.stiffness * (1 - 0.6 * profile.surfaceSoftness * nearestFalloff) * stretchFactor * releaseForceScale;
       let fx = -dispX * localStiffness * profile.restoreSpeed;
       let fy = -dispY * localStiffness * profile.restoreSpeed;
       let fz = -dispZ * localStiffness * profile.restoreSpeed;
@@ -387,7 +396,9 @@ export class MalangSoftBody3D {
       let newVx = vx + fx * invWeight * dt;
       let newVy = vy + fy * invWeight * dt;
       let newVz = vz + fz * invWeight * dt;
-      const maxVertexSpeed = this.blobRadius * (hasStretch || surfaceGrabCount > 0 ? 18 : 10);
+      const normalMaxVertexSpeed = this.blobRadius * (hasStretch || surfaceGrabCount > 0 ? 18 : 10);
+      const releaseMaxVertexSpeed = this.blobRadius * (6.2 + (1 - releaseStabilize) * 3.8);
+      const maxVertexSpeed = releaseStabilize > 0 && surfaceGrabCount <= 0 ? Math.min(normalMaxVertexSpeed, releaseMaxVertexSpeed) : normalMaxVertexSpeed;
       const speedSq = newVx * newVx + newVy * newVy + newVz * newVz;
       if (speedSq > maxVertexSpeed * maxVertexSpeed) {
         const speedClamp = maxVertexSpeed / Math.sqrt(speedSq);
@@ -449,6 +460,12 @@ export class MalangSoftBody3D {
             newVy -= vAlong * dirY;
             newVz -= vAlong * dirZ;
           }
+          if (releaseStabilize > 0 && surfaceGrabCount <= 0) {
+            const clampDamping = 0.48 + (1 - releaseStabilize) * 0.18;
+            newVx *= clampDamping;
+            newVy *= clampDamping;
+            newVz *= clampDamping;
+          }
         }
       }
 
@@ -461,6 +478,9 @@ export class MalangSoftBody3D {
       meshChanged = true;
     }
 
+    if (this.releaseStabilizeFrames > 0) {
+      this.releaseStabilizeFrames -= 1;
+    }
     this.activePresses = [];
     this.activeSurfaceGrabs = [];
     return meshChanged;
