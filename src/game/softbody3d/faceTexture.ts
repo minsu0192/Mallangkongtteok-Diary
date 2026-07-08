@@ -9,6 +9,16 @@ export interface MalangMood {
 }
 
 const TEXTURE_SIZE = 512;
+const POTATO_SPOTS = [
+  [0.25, 0.28, 0.018],
+  [0.74, 0.31, 0.014],
+  [0.2, 0.58, 0.013],
+  [0.8, 0.62, 0.018],
+  [0.33, 0.74, 0.011],
+  [0.65, 0.76, 0.012],
+  [0.5, 0.22, 0.01],
+  [0.12, 0.43, 0.01]
+] as const;
 
 function moodKey(mood: MalangMood): string {
   // 미세한 값 변화마다 다시 그리지 않도록 적당히 양자화한다.
@@ -64,6 +74,26 @@ export class MalangFaceTexture {
     const rx = size / 2;
     const { activeStretch, pressMood, strain } = mood;
     ctx.clearRect(0, 0, size, size);
+
+    ctx.save();
+    for (const [px, py, pr] of POTATO_SPOTS) {
+      ctx.globalAlpha = 0.16;
+      ctx.fillStyle = "#7f5134";
+      ctx.beginPath();
+      ctx.ellipse(size * px, size * py, size * pr, size * pr * 0.72, 0.35, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    const blushAlpha = 0.2 + Math.min(0.2, pressMood * 0.16 + strain * 0.05);
+    ctx.save();
+    ctx.globalAlpha = blushAlpha;
+    ctx.fillStyle = "#ef8f83";
+    ctx.beginPath();
+    ctx.ellipse(cx - rx * 0.31, cy + rx * 0.09, rx * 0.075, rx * 0.032, -0.12, 0, Math.PI * 2);
+    ctx.ellipse(cx + rx * 0.31, cy + rx * 0.09, rx * 0.075, rx * 0.032, 0.12, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
 
     const eyeY = cy - rx * 0.02;
     ctx.fillStyle = "#3d2924";

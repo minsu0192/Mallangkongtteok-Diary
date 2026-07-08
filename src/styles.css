@@ -67,6 +67,77 @@ body {
   pointer-events: none;
 }
 
+.malang-bubble {
+  position: fixed;
+  z-index: 8;
+  top: max(62px, calc(env(safe-area-inset-top) + 54px));
+  left: 50%;
+  max-width: min(42vw, 168px);
+  min-width: 54px;
+  padding: 8px 12px 9px;
+  transform: translateX(-50%) rotate(-2deg);
+  border: 2px solid rgba(105, 70, 47, 0.24);
+  border-radius: 48% 52% 46% 54% / 55% 46% 54% 45%;
+  background: rgba(255, 252, 241, 0.94);
+  box-shadow: 0 8px 18px rgba(93, 64, 48, 0.13), inset 0 -3px 0 rgba(226, 177, 117, 0.16);
+  color: #5b3d2e;
+  font-family:
+    "Ownglyph Potato",
+    "Kyobo Handwriting 2020",
+    "UhBee Seulvely",
+    "Nanum Pen Script",
+    ui-rounded,
+    "Apple SD Gothic Neo",
+    "Malgun Gothic",
+    system-ui,
+    sans-serif;
+  font-size: clamp(13px, 2.8vw, 16px);
+  font-weight: 900;
+  line-height: 1.14;
+  letter-spacing: 0;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+  pointer-events: none;
+  animation: malang-bubble-pop 1150ms ease both;
+}
+
+.malang-bubble::after {
+  content: "";
+  position: absolute;
+  left: 54%;
+  bottom: -8px;
+  width: 15px;
+  height: 13px;
+  transform: translateX(-50%) rotate(18deg);
+  border-right: 2px solid rgba(105, 70, 47, 0.22);
+  border-bottom: 2px solid rgba(105, 70, 47, 0.22);
+  border-radius: 0 0 12px 0;
+  background: rgba(255, 252, 241, 0.94);
+}
+
+@keyframes malang-bubble-pop {
+  0% {
+    opacity: 0;
+    transform: translateX(-50%) translateY(8px) rotate(-5deg) scale(0.82);
+  }
+  16% {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0) rotate(2deg) scale(1.04);
+  }
+  34% {
+    transform: translateX(-50%) translateY(-2px) rotate(-2deg) scale(0.98);
+  }
+  72% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(-50%) translateY(-7px) rotate(1deg) scale(0.96);
+  }
+}
+
 .shop-button {
   position: fixed;
   z-index: 10;

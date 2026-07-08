@@ -31,9 +31,10 @@ function bakeBaseColor(nx: number, ny: number, nz: number): THREE.Color {
 }
 
 /**
- * 매끈한 말랑이 블롭 지오메트리를 만든다.
+ * 매끈한 감자말랑이 블롭 지오메트리를 만든다.
  *
- * 고분할 구를 베이스로 부드러운 노멀을 계산해 삼각형 면의 결 및 감자형 오돌토돌함을 없애고,
+ * 고분할 구를 베이스로 부드러운 노멀을 계산해 삼각형 면의 결은 없애되, 반지름에 낮은 주파수의
+ * 작은 wobble을 섞어 완전한 공처럼 보이지 않는 살짝 비대칭 감자 실루엣을 만든다.
  * Y축을 살짝 눌러 기존의 납작한 비율
  * (ry = rx*0.8)도 맞춘다.
  *
@@ -54,7 +55,13 @@ export function buildMalangGeometry(radius: number, detail = 3): MalangGeometryB
     const y = position.getY(i);
     const z = position.getZ(i);
 
-    const wobble = 1;
+    const theta = Math.atan2(z, x);
+    const phi = Math.acos(THREE.MathUtils.clamp(y / radius, -1, 1));
+    const wobble =
+      1 +
+      Math.sin(theta * 2.1 + 0.45) * 0.026 +
+      Math.cos(phi * 3.2 - theta * 0.55) * 0.018 +
+      Math.sin(theta * 1.15 + phi * 2.35) * 0.014;
 
     const nx = (x / radius) * wobble;
     const ny = (y / radius) * wobble * ySquash;

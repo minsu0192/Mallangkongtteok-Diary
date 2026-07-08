@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { buildMalangGeometry } from "./game/softbody3d/buildMalangGeometry";
 import { MalangSoftBody3D } from "./game/softbody3d/MalangSoftBody3D";
@@ -7,27 +7,42 @@ import { pointerToWorldRay, raycastProxySphere, intersectPlaneZ, type Ray } from
 import { MalangFaceTexture } from "./game/softbody3d/faceTexture";
 import { platformBridge } from "./platformBridge";
 
-// Three.js 월드 단위. MalangSoftBody3D의 물리 상수(VOLUME_FORCE_SCALE, sleep epsilon 등)는
-// blobRadius가 대략 1 안팎인 스케일을 기준으로 튜닝돼 있다.
 const BLOB_RADIUS = 1.4;
-// detail=3(642 정점)은 실루엣/스페큘러 하이라이트에 각진 면이 눈에 띄게 남아 detail=4(2562 정점)로
-// 올렸다. 정점 간 엣지 릴랙세이션이 없는 O(V) 물리 루프라 이 정도 정점 수 증가는 비용이 크지 않다.
 const ICOSAHEDRON_DETAIL = 4;
-const PROXY_SPHERE_RADIUS = BLOB_RADIUS * 1.02;
-// 오소그래픽 카메라의 절반 높이. 값이 작을수록 블롭이 화면에 크게 찬다 — 2D 앱의
-// `rx = Math.min(width*0.43, 285)` 캡과 같은 역할(화면 비율과 무관하게 일정한 크기로 고정).
-const FRUSTUM_HALF_HEIGHT = BLOB_RADIUS * 1.56;
+const PROXY_SPHERE_RADIUS = BLOB_RADIUS * 1.06;
+const FRUSTUM_HALF_HEIGHT = BLOB_RADIUS * 1.34;
+const GRAB_RADIUS = BLOB_RADIUS * 0.62;
+const THROW_SPEED_LIMIT = BLOB_RADIUS * 6.4;
+
+const SPEECH_LINES = {
+  press: ["쑤욱... 조아", "나 납작해져어", "말랑 눌림", "폭신하게 쏙"],
+  pull: ["쭈우욱 늘어남", "앗 길어져따", "나 떡가래야?", "살살 당겨죠"],
+  spin: ["빙글감자", "어질야르...", "또르르르", "몬스터콩!"],
+  bounce: ["통! 괜차나", "데굴 복귀중", "콩 하고 닿음", "집에 갈래앵"],
+  idle: ["오늘 기분 야르하다", "구황작물처럼 포근해", "나 지금 꼬물꼬물", "말랑한 하루야"],
+  morning: ["좋은 아침!", "아침 말랑 충전", "오늘도 폭신하게"],
+  lunch: ["점심 먹었어?", "잘 챙겨먹어야지", "밥 먹고 말랑하자"],
+  night: ["잘자~~", "밤말랑 꿈꿔", "이불 속으로 쏙"]
+} as const;
+
+type SpeechMood = keyof typeof SPEECH_LINES;
+
+type Speech = {
+  id: number;
+  text: string;
+};
 
 type Grab = {
   pointerId: number;
-  /** 프록시 구 표면에 클램프된 위치 — 눌림(applyPress)의 표면 접촉점으로 쓴다. */
   world: THREE.Vector3;
   lastWorld: THREE.Vector3;
-  /** 구 중심을 지나는 평면에 투영된, 클램프되지 않은 위치 — 두 손가락 사이 거리(스트레치)를
-   * 재는 데 쓴다. raycastProxySphere로 구한 world는 구 표면에 묶여 있어서, 손가락을 실루엣
-   * 밖으로 아무리 멀리 끌어도 두 grab 사이 거리가 구 지름 이상 벌어지지 않는다 — 스트레치가
-   * 거의 안 먹히는 것처럼 보이는 원인이라 별도로 추적한다. */
   planeWorld: THREE.Vector3;
+  lastPlaneWorld: THREE.Vector3;
+  startPlaneLocal: THREE.Vector3;
+  anchorLocal: THREE.Vector3;
+  normalLocal: THREE.Vector3;
+  velocityWorld: THREE.Vector3;
+  lastEventTime: number;
   pressure: number;
 };
 
@@ -35,12 +50,56 @@ function clamp(value: number, min: number, max: number) {
   return Math.max(min, Math.min(max, value));
 }
 
+function shortestAngleDelta(a: number, b: number) {
+  let delta = a - b;
+  while (delta > Math.PI) delta -= Math.PI * 2;
+  while (delta < -Math.PI) delta += Math.PI * 2;
+  return delta;
+}
+
+function clampVectorLength(v: THREE.Vector3, maxLength: number) {
+  const len = v.length();
+  if (len > maxLength) v.multiplyScalar(maxLength / len);
+  return v;
+}
+
+function randomLine(mood: SpeechMood) {
+  const lines = SPEECH_LINES[mood];
+  return lines[Math.floor(Math.random() * lines.length)];
+}
+
+function timeGreetingMood(): SpeechMood {
+  const hour = new Date().getHours();
+  if (hour < 11) return "morning";
+  if (hour < 15) return "lunch";
+  if (hour >= 21 || hour < 5) return "night";
+  return "idle";
+}
+
 export default function MalangCharacter3D() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [speech, setSpeech] = useState<Speech | null>(null);
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
+
+    let speechTimer: number | null = null;
+    let speechId = 0;
+    let lastSpeechAt = 0;
+    const showSpeechText = (text: string, now = performance.now(), force = false) => {
+      if (!force && now - lastSpeechAt < 1200) return;
+      lastSpeechAt = now;
+      speechId += 1;
+      setSpeech({ id: speechId, text });
+      if (speechTimer !== null) window.clearTimeout(speechTimer);
+      speechTimer = window.setTimeout(() => setSpeech(null), 1450);
+    };
+    const showSpeech = (mood: SpeechMood, now = performance.now(), force = false) => {
+      showSpeechText(randomLine(mood), now, force);
+    };
+
+    window.setTimeout(() => showSpeech(timeGreetingMood(), performance.now(), true), 420);
 
     const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: "low-power" });
     renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
@@ -50,9 +109,6 @@ export default function MalangCharacter3D() {
     camera.position.set(0, 0, 9);
     camera.lookAt(0, 0, 0);
 
-    // 키 라이트를 기존 2D 앱의 하이라이트 위치(좌상단)와 비슷한 방향에 둔다. 정점 노멀이 매 프레임
-    // 다시 계산되므로, 여기서 나오는 스페큘러 하이라이트는 실시간으로 변형된 표면을 따라간다 —
-    // "이마 빛자국이 따로 논다" 문제의 구조적 해결책.
     const keyLight = new THREE.DirectionalLight(0xfff2df, 1.9);
     keyLight.position.set(-2.2, 2.6, 3.2);
     scene.add(keyLight);
@@ -74,22 +130,18 @@ export default function MalangCharacter3D() {
       metalness: 0,
       map: faceTexture.texture
     });
-    // 기본 map_fragment(곱셈 블렌드)를 쓰면 얼굴 텍스처의 투명 영역(alpha=0)이 몸통 색 전체를
-    // 검게 뭉개버린다. 대신 몸통 정점 컬러(color_fragment)가 먼저 적용된 뒤, 그 위에 얼굴
-    // 텍스처를 알파값 기준으로 mix해 얹는다 — 눈/입이 UV를 통해 표면에 물리적으로 붙어
-    // 변형되면서도, 몸통 그라디언트를 오염시키지 않는다.
     material.onBeforeCompile = (shader) => {
       shader.fragmentShader = shader.fragmentShader
         .replace("#include <map_fragment>", "// map_fragment suppressed; face texture blended in color_fragment below")
         .replace(
           "#include <color_fragment>",
-          `#include <color_fragment>
-          #ifdef USE_MAP
-          {
-            vec4 faceTexel = texture2D( map, vMapUv );
-            diffuseColor.rgb = mix( diffuseColor.rgb, faceTexel.rgb, faceTexel.a );
-          }
-          #endif`
+          "#include <color_fragment>\n" +
+            "#ifdef USE_MAP\n" +
+            "{\n" +
+            "  vec4 faceTexel = texture2D( map, vMapUv );\n" +
+            "  diffuseColor.rgb = mix( diffuseColor.rgb, faceTexel.rgb, faceTexel.a );\n" +
+            "}\n" +
+            "#endif"
         );
     };
 
@@ -101,6 +153,10 @@ export default function MalangCharacter3D() {
     const grabs = new Map<number, Grab>();
     const scratchRay: Ray = { origin: new THREE.Vector3(), direction: new THREE.Vector3() };
     const proxySphereCenter = new THREE.Vector3(0, 0, 0);
+    const linearVelocity = new THREE.Vector3();
+    const releasedVelocity = new THREE.Vector3();
+    let angularVelocity = 0;
+    let lastTwoFingerAngle: number | null = null;
 
     const resize = () => {
       const rect = canvas.getBoundingClientRect();
@@ -133,8 +189,16 @@ export default function MalangCharacter3D() {
     const resolveWorldPosition = (event: PointerEvent, outSurface: THREE.Vector3, outPlane: THREE.Vector3) => {
       const { x, y } = toNDC(event);
       pointerToWorldRay(x, y, camera, scratchRay);
+      proxySphereCenter.copy(mesh.position);
       raycastProxySphere(scratchRay.origin, scratchRay.direction, proxySphereCenter, PROXY_SPHERE_RADIUS, outSurface);
       intersectPlaneZ(scratchRay.origin, scratchRay.direction, proxySphereCenter.z, outPlane);
+    };
+
+    const makeGrabNormal = (localSurface: THREE.Vector3) => {
+      const normal = new THREE.Vector3(localSurface.x, localSurface.y, 0);
+      if (normal.lengthSq() < 0.04) normal.copy(localSurface);
+      if (normal.lengthSq() < 1e-6) normal.set(0, 1, 0);
+      return normal.normalize();
     };
 
     const pointerDown = (event: PointerEvent) => {
@@ -142,13 +206,22 @@ export default function MalangCharacter3D() {
       const world = new THREE.Vector3();
       const planeWorld = new THREE.Vector3();
       resolveWorldPosition(event, world, planeWorld);
+      const anchorLocal = world.clone().sub(mesh.position);
+      const startPlaneLocal = planeWorld.clone().sub(mesh.position);
       grabs.set(event.pointerId, {
         pointerId: event.pointerId,
         world,
         lastWorld: world.clone(),
         planeWorld,
+        lastPlaneWorld: planeWorld.clone(),
+        startPlaneLocal,
+        anchorLocal,
+        normalLocal: makeGrabNormal(anchorLocal),
+        velocityWorld: new THREE.Vector3(),
+        lastEventTime: event.timeStamp || performance.now(),
         pressure: event.pressure || 0.65
       });
+      linearVelocity.multiplyScalar(0.25);
       platformBridge.haptic?.("light");
     };
 
@@ -156,13 +229,29 @@ export default function MalangCharacter3D() {
       const grab = grabs.get(event.pointerId);
       if (!grab) return;
       grab.lastWorld.copy(grab.world);
+      grab.lastPlaneWorld.copy(grab.planeWorld);
       resolveWorldPosition(event, grab.world, grab.planeWorld);
+      const eventTime = event.timeStamp || performance.now();
+      const eventDt = Math.max(0.008, (eventTime - grab.lastEventTime) / 1000);
+      grab.velocityWorld.subVectors(grab.planeWorld, grab.lastPlaneWorld).divideScalar(eventDt);
+      grab.lastEventTime = eventTime;
       const speed = grab.world.distanceTo(grab.lastWorld);
-      grab.pressure = clamp((event.pressure || 0.65) + Math.max(0, 1 - speed / (BLOB_RADIUS * 0.12)) * 0.45, 0.15, 1.35);
+      grab.pressure = clamp((event.pressure || 0.65) + Math.max(0, 1 - speed / (BLOB_RADIUS * 0.14)) * 0.5, 0.15, 1.4);
     };
 
     const pointerUp = (event: PointerEvent) => {
+      const grab = grabs.get(event.pointerId);
+      if (grab) releasedVelocity.copy(grab.velocityWorld);
       grabs.delete(event.pointerId);
+      if (grabs.size === 0 && grab) {
+        clampVectorLength(releasedVelocity, THROW_SPEED_LIMIT);
+        if (releasedVelocity.length() > BLOB_RADIUS * 0.8) {
+          linearVelocity.copy(releasedVelocity).multiplyScalar(0.55);
+          angularVelocity += clamp(-releasedVelocity.x * 0.9, -8, 8);
+          showSpeech("bounce", event.timeStamp || performance.now(), true);
+        }
+        lastTwoFingerAngle = null;
+      }
     };
 
     let frameHandle: number | null = null;
@@ -173,25 +262,89 @@ export default function MalangCharacter3D() {
       lastTime = now;
 
       const activeGrabs = [...grabs.values()];
-      for (const grab of activeGrabs) {
-        physics.applyPress(grab.world, undefined, DEFAULT_MALANG_3D_PROFILE.pressStrength * grab.pressure);
+      if (activeGrabs.length === 1) {
+        const grab = activeGrabs[0];
+        const currentPlaneLocal = grab.planeWorld.clone().sub(mesh.position);
+        const dragLocal = currentPlaneLocal.sub(grab.startPlaneLocal);
+        const signedDrag = dragLocal.dot(grab.normalLocal);
+        const basePress = -BLOB_RADIUS * 0.16 * grab.pressure;
+        const signedDistance = clamp(signedDrag + basePress, -BLOB_RADIUS * 0.72, BLOB_RADIUS * 1.35);
+        physics.applySurfaceGrab(
+          grab.anchorLocal,
+          grab.normalLocal,
+          signedDistance,
+          GRAB_RADIUS,
+          DEFAULT_MALANG_3D_PROFILE.pressStrength * (1.05 + grab.pressure * 0.35)
+        );
+        if (signedDistance < -BLOB_RADIUS * 0.38) showSpeech("press", now);
+        if (signedDistance > BLOB_RADIUS * 0.42) showSpeech("pull", now);
+      } else {
+        for (const grab of activeGrabs) {
+          physics.applyPress(grab.world.clone().sub(mesh.position), undefined, DEFAULT_MALANG_3D_PROFILE.pressStrength * grab.pressure * 0.55);
+        }
       }
-      // 스트레치 목표는 구 표면에 클램프되지 않는 planeWorld로 계산해야, 손가락을 실루엣 밖으로
-      // 멀리 끌수록 실제로 더 세게 늘어난다(위 Grab 타입 주석 참고).
-      physics.setStretchTargets(activeGrabs.length >= 2 ? activeGrabs.map((g) => g.planeWorld) : null);
+
+      const localStretchTargets = activeGrabs.length >= 2 ? activeGrabs.map((g) => g.planeWorld.clone().sub(mesh.position)) : null;
+      physics.setStretchTargets(localStretchTargets);
+
+      if (activeGrabs.length >= 2) {
+        const [a, b] = activeGrabs;
+        const dx = b.planeWorld.x - a.planeWorld.x;
+        const dy = b.planeWorld.y - a.planeWorld.y;
+        const angle = Math.atan2(dy, dx);
+        if (lastTwoFingerAngle !== null) {
+          const delta = shortestAngleDelta(angle, lastTwoFingerAngle);
+          angularVelocity += clamp(delta / dt, -14, 14) * 0.13;
+          if (Math.abs(delta) > 0.045) showSpeech("spin", now);
+        }
+        lastTwoFingerAngle = angle;
+      } else {
+        lastTwoFingerAngle = null;
+      }
+
+      if (activeGrabs.length === 0) {
+        const returnForce = mesh.position.clone().multiplyScalar(-4.2);
+        linearVelocity.addScaledVector(returnForce, dt);
+        linearVelocity.multiplyScalar(Math.pow(0.965, dt * 60));
+        mesh.position.addScaledVector(linearVelocity, dt);
+
+        const limitX = Math.max(BLOB_RADIUS * 0.5, Math.abs(camera.right) - BLOB_RADIUS * 0.74);
+        const limitY = Math.max(BLOB_RADIUS * 0.5, Math.abs(camera.top) - BLOB_RADIUS * 0.72);
+        let bounced = false;
+        if (Math.abs(mesh.position.x) > limitX) {
+          mesh.position.x = Math.sign(mesh.position.x) * limitX;
+          linearVelocity.x *= -0.46;
+          bounced = true;
+        }
+        if (Math.abs(mesh.position.y) > limitY) {
+          mesh.position.y = Math.sign(mesh.position.y) * limitY;
+          linearVelocity.y *= -0.46;
+          bounced = true;
+        }
+        if (bounced) {
+          angularVelocity += clamp(-linearVelocity.x * 1.1, -6, 6);
+          showSpeech("bounce", now);
+          platformBridge.haptic?.("light");
+        }
+        if (mesh.position.lengthSq() < 0.0008 && linearVelocity.lengthSq() < 0.002) {
+          mesh.position.set(0, 0, 0);
+          linearVelocity.set(0, 0, 0);
+        }
+      }
+
+      mesh.rotation.z += angularVelocity * dt;
+      angularVelocity *= Math.pow(0.972, dt * 60);
+      if (Math.abs(angularVelocity) < 0.002) angularVelocity = 0;
 
       const dirty = physics.step(dt);
       if (dirty) {
         build.geometry.attributes.position.needsUpdate = true;
         build.geometry.computeVertexNormals();
 
-        // 별도로 쌓아 관리하는 "터치 자국" 목록 없이, 매 프레임 살아있는 시뮬레이션 변위에서
-        // 직접 눌림 음영을 도출한다 — 2D 앱의 dentsRef가 stacking 버그를 냈던 것과 달리,
-        // 누적 리스트 자체가 없으므로 구조적으로 다시 쌓일 수 없다.
         const colorAttr = build.geometry.attributes.color.array as Float32Array;
         const maxDef = physics.getMaxDeformation();
         for (let i = 0; i < physics.vertexCount; i += 1) {
-          const darken = clamp(physics.pressDepth[i] / maxDef, 0, 1) * 0.24;
+          const darken = clamp(physics.pressDepth[i] / maxDef, 0, 1) * 0.26;
           colorAttr[i * 3] = baseColors[i * 3] * (1 - darken);
           colorAttr[i * 3 + 1] = baseColors[i * 3 + 1] * (1 - darken);
           colorAttr[i * 3 + 2] = baseColors[i * 3 + 2] * (1 - darken);
@@ -202,12 +355,12 @@ export default function MalangCharacter3D() {
       const activeStretch = activeGrabs.length >= 2;
       const maxPress = activeGrabs.reduce((max, grab) => Math.max(max, grab.pressure), 0);
       const stretchPull = activeStretch
-        ? activeGrabs[0].planeWorld.distanceTo(activeGrabs[1].planeWorld) / Math.max(0.001, BLOB_RADIUS * 1.45)
+        ? activeGrabs[0].planeWorld.distanceTo(activeGrabs[1].planeWorld) / Math.max(0.001, BLOB_RADIUS * 1.32)
         : 0;
       faceTexture.update({
-        pressMood: clamp(maxPress - 0.55, 0, 1),
+        pressMood: clamp(maxPress - 0.45, 0, 1),
         activeStretch,
-        strain: clamp(stretchPull - 0.72, 0, 1.6)
+        strain: clamp(stretchPull - 0.6, 0, 1.6)
       });
 
       renderer.render(scene, camera);
@@ -229,6 +382,7 @@ export default function MalangCharacter3D() {
       canvas.removeEventListener("pointerup", pointerUp);
       canvas.removeEventListener("pointercancel", pointerUp);
       if (frameHandle !== null) cancelAnimationFrame(frameHandle);
+      if (speechTimer !== null) window.clearTimeout(speechTimer);
       faceTexture.dispose();
       build.geometry.dispose();
       material.dispose();
@@ -239,10 +393,15 @@ export default function MalangCharacter3D() {
   return (
     <>
       <div className="softbody-contact-shadow" aria-hidden="true" />
+      {speech && (
+        <div className="malang-bubble" key={speech.id} aria-live="polite">
+          {speech.text}
+        </div>
+      )}
       <canvas
         ref={canvasRef}
         className="softbody-canvas"
-        aria-label="두 손가락으로 잡아당기고 꾹 누를 수 있는 말랑콩떡이"
+        aria-label="쑥 누르고 쭈욱 잡아당기고 두 손가락으로 돌릴 수 있는 말랑콩떡이"
       />
     </>
   );

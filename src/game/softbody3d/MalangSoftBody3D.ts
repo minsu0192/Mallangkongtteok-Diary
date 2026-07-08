@@ -29,6 +29,18 @@ export interface PressPoint {
   strength: number;
 }
 
+export interface SurfaceGrabPoint {
+  x: number;
+  y: number;
+  z: number;
+  nx: number;
+  ny: number;
+  nz: number;
+  signedDistance: number;
+  radius: number;
+  strength: number;
+}
+
 function smoothStep01(t: number): number {
   const c = t < 0 ? 0 : t > 1 ? 1 : t;
   return c * c * (3 - 2 * c);
@@ -51,6 +63,7 @@ export class MalangSoftBody3D {
   private readonly sleepEpsilonSq: number;
 
   private activePresses: PressPoint[] = [];
+  private activeSurfaceGrabs: SurfaceGrabPoint[] = [];
 
   // 두 손가락 스트레치 상태. setStretchTargets()로 매 프레임 갱신된다.
   private stretchBlend = 0;
@@ -96,6 +109,25 @@ export class MalangSoftBody3D {
       y: worldPosition.y,
       z: worldPosition.z,
       radius: radiusOverride ?? profile.pressRadiusRatio * this.blobRadius,
+      strength: strengthOverride ?? profile.pressStrength
+    });
+  }
+
+  /**
+   * 한 손가락으로 표면을 잡아 안쪽으로 밀거나 바깥쪽으로 끌어낸다. signedDistance가 음수면
+   * 쑥 들어가고, 양수면 해당 표면 조각이 손가락을 따라 쭈욱 늘어난다.
+   */
+  applySurfaceGrab(anchor: THREE.Vector3, normal: THREE.Vector3, signedDistance: number, radiusOverride?: number, strengthOverride?: number) {
+    const profile = this.profile;
+    this.activeSurfaceGrabs.push({
+      x: anchor.x,
+      y: anchor.y,
+      z: anchor.z,
+      nx: normal.x,
+      ny: normal.y,
+      nz: normal.z,
+      signedDistance: THREE.MathUtils.clamp(signedDistance, -this.blobRadius * 0.72, this.blobRadius * 1.45),
+      radius: radiusOverride ?? profile.pressRadiusRatio * this.blobRadius * 1.18,
       strength: strengthOverride ?? profile.pressStrength
     });
   }
@@ -174,7 +206,9 @@ export class MalangSoftBody3D {
   step(dt: number): boolean {
     const { profile, vertexCount, restPositions, restNormals, positions, velocities, pressDepth } = this;
     const presses = this.activePresses;
+    const surfaceGrabs = this.activeSurfaceGrabs;
     const pressCount = presses.length;
+    const surfaceGrabCount = surfaceGrabs.length;
     const hasStretch = this.stretchBlend > 0.0001 && this.stretchAxis !== null;
     const stretchBlend = this.stretchBlend;
     const stretchFactor = 1 - 0.35 * stretchBlend;
@@ -224,6 +258,16 @@ export class MalangSoftBody3D {
         const press = presses[p];
         const radius = press.radius * pressRadiusMul;
         const dist = Math.hypot(ox - press.x, oy - press.y, oz - press.z);
+        if (dist < radius) {
+          const t = dist / Math.max(0.0001, radius);
+          const falloff = 1 - smoothStep01(t);
+          if (falloff > nearestFalloff) nearestFalloff = falloff;
+        }
+      }
+      for (let g = 0; g < surfaceGrabCount; g += 1) {
+        const grab = surfaceGrabs[g];
+        const radius = grab.radius * pressRadiusMul;
+        const dist = Math.hypot(ox - grab.x, oy - grab.y, oz - grab.z);
         if (dist < radius) {
           const t = dist / Math.max(0.0001, radius);
           const falloff = 1 - smoothStep01(t);
@@ -309,6 +353,23 @@ export class MalangSoftBody3D {
         }
       }
 
+      for (let g = 0; g < surfaceGrabCount; g += 1) {
+        const grab = surfaceGrabs[g];
+        const radius = grab.radius * pressRadiusMul;
+        const dist = Math.hypot(ox - grab.x, oy - grab.y, oz - grab.z);
+        if (dist >= radius) continue;
+
+        const t = dist / Math.max(0.0001, radius);
+        const falloff = 1 - smoothStep01(t);
+        const desiredX = ox + grab.nx * grab.signedDistance * falloff;
+        const desiredY = oy + grab.ny * grab.signedDistance * falloff;
+        const desiredZ = oz + grab.nz * grab.signedDistance * falloff;
+        const grabStrength = grab.strength * (grab.signedDistance >= 0 ? 1.2 : 1.55);
+        fx += (desiredX - curX) * grabStrength;
+        fy += (desiredY - curY) * grabStrength;
+        fz += (desiredZ - curZ) * grabStrength;
+      }
+
       // 4) 전역 부피 보존 힘
       const radialX = ox - cx;
       const radialY = oy - cy;
@@ -333,10 +394,26 @@ export class MalangSoftBody3D {
       // 걸린다(2D 앱도 순수 스프링이 아니라 매 substep마다 목표점 쪽으로 직접 위치를 당기는 항을
       // 추가로 더했다 — App.tsx의 `point.x += (targetX - point.x) * 0.018`). 그 항의 3D 버전.
       if (hasStretch) {
-        const directPull = 0.4 * stretchBlend;
+        const directPull = 0.52 * stretchBlend;
         newX += (targetX - newX) * directPull;
         newY += (targetY - newY) * directPull;
         newZ += (targetZ - newZ) * directPull;
+      }
+
+      for (let g = 0; g < surfaceGrabCount; g += 1) {
+        const grab = surfaceGrabs[g];
+        const radius = grab.radius * pressRadiusMul;
+        const dist = Math.hypot(ox - grab.x, oy - grab.y, oz - grab.z);
+        if (dist >= radius) continue;
+        const t = dist / Math.max(0.0001, radius);
+        const falloff = 1 - smoothStep01(t);
+        const directGrab = (grab.signedDistance >= 0 ? 0.5 : 0.34) * falloff;
+        const desiredX = ox + grab.nx * grab.signedDistance * falloff;
+        const desiredY = oy + grab.ny * grab.signedDistance * falloff;
+        const desiredZ = oz + grab.nz * grab.signedDistance * falloff;
+        newX += (desiredX - newX) * directGrab;
+        newY += (desiredY - newY) * directGrab;
+        newZ += (desiredZ - newZ) * directGrab;
       }
 
       // 5) 최대 변형 제한 — 원래 위치(rest) 기준 절대 클램프라서 눌림 깊이를 직접, 안전하게 튜닝 가능.
@@ -344,7 +421,7 @@ export class MalangSoftBody3D {
       // 위한 값이라 스트레치가 만들어내야 하는 훨씬 큰 변위까지 깎아버리면 캡슐 모양 자체가
       // 형성되지 못한다.
       if (!hasStretch) {
-        const maxDef = profile.maxDeformationRatio * this.blobRadius;
+        const maxDef = profile.maxDeformationRatio * this.blobRadius * (surfaceGrabCount > 0 ? 2.25 : 1);
         const ddx = newX - ox;
         const ddy = newY - oy;
         const ddz = newZ - oz;
@@ -376,6 +453,7 @@ export class MalangSoftBody3D {
     }
 
     this.activePresses = [];
+    this.activeSurfaceGrabs = [];
     return meshChanged;
   }
 }
