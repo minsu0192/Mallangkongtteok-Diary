@@ -21,7 +21,7 @@ import type { MalangSoftBody3DProfile } from "./MalangSoftBody3DProfile";
 const SLEEP_EPSILON_RATIO_SQ = 0.0001; // blobRadius^2 대비 비율. 이 미만 변위/속도는 "잠든" 정점으로 간주.
 const VOLUME_FORCE_SCALE = 30; // blobRadius가 대략 1 Three.js 단위 안팎일 때를 기준으로 튜닝된 상수.
 const RELEASE_STABILIZE_FRAMES = 10;
-const EDGE_STABILIZE_STRENGTH = 0.22;
+const EDGE_STABILIZE_STRENGTH = 0.26;
 const EDGE_VELOCITY_BLEND = 0.35;
 const MULTI_STRETCH_TARGET_LIMIT = 3;
 
@@ -268,9 +268,9 @@ export class MalangSoftBody3D {
     const waist = 0.64 + 0.36 * Math.abs(endBias);
     const targetLength = Math.max(r * 1.55, this.stretchPullDistance * 1.08);
     const targetThickness = THREE.MathUtils.clamp(
-      r * (1.03 - (this.stretchAmount - 1) * 0.24),
-      r * 0.22,
-      r * 0.84
+      r * (1.05 - (this.stretchAmount - 1) * 0.18),
+      r * 0.32,
+      r * 0.9
     );
 
     out.set(
@@ -283,8 +283,8 @@ export class MalangSoftBody3D {
 
   private stabilizeEdges(dt: number, activeDeformation: boolean) {
     const { edgeIndices, edgeRestLengths, positions, velocities } = this;
-    const strength = EDGE_STABILIZE_STRENGTH * (activeDeformation ? 1.15 : 0.85);
-    const maxCorrection = this.blobRadius * (activeDeformation ? 0.03 : 0.02);
+    const strength = EDGE_STABILIZE_STRENGTH * (activeDeformation ? 1.08 : 0.85);
+    const maxCorrection = this.blobRadius * (activeDeformation ? 0.022 : 0.018);
     const invDt = 1 / Math.max(0.001, dt);
 
     for (let e = 0; e < edgeRestLengths.length; e += 1) {
@@ -434,7 +434,7 @@ export class MalangSoftBody3D {
           const align = ux * dx + uy * dy + uz * dz;
           if (align <= 0.08 || pull <= 0) continue;
           const falloff = smoothStep01((align - 0.08) / 0.92);
-          const amount = pull * falloff * multiStretchBlend * 0.72;
+          const amount = pull * falloff * multiStretchBlend * 0.6;
           targetX += dx * amount;
           targetY += dy * amount;
           targetZ += dz * amount;
@@ -512,7 +512,7 @@ export class MalangSoftBody3D {
         const desiredX = ox + grab.nx * grab.signedDistance * falloff;
         const desiredY = oy + grab.ny * grab.signedDistance * falloff;
         const desiredZ = oz + grab.nz * grab.signedDistance * falloff;
-        const grabStrength = grab.strength * (grab.signedDistance >= 0 ? 1.2 : 1.55);
+        const grabStrength = grab.strength * (grab.signedDistance >= 0 ? 1.02 : 1.55);
         fx += (desiredX - curX) * grabStrength;
         fy += (desiredY - curY) * grabStrength;
         fz += (desiredZ - curZ) * grabStrength;
@@ -552,7 +552,7 @@ export class MalangSoftBody3D {
       // 걸린다(2D 앱도 순수 스프링이 아니라 매 substep마다 목표점 쪽으로 직접 위치를 당기는 항을
       // 추가로 더했다 — App.tsx의 `point.x += (targetX - point.x) * 0.018`). 그 항의 3D 버전.
       if (hasStretch || hasMultiStretch) {
-        const directPull = hasStretch ? 0.52 * stretchBlend : 0.36 * multiStretchBlend;
+        const directPull = hasStretch ? 0.46 * stretchBlend : 0.3 * multiStretchBlend;
         newX += (targetX - newX) * directPull;
         newY += (targetY - newY) * directPull;
         newZ += (targetZ - newZ) * directPull;
@@ -565,7 +565,7 @@ export class MalangSoftBody3D {
         if (dist >= radius) continue;
         const t = dist / Math.max(0.0001, radius);
         const falloff = 1 - smoothStep01(t);
-        const directGrab = (grab.signedDistance >= 0 ? 0.5 : 0.34) * falloff;
+        const directGrab = (grab.signedDistance >= 0 ? 0.36 : 0.34) * falloff;
         const desiredX = ox + grab.nx * grab.signedDistance * falloff;
         const desiredY = oy + grab.ny * grab.signedDistance * falloff;
         const desiredZ = oz + grab.nz * grab.signedDistance * falloff;

@@ -312,12 +312,13 @@ export default function MalangCharacter3D() {
         const targetSignedDistance = clamp(signedDrag + basePress, -BLOB_RADIUS * 0.72, BLOB_RADIUS * 1.35);
         grab.smoothedSignedDistance += (targetSignedDistance - grab.smoothedSignedDistance) * grabSmooth;
         const signedDistance = grab.smoothedSignedDistance;
+        const pullAmount = clamp(signedDistance / (BLOB_RADIUS * 1.35), 0, 1);
         physics.applySurfaceGrab(
           grab.anchorLocal,
           grab.normalLocal,
           signedDistance,
-          GRAB_RADIUS,
-          DEFAULT_MALANG_3D_PROFILE.pressStrength * (1.05 + grab.pressure * 0.35)
+          GRAB_RADIUS * (1 + pullAmount * 0.24),
+          DEFAULT_MALANG_3D_PROFILE.pressStrength * (1.05 + grab.pressure * 0.35) * (1 - pullAmount * 0.12)
         );
         if (signedDistance < -BLOB_RADIUS * 0.38) showSpeech("press", now);
         if (signedDistance > BLOB_RADIUS * 0.42) showSpeech("pull", now);
