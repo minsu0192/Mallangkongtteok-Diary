@@ -18,11 +18,12 @@ const GRAB_SMOOTHING_HZ = 18;
 const PERF_SAMPLE_INTERVAL_MS = 250;
 
 const SPEECH_LINES = {
-  press: ["쑤욱... 조아", "나 납작해져어", "말랑 눌림", "폭신하게 쏙"],
-  pull: ["쭈우욱 늘어남", "앗 길어져따", "나 떡가래야?", "살살 당겨죠"],
-  spin: ["빙글감자", "어질야르...", "또르르르", "몬스터콩!"],
-  bounce: ["통! 괜차나", "데굴 복귀중", "콩 하고 닿음", "집에 갈래앵"],
-  idle: ["오늘 기분 야르하다", "구황작물처럼 포근해", "나 지금 꼬물꼬물", "말랑한 하루야"],
+  press: ["꾹 눌림", "말랑 눌림", "폭신하게 포옥", "야르 꾹", "포옥 들어감", "탱글 참는중", "깜쟈 눌림", "깜쟈 포옥", "말랑꾹"],
+  pull: ["쭈우욱 늘어남", "앗 길어져따", "나 떡가래야?", "살살 당겨죠", "야호 늘어난다", "탱글 길어짐", "놓으면 돌아갈게", "깜쟈 길어짐", "말랑 늘어남"],
+  spin: ["빙글감자", "어질야르...", "또르르르", "몬스터콩!", "깜쟈 회전"],
+  bounce: ["통! 괜차나", "데굴 복귀중", "콩 하고 닿음", "집에 갈래앵", "깜쟈 통통"],
+  idle: ["오늘 기분 야르하다", "구황작물처럼 포근해", "나 지금 꼬물꼬물", "말랑한 하루야", "야호", "야르", "탱글탱글 대기중", "깜쟈 대기중", "깜쟈야르"],
+  hold: ["야르", "야호", "계속 눌림", "말랑 버티는중", "꾹 야르", "탱글 유지", "깜쟈 버티는중", "오오 말랑", "깜쟈야호", "말랑꾹"],
   morning: ["좋은 아침!", "아침 말랑 충전", "오늘도 폭신하게"],
   lunch: ["점심 먹었어?", "잘 챙겨먹어야지", "밥 먹고 말랑하자"],
   night: ["잘자~~", "밤말랑 꿈꿔", "이불 속으로 쏙"]
@@ -96,6 +97,7 @@ export default function MalangCharacter3D() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const debugPerfEnabled = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("debugPerf");
   const [speech, setSpeech] = useState<Speech | null>(null);
+  const bubbleRef = useRef<HTMLDivElement | null>(null);
   const [perfSnapshot, setPerfSnapshot] = useState<PerfSnapshot | null>(null);
 
   useEffect(() => {
@@ -188,6 +190,8 @@ export default function MalangCharacter3D() {
     const releasedVelocity = new THREE.Vector3();
     const activeGrabs: Grab[] = [];
     const stretchTargets = [new THREE.Vector3(), new THREE.Vector3()];
+    const bubbleWorld = new THREE.Vector3();
+    const bubbleScreen = new THREE.Vector3();
     const multiStretchTargets = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
     const scratchLocalA = new THREE.Vector3();
     const scratchReturnForce = new THREE.Vector3();
@@ -217,6 +221,22 @@ export default function MalangCharacter3D() {
         camera.bottom = -FRUSTUM_HALF_HEIGHT / aspect;
       }
       camera.updateProjectionMatrix();
+    };
+
+    const updateBubblePosition = () => {
+      const bubble = bubbleRef.current;
+      if (!bubble) return;
+      const rect = canvas.getBoundingClientRect();
+      mesh.updateMatrixWorld(true);
+      mesh.localToWorld(bubbleWorld.set(0, BLOB_RADIUS * 1.18, 0));
+      bubbleScreen.copy(bubbleWorld).project(camera);
+      const bubbleWidth = bubble.offsetWidth || 120;
+      const bubbleHeight = bubble.offsetHeight || 44;
+      const margin = 14;
+      const x = rect.left + (bubbleScreen.x * 0.5 + 0.5) * rect.width;
+      const y = rect.top + (-bubbleScreen.y * 0.5 + 0.5) * rect.height - bubbleHeight - 18;
+      bubble.style.setProperty("--bubble-x", clamp(x - bubbleWidth * 0.5, margin, window.innerWidth - bubbleWidth - margin) + "px");
+      bubble.style.setProperty("--bubble-y", clamp(y, margin + 8, window.innerHeight - bubbleHeight - margin) + "px");
     };
 
     const toNDC = (event: PointerEvent) => {
@@ -321,13 +341,14 @@ export default function MalangCharacter3D() {
         grab.smoothedPlaneWorld.lerp(grab.planeWorld, grabSmooth);
       }
       mesh.updateMatrixWorld(true);
+      let multiCompressActive = false;
       if (activeGrabs.length === 1) {
         const grab = activeGrabs[0];
         const currentPlaneLocal = worldToMeshLocal(grab.smoothedPlaneWorld);
         const dragLocal = currentPlaneLocal.sub(grab.startPlaneLocal);
         const signedDrag = dragLocal.dot(grab.normalLocal);
         const basePress = -BLOB_RADIUS * 0.16 * grab.pressure;
-        const targetSignedDistance = clamp(signedDrag + basePress, -BLOB_RADIUS * 0.64, BLOB_RADIUS * 1.35);
+        const targetSignedDistance = clamp(signedDrag + basePress, -BLOB_RADIUS * 0.74, BLOB_RADIUS * 1.35);
         grab.smoothedSignedDistance += (targetSignedDistance - grab.smoothedSignedDistance) * grabSmooth;
         const signedDistance = grab.smoothedSignedDistance;
         const pullAmount = clamp(signedDistance / (BLOB_RADIUS * 1.35), 0, 1);
@@ -335,10 +356,10 @@ export default function MalangCharacter3D() {
           grab.anchorLocal,
           grab.normalLocal,
           signedDistance,
-          GRAB_RADIUS * (1.18 + pullAmount * 0.18),
-          DEFAULT_MALANG_3D_PROFILE.pressStrength * (0.98 + grab.pressure * 0.24) * (1 - pullAmount * 0.12)
+          GRAB_RADIUS * (1.2 + pullAmount * 0.18),
+          DEFAULT_MALANG_3D_PROFILE.pressStrength * (1.02 + grab.pressure * 0.24) * (1 - pullAmount * 0.12)
         );
-        const pressAmount = clamp(-signedDistance / (BLOB_RADIUS * 0.64), 0, 1);
+        const pressAmount = clamp(-signedDistance / (BLOB_RADIUS * 0.74), 0, 1);
         if (pressAmount > 0.34) {
           if (!wasDeepPressed) pulseHaptic("soft", "press", now, 130);
           wasDeepPressed = true;
@@ -358,23 +379,48 @@ export default function MalangCharacter3D() {
         } else if (pullAmount < 0.72) {
           wasLimitPulling = false;
         }
-        if (signedDistance < -BLOB_RADIUS * 0.38) showSpeech("press", now);
-        if (signedDistance > BLOB_RADIUS * 0.42) showSpeech("pull", now);
+        if (signedDistance < -BLOB_RADIUS * 0.22) showSpeech(pressAmount > 0.5 ? "press" : "hold", now);
+        if (signedDistance > BLOB_RADIUS * 0.24) showSpeech(pullAmount > 0.38 ? "pull" : "hold", now);
       } else {
-        wasDeepPressed = false;
+        let compressedCount = 0;
         for (const grab of activeGrabs) {
-          physics.applyPress(worldToMeshLocal(grab.smoothedWorld, scratchLocalA), undefined, DEFAULT_MALANG_3D_PROFILE.pressStrength * grab.pressure * 0.55);
+          const currentPlaneLocal = worldToMeshLocal(grab.smoothedPlaneWorld);
+          const dragLocal = currentPlaneLocal.sub(grab.startPlaneLocal);
+          const signedDrag = dragLocal.dot(grab.normalLocal);
+          const targetSignedDistance = clamp(signedDrag - BLOB_RADIUS * 0.08 * grab.pressure, -BLOB_RADIUS * 0.48, BLOB_RADIUS * 1.2);
+          grab.smoothedSignedDistance += (targetSignedDistance - grab.smoothedSignedDistance) * grabSmooth;
+          if (grab.smoothedSignedDistance < -BLOB_RADIUS * 0.12) compressedCount += 1;
+        }
+        multiCompressActive = compressedCount >= Math.min(2, activeGrabs.length);
+        if (multiCompressActive) {
+          wasDeepPressed = true;
+          for (const grab of activeGrabs) {
+            physics.applySurfaceGrab(
+              grab.anchorLocal,
+              grab.normalLocal,
+              grab.smoothedSignedDistance,
+              GRAB_RADIUS * 1.12,
+              DEFAULT_MALANG_3D_PROFILE.pressStrength * (0.82 + grab.pressure * 0.18)
+            );
+          }
+          pulseHaptic("soft", "press", now, 160);
+          showSpeech("hold", now);
+        } else {
+          wasDeepPressed = false;
+          for (const grab of activeGrabs) {
+            physics.applyPress(worldToMeshLocal(grab.smoothedWorld, scratchLocalA), undefined, DEFAULT_MALANG_3D_PROFILE.pressStrength * grab.pressure * 0.42);
+          }
         }
       }
 
       let localStretchTargets: THREE.Vector3[] | null = null;
       let localMultiStretchTargets: THREE.Vector3[] | null = null;
-      if (activeGrabs.length >= 3) {
+      if (!multiCompressActive && activeGrabs.length >= 3) {
         worldToMeshLocal(activeGrabs[0].smoothedPlaneWorld, multiStretchTargets[0]);
         worldToMeshLocal(activeGrabs[1].smoothedPlaneWorld, multiStretchTargets[1]);
         worldToMeshLocal(activeGrabs[2].smoothedPlaneWorld, multiStretchTargets[2]);
         localMultiStretchTargets = multiStretchTargets;
-      } else if (activeGrabs.length >= 2) {
+      } else if (!multiCompressActive && activeGrabs.length >= 2) {
         worldToMeshLocal(activeGrabs[0].smoothedPlaneWorld, stretchTargets[0]);
         worldToMeshLocal(activeGrabs[1].smoothedPlaneWorld, stretchTargets[1]);
         localStretchTargets = stretchTargets;
@@ -382,7 +428,7 @@ export default function MalangCharacter3D() {
       physics.setStretchTargets(localStretchTargets);
       physics.setMultiStretchTargets(localMultiStretchTargets);
 
-      if (activeGrabs.length >= 2) {
+      if (!multiCompressActive && activeGrabs.length >= 2) {
         const stretchHapticPull = localMultiStretchTargets
           ? Math.max(
               multiStretchTargets[0].distanceTo(multiStretchTargets[1]),
@@ -478,7 +524,7 @@ export default function MalangCharacter3D() {
         build.geometry.attributes.color.needsUpdate = true;
       }
 
-      const activeStretch = activeGrabs.length >= 2;
+      const activeStretch = !multiCompressActive && activeGrabs.length >= 2;
       const maxPress = activeGrabs.reduce((max, grab) => Math.max(max, grab.pressure), 0);
       const stretchPull = activeStretch
         ? activeGrabs[0].smoothedPlaneWorld.distanceTo(activeGrabs[1].smoothedPlaneWorld) / Math.max(0.001, BLOB_RADIUS * 1.32)
@@ -489,6 +535,7 @@ export default function MalangCharacter3D() {
         strain: clamp(stretchPull - 0.6, 0, 1.6)
       });
 
+      updateBubblePosition();
       renderer.render(scene, camera);
 
       if (debugPerfEnabled) {
@@ -549,7 +596,7 @@ export default function MalangCharacter3D() {
     <>
       <div className="softbody-contact-shadow" aria-hidden="true" />
       {speech && (
-        <div className="malang-bubble" key={speech.id} aria-live="polite">
+        <div ref={bubbleRef} className="malang-bubble" key={speech.id} aria-live="polite">
           {speech.text}
         </div>
       )}
@@ -565,7 +612,7 @@ export default function MalangCharacter3D() {
       <canvas
         ref={canvasRef}
         className="softbody-canvas"
-        aria-label="쑥 누르고 쭈욱 잡아당기고 두 손가락으로 돌릴 수 있는 말랑콩떡이"
+        aria-label="꾹 누르고 쭈우욱 잡아당기고 두 손가락으로 돌릴 수 있는 말랑콩떡이"
       />
     </>
   );

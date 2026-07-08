@@ -12,7 +12,7 @@ import type { MalangSoftBody3DProfile } from "./MalangSoftBody3DProfile";
  * 자신의 원래 위치/노멀과 전역 스칼라(volumeError)만으로 힘을 계산하므로 O(V)이고, substep 없이
  * 프레임당 1번의 step()으로도 안정적이다. maxDeformation은 원래 위치 기준 절대 거리 클램프라서,
  * 2D 앱이 "collapse-to-a-point"를 막기 위해 뒤늦게 추가해야 했던 maxDent 같은 임시방편 없이도
- * 처음부터 눌림 깊이를 안전하게, 그리고 원하는 만큼 깊게 튜닝할 수 있다.
+ * 처음부터 눌림 정도를 안전하게, 그리고 원하는 만큼 튜닝할 수 있다.
  *
  * 성능 주의: 이 클래스의 step() 내부 정점 루프에서는 절대 `new THREE.Vector3()`를 호출하지
  * 않는다. Float32Array에 대한 원시 스칼라 연산만 사용해 매 프레임 GC 압박을 피한다.
@@ -136,7 +136,7 @@ export class MalangSoftBody3D {
 
   /**
    * 한 손가락으로 표면을 잡아 안쪽으로 밀거나 바깥쪽으로 끌어낸다. signedDistance가 음수면
-   * 쑥 들어가고, 양수면 해당 표면 조각이 손가락을 따라 쭈욱 늘어난다.
+   * 안쪽으로 들어가고, 양수면 해당 표면 조각이 손가락을 따라 늘어난다.
    */
   applySurfaceGrab(anchor: THREE.Vector3, normal: THREE.Vector3, signedDistance: number, radiusOverride?: number, strengthOverride?: number) {
     const profile = this.profile;
@@ -147,7 +147,7 @@ export class MalangSoftBody3D {
       nx: normal.x,
       ny: normal.y,
       nz: normal.z,
-      signedDistance: THREE.MathUtils.clamp(signedDistance, -this.blobRadius * 0.64, this.blobRadius * 1.45),
+      signedDistance: THREE.MathUtils.clamp(signedDistance, -this.blobRadius * 0.74, this.blobRadius * 1.45),
       radius: radiusOverride ?? profile.pressRadiusRatio * this.blobRadius * 1.18,
       strength: strengthOverride ?? profile.pressStrength
     });
