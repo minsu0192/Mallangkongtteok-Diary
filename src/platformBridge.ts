@@ -1,3 +1,5 @@
+import { generateHapticFeedback, type HapticFeedbackType } from "@apps-in-toss/web-framework";
+
 export type HapticStyle = "soft" | "light" | "tick" | "medium" | "heavy" | "warning" | "rumble";
 
 export interface PlatformBridge {
@@ -16,11 +18,27 @@ const WEB_HAPTIC_PATTERNS: Record<HapticStyle, number | number[]> = {
   rumble: [28, 16, 28]
 };
 
+const TOSS_HAPTIC_TYPES: Record<HapticStyle, HapticFeedbackType> = {
+  soft: "softMedium",
+  light: "basicWeak",
+  tick: "tickWeak",
+  medium: "tickMedium",
+  heavy: "basicMedium",
+  warning: "error",
+  rumble: "wiggle"
+};
+
+function webHaptic(style: HapticStyle) {
+  if (typeof navigator !== "undefined" && "vibrate" in navigator) {
+    navigator.vibrate(WEB_HAPTIC_PATTERNS[style]);
+  }
+}
+
 export const platformBridge: PlatformBridge = {
   platform: "web",
   haptic: (style = "light") => {
-    if ("vibrate" in navigator) {
-      navigator.vibrate(WEB_HAPTIC_PATTERNS[style]);
-    }
+    generateHapticFeedback({ type: TOSS_HAPTIC_TYPES[style] }).catch(() => {
+      webHaptic(style);
+    });
   }
 };

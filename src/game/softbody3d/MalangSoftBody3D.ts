@@ -268,9 +268,9 @@ export class MalangSoftBody3D {
     const waist = 0.64 + 0.36 * Math.abs(endBias);
     const targetLength = Math.max(r * 1.55, this.stretchPullDistance * 1.08);
     const targetThickness = THREE.MathUtils.clamp(
-      r * (1.05 - (this.stretchAmount - 1) * 0.18),
-      r * 0.32,
-      r * 0.9
+      r * (1.08 - (this.stretchAmount - 1) * 0.12),
+      r * 0.44,
+      r * 0.98
     );
 
     out.set(
@@ -434,7 +434,7 @@ export class MalangSoftBody3D {
           const align = ux * dx + uy * dy + uz * dz;
           if (align <= 0.08 || pull <= 0) continue;
           const falloff = smoothStep01((align - 0.08) / 0.92);
-          const amount = pull * falloff * multiStretchBlend * 0.6;
+          const amount = pull * falloff * multiStretchBlend * 0.52;
           targetX += dx * amount;
           targetY += dy * amount;
           targetZ += dz * amount;
@@ -579,7 +579,7 @@ export class MalangSoftBody3D {
       // 위한 값이라 스트레치가 만들어내야 하는 훨씬 큰 변위까지 깎아버리면 캡슐 모양 자체가
       // 형성되지 못한다.
       {
-        const maxDef = profile.maxDeformationRatio * this.blobRadius * (hasStretch ? 3.6 : hasMultiStretch ? 3.2 : surfaceGrabCount > 0 ? 2.25 : 1);
+        const maxDef = profile.maxDeformationRatio * this.blobRadius * (hasStretch ? 3.25 : hasMultiStretch ? 2.9 : surfaceGrabCount > 0 ? 2.15 : 1);
         const ddx = newX - ox;
         const ddy = newY - oy;
         const ddz = newZ - oz;
