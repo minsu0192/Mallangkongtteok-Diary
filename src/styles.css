@@ -78,16 +78,14 @@ body {
 }
 
 .malang-bubble {
-  --bubble-x: 50vw;
-  --bubble-y: max(62px, calc(env(safe-area-inset-top) + 54px));
   position: fixed;
   z-index: 8;
-  top: 0;
-  left: 0;
+  top: max(62px, calc(env(safe-area-inset-top) + 54px));
+  left: 50%;
   max-width: min(42vw, 168px);
   min-width: 54px;
   padding: 8px 12px 9px;
-  transform: translate3d(var(--bubble-x), var(--bubble-y), 0) rotate(-2deg);
+  transform: translateX(-50%) rotate(-2deg);
   border: 2px solid rgba(105, 70, 47, 0.24);
   border-radius: 48% 52% 46% 54% / 55% 46% 54% 45%;
   background: rgba(255, 252, 241, 0.94);
@@ -132,21 +130,21 @@ body {
 @keyframes malang-bubble-pop {
   0% {
     opacity: 0;
-    transform: translate3d(var(--bubble-x), var(--bubble-y), 0) translateY(8px) rotate(-5deg) scale(0.82);
+    transform: translateX(-50%) translateY(8px) rotate(-5deg) scale(0.82);
   }
   16% {
     opacity: 1;
-    transform: translate3d(var(--bubble-x), var(--bubble-y), 0) translateY(0) rotate(2deg) scale(1.04);
+    transform: translateX(-50%) translateY(0) rotate(2deg) scale(1.04);
   }
   34% {
-    transform: translate3d(var(--bubble-x), var(--bubble-y), 0) translateY(-2px) rotate(-2deg) scale(0.98);
+    transform: translateX(-50%) translateY(-2px) rotate(-2deg) scale(0.98);
   }
   72% {
     opacity: 1;
   }
   100% {
     opacity: 0;
-    transform: translate3d(var(--bubble-x), var(--bubble-y), 0) translateY(-7px) rotate(1deg) scale(0.96);
+    transform: translateX(-50%) translateY(-7px) rotate(1deg) scale(0.96);
   }
 }
 

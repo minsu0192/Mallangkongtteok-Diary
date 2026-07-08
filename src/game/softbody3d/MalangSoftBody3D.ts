@@ -147,7 +147,7 @@ export class MalangSoftBody3D {
       nx: normal.x,
       ny: normal.y,
       nz: normal.z,
-      signedDistance: THREE.MathUtils.clamp(signedDistance, -this.blobRadius * 0.74, this.blobRadius * 1.45),
+      signedDistance: THREE.MathUtils.clamp(signedDistance, -this.blobRadius * 0.77, this.blobRadius * 1.45),
       radius: radiusOverride ?? profile.pressRadiusRatio * this.blobRadius * 1.18,
       strength: strengthOverride ?? profile.pressStrength
     });
