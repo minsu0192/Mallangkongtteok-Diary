@@ -94,18 +94,18 @@ const character: MalangSoftBody3DProfile = {
 /** 말랑콩 방의 기본 촉감. 저항(stiffness*restoreSpeed)은 확실히 높여 얕게 눌리게 하고,
  * 무게(weight)와 감쇠(damping)는 별도로 높여 반응을 느리고 출렁임 없이 묵직하게 만든다. */
 const standard: MalangSoftBody3DProfile = {
-  stiffness: 58,
-  damping: 22,
-  pressRadiusRatio: 132 / 285,
-  pressStrength: 86,
-  restoreSpeed: 0.62,
-  jiggleStrength: 0.32,
+  stiffness: 72,
+  damping: 13,
+  pressRadiusRatio: 148 / 285,
+  pressStrength: 78,
+  restoreSpeed: 1.05,
+  jiggleStrength: 0.7,
   squashAmount: 0.3,
   bounce: 0.08,
-  surfaceSoftness: 0.62,
-  volumePreservation: 0.68,
-  weight: 3.2,
-  maxDeformationRatio: 66 / 228
+  surfaceSoftness: 0.42,
+  volumePreservation: 0.84,
+  weight: 2.0,
+  maxDeformationRatio: 74 / 228
 };
 
 export const MALANG_3D_PROFILE_PRESETS = {

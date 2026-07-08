@@ -20,9 +20,9 @@ import type { MalangSoftBody3DProfile } from "./MalangSoftBody3DProfile";
 
 const SLEEP_EPSILON_RATIO_SQ = 0.0001; // blobRadius^2 대비 비율. 이 미만 변위/속도는 "잠든" 정점으로 간주.
 const VOLUME_FORCE_SCALE = 30; // blobRadius가 대략 1 Three.js 단위 안팎일 때를 기준으로 튜닝된 상수.
-const RELEASE_STABILIZE_FRAMES = 10;
-const EDGE_STABILIZE_STRENGTH = 0.38;
-const EDGE_VELOCITY_BLEND = 0.28;
+const RELEASE_STABILIZE_FRAMES = 14;
+const EDGE_STABILIZE_STRENGTH = 0.5;
+const EDGE_VELOCITY_BLEND = 0.2;
 const MULTI_STRETCH_TARGET_LIMIT = 3;
 
 export interface PressPoint {
@@ -142,7 +142,7 @@ export class MalangSoftBody3D {
       nx: normal.x,
       ny: normal.y,
       nz: normal.z,
-      signedDistance: THREE.MathUtils.clamp(signedDistance, -this.blobRadius * 0.58, this.blobRadius * 1.45),
+      signedDistance: THREE.MathUtils.clamp(signedDistance, -this.blobRadius * 0.64, this.blobRadius * 1.45),
       radius: radiusOverride ?? profile.pressRadiusRatio * this.blobRadius * 1.18,
       strength: strengthOverride ?? profile.pressStrength
     });
@@ -157,7 +157,7 @@ export class MalangSoftBody3D {
       if (this.stretchBlend > 0 && this.releaseStabilizeFrames <= 0) {
         this.releaseStabilizeFrames = RELEASE_STABILIZE_FRAMES;
       }
-      this.stretchBlend = Math.max(0, this.stretchBlend - 0.14);
+      this.stretchBlend = Math.max(0, this.stretchBlend - 0.2);
       if (this.stretchBlend <= 0) {
         this.stretchAxis = null;
         this.stretchPerp = null;
@@ -336,8 +336,8 @@ export class MalangSoftBody3D {
     const activeStretchBlend = Math.max(stretchBlend, multiStretchBlend);
     const stretchFactor = 1 - 0.35 * activeStretchBlend;
     const releaseStabilize = this.releaseStabilizeFrames / RELEASE_STABILIZE_FRAMES;
-    const releaseForceScale = 1 - 0.25 * releaseStabilize;
-    const releaseDampingScale = 1 + 0.45 * releaseStabilize;
+    const releaseForceScale = 1 - 0.08 * releaseStabilize;
+    const releaseDampingScale = 1 + 0.75 * releaseStabilize;
 
     // 현재 중심/평균 반지름 (전역 부피 보존 힘의 기준값).
     let cx = 0;
@@ -512,7 +512,7 @@ export class MalangSoftBody3D {
         const desiredX = ox + grab.nx * grab.signedDistance * falloff;
         const desiredY = oy + grab.ny * grab.signedDistance * falloff;
         const desiredZ = oz + grab.nz * grab.signedDistance * falloff;
-        const grabStrength = grab.strength * (grab.signedDistance >= 0 ? 1.02 : 1.24);
+        const grabStrength = grab.strength * (grab.signedDistance >= 0 ? 1.06 : 1.04);
         fx += (desiredX - curX) * grabStrength;
         fy += (desiredY - curY) * grabStrength;
         fz += (desiredZ - curZ) * grabStrength;
@@ -552,7 +552,7 @@ export class MalangSoftBody3D {
       // 걸린다(2D 앱도 순수 스프링이 아니라 매 substep마다 목표점 쪽으로 직접 위치를 당기는 항을
       // 추가로 더했다 — App.tsx의 `point.x += (targetX - point.x) * 0.018`). 그 항의 3D 버전.
       if (hasStretch || hasMultiStretch) {
-        const directPull = hasStretch ? 0.46 * stretchBlend : 0.3 * multiStretchBlend;
+        const directPull = hasStretch ? 0.34 * stretchBlend : 0.24 * multiStretchBlend;
         newX += (targetX - newX) * directPull;
         newY += (targetY - newY) * directPull;
         newZ += (targetZ - newZ) * directPull;
@@ -565,7 +565,7 @@ export class MalangSoftBody3D {
         if (dist >= radius) continue;
         const t = dist / Math.max(0.0001, radius);
         const falloff = 1 - smoothStep01(t);
-        const directGrab = (grab.signedDistance >= 0 ? 0.36 : 0.24) * falloff;
+        const directGrab = (grab.signedDistance >= 0 ? 0.3 : 0.16) * falloff;
         const desiredX = ox + grab.nx * grab.signedDistance * falloff;
         const desiredY = oy + grab.ny * grab.signedDistance * falloff;
         const desiredZ = oz + grab.nz * grab.signedDistance * falloff;
@@ -579,7 +579,7 @@ export class MalangSoftBody3D {
       // 위한 값이라 스트레치가 만들어내야 하는 훨씬 큰 변위까지 깎아버리면 캡슐 모양 자체가
       // 형성되지 못한다.
       {
-        const maxDef = profile.maxDeformationRatio * this.blobRadius * (hasStretch ? 3.25 : hasMultiStretch ? 2.9 : surfaceGrabCount > 0 ? 1.58 : 1);
+        const maxDef = profile.maxDeformationRatio * this.blobRadius * (hasStretch ? 3.25 : hasMultiStretch ? 2.9 : surfaceGrabCount > 0 ? 1.72 : 1);
         const ddx = newX - ox;
         const ddy = newY - oy;
         const ddz = newZ - oz;

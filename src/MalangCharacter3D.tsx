@@ -151,10 +151,12 @@ export default function MalangCharacter3D() {
     const baseColors = Float32Array.from(build.geometry.attributes.color.array as Float32Array);
 
     const faceTexture = new MalangFaceTexture();
-    const material = new THREE.MeshStandardMaterial({
+    const material = new THREE.MeshPhysicalMaterial({
       vertexColors: true,
-      roughness: 0.78,
+      roughness: 0.46,
       metalness: 0,
+      clearcoat: 0.72,
+      clearcoatRoughness: 0.24,
       map: faceTexture.texture,
       side: THREE.DoubleSide
     });
@@ -324,7 +326,7 @@ export default function MalangCharacter3D() {
         const dragLocal = currentPlaneLocal.sub(grab.startPlaneLocal);
         const signedDrag = dragLocal.dot(grab.normalLocal);
         const basePress = -BLOB_RADIUS * 0.16 * grab.pressure;
-        const targetSignedDistance = clamp(signedDrag + basePress, -BLOB_RADIUS * 0.58, BLOB_RADIUS * 1.35);
+        const targetSignedDistance = clamp(signedDrag + basePress, -BLOB_RADIUS * 0.64, BLOB_RADIUS * 1.35);
         grab.smoothedSignedDistance += (targetSignedDistance - grab.smoothedSignedDistance) * grabSmooth;
         const signedDistance = grab.smoothedSignedDistance;
         const pullAmount = clamp(signedDistance / (BLOB_RADIUS * 1.35), 0, 1);
@@ -332,10 +334,10 @@ export default function MalangCharacter3D() {
           grab.anchorLocal,
           grab.normalLocal,
           signedDistance,
-          GRAB_RADIUS * (1 + pullAmount * 0.24),
-          DEFAULT_MALANG_3D_PROFILE.pressStrength * (1.05 + grab.pressure * 0.35) * (1 - pullAmount * 0.12)
+          GRAB_RADIUS * (1.18 + pullAmount * 0.18),
+          DEFAULT_MALANG_3D_PROFILE.pressStrength * (0.98 + grab.pressure * 0.24) * (1 - pullAmount * 0.12)
         );
-        const pressAmount = clamp(-signedDistance / (BLOB_RADIUS * 0.58), 0, 1);
+        const pressAmount = clamp(-signedDistance / (BLOB_RADIUS * 0.64), 0, 1);
         if (pressAmount > 0.34) {
           if (!wasDeepPressed) pulseHaptic("soft", "press", now, 130);
           wasDeepPressed = true;
@@ -467,7 +469,7 @@ export default function MalangCharacter3D() {
         const colorAttr = build.geometry.attributes.color.array as Float32Array;
         const maxDef = physics.getMaxDeformation();
         for (let i = 0; i < physics.vertexCount; i += 1) {
-          const darken = clamp(physics.pressDepth[i] / maxDef, 0, 1) * 0.26;
+          const darken = clamp(physics.pressDepth[i] / (maxDef * 1.35), 0, 1) * 0.14;
           colorAttr[i * 3] = baseColors[i * 3] * (1 - darken);
           colorAttr[i * 3 + 1] = baseColors[i * 3 + 1] * (1 - darken);
           colorAttr[i * 3 + 2] = baseColors[i * 3 + 2] * (1 - darken);
