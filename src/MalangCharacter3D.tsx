@@ -175,19 +175,6 @@ export default function MalangCharacter3D() {
     const mesh = new THREE.Mesh(build.geometry, material);
     scene.add(mesh);
 
-    const shellMaterial = new THREE.MeshStandardMaterial({
-      color: 0xd59a63,
-      roughness: 0.86,
-      metalness: 0,
-      transparent: true,
-      opacity: 0.34,
-      side: THREE.BackSide,
-      depthWrite: false
-    });
-    const shellMesh = new THREE.Mesh(build.geometry, shellMaterial);
-    shellMesh.scale.setScalar(1.026);
-    shellMesh.renderOrder = -1;
-    scene.add(shellMesh);
 
     const physics = new MalangSoftBody3D(build, DEFAULT_MALANG_3D_PROFILE, BLOB_RADIUS);
 
@@ -543,7 +530,6 @@ export default function MalangCharacter3D() {
       if (speechTimer !== null) window.clearTimeout(speechTimer);
       faceTexture.dispose();
       build.geometry.dispose();
-      shellMaterial.dispose();
       material.dispose();
       renderer.dispose();
     };
