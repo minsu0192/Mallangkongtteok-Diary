@@ -71,6 +71,7 @@ export class MalangSoftBody3D {
   private stretchPerp: THREE.Vector3 | null = null;
   private stretchDepthDir: THREE.Vector3 | null = null;
   private stretchMid = new THREE.Vector3();
+  private readonly scratchStretchTarget = new THREE.Vector3();
   private stretchAmount = 1;
   private stretchPullDistance = 0;
 
@@ -238,7 +239,7 @@ export class MalangSoftBody3D {
     const pressRadiusMul = 1 + 0.6 * profile.surfaceSoftness; // lerp(1, 1.6, surfaceSoftness)
 
     let meshChanged = false;
-    const scratchTarget = hasStretch ? new THREE.Vector3() : null;
+    const scratchTarget = this.scratchStretchTarget;
 
     for (let i = 0; i < vertexCount; i += 1) {
       const i3 = i * 3;
@@ -286,7 +287,7 @@ export class MalangSoftBody3D {
       let targetX = ox;
       let targetY = oy;
       let targetZ = oz;
-      if (hasStretch && scratchTarget) {
+      if (hasStretch) {
         const st = this.computeStretchTarget(ox, oy, oz, scratchTarget);
         targetX = ox + (st.x - ox) * stretchBlend;
         targetY = oy + (st.y - oy) * stretchBlend;
@@ -386,6 +387,14 @@ export class MalangSoftBody3D {
       let newVx = vx + fx * invWeight * dt;
       let newVy = vy + fy * invWeight * dt;
       let newVz = vz + fz * invWeight * dt;
+      const maxVertexSpeed = this.blobRadius * (hasStretch || surfaceGrabCount > 0 ? 18 : 10);
+      const speedSq = newVx * newVx + newVy * newVy + newVz * newVz;
+      if (speedSq > maxVertexSpeed * maxVertexSpeed) {
+        const speedClamp = maxVertexSpeed / Math.sqrt(speedSq);
+        newVx *= speedClamp;
+        newVy *= speedClamp;
+        newVz *= speedClamp;
+      }
       let newX = curX + newVx * dt;
       let newY = curY + newVy * dt;
       let newZ = curZ + newVz * dt;

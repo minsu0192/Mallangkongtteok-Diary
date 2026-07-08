@@ -14,6 +14,7 @@ const PROXY_SPHERE_LOCAL_CENTER = new THREE.Vector3(0, 0, 0);
 const FRUSTUM_HALF_HEIGHT = BLOB_RADIUS * 1.34;
 const GRAB_RADIUS = BLOB_RADIUS * 0.62;
 const THROW_SPEED_LIMIT = BLOB_RADIUS * 6.4;
+const PERF_SAMPLE_INTERVAL_MS = 250;
 
 const SPEECH_LINES = {
   press: ["쑤욱... 조아", "나 납작해져어", "말랑 눌림", "폭신하게 쏙"],
@@ -31,6 +32,14 @@ type SpeechMood = keyof typeof SPEECH_LINES;
 type Speech = {
   id: number;
   text: string;
+};
+
+type PerfSnapshot = {
+  fps: number;
+  frameMs: number;
+  physicsMs: number;
+  normalUpdates: number;
+  vertexCount: number;
 };
 
 type Grab = {
@@ -79,7 +88,9 @@ function timeGreetingMood(): SpeechMood {
 
 export default function MalangCharacter3D() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const debugPerfEnabled = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("debugPerf");
   const [speech, setSpeech] = useState<Speech | null>(null);
+  const [perfSnapshot, setPerfSnapshot] = useState<PerfSnapshot | null>(null);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -156,8 +167,17 @@ export default function MalangCharacter3D() {
     const proxySphereCenter = new THREE.Vector3(0, 0, 0);
     const linearVelocity = new THREE.Vector3();
     const releasedVelocity = new THREE.Vector3();
+    const activeGrabs: Grab[] = [];
+    const stretchTargets = [new THREE.Vector3(), new THREE.Vector3()];
+    const scratchLocalA = new THREE.Vector3();
+    const scratchReturnForce = new THREE.Vector3();
     let angularVelocity = 0;
     let lastTwoFingerAngle: number | null = null;
+    let normalUpdateCount = 0;
+    let perfFrameCount = 0;
+    let perfFrameMsTotal = 0;
+    let perfPhysicsMsTotal = 0;
+    let lastPerfSample = 0;
 
     const resize = () => {
       const rect = canvas.getBoundingClientRect();
@@ -263,10 +283,12 @@ export default function MalangCharacter3D() {
     let lastTime = 0;
 
     const tick = (now: number) => {
-      const dt = clamp((now - lastTime) / 1000 || 0.016, 0.001, 0.026);
+      const frameStart = performance.now();
+      const dt = clamp((now - lastTime) / 1000 || 0.016, 0.001, 0.022);
       lastTime = now;
 
-      const activeGrabs = [...grabs.values()];
+      activeGrabs.length = 0;
+      grabs.forEach((grab) => activeGrabs.push(grab));
       mesh.updateMatrixWorld(true);
       if (activeGrabs.length === 1) {
         const grab = activeGrabs[0];
@@ -286,11 +308,16 @@ export default function MalangCharacter3D() {
         if (signedDistance > BLOB_RADIUS * 0.42) showSpeech("pull", now);
       } else {
         for (const grab of activeGrabs) {
-          physics.applyPress(worldToMeshLocal(grab.world), undefined, DEFAULT_MALANG_3D_PROFILE.pressStrength * grab.pressure * 0.55);
+          physics.applyPress(worldToMeshLocal(grab.world, scratchLocalA), undefined, DEFAULT_MALANG_3D_PROFILE.pressStrength * grab.pressure * 0.55);
         }
       }
 
-      const localStretchTargets = activeGrabs.length >= 2 ? activeGrabs.map((g) => worldToMeshLocal(g.planeWorld)) : null;
+      let localStretchTargets: THREE.Vector3[] | null = null;
+      if (activeGrabs.length >= 2) {
+        worldToMeshLocal(activeGrabs[0].planeWorld, stretchTargets[0]);
+        worldToMeshLocal(activeGrabs[1].planeWorld, stretchTargets[1]);
+        localStretchTargets = stretchTargets;
+      }
       physics.setStretchTargets(localStretchTargets);
 
       if (activeGrabs.length >= 2) {
@@ -309,8 +336,8 @@ export default function MalangCharacter3D() {
       }
 
       if (activeGrabs.length === 0) {
-        const returnForce = mesh.position.clone().multiplyScalar(-4.2);
-        linearVelocity.addScaledVector(returnForce, dt);
+        scratchReturnForce.copy(mesh.position).multiplyScalar(-4.2);
+        linearVelocity.addScaledVector(scratchReturnForce, dt);
         linearVelocity.multiplyScalar(Math.pow(0.965, dt * 60));
         mesh.position.addScaledVector(linearVelocity, dt);
 
@@ -342,10 +369,13 @@ export default function MalangCharacter3D() {
       angularVelocity *= Math.pow(0.972, dt * 60);
       if (Math.abs(angularVelocity) < 0.002) angularVelocity = 0;
 
+      const physicsStart = performance.now();
       const dirty = physics.step(dt);
+      const physicsMs = performance.now() - physicsStart;
       if (dirty) {
         build.geometry.attributes.position.needsUpdate = true;
         build.geometry.computeVertexNormals();
+        normalUpdateCount += 1;
 
         const colorAttr = build.geometry.attributes.color.array as Float32Array;
         const maxDef = physics.getMaxDeformation();
@@ -370,6 +400,29 @@ export default function MalangCharacter3D() {
       });
 
       renderer.render(scene, camera);
+
+      if (debugPerfEnabled) {
+        const frameMs = performance.now() - frameStart;
+        perfFrameCount += 1;
+        perfFrameMsTotal += frameMs;
+        perfPhysicsMsTotal += physicsMs;
+        if (now - lastPerfSample >= PERF_SAMPLE_INTERVAL_MS) {
+          const elapsed = Math.max(1, now - lastPerfSample || PERF_SAMPLE_INTERVAL_MS);
+          setPerfSnapshot({
+            fps: Math.round((perfFrameCount * 1000) / elapsed),
+            frameMs: perfFrameMsTotal / Math.max(1, perfFrameCount),
+            physicsMs: perfPhysicsMsTotal / Math.max(1, perfFrameCount),
+            normalUpdates: normalUpdateCount,
+            vertexCount: physics.vertexCount
+          });
+          perfFrameCount = 0;
+          perfFrameMsTotal = 0;
+          perfPhysicsMsTotal = 0;
+          normalUpdateCount = 0;
+          lastPerfSample = now;
+        }
+      }
+
       frameHandle = requestAnimationFrame(tick);
     };
 
@@ -402,6 +455,15 @@ export default function MalangCharacter3D() {
       {speech && (
         <div className="malang-bubble" key={speech.id} aria-live="polite">
           {speech.text}
+        </div>
+      )}
+      {debugPerfEnabled && perfSnapshot && (
+        <div className="perf-overlay" aria-hidden="true">
+          <span>{perfSnapshot.fps} fps</span>
+          <span>{perfSnapshot.frameMs.toFixed(1)} ms</span>
+          <span>phys {perfSnapshot.physicsMs.toFixed(1)} ms</span>
+          <span>normal {perfSnapshot.normalUpdates}</span>
+          <span>vtx {perfSnapshot.vertexCount}</span>
         </div>
       )}
       <canvas
