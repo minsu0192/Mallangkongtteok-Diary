@@ -5,7 +5,7 @@ import { MalangSoftBody3D } from "./game/softbody3d/MalangSoftBody3D";
 import { DEFAULT_MALANG_3D_PROFILE } from "./game/softbody3d/malangProfilePresets3D";
 import { pointerToWorldRay, raycastProxySphere, intersectPlaneZ, type Ray } from "./game/softbody3d/proxyRaycast";
 import { MalangFaceTexture } from "./game/softbody3d/faceTexture";
-import { platformBridge } from "./platformBridge";
+import { platformBridge, type HapticStyle } from "./platformBridge";
 
 const BLOB_RADIUS = 1.4;
 const ICOSAHEDRON_DETAIL = 4;
@@ -42,6 +42,8 @@ type PerfSnapshot = {
   normalUpdates: number;
   vertexCount: number;
 };
+
+type HapticKey = "touch" | "press" | "pull" | "limit" | "release" | "wall" | "floor" | "compressed";
 
 type Grab = {
   pointerId: number;
@@ -103,6 +105,15 @@ export default function MalangCharacter3D() {
     let speechTimer: number | null = null;
     let speechId = 0;
     let lastSpeechAt = 0;
+    const lastHapticAt = new Map<HapticKey, number>();
+    let wasLimitPulling = false;
+    let wasDeepPressed = false;
+    const pulseHaptic = (style: HapticStyle, key: HapticKey, now: number, cooldownMs: number) => {
+      const last = lastHapticAt.get(key) ?? -Infinity;
+      if (now - last < cooldownMs) return;
+      lastHapticAt.set(key, now);
+      platformBridge.haptic?.(style);
+    };
     const showSpeechText = (text: string, now = performance.now(), force = false) => {
       if (!force && now - lastSpeechAt < 1200) return;
       lastSpeechAt = now;
@@ -255,7 +266,7 @@ export default function MalangCharacter3D() {
         pressure: event.pressure || 0.65
       });
       linearVelocity.multiplyScalar(0.25);
-      platformBridge.haptic?.("light");
+      pulseHaptic("soft", "touch", event.timeStamp || performance.now(), 90);
     };
 
     const pointerMove = (event: PointerEvent) => {
@@ -281,7 +292,9 @@ export default function MalangCharacter3D() {
         if (releasedVelocity.length() > BLOB_RADIUS * 0.8) {
           linearVelocity.copy(releasedVelocity).multiplyScalar(0.55);
           angularVelocity += clamp(-releasedVelocity.x * 0.9, -8, 8);
-          showSpeech("bounce", event.timeStamp || performance.now(), true);
+          const releaseNow = event.timeStamp || performance.now();
+          pulseHaptic(releasedVelocity.length() > BLOB_RADIUS * 3.2 ? "heavy" : "medium", "release", releaseNow, 160);
+          showSpeech("bounce", releaseNow, true);
         }
         lastTwoFingerAngle = null;
       }
@@ -320,9 +333,30 @@ export default function MalangCharacter3D() {
           GRAB_RADIUS * (1 + pullAmount * 0.24),
           DEFAULT_MALANG_3D_PROFILE.pressStrength * (1.05 + grab.pressure * 0.35) * (1 - pullAmount * 0.12)
         );
+        const pressAmount = clamp(-signedDistance / (BLOB_RADIUS * 0.72), 0, 1);
+        if (pressAmount > 0.34) {
+          if (!wasDeepPressed) pulseHaptic("soft", "press", now, 130);
+          wasDeepPressed = true;
+        } else if (pressAmount < 0.22) {
+          wasDeepPressed = false;
+        }
+        if (pressAmount > 0.86) {
+          pulseHaptic("rumble", "compressed", now, 105);
+        }
+        if (pullAmount > 0.18) {
+          const pullStyle: HapticStyle = pullAmount > 0.72 ? "medium" : pullAmount > 0.46 ? "light" : "tick";
+          pulseHaptic(pullStyle, "pull", now, 145 - pullAmount * 62);
+        }
+        if (pullAmount > 0.88) {
+          if (!wasLimitPulling) pulseHaptic("warning", "limit", now, 260);
+          wasLimitPulling = true;
+        } else if (pullAmount < 0.72) {
+          wasLimitPulling = false;
+        }
         if (signedDistance < -BLOB_RADIUS * 0.38) showSpeech("press", now);
         if (signedDistance > BLOB_RADIUS * 0.42) showSpeech("pull", now);
       } else {
+        wasDeepPressed = false;
         for (const grab of activeGrabs) {
           physics.applyPress(worldToMeshLocal(grab.smoothedWorld, scratchLocalA), undefined, DEFAULT_MALANG_3D_PROFILE.pressStrength * grab.pressure * 0.55);
         }
@@ -344,6 +378,23 @@ export default function MalangCharacter3D() {
       physics.setMultiStretchTargets(localMultiStretchTargets);
 
       if (activeGrabs.length >= 2) {
+        const stretchHapticPull = localMultiStretchTargets
+          ? Math.max(
+              multiStretchTargets[0].distanceTo(multiStretchTargets[1]),
+              multiStretchTargets[1].distanceTo(multiStretchTargets[2]),
+              multiStretchTargets[2].distanceTo(multiStretchTargets[0])
+            ) / Math.max(0.001, BLOB_RADIUS * 1.55)
+          : stretchTargets[0].distanceTo(stretchTargets[1]) / Math.max(0.001, BLOB_RADIUS * 1.32);
+        if (stretchHapticPull > 0.62) {
+          const stretchStyle: HapticStyle = stretchHapticPull > 1.24 ? "medium" : "light";
+          pulseHaptic(stretchStyle, "pull", now, 135 - clamp(stretchHapticPull, 0, 1.5) * 42);
+        }
+        if (stretchHapticPull > 1.55) {
+          if (!wasLimitPulling) pulseHaptic("warning", "limit", now, 280);
+          wasLimitPulling = true;
+        } else if (stretchHapticPull < 1.18) {
+          wasLimitPulling = false;
+        }
         const [a, b] = activeGrabs;
         const dx = b.smoothedPlaneWorld.x - a.smoothedPlaneWorld.x;
         const dy = b.smoothedPlaneWorld.y - a.smoothedPlaneWorld.y;
@@ -356,6 +407,7 @@ export default function MalangCharacter3D() {
         lastTwoFingerAngle = angle;
       } else {
         lastTwoFingerAngle = null;
+        if (activeGrabs.length === 0) wasLimitPulling = false;
       }
 
       if (activeGrabs.length === 0) {
@@ -367,12 +419,18 @@ export default function MalangCharacter3D() {
         const limitX = Math.max(BLOB_RADIUS * 0.5, Math.abs(camera.right) - BLOB_RADIUS * 0.74);
         const limitY = Math.max(BLOB_RADIUS * 0.5, Math.abs(camera.top) - BLOB_RADIUS * 0.72);
         let bounced = false;
+        let wallImpact = 0;
+        let floorImpact = 0;
         if (Math.abs(mesh.position.x) > limitX) {
+          wallImpact = Math.max(wallImpact, Math.abs(linearVelocity.x));
           mesh.position.x = Math.sign(mesh.position.x) * limitX;
           linearVelocity.x *= -0.46;
           bounced = true;
         }
         if (Math.abs(mesh.position.y) > limitY) {
+          const yImpact = Math.abs(linearVelocity.y);
+          if (mesh.position.y < -limitY) floorImpact = Math.max(floorImpact, yImpact);
+          else wallImpact = Math.max(wallImpact, yImpact);
           mesh.position.y = Math.sign(mesh.position.y) * limitY;
           linearVelocity.y *= -0.46;
           bounced = true;
@@ -380,7 +438,11 @@ export default function MalangCharacter3D() {
         if (bounced) {
           angularVelocity += clamp(-linearVelocity.x * 1.1, -6, 6);
           showSpeech("bounce", now);
-          platformBridge.haptic?.("light");
+          if (floorImpact > BLOB_RADIUS * 0.9) {
+            pulseHaptic("rumble", "floor", now, 220);
+          } else if (wallImpact > BLOB_RADIUS * 0.9) {
+            pulseHaptic(wallImpact > BLOB_RADIUS * 3.4 ? "heavy" : "medium", "wall", now, 180);
+          }
         }
         if (mesh.position.lengthSq() < 0.0008 && linearVelocity.lengthSq() < 0.002) {
           mesh.position.set(0, 0, 0);
