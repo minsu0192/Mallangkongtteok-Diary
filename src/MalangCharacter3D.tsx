@@ -14,6 +14,7 @@ const PROXY_SPHERE_LOCAL_CENTER = new THREE.Vector3(0, 0, 0);
 const FRUSTUM_HALF_HEIGHT = BLOB_RADIUS * 1.34;
 const GRAB_RADIUS = BLOB_RADIUS * 0.62;
 const THROW_SPEED_LIMIT = BLOB_RADIUS * 6.4;
+const GRAB_SMOOTHING_HZ = 18;
 const PERF_SAMPLE_INTERVAL_MS = 250;
 
 const SPEECH_LINES = {
@@ -48,6 +49,9 @@ type Grab = {
   lastWorld: THREE.Vector3;
   planeWorld: THREE.Vector3;
   lastPlaneWorld: THREE.Vector3;
+  smoothedWorld: THREE.Vector3;
+  smoothedPlaneWorld: THREE.Vector3;
+  smoothedSignedDistance: number;
   startPlaneLocal: THREE.Vector3;
   anchorLocal: THREE.Vector3;
   normalLocal: THREE.Vector3;
@@ -169,6 +173,7 @@ export default function MalangCharacter3D() {
     const releasedVelocity = new THREE.Vector3();
     const activeGrabs: Grab[] = [];
     const stretchTargets = [new THREE.Vector3(), new THREE.Vector3()];
+    const multiStretchTargets = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
     const scratchLocalA = new THREE.Vector3();
     const scratchReturnForce = new THREE.Vector3();
     let angularVelocity = 0;
@@ -239,6 +244,9 @@ export default function MalangCharacter3D() {
         lastWorld: world.clone(),
         planeWorld,
         lastPlaneWorld: planeWorld.clone(),
+        smoothedWorld: world.clone(),
+        smoothedPlaneWorld: planeWorld.clone(),
+        smoothedSignedDistance: 0,
         startPlaneLocal,
         anchorLocal,
         normalLocal: makeGrabNormal(anchorLocal),
@@ -289,14 +297,21 @@ export default function MalangCharacter3D() {
 
       activeGrabs.length = 0;
       grabs.forEach((grab) => activeGrabs.push(grab));
+      const grabSmooth = 1 - Math.exp(-GRAB_SMOOTHING_HZ * dt);
+      for (const grab of activeGrabs) {
+        grab.smoothedWorld.lerp(grab.world, grabSmooth);
+        grab.smoothedPlaneWorld.lerp(grab.planeWorld, grabSmooth);
+      }
       mesh.updateMatrixWorld(true);
       if (activeGrabs.length === 1) {
         const grab = activeGrabs[0];
-        const currentPlaneLocal = worldToMeshLocal(grab.planeWorld);
+        const currentPlaneLocal = worldToMeshLocal(grab.smoothedPlaneWorld);
         const dragLocal = currentPlaneLocal.sub(grab.startPlaneLocal);
         const signedDrag = dragLocal.dot(grab.normalLocal);
         const basePress = -BLOB_RADIUS * 0.16 * grab.pressure;
-        const signedDistance = clamp(signedDrag + basePress, -BLOB_RADIUS * 0.72, BLOB_RADIUS * 1.35);
+        const targetSignedDistance = clamp(signedDrag + basePress, -BLOB_RADIUS * 0.72, BLOB_RADIUS * 1.35);
+        grab.smoothedSignedDistance += (targetSignedDistance - grab.smoothedSignedDistance) * grabSmooth;
+        const signedDistance = grab.smoothedSignedDistance;
         physics.applySurfaceGrab(
           grab.anchorLocal,
           grab.normalLocal,
@@ -308,22 +323,29 @@ export default function MalangCharacter3D() {
         if (signedDistance > BLOB_RADIUS * 0.42) showSpeech("pull", now);
       } else {
         for (const grab of activeGrabs) {
-          physics.applyPress(worldToMeshLocal(grab.world, scratchLocalA), undefined, DEFAULT_MALANG_3D_PROFILE.pressStrength * grab.pressure * 0.55);
+          physics.applyPress(worldToMeshLocal(grab.smoothedWorld, scratchLocalA), undefined, DEFAULT_MALANG_3D_PROFILE.pressStrength * grab.pressure * 0.55);
         }
       }
 
       let localStretchTargets: THREE.Vector3[] | null = null;
-      if (activeGrabs.length >= 2) {
-        worldToMeshLocal(activeGrabs[0].planeWorld, stretchTargets[0]);
-        worldToMeshLocal(activeGrabs[1].planeWorld, stretchTargets[1]);
+      let localMultiStretchTargets: THREE.Vector3[] | null = null;
+      if (activeGrabs.length >= 3) {
+        worldToMeshLocal(activeGrabs[0].smoothedPlaneWorld, multiStretchTargets[0]);
+        worldToMeshLocal(activeGrabs[1].smoothedPlaneWorld, multiStretchTargets[1]);
+        worldToMeshLocal(activeGrabs[2].smoothedPlaneWorld, multiStretchTargets[2]);
+        localMultiStretchTargets = multiStretchTargets;
+      } else if (activeGrabs.length >= 2) {
+        worldToMeshLocal(activeGrabs[0].smoothedPlaneWorld, stretchTargets[0]);
+        worldToMeshLocal(activeGrabs[1].smoothedPlaneWorld, stretchTargets[1]);
         localStretchTargets = stretchTargets;
       }
       physics.setStretchTargets(localStretchTargets);
+      physics.setMultiStretchTargets(localMultiStretchTargets);
 
       if (activeGrabs.length >= 2) {
         const [a, b] = activeGrabs;
-        const dx = b.planeWorld.x - a.planeWorld.x;
-        const dy = b.planeWorld.y - a.planeWorld.y;
+        const dx = b.smoothedPlaneWorld.x - a.smoothedPlaneWorld.x;
+        const dy = b.smoothedPlaneWorld.y - a.smoothedPlaneWorld.y;
         const angle = Math.atan2(dy, dx);
         if (lastTwoFingerAngle !== null) {
           const delta = shortestAngleDelta(angle, lastTwoFingerAngle);
@@ -391,7 +413,7 @@ export default function MalangCharacter3D() {
       const activeStretch = activeGrabs.length >= 2;
       const maxPress = activeGrabs.reduce((max, grab) => Math.max(max, grab.pressure), 0);
       const stretchPull = activeStretch
-        ? activeGrabs[0].planeWorld.distanceTo(activeGrabs[1].planeWorld) / Math.max(0.001, BLOB_RADIUS * 1.32)
+        ? activeGrabs[0].smoothedPlaneWorld.distanceTo(activeGrabs[1].smoothedPlaneWorld) / Math.max(0.001, BLOB_RADIUS * 1.32)
         : 0;
       faceTexture.update({
         pressMood: clamp(maxPress - 0.45, 0, 1),

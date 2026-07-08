@@ -21,6 +21,9 @@ import type { MalangSoftBody3DProfile } from "./MalangSoftBody3DProfile";
 const SLEEP_EPSILON_RATIO_SQ = 0.0001; // blobRadius^2 대비 비율. 이 미만 변위/속도는 "잠든" 정점으로 간주.
 const VOLUME_FORCE_SCALE = 30; // blobRadius가 대략 1 Three.js 단위 안팎일 때를 기준으로 튜닝된 상수.
 const RELEASE_STABILIZE_FRAMES = 10;
+const EDGE_STABILIZE_STRENGTH = 0.22;
+const EDGE_VELOCITY_BLEND = 0.35;
+const MULTI_STRETCH_TARGET_LIMIT = 3;
 
 export interface PressPoint {
   x: number;
@@ -57,6 +60,8 @@ export class MalangSoftBody3D {
   private profile: MalangSoftBody3DProfile;
   private readonly restPositions: Float32Array;
   private readonly restNormals: Float32Array;
+  private readonly edgeIndices: Uint32Array;
+  private readonly edgeRestLengths: Float32Array;
   private readonly positions: Float32Array;
   private readonly velocities: Float32Array;
   private readonly originalCenter: THREE.Vector3;
@@ -75,6 +80,12 @@ export class MalangSoftBody3D {
   private readonly scratchStretchTarget = new THREE.Vector3();
   private stretchAmount = 1;
   private stretchPullDistance = 0;
+  private multiStretchBlend = 0;
+  private multiStretchCount = 0;
+  private multiStretchCenterX = 0;
+  private multiStretchCenterY = 0;
+  private multiStretchCenterZ = 0;
+  private readonly multiStretchTargets = new Float32Array(MULTI_STRETCH_TARGET_LIMIT * 4);
   private releaseStabilizeFrames = 0;
 
   constructor(build: MalangGeometryBuild, profile: MalangSoftBody3DProfile, blobRadius: number) {
@@ -83,6 +94,8 @@ export class MalangSoftBody3D {
     this.blobRadius = blobRadius;
     this.restPositions = build.restPositions;
     this.restNormals = build.restNormals;
+    this.edgeIndices = build.edgeIndices;
+    this.edgeRestLengths = build.edgeRestLengths;
     this.positions = build.geometry.attributes.position.array as Float32Array;
     this.velocities = new Float32Array(build.vertexCount * 3);
     this.originalCenter = build.originalCenter.clone();
@@ -174,6 +187,65 @@ export class MalangSoftBody3D {
     this.stretchPullDistance = pullDistance;
     this.stretchAmount = THREE.MathUtils.clamp(pullDistance / (this.blobRadius * 1.18), 1, 6.2);
     this.stretchBlend = Math.min(1, this.stretchBlend + 0.18);
+    this.multiStretchBlend = 0;
+    this.multiStretchCount = 0;
+    this.releaseStabilizeFrames = 0;
+  }
+
+  /** 세 손가락 이상은 각 손가락 방향으로 표면을 당기는 별모양 스트레치로 처리한다. */
+  setMultiStretchTargets(grabs: THREE.Vector3[] | null) {
+    if (!grabs || grabs.length < 3) {
+      if (this.multiStretchBlend > 0 && this.releaseStabilizeFrames <= 0) {
+        this.releaseStabilizeFrames = RELEASE_STABILIZE_FRAMES;
+      }
+      this.multiStretchBlend = Math.max(0, this.multiStretchBlend - 0.16);
+      if (this.multiStretchBlend <= 0) this.multiStretchCount = 0;
+      return;
+    }
+
+    const count = Math.min(MULTI_STRETCH_TARGET_LIMIT, grabs.length);
+    let cx = 0;
+    let cy = 0;
+    let cz = 0;
+    for (let i = 0; i < count; i += 1) {
+      cx += grabs[i].x;
+      cy += grabs[i].y;
+      cz += grabs[i].z;
+    }
+    cx /= count;
+    cy /= count;
+    cz /= count;
+
+    this.multiStretchCenterX = cx;
+    this.multiStretchCenterY = cy;
+    this.multiStretchCenterZ = cz;
+    this.multiStretchCount = count;
+    for (let i = 0; i < count; i += 1) {
+      const target = grabs[i];
+      let dx = target.x - cx;
+      let dy = target.y - cy;
+      let dz = target.z - cz;
+      const dist = Math.hypot(dx, dy, dz);
+      const safeDist = Math.max(0.0001, dist);
+      dx /= safeDist;
+      dy /= safeDist;
+      dz /= safeDist;
+      const baseDistance = this.blobRadius * 0.72;
+      const pull = THREE.MathUtils.clamp(dist - baseDistance, 0, this.blobRadius * 2.6);
+      const o = i * 4;
+      this.multiStretchTargets[o] = dx;
+      this.multiStretchTargets[o + 1] = dy;
+      this.multiStretchTargets[o + 2] = dz;
+      this.multiStretchTargets[o + 3] = pull;
+    }
+
+    this.stretchBlend = Math.max(0, this.stretchBlend - 0.2);
+    if (this.stretchBlend <= 0) {
+      this.stretchAxis = null;
+      this.stretchPerp = null;
+      this.stretchDepthDir = null;
+    }
+    this.multiStretchBlend = Math.min(1, this.multiStretchBlend + 0.22);
     this.releaseStabilizeFrames = 0;
   }
 
@@ -209,6 +281,47 @@ export class MalangSoftBody3D {
     return out;
   }
 
+  private stabilizeEdges(dt: number, activeDeformation: boolean) {
+    const { edgeIndices, edgeRestLengths, positions, velocities } = this;
+    const strength = EDGE_STABILIZE_STRENGTH * (activeDeformation ? 1.15 : 0.85);
+    const maxCorrection = this.blobRadius * (activeDeformation ? 0.03 : 0.02);
+    const invDt = 1 / Math.max(0.001, dt);
+
+    for (let e = 0; e < edgeRestLengths.length; e += 1) {
+      const ia = edgeIndices[e * 2] * 3;
+      const ib = edgeIndices[e * 2 + 1] * 3;
+      const dx = positions[ib] - positions[ia];
+      const dy = positions[ib + 1] - positions[ia + 1];
+      const dz = positions[ib + 2] - positions[ia + 2];
+      const dist = Math.hypot(dx, dy, dz);
+      if (dist < 0.0001) continue;
+
+      const restLen = edgeRestLengths[e];
+      const correction = THREE.MathUtils.clamp((dist - restLen) * strength, -maxCorrection, maxCorrection);
+      if (Math.abs(correction) < 0.000001) continue;
+      const cx = (dx / dist) * correction * 0.5;
+      const cy = (dy / dist) * correction * 0.5;
+      const cz = (dz / dist) * correction * 0.5;
+
+      positions[ia] += cx;
+      positions[ia + 1] += cy;
+      positions[ia + 2] += cz;
+      positions[ib] -= cx;
+      positions[ib + 1] -= cy;
+      positions[ib + 2] -= cz;
+
+      const vx = cx * invDt * EDGE_VELOCITY_BLEND;
+      const vy = cy * invDt * EDGE_VELOCITY_BLEND;
+      const vz = cz * invDt * EDGE_VELOCITY_BLEND;
+      velocities[ia] += vx;
+      velocities[ia + 1] += vy;
+      velocities[ia + 2] += vz;
+      velocities[ib] -= vx;
+      velocities[ib + 1] -= vy;
+      velocities[ib + 2] -= vz;
+    }
+  }
+
   /** 한 프레임어치 물리를 적분한다. 정점 위치가 하나라도 바뀌었으면 true를 반환한다. */
   step(dt: number): boolean {
     const { profile, vertexCount, restPositions, restNormals, positions, velocities, pressDepth } = this;
@@ -217,8 +330,11 @@ export class MalangSoftBody3D {
     const pressCount = presses.length;
     const surfaceGrabCount = surfaceGrabs.length;
     const hasStretch = this.stretchBlend > 0.0001 && this.stretchAxis !== null;
+    const hasMultiStretch = this.multiStretchBlend > 0.0001 && this.multiStretchCount >= 3;
     const stretchBlend = this.stretchBlend;
-    const stretchFactor = 1 - 0.35 * stretchBlend;
+    const multiStretchBlend = this.multiStretchBlend;
+    const activeStretchBlend = Math.max(stretchBlend, multiStretchBlend);
+    const stretchFactor = 1 - 0.35 * activeStretchBlend;
     const releaseStabilize = this.releaseStabilizeFrames / RELEASE_STABILIZE_FRAMES;
     const releaseForceScale = 1 - 0.25 * releaseStabilize;
     const releaseDampingScale = 1 + 0.45 * releaseStabilize;
@@ -301,6 +417,28 @@ export class MalangSoftBody3D {
         targetX = ox + (st.x - ox) * stretchBlend;
         targetY = oy + (st.y - oy) * stretchBlend;
         targetZ = oz + (st.z - oz) * stretchBlend;
+      } else if (hasMultiStretch) {
+        const relX = ox - this.multiStretchCenterX;
+        const relY = oy - this.multiStretchCenterY;
+        const relZ = oz - this.multiStretchCenterZ;
+        const relLen = Math.max(0.0001, Math.hypot(relX, relY, relZ));
+        const ux = relX / relLen;
+        const uy = relY / relLen;
+        const uz = relZ / relLen;
+        for (let m = 0; m < this.multiStretchCount; m += 1) {
+          const o = m * 4;
+          const dx = this.multiStretchTargets[o];
+          const dy = this.multiStretchTargets[o + 1];
+          const dz = this.multiStretchTargets[o + 2];
+          const pull = this.multiStretchTargets[o + 3];
+          const align = ux * dx + uy * dy + uz * dz;
+          if (align <= 0.08 || pull <= 0) continue;
+          const falloff = smoothStep01((align - 0.08) / 0.92);
+          const amount = pull * falloff * multiStretchBlend * 0.72;
+          targetX += dx * amount;
+          targetY += dy * amount;
+          targetZ += dz * amount;
+        }
       }
 
       const dispX = curX - targetX;
@@ -313,7 +451,7 @@ export class MalangSoftBody3D {
       const dispLenSq = dispX * dispX + dispY * dispY + dispZ * dispZ;
       const velLenSq = vx * vx + vy * vy + vz * vz;
       const isSettled = dispLenSq < this.sleepEpsilonSq && velLenSq < this.sleepEpsilonSq;
-      if (isSettled && nearestFalloff <= 0 && Math.abs(volumeError) < 0.0005 && !hasStretch) {
+      if (isSettled && nearestFalloff <= 0 && Math.abs(volumeError) < 0.0005 && !hasStretch && !hasMultiStretch) {
         continue;
       }
 
@@ -396,7 +534,7 @@ export class MalangSoftBody3D {
       let newVx = vx + fx * invWeight * dt;
       let newVy = vy + fy * invWeight * dt;
       let newVz = vz + fz * invWeight * dt;
-      const normalMaxVertexSpeed = this.blobRadius * (hasStretch || surfaceGrabCount > 0 ? 18 : 10);
+      const normalMaxVertexSpeed = this.blobRadius * (hasStretch || hasMultiStretch || surfaceGrabCount > 0 ? 18 : 10);
       const releaseMaxVertexSpeed = this.blobRadius * (6.2 + (1 - releaseStabilize) * 3.8);
       const maxVertexSpeed = releaseStabilize > 0 && surfaceGrabCount <= 0 ? Math.min(normalMaxVertexSpeed, releaseMaxVertexSpeed) : normalMaxVertexSpeed;
       const speedSq = newVx * newVx + newVy * newVy + newVz * newVz;
@@ -413,8 +551,8 @@ export class MalangSoftBody3D {
       // 스트레치 중엔 무거운 프로필의 스프링 힘만으로는 캡슐 목표점까지 도달하는 데 너무 오래
       // 걸린다(2D 앱도 순수 스프링이 아니라 매 substep마다 목표점 쪽으로 직접 위치를 당기는 항을
       // 추가로 더했다 — App.tsx의 `point.x += (targetX - point.x) * 0.018`). 그 항의 3D 버전.
-      if (hasStretch) {
-        const directPull = 0.52 * stretchBlend;
+      if (hasStretch || hasMultiStretch) {
+        const directPull = hasStretch ? 0.52 * stretchBlend : 0.36 * multiStretchBlend;
         newX += (targetX - newX) * directPull;
         newY += (targetY - newY) * directPull;
         newZ += (targetZ - newZ) * directPull;
@@ -440,8 +578,8 @@ export class MalangSoftBody3D {
       // 2D 앱(App.tsx)도 이 클램프를 `if (!activeStretch)`일 때만 적용했다 — 프레스 붕괴를 막기
       // 위한 값이라 스트레치가 만들어내야 하는 훨씬 큰 변위까지 깎아버리면 캡슐 모양 자체가
       // 형성되지 못한다.
-      if (!hasStretch) {
-        const maxDef = profile.maxDeformationRatio * this.blobRadius * (surfaceGrabCount > 0 ? 2.25 : 1);
+      {
+        const maxDef = profile.maxDeformationRatio * this.blobRadius * (hasStretch ? 3.6 : hasMultiStretch ? 3.2 : surfaceGrabCount > 0 ? 2.25 : 1);
         const ddx = newX - ox;
         const ddy = newY - oy;
         const ddz = newZ - oz;
@@ -476,6 +614,10 @@ export class MalangSoftBody3D {
       velocities[i3 + 1] = newVy;
       velocities[i3 + 2] = newVz;
       meshChanged = true;
+    }
+
+    if (meshChanged) {
+      this.stabilizeEdges(dt, hasStretch || hasMultiStretch || surfaceGrabCount > 0);
     }
 
     if (this.releaseStabilizeFrames > 0) {

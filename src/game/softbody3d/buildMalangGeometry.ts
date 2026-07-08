@@ -6,6 +6,10 @@ export interface MalangGeometryBuild {
   restPositions: Float32Array;
   /** 빌드 시점의 정점 노멀. 눌림 힘의 방향(표면 안쪽) 계산에 쓰인다. */
   restNormals: Float32Array;
+  /** 삼각형 메쉬의 고유 엣지 정점 쌍. 정점 간 거리 안정화에 쓰인다. */
+  edgeIndices: Uint32Array;
+  /** 각 엣지의 원래 길이. */
+  edgeRestLengths: Float32Array;
   originalCenter: THREE.Vector3;
   originalAvgRadius: number;
   vertexCount: number;
@@ -28,6 +32,53 @@ function bakeBaseColor(nx: number, ny: number, nz: number): THREE.Color {
     color.lerpColors(COLOR_MID, COLOR_OUTER, (t - 0.42) / 0.58);
   }
   return color;
+}
+
+function buildEdgeData(geometry: THREE.BufferGeometry, restPositions: Float32Array) {
+  const index = geometry.index?.array;
+  const position = geometry.attributes.position;
+  const edgePairs: number[] = [];
+  const seen = new Set<string>();
+
+  const addEdge = (a: number, b: number) => {
+    const lo = Math.min(a, b);
+    const hi = Math.max(a, b);
+    const key = lo + ":" + hi;
+    if (seen.has(key)) return;
+    seen.add(key);
+    edgePairs.push(lo, hi);
+  };
+
+  if (index) {
+    for (let i = 0; i < index.length; i += 3) {
+      const a = Number(index[i]);
+      const b = Number(index[i + 1]);
+      const c = Number(index[i + 2]);
+      addEdge(a, b);
+      addEdge(b, c);
+      addEdge(c, a);
+    }
+  } else {
+    for (let i = 0; i < position.count; i += 3) {
+      addEdge(i, i + 1);
+      addEdge(i + 1, i + 2);
+      addEdge(i + 2, i);
+    }
+  }
+
+  const edgeIndices = new Uint32Array(edgePairs);
+  const edgeRestLengths = new Float32Array(edgePairs.length / 2);
+  for (let e = 0; e < edgeRestLengths.length; e += 1) {
+    const a = edgeIndices[e * 2] * 3;
+    const b = edgeIndices[e * 2 + 1] * 3;
+    edgeRestLengths[e] = Math.hypot(
+      restPositions[b] - restPositions[a],
+      restPositions[b + 1] - restPositions[a + 1],
+      restPositions[b + 2] - restPositions[a + 2]
+    );
+  }
+
+  return { edgeIndices, edgeRestLengths };
 }
 
 /**
@@ -89,6 +140,7 @@ export function buildMalangGeometry(radius: number, detail = 3): MalangGeometryB
 
   const restPositions = Float32Array.from(position.array as Float32Array);
   const restNormals = Float32Array.from(geometry.attributes.normal.array as Float32Array);
+  const { edgeIndices, edgeRestLengths } = buildEdgeData(geometry, restPositions);
 
   const originalCenter = new THREE.Vector3();
   for (let i = 0; i < vertexCount; i += 1) {
@@ -108,5 +160,5 @@ export function buildMalangGeometry(radius: number, detail = 3): MalangGeometryB
   }
   const originalAvgRadius = radiusSum / vertexCount;
 
-  return { geometry, restPositions, restNormals, originalCenter, originalAvgRadius, vertexCount };
+  return { geometry, restPositions, restNormals, edgeIndices, edgeRestLengths, originalCenter, originalAvgRadius, vertexCount };
 }
