@@ -1,0 +1,381 @@
+import * as THREE from "three";
+import type { MalangGeometryBuild } from "./buildMalangGeometry";
+import type { MalangSoftBody3DProfile } from "./MalangSoftBody3DProfile";
+
+/**
+ * 범용 3D 말랑이 Soft Body 엔진. Unity 프로토타입
+ * (unity/MalangSoftBody/Assets/MalangSoftBody/Scripts/MalangSoftBodyController.cs)의
+ * Shape Matching / Position Based Dynamics 스타일 알고리즘을 Three.js BufferGeometry 위에서
+ * 동작하도록 그대로 이식했다.
+ *
+ * 2D 앱(App.tsx)과 달리 정점 간 엣지-거리 제약 릴랙세이션이 전혀 없다 — 각 정점은 오직 자기
+ * 자신의 원래 위치/노멀과 전역 스칼라(volumeError)만으로 힘을 계산하므로 O(V)이고, substep 없이
+ * 프레임당 1번의 step()으로도 안정적이다. maxDeformation은 원래 위치 기준 절대 거리 클램프라서,
+ * 2D 앱이 "collapse-to-a-point"를 막기 위해 뒤늦게 추가해야 했던 maxDent 같은 임시방편 없이도
+ * 처음부터 눌림 깊이를 안전하게, 그리고 원하는 만큼 깊게 튜닝할 수 있다.
+ *
+ * 성능 주의: 이 클래스의 step() 내부 정점 루프에서는 절대 `new THREE.Vector3()`를 호출하지
+ * 않는다. Float32Array에 대한 원시 스칼라 연산만 사용해 매 프레임 GC 압박을 피한다.
+ */
+
+const SLEEP_EPSILON_RATIO_SQ = 0.0001; // blobRadius^2 대비 비율. 이 미만 변위/속도는 "잠든" 정점으로 간주.
+const VOLUME_FORCE_SCALE = 30; // blobRadius가 대략 1 Three.js 단위 안팎일 때를 기준으로 튜닝된 상수.
+
+export interface PressPoint {
+  x: number;
+  y: number;
+  z: number;
+  radius: number;
+  strength: number;
+}
+
+function smoothStep01(t: number): number {
+  const c = t < 0 ? 0 : t > 1 ? 1 : t;
+  return c * c * (3 - 2 * c);
+}
+
+export class MalangSoftBody3D {
+  readonly geometry: THREE.BufferGeometry;
+  readonly vertexCount: number;
+  readonly blobRadius: number;
+  /** 각 정점이 원래 위치 대비 얼마나 안쪽으로 눌려있는지(0 이상). 눌림 음영에 쓰인다. */
+  readonly pressDepth: Float32Array;
+
+  private profile: MalangSoftBody3DProfile;
+  private readonly restPositions: Float32Array;
+  private readonly restNormals: Float32Array;
+  private readonly positions: Float32Array;
+  private readonly velocities: Float32Array;
+  private readonly originalCenter: THREE.Vector3;
+  private readonly originalAvgRadius: number;
+  private readonly sleepEpsilonSq: number;
+
+  private activePresses: PressPoint[] = [];
+
+  // 두 손가락 스트레치 상태. setStretchTargets()로 매 프레임 갱신된다.
+  private stretchBlend = 0;
+  private stretchAxis: THREE.Vector3 | null = null;
+  private stretchPerp: THREE.Vector3 | null = null;
+  private stretchDepthDir: THREE.Vector3 | null = null;
+  private stretchMid = new THREE.Vector3();
+  private stretchAmount = 1;
+  private stretchPullDistance = 0;
+
+  constructor(build: MalangGeometryBuild, profile: MalangSoftBody3DProfile, blobRadius: number) {
+    this.geometry = build.geometry;
+    this.vertexCount = build.vertexCount;
+    this.blobRadius = blobRadius;
+    this.restPositions = build.restPositions;
+    this.restNormals = build.restNormals;
+    this.positions = build.geometry.attributes.position.array as Float32Array;
+    this.velocities = new Float32Array(build.vertexCount * 3);
+    this.originalCenter = build.originalCenter.clone();
+    this.originalAvgRadius = build.originalAvgRadius;
+    this.profile = profile;
+    this.sleepEpsilonSq = SLEEP_EPSILON_RATIO_SQ * blobRadius * blobRadius;
+    this.pressDepth = new Float32Array(build.vertexCount);
+  }
+
+  setProfile(profile: MalangSoftBody3DProfile) {
+    this.profile = profile;
+  }
+
+  /** 현재 프로필 기준 원래 위치 대비 최대 변형 절대 거리. 눌림 음영 등 외부 정규화에 사용. */
+  getMaxDeformation(): number {
+    return this.profile.maxDeformationRatio * this.blobRadius;
+  }
+
+  /**
+   * 월드 좌표의 한 지점을 이번 프레임 동안 누른다. 지속적으로 누르려면(드래그 중)
+   * 매 프레임 다시 호출해야 한다 — step() 끝에서 activePresses가 비워진다.
+   */
+  applyPress(worldPosition: THREE.Vector3, radiusOverride?: number, strengthOverride?: number) {
+    const profile = this.profile;
+    this.activePresses.push({
+      x: worldPosition.x,
+      y: worldPosition.y,
+      z: worldPosition.z,
+      radius: radiusOverride ?? profile.pressRadiusRatio * this.blobRadius,
+      strength: strengthOverride ?? profile.pressStrength
+    });
+  }
+
+  /**
+   * 두 손가락 스트레치 목표를 갱신한다. grabs가 null이거나 2개 미만이면 스트레치 블렌드를
+   * 서서히 0으로 되돌린다. 매 프레임 정확히 한 번 호출해야 한다(블렌드 램프 속도가 프레임 기준).
+   */
+  setStretchTargets(grabs: THREE.Vector3[] | null) {
+    if (!grabs || grabs.length < 2) {
+      this.stretchBlend = Math.max(0, this.stretchBlend - 0.14);
+      if (this.stretchBlend <= 0) {
+        this.stretchAxis = null;
+        this.stretchPerp = null;
+        this.stretchDepthDir = null;
+      }
+      return;
+    }
+
+    const [a, b] = grabs;
+    const axis = new THREE.Vector3().subVectors(b, a);
+    const pullDistance = axis.length();
+    if (pullDistance < 1e-4) return;
+    axis.normalize();
+
+    // 화면 정면(로컬 +Z)을 기준으로 축에 수직인 "허리" 평면을 구성한다. 두 방향 모두 캡슐의
+    // 원형 단면을 이루도록 써서(2D 앱은 평면 하나뿐이었지만 3D는 실제 원형 단면을 만들 수 있다).
+    const viewAxis = new THREE.Vector3(0, 0, 1);
+    let perp = new THREE.Vector3().crossVectors(axis, viewAxis);
+    if (perp.lengthSq() < 1e-6) perp = new THREE.Vector3().crossVectors(axis, new THREE.Vector3(1, 0, 0));
+    perp.normalize();
+    const depthDir = new THREE.Vector3().crossVectors(axis, perp).normalize();
+
+    this.stretchAxis = axis;
+    this.stretchPerp = perp;
+    this.stretchDepthDir = depthDir;
+    this.stretchMid.addVectors(a, b).multiplyScalar(0.5);
+    this.stretchPullDistance = pullDistance;
+    this.stretchAmount = THREE.MathUtils.clamp(pullDistance / (this.blobRadius * 1.18), 1, 6.2);
+    this.stretchBlend = Math.min(1, this.stretchBlend + 0.18);
+  }
+
+  private computeStretchTarget(ox: number, oy: number, oz: number, out: THREE.Vector3): THREE.Vector3 {
+    const axis = this.stretchAxis!;
+    const perp = this.stretchPerp!;
+    const depthDir = this.stretchDepthDir!;
+    const center = this.originalCenter;
+    const r = this.blobRadius;
+
+    const relX = ox - center.x;
+    const relY = oy - center.y;
+    const relZ = oz - center.z;
+
+    const axisCos = THREE.MathUtils.clamp((relX * axis.x + relY * axis.y + relZ * axis.z) / r, -1, 1);
+    const perpProj = THREE.MathUtils.clamp((relX * perp.x + relY * perp.y + relZ * perp.z) / r, -1, 1);
+    const depthProj = THREE.MathUtils.clamp((relX * depthDir.x + relY * depthDir.y + relZ * depthDir.z) / r, -1, 1);
+
+    const endBias = Math.sign(axisCos) * Math.abs(axisCos) ** 0.68;
+    const waist = 0.64 + 0.36 * Math.abs(endBias);
+    const targetLength = Math.max(r * 1.55, this.stretchPullDistance * 1.08);
+    const targetThickness = THREE.MathUtils.clamp(
+      r * (1.03 - (this.stretchAmount - 1) * 0.24),
+      r * 0.22,
+      r * 0.84
+    );
+
+    out.set(
+      this.stretchMid.x + axis.x * endBias * targetLength * 0.5 + (perp.x * perpProj + depthDir.x * depthProj) * targetThickness * waist,
+      this.stretchMid.y + axis.y * endBias * targetLength * 0.5 + (perp.y * perpProj + depthDir.y * depthProj) * targetThickness * waist,
+      this.stretchMid.z + axis.z * endBias * targetLength * 0.5 + (perp.z * perpProj + depthDir.z * depthProj) * targetThickness * waist
+    );
+    return out;
+  }
+
+  /** 한 프레임어치 물리를 적분한다. 정점 위치가 하나라도 바뀌었으면 true를 반환한다. */
+  step(dt: number): boolean {
+    const { profile, vertexCount, restPositions, restNormals, positions, velocities, pressDepth } = this;
+    const presses = this.activePresses;
+    const pressCount = presses.length;
+    const hasStretch = this.stretchBlend > 0.0001 && this.stretchAxis !== null;
+    const stretchBlend = this.stretchBlend;
+    const stretchFactor = 1 - 0.35 * stretchBlend;
+
+    // 현재 중심/평균 반지름 (전역 부피 보존 힘의 기준값).
+    let cx = 0;
+    let cy = 0;
+    let cz = 0;
+    for (let i = 0; i < vertexCount; i += 1) {
+      cx += positions[i * 3];
+      cy += positions[i * 3 + 1];
+      cz += positions[i * 3 + 2];
+    }
+    cx /= vertexCount;
+    cy /= vertexCount;
+    cz /= vertexCount;
+
+    let radiusSum = 0;
+    for (let i = 0; i < vertexCount; i += 1) {
+      radiusSum += Math.hypot(positions[i * 3] - cx, positions[i * 3 + 1] - cy, positions[i * 3 + 2] - cz);
+    }
+    const currentAvgRadius = radiusSum / vertexCount;
+    const volumeError = this.originalAvgRadius - currentAvgRadius;
+
+    const invWeight = 1 / Math.max(0.05, profile.weight);
+    const effectiveDamping = profile.damping / (1 + profile.jiggleStrength);
+    const pressRadiusMul = 1 + 0.6 * profile.surfaceSoftness; // lerp(1, 1.6, surfaceSoftness)
+
+    let meshChanged = false;
+    const scratchTarget = hasStretch ? new THREE.Vector3() : null;
+
+    for (let i = 0; i < vertexCount; i += 1) {
+      const i3 = i * 3;
+      const ox = restPositions[i3];
+      const oy = restPositions[i3 + 1];
+      const oz = restPositions[i3 + 2];
+      const nx = restNormals[i3];
+      const ny = restNormals[i3 + 1];
+      const nz = restNormals[i3 + 2];
+      const curX = positions[i3];
+      const curY = positions[i3 + 1];
+      const curZ = positions[i3 + 2];
+
+      // 이 정점 근처에 눌리는 힘이 있는지, 있다면 얼마나 센지(falloff) 미리 계산.
+      let nearestFalloff = 0;
+      for (let p = 0; p < pressCount; p += 1) {
+        const press = presses[p];
+        const radius = press.radius * pressRadiusMul;
+        const dist = Math.hypot(ox - press.x, oy - press.y, oz - press.z);
+        if (dist < radius) {
+          const t = dist / Math.max(0.0001, radius);
+          const falloff = 1 - smoothStep01(t);
+          if (falloff > nearestFalloff) nearestFalloff = falloff;
+        }
+      }
+
+      // 원래 위치 기준 순수 안쪽 변위(눌림 음영용) — 스트레치 목표와 무관하게 항상 갱신한다.
+      const trueDispX = curX - ox;
+      const trueDispY = curY - oy;
+      const trueDispZ = curZ - oz;
+      const inward = -(trueDispX * nx + trueDispY * ny + trueDispZ * nz);
+      pressDepth[i] = inward > 0 ? inward : 0;
+
+      // 복원 목표점: 평소엔 원래 위치, 스트레치 중엔 캡슐 목표 위치로 블렌드.
+      let targetX = ox;
+      let targetY = oy;
+      let targetZ = oz;
+      if (hasStretch && scratchTarget) {
+        const st = this.computeStretchTarget(ox, oy, oz, scratchTarget);
+        targetX = ox + (st.x - ox) * stretchBlend;
+        targetY = oy + (st.y - oy) * stretchBlend;
+        targetZ = oz + (st.z - oz) * stretchBlend;
+      }
+
+      const dispX = curX - targetX;
+      const dispY = curY - targetY;
+      const dispZ = curZ - targetZ;
+      const vx = velocities[i3];
+      const vy = velocities[i3 + 1];
+      const vz = velocities[i3 + 2];
+
+      const dispLenSq = dispX * dispX + dispY * dispY + dispZ * dispZ;
+      const velLenSq = vx * vx + vy * vy + vz * vz;
+      const isSettled = dispLenSq < this.sleepEpsilonSq && velLenSq < this.sleepEpsilonSq;
+      if (isSettled && nearestFalloff <= 0 && Math.abs(volumeError) < 0.0005 && !hasStretch) {
+        continue;
+      }
+
+      // 1) 복원 스프링 — surfaceSoftness가 높을수록 눌린 지점의 저항을 낮춰 더 깊이 들어가게 한다.
+      const localStiffness = profile.stiffness * (1 - 0.6 * profile.surfaceSoftness * nearestFalloff) * stretchFactor;
+      let fx = -dispX * localStiffness * profile.restoreSpeed;
+      let fy = -dispY * localStiffness * profile.restoreSpeed;
+      let fz = -dispZ * localStiffness * profile.restoreSpeed;
+
+      // 2) 감쇠
+      fx += -vx * effectiveDamping;
+      fy += -vy * effectiveDamping;
+      fz += -vz * effectiveDamping;
+
+      // 3) 누르는 힘(정점 고유 노멀 방향) + 반대편 bulge
+      for (let p = 0; p < pressCount; p += 1) {
+        const press = presses[p];
+        const radius = press.radius * pressRadiusMul;
+        const dist = Math.hypot(ox - press.x, oy - press.y, oz - press.z);
+        const strength = press.strength * stretchFactor;
+
+        if (dist < radius) {
+          const t = dist / Math.max(0.0001, radius);
+          const falloff = 1 - smoothStep01(t);
+          fx += -nx * strength * falloff;
+          fy += -ny * strength * falloff;
+          fz += -nz * strength * falloff;
+        }
+
+        const pDirX = press.x - cx;
+        const pDirY = press.y - cy;
+        const pDirZ = press.z - cz;
+        const vDirX = ox - cx;
+        const vDirY = oy - cy;
+        const vDirZ = oz - cz;
+        const pLen = Math.hypot(pDirX, pDirY, pDirZ);
+        const vLen = Math.hypot(vDirX, vDirY, vDirZ);
+        if (pLen > 0.0001 && vLen > 0.0001 && dist < radius * 3) {
+          const oppositeness = -(pDirX / pLen) * (vDirX / vLen) - (pDirY / pLen) * (vDirY / vLen) - (pDirZ / pLen) * (vDirZ / vLen);
+          if (oppositeness > 0.2) {
+            const bulgeFalloff = THREE.MathUtils.clamp((oppositeness - 0.2) / 0.8, 0, 1);
+            const bulge = strength * bulgeFalloff * 0.35 * profile.volumePreservation;
+            fx += nx * bulge;
+            fy += ny * bulge;
+            fz += nz * bulge;
+          }
+        }
+      }
+
+      // 4) 전역 부피 보존 힘
+      const radialX = ox - cx;
+      const radialY = oy - cy;
+      const radialZ = oz - cz;
+      const radialLen = Math.hypot(radialX, radialY, radialZ);
+      if (radialLen > 0.0001) {
+        const volumeForce = (volumeError * profile.volumePreservation * VOLUME_FORCE_SCALE) / radialLen;
+        fx += radialX * volumeForce;
+        fy += radialY * volumeForce;
+        fz += radialZ * volumeForce;
+      }
+
+      // 힘 합산 -> 가속도 -> 속도 -> 위치 (semi-implicit Euler 적분)
+      let newVx = vx + fx * invWeight * dt;
+      let newVy = vy + fy * invWeight * dt;
+      let newVz = vz + fz * invWeight * dt;
+      let newX = curX + newVx * dt;
+      let newY = curY + newVy * dt;
+      let newZ = curZ + newVz * dt;
+
+      // 스트레치 중엔 무거운 프로필의 스프링 힘만으로는 캡슐 목표점까지 도달하는 데 너무 오래
+      // 걸린다(2D 앱도 순수 스프링이 아니라 매 substep마다 목표점 쪽으로 직접 위치를 당기는 항을
+      // 추가로 더했다 — App.tsx의 `point.x += (targetX - point.x) * 0.018`). 그 항의 3D 버전.
+      if (hasStretch) {
+        const directPull = 0.4 * stretchBlend;
+        newX += (targetX - newX) * directPull;
+        newY += (targetY - newY) * directPull;
+        newZ += (targetZ - newZ) * directPull;
+      }
+
+      // 5) 최대 변형 제한 — 원래 위치(rest) 기준 절대 클램프라서 눌림 깊이를 직접, 안전하게 튜닝 가능.
+      // 2D 앱(App.tsx)도 이 클램프를 `if (!activeStretch)`일 때만 적용했다 — 프레스 붕괴를 막기
+      // 위한 값이라 스트레치가 만들어내야 하는 훨씬 큰 변위까지 깎아버리면 캡슐 모양 자체가
+      // 형성되지 못한다.
+      if (!hasStretch) {
+        const maxDef = profile.maxDeformationRatio * this.blobRadius;
+        const ddx = newX - ox;
+        const ddy = newY - oy;
+        const ddz = newZ - oz;
+        const dlen = Math.hypot(ddx, ddy, ddz);
+        if (dlen > maxDef) {
+          const k = maxDef / dlen;
+          newX = ox + ddx * k;
+          newY = oy + ddy * k;
+          newZ = oz + ddz * k;
+          const dirX = ddx / dlen;
+          const dirY = ddy / dlen;
+          const dirZ = ddz / dlen;
+          const vAlong = newVx * dirX + newVy * dirY + newVz * dirZ;
+          if (vAlong > 0) {
+            newVx -= vAlong * dirX;
+            newVy -= vAlong * dirY;
+            newVz -= vAlong * dirZ;
+          }
+        }
+      }
+
+      positions[i3] = newX;
+      positions[i3 + 1] = newY;
+      positions[i3 + 2] = newZ;
+      velocities[i3] = newVx;
+      velocities[i3 + 1] = newVy;
+      velocities[i3 + 2] = newVz;
+      meshChanged = true;
+    }
+
+    this.activePresses = [];
+    return meshChanged;
+  }
+}

@@ -1,0 +1,122 @@
+import type { MalangSoftBody3DProfile } from "./MalangSoftBody3DProfile";
+
+/**
+ * ../softbody/malangProfilePresets.ts의 6개 프리셋을 3D로 이식한 것.
+ *
+ * stiffness/damping/restoreSpeed/jiggleStrength/squashAmount/bounce/surfaceSoftness/
+ * volumePreservation/weight는 무차원 비율이라 2D 값을 그대로 복사했다.
+ *
+ * pressRadius/maxDeformation은 2D 앱(App.tsx)의 기준 치수인 rx=285px, ry=rx*0.8=228px 대비
+ * 비율로 재환산했다: pressRadiusRatio = pressRadius / 285, maxDeformationRatio = maxDeformation
+ * / min(rx, ry)(=228). 사용하는 쪽에서 실제 blobRadius를 곱해 절대 거리로 되돌린다.
+ */
+
+/** 둔탁하고 무거움. 잘 안 눌리고, 눌려도 거의 안 출렁이며 천천히 복원된다. */
+const potato: MalangSoftBody3DProfile = {
+  stiffness: 90,
+  damping: 14,
+  pressRadiusRatio: 120 / 285,
+  pressStrength: 70,
+  restoreSpeed: 0.6,
+  jiggleStrength: 0.15,
+  squashAmount: 0.25,
+  bounce: 0.05,
+  surfaceSoftness: 0.25,
+  volumePreservation: 0.5,
+  weight: 2.2,
+  maxDeformationRatio: 50 / 228
+};
+
+/** 감자보다 탄성이 조금 더 있음. 길쭉한 실루엣의 끝부분도 자연스럽게 따라 휜다. */
+const sweetPotato: MalangSoftBody3DProfile = {
+  stiffness: 55,
+  damping: 9,
+  pressRadiusRatio: 120 / 285,
+  pressStrength: 75,
+  restoreSpeed: 1,
+  jiggleStrength: 0.4,
+  squashAmount: 0.5,
+  bounce: 0.12,
+  surfaceSoftness: 0.4,
+  volumePreservation: 0.45,
+  weight: 1.4,
+  maxDeformationRatio: 65 / 228
+};
+
+/** 가장 잘 눌리고 복원이 느림. 눌린 부위가 넓고 깊게 따라 들어가는 쫀득한 느낌. */
+const riceCake: MalangSoftBody3DProfile = {
+  stiffness: 22,
+  damping: 16,
+  pressRadiusRatio: 135 / 285,
+  pressStrength: 80,
+  restoreSpeed: 0.4,
+  jiggleStrength: 0.15,
+  squashAmount: 1.2,
+  bounce: 0.02,
+  surfaceSoftness: 0.85,
+  volumePreservation: 0.55,
+  weight: 1.6,
+  maxDeformationRatio: 90 / 228
+};
+
+/** 감쇠가 낮고 출렁임이 큼. 복원하며 여러 번 크게 흔들리고 바닥에서 잘 튕긴다. */
+const jelly: MalangSoftBody3DProfile = {
+  stiffness: 60,
+  damping: 3,
+  pressRadiusRatio: 115 / 285,
+  pressStrength: 75,
+  restoreSpeed: 2.2,
+  jiggleStrength: 1.8,
+  squashAmount: 0.6,
+  bounce: 0.55,
+  surfaceSoftness: 0.4,
+  volumePreservation: 0.4,
+  weight: 0.8,
+  maxDeformationRatio: 70 / 228
+};
+
+/** 표면만 귀엽게 눌리고 전체 실루엣(캐릭터 얼굴/몸 형태)은 거의 유지됨. */
+const character: MalangSoftBody3DProfile = {
+  stiffness: 100,
+  damping: 10,
+  pressRadiusRatio: 95 / 285,
+  pressStrength: 60,
+  restoreSpeed: 1.8,
+  jiggleStrength: 0.5,
+  squashAmount: 0.3,
+  bounce: 0.15,
+  surfaceSoftness: 0.3,
+  volumePreservation: 0.9,
+  weight: 1.2,
+  maxDeformationRatio: 28 / 228
+};
+
+/** 말랑콩 방의 기본 촉감. 저항(stiffness*restoreSpeed)은 확실히 높여 얕게 눌리게 하고,
+ * 무게(weight)와 감쇠(damping)는 별도로 높여 반응을 느리고 출렁임 없이 묵직하게 만든다. */
+const standard: MalangSoftBody3DProfile = {
+  stiffness: 130,
+  damping: 55,
+  pressRadiusRatio: 90 / 285,
+  pressStrength: 55,
+  restoreSpeed: 0.9,
+  jiggleStrength: 0.12,
+  squashAmount: 0.3,
+  bounce: 0.06,
+  surfaceSoftness: 0.15,
+  volumePreservation: 0.5,
+  weight: 12,
+  maxDeformationRatio: 30 / 228
+};
+
+export const MALANG_3D_PROFILE_PRESETS = {
+  standard,
+  potato,
+  sweetPotato,
+  riceCake,
+  jelly,
+  character
+} as const;
+
+export type Malang3DProfilePresetId = keyof typeof MALANG_3D_PROFILE_PRESETS;
+
+export const DEFAULT_MALANG_3D_PROFILE = MALANG_3D_PROFILE_PRESETS.standard;
