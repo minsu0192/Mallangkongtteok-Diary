@@ -16,14 +16,15 @@ const GRAB_RADIUS = BLOB_RADIUS * 0.62;
 const THROW_SPEED_LIMIT = BLOB_RADIUS * 6.4;
 const GRAB_SMOOTHING_HZ = 18;
 const PERF_SAMPLE_INTERVAL_MS = 250;
+const DEFORMATION_VISUAL_UPDATE_INTERVAL = 2;
 
 const SPEECH_LINES = {
-  press: ["꾹 눌림", "말랑 눌림", "폭신하게 포옥", "야르 꾹", "포옥 들어감", "탱글 참는중", "깜쟈 눌림", "깜쟈 포옥", "말랑꾹"],
-  pull: ["쭈우욱 늘어남", "앗 길어져따", "나 떡가래야?", "살살 당겨죠", "야호 늘어난다", "탱글 길어짐", "놓으면 돌아갈게", "깜쟈 길어짐", "말랑 늘어남"],
-  spin: ["빙글감자", "어질야르...", "또르르르", "몬스터콩!", "깜쟈 회전"],
-  bounce: ["통! 괜차나", "데굴 복귀중", "콩 하고 닿음", "집에 갈래앵", "깜쟈 통통"],
-  idle: ["오늘 기분 야르하다", "구황작물처럼 포근해", "나 지금 꼬물꼬물", "말랑한 하루야", "야호", "야르", "탱글탱글 대기중", "깜쟈 대기중", "깜쟈야르"],
-  hold: ["야르", "야호", "계속 눌림", "말랑 버티는중", "꾹 야르", "탱글 유지", "깜쟈 버티는중", "오오 말랑", "깜쟈야호", "말랑꾹"],
+  press: ["꾹 눌림", "말랑 눌림", "폭신하게 포옥", "야르 꾹", "포옥 들어감", "탱글 참는중", "깜쟈 눌림", "깜쟈 포옥", "말랑꾹", "조아!", "쫜득", "쫘압"],
+  pull: ["쭈우욱 늘어남", "앗 길어져따", "나 떡가래야?", "살살 당겨죠", "야호 늘어난다", "탱글 길어짐", "놓으면 돌아갈게", "깜쟈 길어짐", "말랑 늘어남", "쫘압", "쫜득"],
+  spin: ["빙글감자", "어질야르...", "또르르르", "깜쟈 회전", "신나~~"],
+  bounce: ["통! 괜차나", "데굴 복귀중", "콩 하고 닿음", "집에 갈래앵", "깜쟈 통통", "콩떡"],
+  idle: ["오늘 기분 야르하다", "구황작물처럼 포근해", "나 지금 꼬물꼬물", "말랑한 하루야", "야호", "야르", "탱글탱글 대기중", "깜쟈 대기중", "깜쟈야르", "조아!", "콩떡", "냠~"],
+  hold: ["야르", "야호", "계속 눌림", "말랑 버티는중", "꾹 야르", "탱글 유지", "깜쟈 버티는중", "오오 말랑", "깜쟈야호", "말랑꾹", "조아!", "콩떡", "냠~", "쫜득", "쫘압"],
   morning: ["좋은 아침!", "아침 말랑 충전", "오늘도 폭신하게"],
   lunch: ["점심 먹었어?", "잘 챙겨먹어야지", "밥 먹고 말랑하자"],
   night: ["잘자~~", "밤말랑 꿈꿔", "이불 속으로 포옥"]
@@ -130,7 +131,7 @@ export default function MalangCharacter3D() {
     window.setTimeout(() => showSpeech(timeGreetingMood(), performance.now(), true), 420);
 
     const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: "low-power" });
-    renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    renderer.setPixelRatio(Math.min(1.5, window.devicePixelRatio || 1));
 
     const scene = new THREE.Scene();
     const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
@@ -199,6 +200,7 @@ export default function MalangCharacter3D() {
     let perfFrameMsTotal = 0;
     let perfPhysicsMsTotal = 0;
     let lastPerfSample = 0;
+    let deformationVisualFrame = 0;
 
     const resize = () => {
       const rect = canvas.getBoundingClientRect();
@@ -248,6 +250,7 @@ export default function MalangCharacter3D() {
     };
 
     const pointerDown = (event: PointerEvent) => {
+      event.preventDefault();
       canvas.setPointerCapture(event.pointerId);
       const world = new THREE.Vector3();
       const planeWorld = new THREE.Vector3();
@@ -276,6 +279,7 @@ export default function MalangCharacter3D() {
     };
 
     const pointerMove = (event: PointerEvent) => {
+      event.preventDefault();
       const grab = grabs.get(event.pointerId);
       if (!grab) return;
       grab.lastWorld.copy(grab.world);
@@ -290,6 +294,7 @@ export default function MalangCharacter3D() {
     };
 
     const pointerUp = (event: PointerEvent) => {
+      event.preventDefault();
       const grab = grabs.get(event.pointerId);
       if (grab) releasedVelocity.copy(grab.velocityWorld);
       grabs.delete(event.pointerId);
@@ -465,18 +470,22 @@ export default function MalangCharacter3D() {
       const physicsMs = performance.now() - physicsStart;
       if (dirty) {
         build.geometry.attributes.position.needsUpdate = true;
-        build.geometry.computeVertexNormals();
-        normalUpdateCount += 1;
+        deformationVisualFrame += 1;
+        if (deformationVisualFrame >= DEFORMATION_VISUAL_UPDATE_INTERVAL) {
+          deformationVisualFrame = 0;
+          build.geometry.computeVertexNormals();
+          normalUpdateCount += 1;
 
-        const colorAttr = build.geometry.attributes.color.array as Float32Array;
-        const maxDef = physics.getMaxDeformation();
-        for (let i = 0; i < physics.vertexCount; i += 1) {
-          const darken = clamp(physics.pressDepth[i] / (maxDef * 1.35), 0, 1) * 0.14;
-          colorAttr[i * 3] = baseColors[i * 3] * (1 - darken);
-          colorAttr[i * 3 + 1] = baseColors[i * 3 + 1] * (1 - darken);
-          colorAttr[i * 3 + 2] = baseColors[i * 3 + 2] * (1 - darken);
+          const colorAttr = build.geometry.attributes.color.array as Float32Array;
+          const maxDef = physics.getMaxDeformation();
+          for (let i = 0; i < physics.vertexCount; i += 1) {
+            const darken = clamp(physics.pressDepth[i] / (maxDef * 1.35), 0, 1) * 0.14;
+            colorAttr[i * 3] = baseColors[i * 3] * (1 - darken);
+            colorAttr[i * 3 + 1] = baseColors[i * 3 + 1] * (1 - darken);
+            colorAttr[i * 3 + 2] = baseColors[i * 3 + 2] * (1 - darken);
+          }
+          build.geometry.attributes.color.needsUpdate = true;
         }
-        build.geometry.attributes.color.needsUpdate = true;
       }
 
       const activeStretch = activeGrabs.length >= 2;

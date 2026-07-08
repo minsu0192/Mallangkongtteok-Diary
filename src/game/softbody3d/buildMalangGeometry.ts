@@ -19,8 +19,8 @@ const HIGHLIGHT_DIR = new THREE.Vector3(-0.35, 0.32, 0.9).normalize();
 const COLOR_INNER = new THREE.Color("#f3d2a0");
 const COLOR_MID = new THREE.Color("#c98d56");
 const COLOR_OUTER = new THREE.Color("#a3663d");
-const SPHERE_WIDTH_SEGMENTS = 72;
-const SPHERE_HEIGHT_SEGMENTS = 48;
+const SPHERE_WIDTH_SEGMENTS = 56;
+const SPHERE_HEIGHT_SEGMENTS = 36;
 
 function bakeBaseColor(nx: number, ny: number, nz: number): THREE.Color {
   const proximity = THREE.MathUtils.clamp(nx * HIGHLIGHT_DIR.x + ny * HIGHLIGHT_DIR.y + nz * HIGHLIGHT_DIR.z, -1, 1);
