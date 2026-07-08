@@ -155,7 +155,8 @@ export default function MalangCharacter3D() {
       vertexColors: true,
       roughness: 0.78,
       metalness: 0,
-      map: faceTexture.texture
+      map: faceTexture.texture,
+      side: THREE.DoubleSide
     });
     material.onBeforeCompile = (shader) => {
       shader.fragmentShader = shader.fragmentShader
@@ -323,7 +324,7 @@ export default function MalangCharacter3D() {
         const dragLocal = currentPlaneLocal.sub(grab.startPlaneLocal);
         const signedDrag = dragLocal.dot(grab.normalLocal);
         const basePress = -BLOB_RADIUS * 0.16 * grab.pressure;
-        const targetSignedDistance = clamp(signedDrag + basePress, -BLOB_RADIUS * 0.72, BLOB_RADIUS * 1.35);
+        const targetSignedDistance = clamp(signedDrag + basePress, -BLOB_RADIUS * 0.58, BLOB_RADIUS * 1.35);
         grab.smoothedSignedDistance += (targetSignedDistance - grab.smoothedSignedDistance) * grabSmooth;
         const signedDistance = grab.smoothedSignedDistance;
         const pullAmount = clamp(signedDistance / (BLOB_RADIUS * 1.35), 0, 1);
@@ -334,7 +335,7 @@ export default function MalangCharacter3D() {
           GRAB_RADIUS * (1 + pullAmount * 0.24),
           DEFAULT_MALANG_3D_PROFILE.pressStrength * (1.05 + grab.pressure * 0.35) * (1 - pullAmount * 0.12)
         );
-        const pressAmount = clamp(-signedDistance / (BLOB_RADIUS * 0.72), 0, 1);
+        const pressAmount = clamp(-signedDistance / (BLOB_RADIUS * 0.58), 0, 1);
         if (pressAmount > 0.34) {
           if (!wasDeepPressed) pulseHaptic("soft", "press", now, 130);
           wasDeepPressed = true;

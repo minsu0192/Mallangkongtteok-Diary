@@ -95,17 +95,17 @@ const character: MalangSoftBody3DProfile = {
  * 무게(weight)와 감쇠(damping)는 별도로 높여 반응을 느리고 출렁임 없이 묵직하게 만든다. */
 const standard: MalangSoftBody3DProfile = {
   stiffness: 58,
-  damping: 18,
+  damping: 22,
   pressRadiusRatio: 132 / 285,
   pressStrength: 86,
   restoreSpeed: 0.62,
   jiggleStrength: 0.32,
   squashAmount: 0.3,
   bounce: 0.08,
-  surfaceSoftness: 0.78,
-  volumePreservation: 0.48,
+  surfaceSoftness: 0.62,
+  volumePreservation: 0.68,
   weight: 3.2,
-  maxDeformationRatio: 78 / 228
+  maxDeformationRatio: 66 / 228
 };
 
 export const MALANG_3D_PROFILE_PRESETS = {

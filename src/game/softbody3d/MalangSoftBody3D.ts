@@ -21,8 +21,8 @@ import type { MalangSoftBody3DProfile } from "./MalangSoftBody3DProfile";
 const SLEEP_EPSILON_RATIO_SQ = 0.0001; // blobRadius^2 대비 비율. 이 미만 변위/속도는 "잠든" 정점으로 간주.
 const VOLUME_FORCE_SCALE = 30; // blobRadius가 대략 1 Three.js 단위 안팎일 때를 기준으로 튜닝된 상수.
 const RELEASE_STABILIZE_FRAMES = 10;
-const EDGE_STABILIZE_STRENGTH = 0.26;
-const EDGE_VELOCITY_BLEND = 0.35;
+const EDGE_STABILIZE_STRENGTH = 0.38;
+const EDGE_VELOCITY_BLEND = 0.28;
 const MULTI_STRETCH_TARGET_LIMIT = 3;
 
 export interface PressPoint {
@@ -142,7 +142,7 @@ export class MalangSoftBody3D {
       nx: normal.x,
       ny: normal.y,
       nz: normal.z,
-      signedDistance: THREE.MathUtils.clamp(signedDistance, -this.blobRadius * 0.72, this.blobRadius * 1.45),
+      signedDistance: THREE.MathUtils.clamp(signedDistance, -this.blobRadius * 0.58, this.blobRadius * 1.45),
       radius: radiusOverride ?? profile.pressRadiusRatio * this.blobRadius * 1.18,
       strength: strengthOverride ?? profile.pressStrength
     });
@@ -284,7 +284,7 @@ export class MalangSoftBody3D {
   private stabilizeEdges(dt: number, activeDeformation: boolean) {
     const { edgeIndices, edgeRestLengths, positions, velocities } = this;
     const strength = EDGE_STABILIZE_STRENGTH * (activeDeformation ? 1.08 : 0.85);
-    const maxCorrection = this.blobRadius * (activeDeformation ? 0.022 : 0.018);
+    const maxCorrection = this.blobRadius * (activeDeformation ? 0.03 : 0.02);
     const invDt = 1 / Math.max(0.001, dt);
 
     for (let e = 0; e < edgeRestLengths.length; e += 1) {
@@ -512,7 +512,7 @@ export class MalangSoftBody3D {
         const desiredX = ox + grab.nx * grab.signedDistance * falloff;
         const desiredY = oy + grab.ny * grab.signedDistance * falloff;
         const desiredZ = oz + grab.nz * grab.signedDistance * falloff;
-        const grabStrength = grab.strength * (grab.signedDistance >= 0 ? 1.02 : 1.55);
+        const grabStrength = grab.strength * (grab.signedDistance >= 0 ? 1.02 : 1.24);
         fx += (desiredX - curX) * grabStrength;
         fy += (desiredY - curY) * grabStrength;
         fz += (desiredZ - curZ) * grabStrength;
@@ -565,7 +565,7 @@ export class MalangSoftBody3D {
         if (dist >= radius) continue;
         const t = dist / Math.max(0.0001, radius);
         const falloff = 1 - smoothStep01(t);
-        const directGrab = (grab.signedDistance >= 0 ? 0.36 : 0.34) * falloff;
+        const directGrab = (grab.signedDistance >= 0 ? 0.36 : 0.24) * falloff;
         const desiredX = ox + grab.nx * grab.signedDistance * falloff;
         const desiredY = oy + grab.ny * grab.signedDistance * falloff;
         const desiredZ = oz + grab.nz * grab.signedDistance * falloff;
@@ -579,7 +579,7 @@ export class MalangSoftBody3D {
       // 위한 값이라 스트레치가 만들어내야 하는 훨씬 큰 변위까지 깎아버리면 캡슐 모양 자체가
       // 형성되지 못한다.
       {
-        const maxDef = profile.maxDeformationRatio * this.blobRadius * (hasStretch ? 3.25 : hasMultiStretch ? 2.9 : surfaceGrabCount > 0 ? 2.15 : 1);
+        const maxDef = profile.maxDeformationRatio * this.blobRadius * (hasStretch ? 3.25 : hasMultiStretch ? 2.9 : surfaceGrabCount > 0 ? 1.58 : 1);
         const ddx = newX - ox;
         const ddy = newY - oy;
         const ddz = newZ - oz;
