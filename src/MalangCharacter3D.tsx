@@ -16,7 +16,7 @@ const ICOSAHEDRON_DETAIL = 4;
 const PROXY_SPHERE_RADIUS = BLOB_RADIUS * 1.02;
 // 오소그래픽 카메라의 절반 높이. 값이 작을수록 블롭이 화면에 크게 찬다 — 2D 앱의
 // `rx = Math.min(width*0.43, 285)` 캡과 같은 역할(화면 비율과 무관하게 일정한 크기로 고정).
-const FRUSTUM_HALF_HEIGHT = BLOB_RADIUS * 1.7;
+const FRUSTUM_HALF_HEIGHT = BLOB_RADIUS * 1.56;
 
 type Grab = {
   pointerId: number;
@@ -53,15 +53,15 @@ export default function MalangCharacter3D() {
     // 키 라이트를 기존 2D 앱의 하이라이트 위치(좌상단)와 비슷한 방향에 둔다. 정점 노멀이 매 프레임
     // 다시 계산되므로, 여기서 나오는 스페큘러 하이라이트는 실시간으로 변형된 표면을 따라간다 —
     // "이마 빛자국이 따로 논다" 문제의 구조적 해결책.
-    const keyLight = new THREE.DirectionalLight(0xfff2df, 2.4);
+    const keyLight = new THREE.DirectionalLight(0xfff2df, 1.9);
     keyLight.position.set(-2.2, 2.6, 3.2);
     scene.add(keyLight);
 
-    const fillLight = new THREE.DirectionalLight(0xffe9d6, 0.5);
+    const fillLight = new THREE.DirectionalLight(0xffe9d6, 0.65);
     fillLight.position.set(2.4, -1.0, 2.0);
     scene.add(fillLight);
 
-    const hemiLight = new THREE.HemisphereLight(0xfff8f0, 0x6b4a34, 0.6);
+    const hemiLight = new THREE.HemisphereLight(0xfff8f0, 0x6b4a34, 0.78);
     scene.add(hemiLight);
 
     const build = buildMalangGeometry(BLOB_RADIUS, ICOSAHEDRON_DETAIL);
@@ -70,7 +70,7 @@ export default function MalangCharacter3D() {
     const faceTexture = new MalangFaceTexture();
     const material = new THREE.MeshStandardMaterial({
       vertexColors: true,
-      roughness: 0.62,
+      roughness: 0.78,
       metalness: 0,
       map: faceTexture.texture
     });
@@ -191,7 +191,7 @@ export default function MalangCharacter3D() {
         const colorAttr = build.geometry.attributes.color.array as Float32Array;
         const maxDef = physics.getMaxDeformation();
         for (let i = 0; i < physics.vertexCount; i += 1) {
-          const darken = clamp(physics.pressDepth[i] / maxDef, 0, 1) * 0.4;
+          const darken = clamp(physics.pressDepth[i] / maxDef, 0, 1) * 0.24;
           colorAttr[i * 3] = baseColors[i * 3] * (1 - darken);
           colorAttr[i * 3 + 1] = baseColors[i * 3 + 1] * (1 - darken);
           colorAttr[i * 3 + 2] = baseColors[i * 3 + 2] * (1 - darken);

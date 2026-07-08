@@ -96,16 +96,16 @@ const character: MalangSoftBody3DProfile = {
 const standard: MalangSoftBody3DProfile = {
   stiffness: 130,
   damping: 55,
-  pressRadiusRatio: 90 / 285,
-  pressStrength: 55,
+  pressRadiusRatio: 108 / 285,
+  pressStrength: 62,
   restoreSpeed: 0.9,
   jiggleStrength: 0.12,
   squashAmount: 0.3,
   bounce: 0.06,
-  surfaceSoftness: 0.15,
+  surfaceSoftness: 0.42,
   volumePreservation: 0.5,
   weight: 12,
-  maxDeformationRatio: 30 / 228
+  maxDeformationRatio: 42 / 228
 };
 
 export const MALANG_3D_PROFILE_PRESETS = {
