@@ -50,6 +50,11 @@ function smoothStep01(t: number): number {
   return c * c * (3 - 2 * c);
 }
 
+function softDentFalloff(t: number): number {
+  const base = 1 - smoothStep01(t);
+  return base * base * (3 - 2 * base);
+}
+
 export class MalangSoftBody3D {
   readonly geometry: THREE.BufferGeometry;
   readonly vertexCount: number;
@@ -392,11 +397,23 @@ export class MalangSoftBody3D {
       }
       for (let g = 0; g < surfaceGrabCount; g += 1) {
         const grab = surfaceGrabs[g];
-        const radius = grab.radius * pressRadiusMul;
-        const dist = Math.hypot(ox - grab.x, oy - grab.y, oz - grab.z);
-        if (dist < radius) {
+        const radius = grab.radius * pressRadiusMul * (grab.signedDistance < 0 ? 1.2 : 1);
+        const dx = ox - grab.x;
+        const dy = oy - grab.y;
+        const dz = oz - grab.z;
+        let dist = Math.hypot(dx, dy, dz);
+        let normalGate = 1;
+        if (grab.signedDistance < 0) {
+          const normalProjection = dx * grab.nx + dy * grab.ny + dz * grab.nz;
+          const tangentX = dx - grab.nx * normalProjection;
+          const tangentY = dy - grab.ny * normalProjection;
+          const tangentZ = dz - grab.nz * normalProjection;
+          dist = Math.hypot(tangentX, tangentY, tangentZ);
+          normalGate = 1 - smoothStep01(Math.abs(normalProjection) / Math.max(0.0001, this.blobRadius * 0.86));
+        }
+        if (dist < radius && normalGate > 0) {
           const t = dist / Math.max(0.0001, radius);
-          const falloff = 1 - smoothStep01(t);
+          const falloff = (grab.signedDistance < 0 ? softDentFalloff(t) : 1 - smoothStep01(t)) * normalGate;
           if (falloff > nearestFalloff) nearestFalloff = falloff;
         }
       }
@@ -503,16 +520,29 @@ export class MalangSoftBody3D {
 
       for (let g = 0; g < surfaceGrabCount; g += 1) {
         const grab = surfaceGrabs[g];
-        const radius = grab.radius * pressRadiusMul;
-        const dist = Math.hypot(ox - grab.x, oy - grab.y, oz - grab.z);
-        if (dist >= radius) continue;
+        const radius = grab.radius * pressRadiusMul * (grab.signedDistance < 0 ? 1.2 : 1);
+        const dx = ox - grab.x;
+        const dy = oy - grab.y;
+        const dz = oz - grab.z;
+        let dist = Math.hypot(dx, dy, dz);
+        let normalGate = 1;
+        if (grab.signedDistance < 0) {
+          const normalProjection = dx * grab.nx + dy * grab.ny + dz * grab.nz;
+          const tangentX = dx - grab.nx * normalProjection;
+          const tangentY = dy - grab.ny * normalProjection;
+          const tangentZ = dz - grab.nz * normalProjection;
+          dist = Math.hypot(tangentX, tangentY, tangentZ);
+          normalGate = 1 - smoothStep01(Math.abs(normalProjection) / Math.max(0.0001, this.blobRadius * 0.86));
+        }
+        if (dist >= radius || normalGate <= 0) continue;
 
         const t = dist / Math.max(0.0001, radius);
-        const falloff = 1 - smoothStep01(t);
-        const desiredX = ox + grab.nx * grab.signedDistance * falloff;
-        const desiredY = oy + grab.ny * grab.signedDistance * falloff;
-        const desiredZ = oz + grab.nz * grab.signedDistance * falloff;
-        const grabStrength = grab.strength * (grab.signedDistance >= 0 ? 1.06 : 1.04);
+        const falloff = (grab.signedDistance < 0 ? softDentFalloff(t) : 1 - smoothStep01(t)) * normalGate;
+        const dentDistance = grab.signedDistance < 0 ? grab.signedDistance * 0.92 : grab.signedDistance;
+        const desiredX = ox + grab.nx * dentDistance * falloff;
+        const desiredY = oy + grab.ny * dentDistance * falloff;
+        const desiredZ = oz + grab.nz * dentDistance * falloff;
+        const grabStrength = grab.strength * (grab.signedDistance >= 0 ? 1.06 : 0.72);
         fx += (desiredX - curX) * grabStrength;
         fy += (desiredY - curY) * grabStrength;
         fz += (desiredZ - curZ) * grabStrength;
@@ -560,15 +590,28 @@ export class MalangSoftBody3D {
 
       for (let g = 0; g < surfaceGrabCount; g += 1) {
         const grab = surfaceGrabs[g];
-        const radius = grab.radius * pressRadiusMul;
-        const dist = Math.hypot(ox - grab.x, oy - grab.y, oz - grab.z);
-        if (dist >= radius) continue;
+        const radius = grab.radius * pressRadiusMul * (grab.signedDistance < 0 ? 1.2 : 1);
+        const dx = ox - grab.x;
+        const dy = oy - grab.y;
+        const dz = oz - grab.z;
+        let dist = Math.hypot(dx, dy, dz);
+        let normalGate = 1;
+        if (grab.signedDistance < 0) {
+          const normalProjection = dx * grab.nx + dy * grab.ny + dz * grab.nz;
+          const tangentX = dx - grab.nx * normalProjection;
+          const tangentY = dy - grab.ny * normalProjection;
+          const tangentZ = dz - grab.nz * normalProjection;
+          dist = Math.hypot(tangentX, tangentY, tangentZ);
+          normalGate = 1 - smoothStep01(Math.abs(normalProjection) / Math.max(0.0001, this.blobRadius * 0.86));
+        }
+        if (dist >= radius || normalGate <= 0) continue;
         const t = dist / Math.max(0.0001, radius);
-        const falloff = 1 - smoothStep01(t);
-        const directGrab = (grab.signedDistance >= 0 ? 0.3 : 0.16) * falloff;
-        const desiredX = ox + grab.nx * grab.signedDistance * falloff;
-        const desiredY = oy + grab.ny * grab.signedDistance * falloff;
-        const desiredZ = oz + grab.nz * grab.signedDistance * falloff;
+        const falloff = (grab.signedDistance < 0 ? softDentFalloff(t) : 1 - smoothStep01(t)) * normalGate;
+        const directGrab = (grab.signedDistance >= 0 ? 0.3 : 0.08) * falloff;
+        const dentDistance = grab.signedDistance < 0 ? grab.signedDistance * 0.9 : grab.signedDistance;
+        const desiredX = ox + grab.nx * dentDistance * falloff;
+        const desiredY = oy + grab.ny * dentDistance * falloff;
+        const desiredZ = oz + grab.nz * dentDistance * falloff;
         newX += (desiredX - newX) * directGrab;
         newY += (desiredY - newY) * directGrab;
         newZ += (desiredZ - newZ) * directGrab;

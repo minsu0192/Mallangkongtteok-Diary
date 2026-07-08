@@ -237,6 +237,7 @@ export default function MalangCharacter3D() {
     };
 
     const worldToMeshLocal = (world: THREE.Vector3, out = new THREE.Vector3()) => mesh.worldToLocal(out.copy(world));
+    const preventDefaultGesture = (event: Event) => event.preventDefault();
 
     const makeGrabNormal = (localSurface: THREE.Vector3) => {
       const normal = new THREE.Vector3(localSurface.x, localSurface.y, 0);
@@ -521,6 +522,9 @@ export default function MalangCharacter3D() {
     canvas.addEventListener("pointermove", pointerMove);
     canvas.addEventListener("pointerup", pointerUp);
     canvas.addEventListener("pointercancel", pointerUp);
+    canvas.addEventListener("contextmenu", preventDefaultGesture);
+    canvas.addEventListener("selectstart", preventDefaultGesture);
+    canvas.addEventListener("dragstart", preventDefaultGesture);
     frameHandle = requestAnimationFrame(tick);
 
     return () => {
@@ -529,6 +533,9 @@ export default function MalangCharacter3D() {
       canvas.removeEventListener("pointermove", pointerMove);
       canvas.removeEventListener("pointerup", pointerUp);
       canvas.removeEventListener("pointercancel", pointerUp);
+      canvas.removeEventListener("contextmenu", preventDefaultGesture);
+      canvas.removeEventListener("selectstart", preventDefaultGesture);
+      canvas.removeEventListener("dragstart", preventDefaultGesture);
       if (frameHandle !== null) cancelAnimationFrame(frameHandle);
       if (speechTimer !== null) window.clearTimeout(speechTimer);
       faceTexture.dispose();
