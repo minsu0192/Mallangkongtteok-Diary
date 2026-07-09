@@ -11,7 +11,20 @@
       "Bash(npm run *)",
       "Bash(git add *)",
       "Bash(git commit -m ' *)",
-      "Bash(git push *)"
+      "Bash(git push *)",
+      "Bash(npx tsc *)",
+      "Bash(git commit *)",
+      "Skill(run)",
+      "Bash(npm ls *)",
+      "Bash(npx ait *)",
+      "Bash(npm --version)",
+      "Bash(npm init *)",
+      "Bash(node *)",
+      "Bash(npx vite *)",
+      "Bash(git ls-remote *)",
+      "Bash(gh api *)",
+      "Bash(grep -v \"^src/storage.ts$\")",
+      "Bash(git checkout *)"
     ]
   }
 }
