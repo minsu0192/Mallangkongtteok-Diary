@@ -1,6 +1,5 @@
 node_modules/
 dist/
 .granite/
-*.ait
 .DS_Store
 *.log
