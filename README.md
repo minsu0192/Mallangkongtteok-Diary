@@ -16,7 +16,7 @@ npm run build
 ```
 
 `npm run build`는 웹 번들을 만든 뒤 앱인토스 콘솔에 업로드할 `.ait` 아티팩트까지 생성합니다.
-`granite.config.ts`의 `appName`, `brand.displayName`, `brand.icon`은 콘솔에 등록한 값과 동일해야 합니다.
+`granite.config.ts`의 `appName`, `brand.displayName`, `brand.icon`은 콘솔에 등록한 값과 동일해야 하며, `brand.icon`은 `reference/app-logo-600x600.png`를 사용합니다.
 
 ## 앱인토스 업로드 패키지 생성
 

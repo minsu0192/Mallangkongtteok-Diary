@@ -248,7 +248,7 @@ for (const size of [1024, 600, 512, 192, 180, 167, 152, 120]) {
   makeIcon(size).save(join(assetsDir, `app-logo-${size}x${size}.png`));
 }
 
-const referenceLogo = join(root, "reference", "logo.png");
+const referenceLogo = join(root, "reference", "app-logo-600x600.png");
 if (existsSync(referenceLogo)) {
   copyFileSync(referenceLogo, join(assetsDir, "app-logo-600x600.png"));
 }
@@ -292,7 +292,7 @@ for (let i = 1; i <= 3; i += 1) {
 
 writeFileSync(
   join(outDir, "upload-info.md"),
-  "# 말랑말랑 콩떡이 v1 앱인토스 업로드 패키지\n\n## 콘솔 입력값\n\n- 앱 이름: 말랑말랑 콩떡이\n- appName: mallangkong\n- 부제: 말랑말랑한 콩떡이를 만져요\n- 카테고리: 생활 > 일상 > 취미\n- 검색 키워드: 콩떡이, 말랑콩떡, 말랑콩떡이, 스트레스볼, 왁뿌볼\n- 주요 색상: #C88952\n- 고객문의 이메일: minsu0192@naver.com\n- 개인정보처리방침 URL: 미정\n\n## 업로드 파일\n\n- 앱 번들: mallangkong-v1.ait\n- 앱 로고(라이트): assets/app-logo-600x600.png\n- 앱 로고(다크): assets/app-logo-dark-600x600.png\n- 썸네일: assets/thumbnail-1932x828.png\n- 세로 스크린샷: assets/screenshot-1-636x1048.png, assets/screenshot-2-636x1048.png, assets/screenshot-3-636x1048.png\n\n## 앱 소개\n\n말랑말랑 콩떡이는 말랑한 3D 캐릭터를 직접 만지며 촉감을 즐기는 힐링 앱입니다.\n\n주요 화면은 콩떡이를 누르고 잡아당기고 놓아볼 수 있는 메인 터치 화면과, 준비중 기능을 확인하는 메뉴 화면으로 구성되어 있습니다. 사용자는 콩떡이를 꾹 누르거나 길게 당기고, 손을 떼며 튕기는 반응을 볼 수 있습니다. 콩떡이는 터치 상황에 따라 표면이 변형되고 다시 복원되며, 짧은 말풍선과 햅틱 피드백으로 즉각적인 반응을 제공합니다.\n\n현재 버전은 콩떡이 촉감 상호작용에 집중한 MVP이며, 로그인·결제·광고·서버 저장 기능은 포함하지 않습니다.\n\n## 현재 MVP 정책\n\n- 토스 로그인 없음\n- 인앱 결제 없음\n- 인앱 광고 없음\n- 리더보드 없음\n- 권한 요청 없음\n- 서버 저장 없음\n- 개인정보 저장 없음\n- 확률형 아이템 없음\n\n## 제출 전 확인\n\n1. 개인정보처리방침 URL을 배포 가능한 주소로 준비한다.\n2. 콘솔 appName이 mallangkong인지 확인한다.\n3. granite.config.ts의 brand.icon이 콘솔 라이트 아이콘과 같은 reference/logo.png인지 확인한다.\n4. 라이트 로고, 다크 로고, 썸네일이 콘솔 미리보기에서 잘 보이는지 확인한다.\n5. mallangkong.ait 또는 업로드 패키지의 mallangkong-v1.ait를 업로드한다.\n"
+  "# 말랑말랑 콩떡이 v1 앱인토스 업로드 패키지\n\n## 콘솔 입력값\n\n- 앱 이름: 말랑말랑 콩떡이\n- appName: mallangkong\n- 부제: 말랑말랑한 콩떡이를 만져요\n- 카테고리: 생활 > 일상 > 취미\n- 검색 키워드: 콩떡이, 말랑콩떡, 말랑콩떡이, 스트레스볼, 왁뿌볼\n- 주요 색상: #C88952\n- 고객문의 이메일: minsu0192@naver.com\n- 개인정보처리방침 URL: 미정\n\n## 업로드 파일\n\n- 앱 번들: mallangkong-v1.ait\n- 앱 로고(라이트): assets/app-logo-600x600.png\n- 앱 로고(다크): assets/app-logo-dark-600x600.png\n- 썸네일: assets/thumbnail-1932x828.png\n- 세로 스크린샷: assets/screenshot-1-636x1048.png, assets/screenshot-2-636x1048.png, assets/screenshot-3-636x1048.png\n\n## 앱 소개\n\n말랑말랑 콩떡이는 말랑한 3D 캐릭터를 직접 만지며 촉감을 즐기는 힐링 앱입니다.\n\n주요 화면은 콩떡이를 누르고 잡아당기고 놓아볼 수 있는 메인 터치 화면과, 준비중 기능을 확인하는 메뉴 화면으로 구성되어 있습니다. 사용자는 콩떡이를 꾹 누르거나 길게 당기고, 손을 떼며 튕기는 반응을 볼 수 있습니다. 콩떡이는 터치 상황에 따라 표면이 변형되고 다시 복원되며, 짧은 말풍선과 햅틱 피드백으로 즉각적인 반응을 제공합니다.\n\n현재 버전은 콩떡이 촉감 상호작용에 집중한 MVP이며, 로그인·결제·광고·서버 저장 기능은 포함하지 않습니다.\n\n## 현재 MVP 정책\n\n- 토스 로그인 없음\n- 인앱 결제 없음\n- 인앱 광고 없음\n- 리더보드 없음\n- 권한 요청 없음\n- 서버 저장 없음\n- 개인정보 저장 없음\n- 확률형 아이템 없음\n\n## 제출 전 확인\n\n1. 개인정보처리방침 URL을 배포 가능한 주소로 준비한다.\n2. 콘솔 appName이 mallangkong인지 확인한다.\n3. granite.config.ts의 brand.icon이 콘솔 라이트 아이콘과 같은 reference/app-logo-600x600.png인지 확인한다.\n4. 라이트 로고, 다크 로고, 썸네일이 콘솔 미리보기에서 잘 보이는지 확인한다.\n5. mallangkong.ait 또는 업로드 패키지의 mallangkong-v1.ait를 업로드한다.\n"
 );
 
 writeFileSync(

@@ -6,7 +6,7 @@ export default defineConfig({
   brand: {
     displayName: "말랑말랑 콩떡이",
     primaryColor: "#C88952",
-    icon: "reference/logo.png"
+    icon: "reference/app-logo-600x600.png"
   },
   web: {
     host: "localhost",
