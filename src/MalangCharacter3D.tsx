@@ -585,7 +585,7 @@ export default function MalangCharacter3D() {
       <canvas
         ref={canvasRef}
         className="softbody-canvas"
-        aria-label="꾹 누르고 쭈우욱 잡아당기고 두 손가락으로 돌릴 수 있는 말랑콩떡이"
+        aria-label="꾹 누르고 쭈우욱 잡아당기고 두 손가락으로 돌릴 수 있는 말랑말랑 콩떡이"
       />
     </>
   );

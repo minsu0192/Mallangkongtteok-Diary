@@ -4,7 +4,7 @@ import { sentry } from "@granite-js/plugin-sentry";
 export default defineConfig({
   appName: "mallangkong",
   brand: {
-    displayName: "말랑콩떡이",
+    displayName: "말랑말랑 콩떡이",
     primaryColor: "#C88952",
     icon: "reference/logo.png"
   },

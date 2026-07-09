@@ -24,20 +24,20 @@ type BackgroundOption = {
   value: string;
 };
 
-const FIRST_HAPTIC_NOTICE_KEY = "mallangkong:first-haptic-notice-seen";
+const HAPTIC_NOTICE_HIDE_DATE_KEY = "mallangkong:haptic-notice-hide-date";
 const BACKGROUND_KEY = "mallangkong:background";
 
 const menuItems: MenuItem[] = [
   { id: "collection", title: "보관함", description: "내 콩떡이 보기", status: "사용 가능" },
-  { id: "shop", title: "상점", description: "입양과 미리 만져보기", status: "준비중" },
+  { id: "shop", title: "상점", description: "준비중 콩떡이", status: "준비중" },
   { id: "settings", title: "설정", description: "진동과 배경색", status: "사용 가능" }
 ];
 
 const backgroundOptions: BackgroundOption[] = [
   { id: "basic", name: "기본", value: "linear-gradient(135deg, #fff8f0 0%, #f4d6bf 52%, #ddeee4 100%)" },
-  { id: "space", name: "우주", value: "linear-gradient(135deg, #161827 0%, #3c315f 52%, #c88952 100%)" },
-  { id: "meadow", name: "초원", value: "linear-gradient(135deg, #f7fff1 0%, #bfe6a8 52%, #8fc8d8 100%)" },
-  { id: "sunset", name: "노을", value: "linear-gradient(135deg, #fff0d8 0%, #f2a07b 50%, #8b6f9f 100%)" }
+  { id: "space", name: "우주", value: "linear-gradient(180deg, #17192d 0%, #2d2a59 48%, #70517b 100%)" },
+  { id: "meadow", name: "초원", value: "linear-gradient(180deg, #dff7ff 0%, #f8fff1 46%, #a9dc88 47%, #6fbf67 100%)" },
+  { id: "sea", name: "바다", value: "linear-gradient(180deg, #dff8ff 0%, #a9e3f3 42%, #59b7db 43%, #2479b9 100%)" }
 ];
 
 const shopItems: ShopItem[] = [
@@ -72,17 +72,22 @@ export default function App() {
   const [activeSection, setActiveSection] = useState<MenuSection | null>(null);
   const [hapticsOn, setHapticsOn] = useState(() => getHapticsEnabled());
   const [hapticNoticeOpen, setHapticNoticeOpen] = useState(false);
+  const [previewItem, setPreviewItem] = useState<ShopItem | null>(null);
   const [backgroundId, setBackgroundId] = useState(readStoredBackground);
   const background = backgroundOptions.find((option) => option.id === backgroundId) ?? backgroundOptions[0];
 
   useEffect(() => {
-    if (window.localStorage.getItem(FIRST_HAPTIC_NOTICE_KEY) === "seen") return;
+    const today = new Date().toISOString().slice(0, 10);
+    if (window.localStorage.getItem(HAPTIC_NOTICE_HIDE_DATE_KEY) === today) return;
     const timer = window.setTimeout(() => setHapticNoticeOpen(true), 520);
     return () => window.clearTimeout(timer);
   }, []);
 
-  const closeHapticNotice = () => {
-    window.localStorage.setItem(FIRST_HAPTIC_NOTICE_KEY, "seen");
+  const closeHapticNotice = (hideToday = false) => {
+    if (hideToday) {
+      const today = new Date().toISOString().slice(0, 10);
+      window.localStorage.setItem(HAPTIC_NOTICE_HIDE_DATE_KEY, today);
+    }
     setHapticNoticeOpen(false);
   };
 
@@ -134,10 +139,35 @@ export default function App() {
     window.localStorage.setItem(BACKGROUND_KEY, id);
   };
 
+  const openPreviewInfo = (item: ShopItem) => {
+    playSoftTap();
+    setPreviewItem(item);
+  };
+
+  const closePreviewInfo = () => {
+    playSoftTap();
+    setPreviewItem(null);
+  };
+
   const activeTitle = activeSection === "collection" ? "보관함" : activeSection === "shop" ? "상점" : activeSection === "settings" ? "설정" : "메뉴";
 
   return (
-    <main className="softbody-app" style={{ "--softbody-bg": background.value } as CSSProperties}>
+    <main className="softbody-app" data-background={background.id} style={{ "--softbody-bg": background.value } as CSSProperties}>
+      <div className="background-scene" aria-hidden="true">
+        <span className="space-moon" />
+        <span className="space-star star-a" />
+        <span className="space-star star-b" />
+        <span className="space-star star-c" />
+        <span className="meadow-hill hill-a" />
+        <span className="meadow-hill hill-b" />
+        <span className="meadow-grass grass-a" />
+        <span className="meadow-grass grass-b" />
+        <span className="meadow-grass grass-c" />
+        <span className="sea-sun" />
+        <span className="sea-wave wave-a" />
+        <span className="sea-wave wave-b" />
+        <span className="sea-wave wave-c" />
+      </div>
       <MalangCharacter3D />
       {hapticNoticeOpen && (
         <div className="haptic-notice-backdrop" role="dialog" aria-modal="true" aria-label="진동 안내">
@@ -148,7 +178,20 @@ export default function App() {
               <p><b>iPhone</b> 설정 앱에서 사운드 및 햅틱을 열고 시스템 햅틱을 켜주세요.</p>
               <p><b>Android</b> 설정 앱에서 진동 또는 햅틱 반응을 켜주세요.</p>
             </div>
-            <button type="button" onClick={() => { playSoftTap(); closeHapticNotice(); }}>알겠어요</button>
+            <div className="haptic-notice-actions">
+              <button type="button" onClick={() => { playSoftTap(); closeHapticNotice(); }}>닫기</button>
+              <button type="button" onClick={() => { playSoftTap(); closeHapticNotice(true); }}>오늘 하루 안 보기</button>
+            </div>
+          </section>
+        </div>
+      )}
+      {previewItem && (
+        <div className="preview-info-backdrop" role="dialog" aria-modal="true" aria-label="광고 체험 안내">
+          <section className="preview-info">
+            <strong>{previewItem.name} 미리 만져보기</strong>
+            <span>광고를 보면 5분 동안 이 콩떡이를 미리 만져볼 수 있어요.</span>
+            <p>지금은 준비중이라 아직 광고가 열리지 않아요.</p>
+            <button type="button" onClick={closePreviewInfo}>알겠어요</button>
           </section>
         </div>
       )}
@@ -156,7 +199,7 @@ export default function App() {
         메뉴
       </button>
       {menuOpen && (
-        <section className="menu-sheet" aria-label="말랑콩떡이 메뉴">
+        <section className="menu-sheet" aria-label="말랑말랑 콩떡이 메뉴">
           <div className="menu-header">
             <div>
               <strong>{activeTitle}</strong>
@@ -200,7 +243,6 @@ export default function App() {
                     </div>
                     <div className="shop-preview-actions">
                       <button type="button" disabled>보유중</button>
-                      <button type="button" disabled>설명 보기</button>
                     </div>
                   </article>
                 ))}
@@ -245,7 +287,7 @@ export default function App() {
             <div className="shop-preview" aria-label="상점 미리보기">
               <div className="shop-preview-header">
                 <strong>콩떡이 상점</strong>
-                <span>2열 8행 · 모두 준비중</span>
+                <span>2열 8행 · 준비중 콩떡이</span>
               </div>
               <div className="shop-preview-list">
                 {shopItems.map((item) => (
@@ -253,15 +295,14 @@ export default function App() {
                     <div className="shop-preview-copy">
                       <div className="shop-preview-meta">
                         <span>{item.mbti}</span>
-                        <em>{item.owned ? "보유중" : "준비중"}</em>
+                        <em>{item.owned ? "무료" : "준비중"}</em>
                       </div>
                       <strong>{item.name}</strong>
                       <p>{item.description}</p>
                     </div>
                     <div className="shop-preview-actions">
                       <button type="button" disabled>{item.owned ? "보유중" : "입양하기"}</button>
-                      <button type="button" disabled>광고 보고 체험하기</button>
-                      <button type="button" disabled>설명 보기</button>
+                      {!item.owned && <button type="button" onClick={() => openPreviewInfo(item)}>광고 보고 체험하기</button>}
                     </div>
                   </article>
                 ))}

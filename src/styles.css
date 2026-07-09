@@ -72,7 +72,231 @@ body {
   background: var(--softbody-bg, linear-gradient(135deg, #fff8f0 0%, #f4d6bf 52%, #ddeee4 100%));
 }
 
+.background-scene {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.softbody-app[data-background="space"] .background-scene::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 18% 22%, rgba(255, 255, 255, 0.9) 0 1.5px, transparent 2.5px),
+    radial-gradient(circle at 74% 18%, rgba(255, 244, 205, 0.9) 0 1.5px, transparent 2.5px),
+    radial-gradient(circle at 82% 42%, rgba(255, 255, 255, 0.74) 0 1px, transparent 2px),
+    radial-gradient(circle at 32% 62%, rgba(255, 255, 255, 0.58) 0 1px, transparent 2px);
+  opacity: 0.9;
+}
+
+.space-moon,
+.space-star,
+.meadow-hill,
+.meadow-grass,
+.sea-sun,
+.sea-wave {
+  display: none;
+  position: absolute;
+}
+
+.softbody-app[data-background="space"] .space-moon {
+  display: block;
+  top: 11%;
+  right: 16%;
+  width: clamp(48px, 13vw, 82px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #fff1b8;
+  box-shadow: 0 0 26px rgba(255, 232, 167, 0.52), inset -12px -8px 0 rgba(242, 196, 123, 0.28);
+}
+
+.softbody-app[data-background="space"] .space-moon::after {
+  content: "";
+  position: absolute;
+  top: 13%;
+  left: 17%;
+  width: 18%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: rgba(199, 157, 109, 0.26);
+  box-shadow: 23px 18px 0 rgba(199, 157, 109, 0.18), 11px 38px 0 rgba(199, 157, 109, 0.14);
+}
+
+.softbody-app[data-background="space"] .space-star {
+  display: block;
+  width: 18px;
+  height: 18px;
+  transform: rotate(45deg);
+  background: rgba(255, 241, 184, 0.9);
+  clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%);
+  filter: drop-shadow(0 0 8px rgba(255, 241, 184, 0.55));
+}
+
+.softbody-app[data-background="space"] .star-a {
+  top: 19%;
+  left: 20%;
+}
+
+.softbody-app[data-background="space"] .star-b {
+  top: 34%;
+  right: 27%;
+  width: 13px;
+  height: 13px;
+}
+
+.softbody-app[data-background="space"] .star-c {
+  top: 57%;
+  left: 14%;
+  width: 11px;
+  height: 11px;
+}
+
+.softbody-app[data-background="meadow"] .background-scene::before {
+  content: "";
+  position: absolute;
+  left: -8%;
+  right: -8%;
+  bottom: -8%;
+  height: 34%;
+  border-radius: 50% 50% 0 0 / 34% 34% 0 0;
+  background: linear-gradient(180deg, #9fda72 0%, #62b95e 100%);
+}
+
+.softbody-app[data-background="meadow"] .background-scene::after {
+  content: "";
+  position: absolute;
+  top: 12%;
+  left: 12%;
+  width: 74px;
+  height: 28px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.78);
+  box-shadow: 33px 7px 0 -6px rgba(255, 255, 255, 0.72), 176px 34px 0 -2px rgba(255, 255, 255, 0.6);
+}
+
+.softbody-app[data-background="meadow"] .meadow-hill {
+  display: block;
+  bottom: 17%;
+  width: 58%;
+  height: 18%;
+  border-radius: 50% 50% 0 0 / 100% 100% 0 0;
+  background: rgba(135, 203, 92, 0.74);
+}
+
+.softbody-app[data-background="meadow"] .hill-a {
+  left: -13%;
+}
+
+.softbody-app[data-background="meadow"] .hill-b {
+  right: -17%;
+  bottom: 15%;
+  background: rgba(97, 183, 95, 0.62);
+}
+
+.softbody-app[data-background="meadow"] .meadow-grass {
+  display: block;
+  bottom: 8%;
+  width: 54px;
+  height: 38px;
+  background:
+    linear-gradient(112deg, transparent 0 42%, #3f9b4e 43% 53%, transparent 54%),
+    linear-gradient(70deg, transparent 0 44%, #5eb85d 45% 55%, transparent 56%),
+    linear-gradient(96deg, transparent 0 47%, #75c96b 48% 57%, transparent 58%);
+  opacity: 0.78;
+}
+
+.softbody-app[data-background="meadow"] .grass-a {
+  left: 10%;
+}
+
+.softbody-app[data-background="meadow"] .grass-b {
+  left: 47%;
+  bottom: 5%;
+  transform: scale(1.16);
+}
+
+.softbody-app[data-background="meadow"] .grass-c {
+  right: 9%;
+  transform: scale(0.92);
+}
+
+.softbody-app[data-background="sea"] .background-scene::before {
+  content: "";
+  position: absolute;
+  left: -10%;
+  right: -10%;
+  bottom: 0;
+  height: 46%;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(255, 255, 255, 0.42) 0 9%, transparent 42%),
+    linear-gradient(180deg, rgba(90, 190, 220, 0.82) 0%, rgba(34, 119, 184, 0.96) 100%);
+}
+
+.softbody-app[data-background="sea"] .background-scene::after {
+  content: "";
+  position: absolute;
+  left: -12%;
+  right: -12%;
+  bottom: 42%;
+  height: 34px;
+  border-radius: 50%;
+  background:
+    radial-gradient(ellipse at 14% 72%, rgba(255, 255, 255, 0.78) 0 14px, transparent 15px),
+    radial-gradient(ellipse at 39% 72%, rgba(255, 255, 255, 0.68) 0 16px, transparent 17px),
+    radial-gradient(ellipse at 67% 72%, rgba(255, 255, 255, 0.72) 0 13px, transparent 14px),
+    radial-gradient(ellipse at 88% 72%, rgba(255, 255, 255, 0.7) 0 16px, transparent 17px);
+  opacity: 0.88;
+}
+
+.softbody-app[data-background="sea"] .sea-sun {
+  display: block;
+  top: 10%;
+  left: 12%;
+  width: clamp(44px, 12vw, 72px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #ffe08a;
+  box-shadow: 0 0 28px rgba(255, 212, 113, 0.48), 0 0 0 12px rgba(255, 224, 138, 0.12);
+}
+
+.softbody-app[data-background="sea"] .sea-wave {
+  display: block;
+  left: 8%;
+  right: 8%;
+  height: 24px;
+  border-radius: 999px;
+  background:
+    radial-gradient(ellipse at 10% 50%, rgba(255, 255, 255, 0.72) 0 10px, transparent 11px),
+    radial-gradient(ellipse at 29% 50%, rgba(255, 255, 255, 0.58) 0 9px, transparent 10px),
+    radial-gradient(ellipse at 52% 50%, rgba(255, 255, 255, 0.72) 0 11px, transparent 12px),
+    radial-gradient(ellipse at 78% 50%, rgba(255, 255, 255, 0.58) 0 9px, transparent 10px);
+  opacity: 0.62;
+}
+
+.softbody-app[data-background="sea"] .wave-a {
+  bottom: 31%;
+}
+
+.softbody-app[data-background="sea"] .wave-b {
+  bottom: 22%;
+  left: 18%;
+  right: 3%;
+  opacity: 0.5;
+}
+
+.softbody-app[data-background="sea"] .wave-c {
+  bottom: 12%;
+  left: 2%;
+  right: 18%;
+  opacity: 0.45;
+}
+
 .softbody-canvas {
+  position: relative;
+  z-index: 1;
   display: block;
   -webkit-tap-highlight-color: transparent;
   width: 100%;
@@ -89,6 +313,7 @@ body {
 }
 
 .softbody-contact-shadow {
+  z-index: 2;
   position: absolute;
   left: 50%;
   bottom: 16%;
@@ -410,7 +635,73 @@ body {
   line-height: 1.38;
 }
 
+.haptic-notice-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 7px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
 .haptic-notice button {
+  min-height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(196, 137, 82, 0.18);
+  color: #5a4038;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 900;
+  line-height: 1.15;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+}
+
+.preview-info-backdrop {
+  position: fixed;
+  z-index: 24;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: rgba(65, 42, 34, 0.18);
+  backdrop-filter: blur(4px);
+}
+
+.preview-info {
+  display: grid;
+  gap: 8px;
+  width: min(90vw, 380px);
+  padding: 17px;
+  border: 2px solid rgba(96, 69, 61, 0.16);
+  border-radius: 18px;
+  background: rgba(255, 250, 243, 0.96);
+  box-shadow: 0 18px 48px rgba(91, 58, 42, 0.24);
+  color: #4b332b;
+}
+
+.preview-info strong {
+  font-size: 14px;
+  font-weight: 900;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+}
+
+.preview-info span,
+.preview-info p {
+  margin: 0;
+  color: #84604e;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+}
+
+.preview-info button {
   justify-self: end;
   min-height: 30px;
   padding: 0 12px;
