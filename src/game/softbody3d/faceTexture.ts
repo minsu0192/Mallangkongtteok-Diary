@@ -30,6 +30,8 @@ export interface MalangFacePalette {
   eyeColor: string;
   mouthColor: string;
   spots: readonly (readonly [number, number, number])[];
+  /** 지정하면 소금빵 특유의 대각선 칼집(스코어링) 자국을 그린다. */
+  seamColor?: string;
 }
 
 function moodKey(mood: MalangMood): string {
@@ -94,6 +96,22 @@ export class MalangFaceTexture {
     const rx = size / 2;
     const { activeStretch, pressMood, strain } = mood;
     ctx.clearRect(0, 0, size, size);
+
+    if (this.palette.seamColor) {
+      ctx.save();
+      ctx.globalAlpha = 0.3;
+      ctx.strokeStyle = this.palette.seamColor;
+      ctx.lineWidth = Math.max(2, rx * 0.014);
+      ctx.lineCap = "round";
+      const seamOffsets = [-0.16, 0, 0.16];
+      for (const offset of seamOffsets) {
+        ctx.beginPath();
+        ctx.moveTo(cx + offset * rx - rx * 0.22, cy - rx * 0.52);
+        ctx.quadraticCurveTo(cx + offset * rx, cy - rx * 0.1, cx + offset * rx + rx * 0.22, cy + rx * 0.5);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
 
     ctx.save();
     for (const [px, py, pr] of this.palette.spots) {

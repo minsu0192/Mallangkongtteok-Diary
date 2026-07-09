@@ -1,7 +1,7 @@
 import type { MalangSoftBody3DProfile } from "./game/softbody3d/MalangSoftBody3DProfile";
 import { MALANG_3D_PROFILE_PRESETS } from "./game/softbody3d/malangProfilePresets3D";
 import type { MalangFacePalette } from "./game/softbody3d/faceTexture";
-import type { MalangGeometryColors } from "./game/softbody3d/buildMalangGeometry";
+import type { MalangGeometryColors, MalangGeometryShape } from "./game/softbody3d/buildMalangGeometry";
 
 export type MalangSpeciesId = "potato" | "saltBread";
 
@@ -13,6 +13,7 @@ export interface MalangSpeciesDefinition {
   mbti: string;
   profile: MalangSoftBody3DProfile;
   geometryColors: MalangGeometryColors;
+  geometryShape: MalangGeometryShape;
   facePalette: MalangFacePalette;
   speechLines: Record<SpeechMood, readonly string[]>;
 }
@@ -23,6 +24,7 @@ const potato: MalangSpeciesDefinition = {
   mbti: "INTP",
   profile: MALANG_3D_PROFILE_PRESETS.standard,
   geometryColors: { inner: "#f3d2a0", mid: "#c98d56", outer: "#a3663d" },
+  geometryShape: { xScale: 1, ySquash: 0.85, wobbleScale: 1 },
   facePalette: {
     spotColor: "#7f5134",
     blushColor: "#ef8f83",
@@ -58,19 +60,21 @@ const saltBread: MalangSpeciesDefinition = {
   mbti: "ISFJ",
   profile: MALANG_3D_PROFILE_PRESETS.saltBread,
   geometryColors: { inner: "#fff6e0", mid: "#f3dba0", outer: "#d9a95c" },
+  geometryShape: { xScale: 1.25, ySquash: 0.62, wobbleScale: 0.4 },
   facePalette: {
     spotColor: "#fffaf0",
     blushColor: "#f0a08a",
     eyeColor: "#5a4632",
     mouthColor: "#6b4f36",
+    seamColor: "#b8853f",
     spots: [
-      [0.28, 0.26, 0.012],
-      [0.7, 0.29, 0.01],
-      [0.22, 0.62, 0.011],
-      [0.77, 0.6, 0.012],
-      [0.5, 0.2, 0.009],
-      [0.4, 0.7, 0.01],
-      [0.6, 0.72, 0.009]
+      [0.3, 0.24, 0.012],
+      [0.68, 0.27, 0.01],
+      [0.22, 0.6, 0.011],
+      [0.78, 0.58, 0.012],
+      [0.5, 0.18, 0.009],
+      [0.4, 0.68, 0.01],
+      [0.6, 0.7, 0.009]
     ]
   },
   speechLines: {

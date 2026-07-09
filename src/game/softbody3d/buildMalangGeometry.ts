@@ -28,6 +28,17 @@ export interface MalangGeometryColors {
   outer: string;
 }
 
+export interface MalangGeometryShape {
+  /** X축 배율. 1보다 크면 옆으로 길쭉해진다(예: 소금빵/롤빵 실루엣). */
+  xScale: number;
+  /** Y축 눌림 비율. 낮을수록 납작해진다. */
+  ySquash: number;
+  /** 표면 wobble(감자 특유의 울퉁불퉁함) 강도 배율. 0에 가까울수록 매끈한 반죽 표면이 된다. */
+  wobbleScale: number;
+}
+
+const DEFAULT_SHAPE: MalangGeometryShape = { xScale: 1, ySquash: 0.85, wobbleScale: 1 };
+
 function bakeBaseColor(nx: number, ny: number, nz: number, colors: { inner: THREE.Color; mid: THREE.Color; outer: THREE.Color }): THREE.Color {
   const proximity = THREE.MathUtils.clamp(nx * HIGHLIGHT_DIR.x + ny * HIGHLIGHT_DIR.y + nz * HIGHLIGHT_DIR.z, -1, 1);
   const t = THREE.MathUtils.smoothstep((1 - proximity) / 2, 0.08, 0.92); // 0 = 하이라이트 극점, 1 = 반대편 극점
@@ -98,7 +109,7 @@ function buildEdgeData(geometry: THREE.BufferGeometry, restPositions: Float32Arr
  * 이 함수는 빌드 시 한 번만 호출된다 — 정점별 할당(new THREE.Color 등)이 있어도 매 프레임 실행되는
  * 물리 루프와는 무관하므로 성능에 영향이 없다.
  */
-export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangGeometryColors): MalangGeometryBuild {
+export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangGeometryColors, shape?: MalangGeometryShape): MalangGeometryBuild {
   const geometry = new THREE.SphereGeometry(radius, SPHERE_WIDTH_SEGMENTS, SPHERE_HEIGHT_SEGMENTS);
   const position = geometry.attributes.position;
   const vertexCount = position.count;
@@ -107,10 +118,10 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
     mid: new THREE.Color(colors?.mid ?? DEFAULT_COLOR_MID),
     outer: new THREE.Color(colors?.outer ?? DEFAULT_COLOR_OUTER)
   };
+  const { xScale, ySquash, wobbleScale } = shape ?? DEFAULT_SHAPE;
 
   const uv = new Float32Array(vertexCount * 2);
   const color = new Float32Array(vertexCount * 3);
-  const ySquash = 0.85;
 
   for (let i = 0; i < vertexCount; i += 1) {
     const x = position.getX(i);
@@ -121,11 +132,12 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
     const phi = Math.acos(THREE.MathUtils.clamp(y / radius, -1, 1));
     const wobble =
       1 +
-      Math.sin(theta * 2.1 + 0.45) * 0.026 +
-      Math.cos(phi * 3.2 - theta * 0.55) * 0.018 +
-      Math.sin(theta * 1.15 + phi * 2.35) * 0.014;
+      (Math.sin(theta * 2.1 + 0.45) * 0.026 +
+        Math.cos(phi * 3.2 - theta * 0.55) * 0.018 +
+        Math.sin(theta * 1.15 + phi * 2.35) * 0.014) *
+        wobbleScale;
 
-    const nx = (x / radius) * wobble;
+    const nx = (x / radius) * wobble * xScale;
     const ny = (y / radius) * wobble * ySquash;
     const nz = (z / radius) * wobble;
     const newX = nx * radius;
@@ -134,7 +146,7 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
     position.setXYZ(i, newX, newY, newZ);
 
     // 정면 직교 투영 UV(구 기본 UV의 극점 이음선을 피하기 위해 별도로 굽는다).
-    uv[i * 2] = THREE.MathUtils.clamp(newX / radius, -1, 1) * 0.5 + 0.5;
+    uv[i * 2] = THREE.MathUtils.clamp(newX / (radius * xScale), -1, 1) * 0.5 + 0.5;
     uv[i * 2 + 1] = THREE.MathUtils.clamp(newY / (radius * ySquash), -1, 1) * 0.5 + 0.5;
 
     const dirLen = Math.hypot(newX, newY, newZ) || 1;

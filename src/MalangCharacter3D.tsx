@@ -9,7 +9,6 @@ import { MALANG_SPECIES, DEFAULT_SPECIES_ID, type MalangSpeciesId, type SpeechMo
 
 const BLOB_RADIUS = 1.4;
 const ICOSAHEDRON_DETAIL = 4;
-const PROXY_SPHERE_RADIUS = BLOB_RADIUS * 1.06;
 const PROXY_SPHERE_LOCAL_CENTER = new THREE.Vector3(0, 0, 0);
 const FRUSTUM_HALF_HEIGHT = BLOB_RADIUS * 1.34;
 const GRAB_RADIUS = BLOB_RADIUS * 0.62;
@@ -90,6 +89,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID }: Ma
   const [speech, setSpeech] = useState<Speech | null>(null);
   const [perfSnapshot, setPerfSnapshot] = useState<PerfSnapshot | null>(null);
   const species = MALANG_SPECIES[speciesId];
+  const proxySphereRadius = BLOB_RADIUS * 1.06 * Math.max(species.geometryShape.xScale, 1);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -140,7 +140,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID }: Ma
     const hemiLight = new THREE.HemisphereLight(0xfff8f0, 0x6b4a34, 0.78);
     scene.add(hemiLight);
 
-    const build = buildMalangGeometry(BLOB_RADIUS, ICOSAHEDRON_DETAIL, species.geometryColors);
+    const build = buildMalangGeometry(BLOB_RADIUS, ICOSAHEDRON_DETAIL, species.geometryColors, species.geometryShape);
     const baseColors = Float32Array.from(build.geometry.attributes.color.array as Float32Array);
 
     const faceTexture = new MalangFaceTexture(species.facePalette);
@@ -228,7 +228,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID }: Ma
       pointerToWorldRay(x, y, camera, scratchRay);
       mesh.updateMatrixWorld(true);
       mesh.localToWorld(proxySphereCenter.copy(PROXY_SPHERE_LOCAL_CENTER));
-      raycastProxySphere(scratchRay.origin, scratchRay.direction, proxySphereCenter, PROXY_SPHERE_RADIUS, outSurface);
+      raycastProxySphere(scratchRay.origin, scratchRay.direction, proxySphereCenter, proxySphereRadius, outSurface);
       intersectPlaneZ(scratchRay.origin, scratchRay.direction, proxySphereCenter.z, outPlane);
     };
 
