@@ -6,7 +6,7 @@ export default defineConfig({
   brand: {
     displayName: "말랑말랑 콩떡이",
     primaryColor: "#C88952",
-    icon: "reference/app-logo-600x600.png"
+    icon: "https://static.toss.im/appsintoss/28845/c9c100a0-e8d3-42fe-aa4d-6c277a86a2e3.png"
   },
   web: {
     host: "localhost",
