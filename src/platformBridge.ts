@@ -8,6 +8,8 @@ export interface PlatformBridge {
   haptic?: (style: HapticStyle) => void;
 }
 
+const HAPTIC_ENABLED_KEY = "mallangkong:haptic-enabled";
+
 const WEB_HAPTIC_PATTERNS: Record<HapticStyle, number | number[]> = {
   soft: 8,
   light: 12,
@@ -28,6 +30,16 @@ const TOSS_HAPTIC_TYPES: Record<HapticStyle, HapticFeedbackType> = {
   rumble: "wiggle"
 };
 
+export function getHapticsEnabled() {
+  if (typeof window === "undefined") return true;
+  return window.localStorage.getItem(HAPTIC_ENABLED_KEY) !== "false";
+}
+
+export function setHapticsEnabled(enabled: boolean) {
+  if (typeof window === "undefined") return;
+  window.localStorage.setItem(HAPTIC_ENABLED_KEY, enabled ? "true" : "false");
+}
+
 function webHaptic(style: HapticStyle) {
   if (typeof navigator !== "undefined" && "vibrate" in navigator) {
     navigator.vibrate(WEB_HAPTIC_PATTERNS[style]);
@@ -37,6 +49,7 @@ function webHaptic(style: HapticStyle) {
 export const platformBridge: PlatformBridge = {
   platform: "web",
   haptic: (style = "light") => {
+    if (!getHapticsEnabled()) return;
     generateHapticFeedback({ type: TOSS_HAPTIC_TYPES[style] }).catch(() => {
       webHaptic(style);
     });

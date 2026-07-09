@@ -57,8 +57,11 @@ type Grab = {
   smoothedPlaneWorld: THREE.Vector3;
   smoothedSignedDistance: number;
   startPlaneLocal: THREE.Vector3;
+  startPlaneWorld: THREE.Vector3;
+  startMeshPosition: THREE.Vector3;
   anchorLocal: THREE.Vector3;
   normalLocal: THREE.Vector3;
+  normalWorld: THREE.Vector3;
   velocityWorld: THREE.Vector3;
   lastEventTime: number;
   pressure: number;
@@ -192,6 +195,8 @@ export default function MalangCharacter3D() {
     const stretchTargets = [new THREE.Vector3(), new THREE.Vector3()];
     const multiStretchTargets = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
     const scratchLocalA = new THREE.Vector3();
+    const scratchWorldDrag = new THREE.Vector3();
+    const scratchFollowTarget = new THREE.Vector3();
     const scratchReturnForce = new THREE.Vector3();
     let angularVelocity = 0;
     let lastTwoFingerAngle: number | null = null;
@@ -249,6 +254,12 @@ export default function MalangCharacter3D() {
       return normal.normalize();
     };
 
+    const localDirectionToWorld = (localDirection: THREE.Vector3, out = new THREE.Vector3()) => {
+      out.copy(localDirection).transformDirection(mesh.matrixWorld);
+      if (out.lengthSq() < 1e-6) out.set(0, 1, 0);
+      return out.normalize();
+    };
+
     const pointerDown = (event: PointerEvent) => {
       event.preventDefault();
       canvas.setPointerCapture(event.pointerId);
@@ -258,6 +269,7 @@ export default function MalangCharacter3D() {
       mesh.updateMatrixWorld(true);
       const anchorLocal = worldToMeshLocal(world);
       const startPlaneLocal = worldToMeshLocal(planeWorld);
+      const normalLocal = makeGrabNormal(anchorLocal);
       grabs.set(event.pointerId, {
         pointerId: event.pointerId,
         world,
@@ -268,8 +280,11 @@ export default function MalangCharacter3D() {
         smoothedPlaneWorld: planeWorld.clone(),
         smoothedSignedDistance: 0,
         startPlaneLocal,
+        startPlaneWorld: planeWorld.clone(),
+        startMeshPosition: mesh.position.clone(),
         anchorLocal,
-        normalLocal: makeGrabNormal(anchorLocal),
+        normalLocal,
+        normalWorld: localDirectionToWorld(normalLocal),
         velocityWorld: new THREE.Vector3(),
         lastEventTime: event.timeStamp || performance.now(),
         pressure: event.pressure || 0.65
@@ -332,6 +347,11 @@ export default function MalangCharacter3D() {
         const currentPlaneLocal = worldToMeshLocal(grab.smoothedPlaneWorld);
         const dragLocal = currentPlaneLocal.sub(grab.startPlaneLocal);
         const signedDrag = dragLocal.dot(grab.normalLocal);
+        scratchWorldDrag.subVectors(grab.smoothedPlaneWorld, grab.startPlaneWorld);
+        const normalDrag = grab.normalWorld.dot(scratchWorldDrag);
+        scratchFollowTarget.copy(scratchWorldDrag).addScaledVector(grab.normalWorld, -normalDrag).add(grab.startMeshPosition);
+        const followSmooth = 1 - Math.exp(-20 * dt);
+        mesh.position.lerp(scratchFollowTarget, followSmooth);
         const basePress = -BLOB_RADIUS * 0.16 * grab.pressure;
         const targetSignedDistance = clamp(signedDrag + basePress, -BLOB_RADIUS * 0.77, BLOB_RADIUS * 1.35);
         grab.smoothedSignedDistance += (targetSignedDistance - grab.smoothedSignedDistance) * grabSmooth;

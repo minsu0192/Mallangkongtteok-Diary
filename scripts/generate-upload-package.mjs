@@ -253,6 +253,11 @@ if (existsSync(referenceLogo)) {
   copyFileSync(referenceLogo, join(assetsDir, "app-logo-600x600.png"));
 }
 
+const referenceDarkLogo = join(root, "reference", "logo_dark.png");
+if (existsSync(referenceDarkLogo)) {
+  copyFileSync(referenceDarkLogo, join(assetsDir, "app-logo-dark-600x600.png"));
+}
+
 const thumb = new Image(1932, 828, colors.bg);
 drawRoom(thumb, 70, 76, 1120, 676);
 drawMalkong(thumb, 408, 470, 8.2, colors.pink, colors.pinkDark, "rabbit");
@@ -262,9 +267,9 @@ drawMalkong(thumb, 1050, 555, 6.4, colors.brown, [124, 75, 47, 255], "dog");
 thumb.roundedRect(1288, 128, 520, 110, 30, colors.green);
 thumb.roundedRect(1288, 286, 420, 66, 20, colors.pink);
 thumb.roundedRect(1288, 388, 500, 66, 20, colors.yellow);
-thumb.text("MALKONG", 1320, 158, 12, colors.cream);
-thumb.text("DIARY", 1320, 302, 9, colors.ink);
-thumb.text("SOFT FRIENDS", 1320, 404, 8, colors.ink);
+thumb.text("KONGTTEOK", 1300, 158, 10, colors.cream);
+thumb.text("SOFT TOUCH", 1320, 302, 8, colors.ink);
+thumb.text("SQUISHY APP", 1320, 404, 8, colors.ink);
 thumb.save(join(assetsDir, "thumbnail-1932x828.png"));
 
 const referenceThumbnail = join(root, "reference", "thumbnail.png");
@@ -279,84 +284,20 @@ for (let i = 1; i <= 3; i += 1) {
   drawMalkong(shot, 330, 548, 4.4, i === 1 ? colors.blue : colors.blackCat, i === 1 ? [240, 168, 76, 255] : [242, 200, 91, 255], i === 1 ? "penguin" : "cat");
   if (i >= 2) drawMalkong(shot, 455, 500, 4.1, colors.brown, [124, 75, 47, 255], "dog");
   shot.roundedRect(42, 752, 552, 108, 16, colors.cream);
-  shot.text(i === 1 ? "ONE LINE" : i === 2 ? "SOFT DRAG" : "COLLECT", 70, 782, 9, colors.ink);
+  shot.text(i === 1 ? "TOUCH" : i === 2 ? "SOFT DRAG" : "KONGTTEOK", 70, 782, 9, colors.ink);
   shot.roundedRect(42, 888, 552, 96, 16, i === 3 ? colors.mint : colors.yellow);
-  shot.text(i === 3 ? "12 FORMS" : "TODAY OK", 70, 920, 8, colors.ink);
+  shot.text(i === 3 ? "COMING SOON" : "SOFT FEEL", 70, 920, 8, colors.ink);
   shot.save(join(assetsDir, `screenshot-${i}-636x1048.png`));
 }
 
 writeFileSync(
   join(outDir, "upload-info.md"),
-  `# 말랑콩떡이 v1 앱인토스 업로드 패키지
-
-## 콘솔 입력값
-
-- 앱 이름: 말랑콩떡이
-- appName: mallangkong
-- 부제: 말랑말랑한 콩떡이를 만져요
-- 카테고리: 생활 > 일상 > 취미
-- 검색 키워드: 말랑이, 말랑콩떡, 말랑콩떡이, 스트레스볼, 왁뿌볼
-- 주요 색상: #C88952
-- 고객문의 이메일: minsu0192@naver.com
-- 개인정보처리방침 URL: 미정
-
-## 업로드 파일
-
-- 앱 번들: mallangkong-v1.ait
-- 앱 로고: assets/app-logo-600x600.png
-- 썸네일: assets/thumbnail-1932x828.png
-- 세로 스크린샷: assets/screenshot-1-636x1048.png, assets/screenshot-2-636x1048.png, assets/screenshot-3-636x1048.png
-
-## 현재 MVP 정책
-
-- 토스 로그인 없음
-- 인앱 결제 없음
-- 인앱 광고 없음
-- 리더보드 없음
-- 권한 요청 없음
-- 서버 저장 없음
-- 개인정보 저장 없음
-- 확률형 아이템 없음
-
-## 제출 전 확인
-
-1. 고객센터 이메일을 확정한다.
-2. 개인정보처리방침 URL을 배포 가능한 주소로 준비한다.
-3. 게임 등급분류 증빙을 준비한다.
-4. 콘솔 appName이 mallangkong인지 확인한다.
-5. 앱 로고/썸네일/스크린샷이 콘솔 미리보기에서 잘 보이는지 확인한다.
-`
+  "# 말랑콩떡이 v1 앱인토스 업로드 패키지\n\n## 콘솔 입력값\n\n- 앱 이름: 말랑콩떡이\n- appName: mallangkong\n- 부제: 말랑말랑한 콩떡이를 만져요\n- 카테고리: 생활 > 일상 > 취미\n- 검색 키워드: 콩떡이, 말랑콩떡, 말랑콩떡이, 스트레스볼, 왁뿌볼\n- 주요 색상: #C88952\n- 고객문의 이메일: minsu0192@naver.com\n- 개인정보처리방침 URL: 미정\n\n## 업로드 파일\n\n- 앱 번들: mallangkong-v1.ait\n- 앱 로고(라이트): assets/app-logo-600x600.png\n- 앱 로고(다크): assets/app-logo-dark-600x600.png\n- 썸네일: assets/thumbnail-1932x828.png\n- 세로 스크린샷: assets/screenshot-1-636x1048.png, assets/screenshot-2-636x1048.png, assets/screenshot-3-636x1048.png\n\n## 앱 소개\n\n말랑콩떡이는 말랑한 3D 캐릭터를 직접 만지며 촉감을 즐기는 힐링 앱입니다.\n\n주요 화면은 콩떡이를 누르고 잡아당기고 놓아볼 수 있는 메인 터치 화면과, 준비중 기능을 확인하는 메뉴 화면으로 구성되어 있습니다. 사용자는 콩떡이를 꾹 누르거나 길게 당기고, 손을 떼며 튕기는 반응을 볼 수 있습니다. 콩떡이는 터치 상황에 따라 표면이 변형되고 다시 복원되며, 짧은 말풍선과 햅틱 피드백으로 즉각적인 반응을 제공합니다.\n\n현재 버전은 콩떡이 촉감 상호작용에 집중한 MVP이며, 로그인·결제·광고·서버 저장 기능은 포함하지 않습니다.\n\n## 현재 MVP 정책\n\n- 토스 로그인 없음\n- 인앱 결제 없음\n- 인앱 광고 없음\n- 리더보드 없음\n- 권한 요청 없음\n- 서버 저장 없음\n- 개인정보 저장 없음\n- 확률형 아이템 없음\n\n## 제출 전 확인\n\n1. 개인정보처리방침 URL을 배포 가능한 주소로 준비한다.\n2. 콘솔 appName이 mallangkong인지 확인한다.\n3. granite.config.ts의 brand.icon이 콘솔 라이트 아이콘과 같은 reference/logo.png인지 확인한다.\n4. 라이트 로고, 다크 로고, 썸네일이 콘솔 미리보기에서 잘 보이는지 확인한다.\n5. mallangkong.ait 또는 업로드 패키지의 mallangkong-v1.ait를 업로드한다.\n"
 );
 
 writeFileSync(
   join(outDir, "privacy-policy-draft.md"),
-  `# 개인정보처리방침 초안
-
-말랑콩떡이는 서버 계정, 토스 로그인, 위치, 연락처, 사진첩 권한을 사용하지 않습니다.
-
-## 수집하는 정보
-
-- 현재 MVP는 사용자가 입력하는 개인정보를 수집하지 않습니다.
-- 말랑이 조작 상태는 서버로 전송하지 않습니다.
-
-## 저장 방식
-
-- 위 정보는 사용자의 기기 브라우저 저장소(localStorage)에만 저장됩니다.
-- 운영자는 현재 MVP에서 해당 정보를 서버로 전송하거나 열람하지 않습니다.
-
-## 제3자 제공
-
-- 제3자에게 개인정보를 제공하지 않습니다.
-
-## 보유 및 삭제
-
-- 사용자는 앱 내 초기화 기능으로 로컬 데이터를 삭제할 수 있습니다.
-- 브라우저 또는 토스앱의 저장 데이터를 삭제하면 앱 데이터도 삭제될 수 있습니다.
-
-## 문의
-
-- 고객문의 이메일: minsu0192@naver.com
-`
+  "# 개인정보처리방침 초안\n\n말랑콩떡이는 서버 계정, 토스 로그인, 위치, 연락처, 사진첩 권한을 사용하지 않습니다.\n\n## 수집하는 정보\n\n- 현재 MVP는 사용자가 입력하는 개인정보를 수집하지 않습니다.\n- 콩떡이 조작 상태는 서버로 전송하지 않습니다.\n\n## 저장 방식\n\n- 설정값은 사용자의 기기 브라우저 저장소(localStorage)에만 저장됩니다.\n- 운영자는 현재 MVP에서 해당 정보를 서버로 전송하거나 열람하지 않습니다.\n\n## 제3자 제공\n\n- 제3자에게 개인정보를 제공하지 않습니다.\n\n## 보유 및 삭제\n\n- 브라우저 또는 토스앱의 저장 데이터를 삭제하면 앱 데이터도 삭제될 수 있습니다.\n\n## 문의\n\n- 고객문의 이메일: minsu0192@naver.com\n"
 );
 
 console.log(`Created upload package: ${outDir}`);
