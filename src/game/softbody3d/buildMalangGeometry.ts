@@ -16,20 +16,26 @@ export interface MalangGeometryBuild {
 }
 
 const HIGHLIGHT_DIR = new THREE.Vector3(-0.35, 0.32, 0.9).normalize();
-const COLOR_INNER = new THREE.Color("#f3d2a0");
-const COLOR_MID = new THREE.Color("#c98d56");
-const COLOR_OUTER = new THREE.Color("#a3663d");
+const DEFAULT_COLOR_INNER = "#f3d2a0";
+const DEFAULT_COLOR_MID = "#c98d56";
+const DEFAULT_COLOR_OUTER = "#a3663d";
 const SPHERE_WIDTH_SEGMENTS = 56;
 const SPHERE_HEIGHT_SEGMENTS = 36;
 
-function bakeBaseColor(nx: number, ny: number, nz: number): THREE.Color {
+export interface MalangGeometryColors {
+  inner: string;
+  mid: string;
+  outer: string;
+}
+
+function bakeBaseColor(nx: number, ny: number, nz: number, colors: { inner: THREE.Color; mid: THREE.Color; outer: THREE.Color }): THREE.Color {
   const proximity = THREE.MathUtils.clamp(nx * HIGHLIGHT_DIR.x + ny * HIGHLIGHT_DIR.y + nz * HIGHLIGHT_DIR.z, -1, 1);
   const t = THREE.MathUtils.smoothstep((1 - proximity) / 2, 0.08, 0.92); // 0 = 하이라이트 극점, 1 = 반대편 극점
   const color = new THREE.Color();
   if (t < 0.42) {
-    color.lerpColors(COLOR_INNER, COLOR_MID, t / 0.42);
+    color.lerpColors(colors.inner, colors.mid, t / 0.42);
   } else {
-    color.lerpColors(COLOR_MID, COLOR_OUTER, (t - 0.42) / 0.58);
+    color.lerpColors(colors.mid, colors.outer, (t - 0.42) / 0.58);
   }
   return color;
 }
@@ -92,10 +98,15 @@ function buildEdgeData(geometry: THREE.BufferGeometry, restPositions: Float32Arr
  * 이 함수는 빌드 시 한 번만 호출된다 — 정점별 할당(new THREE.Color 등)이 있어도 매 프레임 실행되는
  * 물리 루프와는 무관하므로 성능에 영향이 없다.
  */
-export function buildMalangGeometry(radius: number, detail = 3): MalangGeometryBuild {
+export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangGeometryColors): MalangGeometryBuild {
   const geometry = new THREE.SphereGeometry(radius, SPHERE_WIDTH_SEGMENTS, SPHERE_HEIGHT_SEGMENTS);
   const position = geometry.attributes.position;
   const vertexCount = position.count;
+  const resolvedColors = {
+    inner: new THREE.Color(colors?.inner ?? DEFAULT_COLOR_INNER),
+    mid: new THREE.Color(colors?.mid ?? DEFAULT_COLOR_MID),
+    outer: new THREE.Color(colors?.outer ?? DEFAULT_COLOR_OUTER)
+  };
 
   const uv = new Float32Array(vertexCount * 2);
   const color = new Float32Array(vertexCount * 3);
@@ -127,7 +138,7 @@ export function buildMalangGeometry(radius: number, detail = 3): MalangGeometryB
     uv[i * 2 + 1] = THREE.MathUtils.clamp(newY / (radius * ySquash), -1, 1) * 0.5 + 0.5;
 
     const dirLen = Math.hypot(newX, newY, newZ) || 1;
-    const baseColor = bakeBaseColor(newX / dirLen, newY / dirLen, newZ / dirLen);
+    const baseColor = bakeBaseColor(newX / dirLen, newY / dirLen, newZ / dirLen, resolvedColors);
     color[i * 3] = baseColor.r;
     color[i * 3 + 1] = baseColor.g;
     color[i * 3 + 2] = baseColor.b;

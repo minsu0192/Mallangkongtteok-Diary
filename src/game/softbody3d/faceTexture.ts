@@ -9,7 +9,7 @@ export interface MalangMood {
 }
 
 const TEXTURE_SIZE = 512;
-const POTATO_SPOTS = [
+const DEFAULT_SPOTS = [
   [0.25, 0.28, 0.018],
   [0.74, 0.31, 0.014],
   [0.2, 0.58, 0.013],
@@ -19,6 +19,18 @@ const POTATO_SPOTS = [
   [0.5, 0.22, 0.01],
   [0.12, 0.43, 0.01]
 ] as const;
+const DEFAULT_SPOT_COLOR = "#7f5134";
+const DEFAULT_BLUSH_COLOR = "#ef8f83";
+const DEFAULT_EYE_COLOR = "#3d2924";
+const DEFAULT_MOUTH_COLOR = "#4d312a";
+
+export interface MalangFacePalette {
+  spotColor: string;
+  blushColor: string;
+  eyeColor: string;
+  mouthColor: string;
+  spots: readonly (readonly [number, number, number])[];
+}
 
 function moodKey(mood: MalangMood): string {
   // 미세한 값 변화마다 다시 그리지 않도록 적당히 양자화한다.
@@ -39,9 +51,17 @@ function moodKey(mood: MalangMood): string {
 export class MalangFaceTexture {
   readonly texture: THREE.CanvasTexture;
   private readonly ctx: CanvasRenderingContext2D;
+  private readonly palette: MalangFacePalette;
   private lastKey = "";
 
-  constructor() {
+  constructor(palette?: MalangFacePalette) {
+    this.palette = palette ?? {
+      spotColor: DEFAULT_SPOT_COLOR,
+      blushColor: DEFAULT_BLUSH_COLOR,
+      eyeColor: DEFAULT_EYE_COLOR,
+      mouthColor: DEFAULT_MOUTH_COLOR,
+      spots: DEFAULT_SPOTS
+    };
     const canvas = document.createElement("canvas");
     canvas.width = TEXTURE_SIZE;
     canvas.height = TEXTURE_SIZE;
@@ -76,9 +96,9 @@ export class MalangFaceTexture {
     ctx.clearRect(0, 0, size, size);
 
     ctx.save();
-    for (const [px, py, pr] of POTATO_SPOTS) {
+    for (const [px, py, pr] of this.palette.spots) {
       ctx.globalAlpha = 0.16;
-      ctx.fillStyle = "#7f5134";
+      ctx.fillStyle = this.palette.spotColor;
       ctx.beginPath();
       ctx.ellipse(size * px, size * py, size * pr, size * pr * 0.72, 0.35, 0, Math.PI * 2);
       ctx.fill();
@@ -88,7 +108,7 @@ export class MalangFaceTexture {
     const blushAlpha = 0.2 + Math.min(0.2, pressMood * 0.16 + strain * 0.05);
     ctx.save();
     ctx.globalAlpha = blushAlpha;
-    ctx.fillStyle = "#ef8f83";
+    ctx.fillStyle = this.palette.blushColor;
     ctx.beginPath();
     ctx.ellipse(cx - rx * 0.31, cy + rx * 0.09, rx * 0.075, rx * 0.032, -0.12, 0, Math.PI * 2);
     ctx.ellipse(cx + rx * 0.31, cy + rx * 0.09, rx * 0.075, rx * 0.032, 0.12, 0, Math.PI * 2);
@@ -96,7 +116,7 @@ export class MalangFaceTexture {
     ctx.restore();
 
     const eyeY = cy - rx * 0.02;
-    ctx.fillStyle = "#3d2924";
+    ctx.fillStyle = this.palette.eyeColor;
     ctx.beginPath();
     if (activeStretch) {
       ctx.ellipse(cx - rx * 0.18, eyeY, rx * 0.058, rx * 0.018, -0.08, 0, Math.PI * 2);
@@ -110,8 +130,8 @@ export class MalangFaceTexture {
     }
     ctx.fill();
 
-    ctx.strokeStyle = "#4d312a";
-    ctx.fillStyle = "#4d312a";
+    ctx.strokeStyle = this.palette.mouthColor;
+    ctx.fillStyle = this.palette.mouthColor;
     ctx.lineWidth = Math.max(3, rx * 0.018);
     ctx.beginPath();
     if (activeStretch) {

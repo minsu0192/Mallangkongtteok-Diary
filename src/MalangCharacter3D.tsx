@@ -2,10 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { buildMalangGeometry } from "./game/softbody3d/buildMalangGeometry";
 import { MalangSoftBody3D } from "./game/softbody3d/MalangSoftBody3D";
-import { DEFAULT_MALANG_3D_PROFILE } from "./game/softbody3d/malangProfilePresets3D";
 import { pointerToWorldRay, raycastProxySphere, intersectPlaneZ, type Ray } from "./game/softbody3d/proxyRaycast";
 import { MalangFaceTexture } from "./game/softbody3d/faceTexture";
 import { platformBridge, type HapticStyle } from "./platformBridge";
+import { MALANG_SPECIES, DEFAULT_SPECIES_ID, type MalangSpeciesId, type SpeechMood } from "./malangSpecies";
 
 const BLOB_RADIUS = 1.4;
 const ICOSAHEDRON_DETAIL = 4;
@@ -17,20 +17,6 @@ const THROW_SPEED_LIMIT = BLOB_RADIUS * 6.4;
 const GRAB_SMOOTHING_HZ = 18;
 const PERF_SAMPLE_INTERVAL_MS = 250;
 const DEFORMATION_VISUAL_UPDATE_INTERVAL = 2;
-
-const SPEECH_LINES = {
-  press: ["꾹 눌림", "말랑 눌림", "폭신하게 포옥", "야르 꾹", "포옥 들어감", "탱글 참는중", "깜쟈 눌림", "깜쟈 포옥", "말랑꾹", "조아!", "쫜득", "쫘압"],
-  pull: ["쭈우욱 늘어남", "앗 길어져따", "나 떡가래야?", "살살 당겨죠", "야호 늘어난다", "탱글 길어짐", "놓으면 돌아갈게", "깜쟈 길어짐", "말랑 늘어남", "쫘압", "쫜득"],
-  spin: ["빙글감자", "어질야르...", "또르르르", "깜쟈 회전", "신나~~"],
-  bounce: ["통! 괜차나", "데굴 복귀중", "콩 하고 닿음", "집에 갈래앵", "깜쟈 통통", "콩떡"],
-  idle: ["오늘 기분 야르하다", "구황작물처럼 포근해", "나 지금 꼬물꼬물", "말랑한 하루야", "야호", "야르", "탱글탱글 대기중", "깜쟈 대기중", "깜쟈야르", "조아!", "콩떡", "냠~"],
-  hold: ["야르", "야호", "계속 눌림", "말랑 버티는중", "꾹 야르", "탱글 유지", "깜쟈 버티는중", "오오 말랑", "깜쟈야호", "말랑꾹", "조아!", "콩떡", "냠~", "쫜득", "쫘압"],
-  morning: ["좋은 아침!", "아침 말랑 충전", "오늘도 폭신하게"],
-  lunch: ["점심 먹었어?", "잘 챙겨먹어야지", "밥 먹고 말랑하자"],
-  night: ["잘자~~", "밤말랑 꿈꿔", "이불 속으로 포옥"]
-} as const;
-
-type SpeechMood = keyof typeof SPEECH_LINES;
 
 type Speech = {
   id: number;
@@ -81,8 +67,8 @@ function clampVectorLength(v: THREE.Vector3, maxLength: number) {
   return v;
 }
 
-function randomLine(mood: SpeechMood) {
-  const lines = SPEECH_LINES[mood];
+function randomLine(speechLines: Record<SpeechMood, readonly string[]>, mood: SpeechMood) {
+  const lines = speechLines[mood];
   return lines[Math.floor(Math.random() * lines.length)];
 }
 
@@ -94,11 +80,16 @@ function timeGreetingMood(): SpeechMood {
   return "idle";
 }
 
-export default function MalangCharacter3D() {
+interface MalangCharacter3DProps {
+  speciesId?: MalangSpeciesId;
+}
+
+export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID }: MalangCharacter3DProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const debugPerfEnabled = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("debugPerf");
   const [speech, setSpeech] = useState<Speech | null>(null);
   const [perfSnapshot, setPerfSnapshot] = useState<PerfSnapshot | null>(null);
+  const species = MALANG_SPECIES[speciesId];
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -125,7 +116,7 @@ export default function MalangCharacter3D() {
       speechTimer = window.setTimeout(() => setSpeech(null), 1450);
     };
     const showSpeech = (mood: SpeechMood, now = performance.now(), force = false) => {
-      showSpeechText(randomLine(mood), now, force);
+      showSpeechText(randomLine(species.speechLines, mood), now, force);
     };
 
     window.setTimeout(() => showSpeech(timeGreetingMood(), performance.now(), true), 420);
@@ -149,10 +140,10 @@ export default function MalangCharacter3D() {
     const hemiLight = new THREE.HemisphereLight(0xfff8f0, 0x6b4a34, 0.78);
     scene.add(hemiLight);
 
-    const build = buildMalangGeometry(BLOB_RADIUS, ICOSAHEDRON_DETAIL);
+    const build = buildMalangGeometry(BLOB_RADIUS, ICOSAHEDRON_DETAIL, species.geometryColors);
     const baseColors = Float32Array.from(build.geometry.attributes.color.array as Float32Array);
 
-    const faceTexture = new MalangFaceTexture();
+    const faceTexture = new MalangFaceTexture(species.facePalette);
     const material = new THREE.MeshPhysicalMaterial({
       vertexColors: true,
       roughness: 0.46,
@@ -181,7 +172,7 @@ export default function MalangCharacter3D() {
     scene.add(mesh);
 
 
-    const physics = new MalangSoftBody3D(build, DEFAULT_MALANG_3D_PROFILE, BLOB_RADIUS);
+    const physics = new MalangSoftBody3D(build, species.profile, BLOB_RADIUS);
 
     const grabs = new Map<number, Grab>();
     const scratchRay: Ray = { origin: new THREE.Vector3(), direction: new THREE.Vector3() };
@@ -352,7 +343,7 @@ export default function MalangCharacter3D() {
           scratchGrabNormal,
           signedDistance,
           GRAB_RADIUS * (1.18 + pullAmount * 0.18),
-          DEFAULT_MALANG_3D_PROFILE.pressStrength * (0.98 + grab.pressure * 0.24) * (1 - pullAmount * 0.12)
+          species.profile.pressStrength * (0.98 + grab.pressure * 0.24) * (1 - pullAmount * 0.12)
         );
         const pressAmount = clamp(-signedDistance / (BLOB_RADIUS * 0.77), 0, 1);
         if (pressAmount > 0.34) {
@@ -379,7 +370,7 @@ export default function MalangCharacter3D() {
       } else {
         wasDeepPressed = false;
         for (const grab of activeGrabs) {
-          physics.applyPress(worldToMeshLocal(grab.smoothedWorld, scratchLocalA), undefined, DEFAULT_MALANG_3D_PROFILE.pressStrength * grab.pressure * 0.55);
+          physics.applyPress(worldToMeshLocal(grab.smoothedWorld, scratchLocalA), undefined, species.profile.pressStrength * grab.pressure * 0.55);
         }
       }
 

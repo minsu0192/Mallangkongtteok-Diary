@@ -1,6 +1,7 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import MalangCharacter3D from "./MalangCharacter3D";
 import { getHapticsEnabled, platformBridge, setHapticsEnabled } from "./platformBridge";
+import { DEFAULT_SPECIES_ID, type MalangSpeciesId } from "./malangSpecies";
 
 type MenuSection = "collection" | "shop" | "settings";
 
@@ -16,6 +17,7 @@ type ShopItem = {
   name: string;
   description: string;
   owned?: boolean;
+  speciesId?: MalangSpeciesId;
 };
 
 type BackgroundOption = {
@@ -41,8 +43,8 @@ const backgroundOptions: BackgroundOption[] = [
 ];
 
 const shopItems: ShopItem[] = [
-  { mbti: "INTP", name: "감자콩떡이", description: "나는 감쟈.", owned: true },
-  { mbti: "ISFJ", name: "소금빵콩떡이", description: "꼬소하게 기다려요." },
+  { mbti: "INTP", name: "감자콩떡이", description: "나는 감쟈.", owned: true, speciesId: "potato" },
+  { mbti: "ISFJ", name: "소금빵콩떡이", description: "꼬소하게 기다려요.", owned: true, speciesId: "saltBread" },
   { mbti: "INFJ", name: "고구마콩떡이", description: "뜨끈뜨끈 말랑해요." },
   { mbti: "ENFP", name: "감자튀김콩떡이", description: "바삭! 나 불렀어?" },
   { mbti: "INFP", name: "찐빵콩떡이", description: "호빵처럼 포옥." },
@@ -74,6 +76,7 @@ export default function App() {
   const [hapticNoticeOpen, setHapticNoticeOpen] = useState(false);
   const [previewItem, setPreviewItem] = useState<ShopItem | null>(null);
   const [backgroundId, setBackgroundId] = useState(readStoredBackground);
+  const [activeSpeciesId, setActiveSpeciesId] = useState<MalangSpeciesId>(DEFAULT_SPECIES_ID);
   const background = backgroundOptions.find((option) => option.id === backgroundId) ?? backgroundOptions[0];
 
   useEffect(() => {
@@ -139,6 +142,12 @@ export default function App() {
     window.localStorage.setItem(BACKGROUND_KEY, id);
   };
 
+  const selectSpecies = (speciesId: MalangSpeciesId) => {
+    playSoftTap();
+    setActiveSpeciesId(speciesId);
+    closeMenu();
+  };
+
   const openPreviewInfo = (item: ShopItem) => {
     playSoftTap();
     setPreviewItem(item);
@@ -168,7 +177,7 @@ export default function App() {
         <span className="sea-wave wave-b" />
         <span className="sea-wave wave-c" />
       </div>
-      <MalangCharacter3D />
+      <MalangCharacter3D key={activeSpeciesId} speciesId={activeSpeciesId} />
       {hapticNoticeOpen && (
         <div className="haptic-notice-backdrop" role="dialog" aria-modal="true" aria-label="진동 안내">
           <section className="haptic-notice">
@@ -236,13 +245,19 @@ export default function App() {
                     <div className="shop-preview-copy">
                       <div className="shop-preview-meta">
                         <span>{item.mbti}</span>
-                        <em>보유중</em>
+                        <em>{item.speciesId === activeSpeciesId ? "만지는 중" : "보유중"}</em>
                       </div>
                       <strong>{item.name}</strong>
                       <p>{item.description}</p>
                     </div>
                     <div className="shop-preview-actions">
-                      <button type="button" disabled>보유중</button>
+                      {item.speciesId ? (
+                        <button type="button" disabled={item.speciesId === activeSpeciesId} onClick={() => selectSpecies(item.speciesId!)}>
+                          {item.speciesId === activeSpeciesId ? "만지는 중" : "이 콩떡이 만지기"}
+                        </button>
+                      ) : (
+                        <button type="button" disabled>보유중</button>
+                      )}
                     </div>
                   </article>
                 ))}

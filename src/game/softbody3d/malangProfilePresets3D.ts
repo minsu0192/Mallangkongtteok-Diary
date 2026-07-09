@@ -91,6 +91,23 @@ const character: MalangSoftBody3DProfile = {
   maxDeformationRatio: 28 / 228
 };
 
+/** 촉촉하고 폭신한 반죽 느낌. 깊게 눌리지만 출렁임 없이 천천히 제자리로 돌아오고,
+ * 많이 안 늘어난다(당김 한계가 감자보다도 짧음) — 결이 부들부들 끊어질 듯한 느낌. */
+const saltBread: MalangSoftBody3DProfile = {
+  stiffness: 32,
+  damping: 19,
+  pressRadiusRatio: 130 / 285,
+  pressStrength: 72,
+  restoreSpeed: 0.5,
+  jiggleStrength: 0.18,
+  squashAmount: 0.75,
+  bounce: 0.05,
+  surfaceSoftness: 0.7,
+  volumePreservation: 0.5,
+  weight: 1.1,
+  maxDeformationRatio: 50 / 228
+};
+
 /** 말랑콩 방의 기본 촉감. 저항(stiffness*restoreSpeed)은 확실히 높여 얕게 눌리게 하고,
  * 무게(weight)와 감쇠(damping)는 별도로 높여 반응을 느리고 출렁임 없이 묵직하게 만든다. */
 const standard: MalangSoftBody3DProfile = {
@@ -114,7 +131,8 @@ export const MALANG_3D_PROFILE_PRESETS = {
   sweetPotato,
   riceCake,
   jelly,
-  character
+  character,
+  saltBread
 } as const;
 
 export type Malang3DProfilePresetId = keyof typeof MALANG_3D_PROFILE_PRESETS;
