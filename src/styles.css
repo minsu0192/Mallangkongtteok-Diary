@@ -2,6 +2,11 @@
   color: #352724;
   background: #fff7f2;
   font-family:
+    "Ownglyph Potato",
+    "Kyobo Handwriting 2020",
+    "UhBee Seulvely",
+    "NanumSquareRound",
+    "Nanum Pen Script",
     ui-rounded,
     "SF Pro Rounded",
     "Apple SD Gothic Neo",
@@ -13,11 +18,25 @@
     sans-serif;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
+  letter-spacing: 0;
   -webkit-font-smoothing: antialiased;
 }
 
 * {
   box-sizing: border-box;
+}
+
+button {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+button:not(:disabled) {
+  cursor: pointer;
+}
+
+button:not(:disabled):active {
+  transform: translateY(1px) scale(0.985);
 }
 
 html,
@@ -43,6 +62,7 @@ body {
   position: relative;
   -webkit-tap-highlight-color: transparent;
   width: 100%;
+  height: 100vh;
   height: 100dvh;
   overflow: hidden;
   touch-action: none;
@@ -167,8 +187,13 @@ body {
   font: inherit;
   font-size: 14px;
   font-weight: 900;
-  box-shadow: 0 8px 22px rgba(102, 67, 55, 0.14);
+  box-shadow: 0 8px 22px rgba(102, 67, 55, 0.14), inset 0 -3px 0 rgba(196, 137, 82, 0.14);
   backdrop-filter: blur(14px);
+  transition: transform 160ms cubic-bezier(0.2, 1.45, 0.42, 1), background 160ms ease, box-shadow 160ms ease;
+}
+
+.menu-button:active {
+  box-shadow: 0 5px 14px rgba(102, 67, 55, 0.16), inset 0 2px 0 rgba(196, 137, 82, 0.1);
 }
 
 .menu-sheet {
@@ -182,12 +207,28 @@ body {
   margin: 0 auto;
   padding: 14px;
   max-height: min(82vh, 760px);
+  max-height: min(82dvh, 760px);
+  overflow-x: hidden;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
   border: 2px solid rgba(96, 69, 61, 0.16);
   border-radius: 22px;
-  background: rgba(255, 250, 243, 0.9);
-  box-shadow: 0 18px 48px rgba(91, 58, 42, 0.22);
+  background: rgba(255, 250, 243, 0.92);
+  box-shadow: 0 18px 48px rgba(91, 58, 42, 0.22), inset 0 2px 0 rgba(255, 255, 255, 0.54);
   backdrop-filter: blur(18px);
+  animation: menu-sheet-pop 220ms cubic-bezier(0.2, 1.28, 0.38, 1) both;
+}
+
+@keyframes menu-sheet-pop {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
 .menu-header {
@@ -269,6 +310,13 @@ body {
   color: inherit;
   font: inherit;
   text-align: left;
+  box-shadow: inset 0 -3px 0 rgba(196, 137, 82, 0.1);
+  transition: transform 150ms cubic-bezier(0.2, 1.35, 0.42, 1), background 150ms ease, box-shadow 150ms ease;
+}
+
+.menu-card:active {
+  background: rgba(255, 247, 236, 0.82);
+  box-shadow: inset 0 2px 0 rgba(196, 137, 82, 0.1);
 }
 
 .menu-card div {
@@ -279,9 +327,9 @@ body {
 
 .menu-card strong,
 .menu-card span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: keep-all;
 }
 
 .menu-card strong {
@@ -342,6 +390,8 @@ body {
   font-size: 12px;
   font-weight: 800;
   line-height: 1.35;
+  overflow-wrap: anywhere;
+  word-break: keep-all;
 }
 
 .haptic-guide {
@@ -555,8 +605,9 @@ body {
   color: #4b332b;
   font-size: 15px;
   font-weight: 900;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.16;
+  overflow-wrap: anywhere;
+  word-break: keep-all;
 }
 
 .shop-preview-copy p {
@@ -581,6 +632,11 @@ body {
   font: inherit;
   font-size: 11px;
   font-weight: 900;
+  line-height: 1.12;
+  padding: 6px 8px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: keep-all;
 }
 
 .shop-preview-actions button:disabled {
@@ -605,8 +661,22 @@ body {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  .menu-sheet {
+    right: max(8px, env(safe-area-inset-right));
+    bottom: max(8px, env(safe-area-inset-bottom));
+    left: max(8px, env(safe-area-inset-left));
+    max-height: min(86vh, 760px);
+    max-height: min(86dvh, 760px);
+    padding: 12px;
+  }
+
+  .shop-preview-header {
+    align-items: start;
+    flex-direction: column;
+  }
+
   .shop-preview-card {
-    min-height: 186px;
+    min-height: 198px;
     padding: 10px;
   }
 
@@ -639,4 +709,38 @@ body {
 
 .perf-overlay span {
   white-space: nowrap;
+}
+
+@media (max-width: 380px) {
+  .menu-list {
+    gap: 6px;
+  }
+
+  .menu-card {
+    min-height: 92px;
+    padding: 9px 8px;
+  }
+
+  .menu-card strong,
+  .menu-card span {
+    font-size: 11px;
+  }
+
+  .shop-preview-list {
+    gap: 8px;
+  }
+
+  .shop-preview-card {
+    min-height: 210px;
+    padding: 9px;
+  }
+
+  .shop-preview-copy strong {
+    font-size: 13px;
+  }
+
+  .shop-preview-copy p,
+  .shop-preview-actions button {
+    font-size: 10px;
+  }
 }

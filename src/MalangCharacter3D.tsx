@@ -335,15 +335,15 @@ export default function MalangCharacter3D() {
         const grab = activeGrabs[0];
         const currentPlaneLocal = worldToMeshLocal(grab.smoothedPlaneWorld);
         const dragLocal = currentPlaneLocal.sub(grab.startPlaneLocal);
-        const signedDrag = dragLocal.dot(grab.normalLocal);
-        scratchGrabAnchor.copy(dragLocal).addScaledVector(grab.normalLocal, -signedDrag);
-        if (scratchGrabAnchor.length() > BLOB_RADIUS * 0.95) scratchGrabAnchor.setLength(BLOB_RADIUS * 0.95);
-        scratchGrabAnchor.add(grab.anchorLocal);
-        scratchGrabNormal.set(scratchGrabAnchor.x, scratchGrabAnchor.y, 0);
-        if (scratchGrabNormal.lengthSq() < 0.04) scratchGrabNormal.copy(grab.normalLocal);
-        scratchGrabNormal.normalize();
+        const planarDragLength = Math.hypot(dragLocal.x, dragLocal.y);
+        scratchGrabAnchor.copy(grab.anchorLocal);
+        if (planarDragLength > BLOB_RADIUS * 0.035) {
+          scratchGrabNormal.set(dragLocal.x / planarDragLength, dragLocal.y / planarDragLength, 0);
+        } else {
+          scratchGrabNormal.copy(grab.normalLocal);
+        }
         const basePress = -BLOB_RADIUS * 0.16 * grab.pressure;
-        const targetSignedDistance = clamp(signedDrag + basePress, -BLOB_RADIUS * 0.77, BLOB_RADIUS * 1.35);
+        const targetSignedDistance = clamp(planarDragLength + basePress, -BLOB_RADIUS * 0.77, BLOB_RADIUS * 1.35);
         grab.smoothedSignedDistance += (targetSignedDistance - grab.smoothedSignedDistance) * grabSmooth;
         const signedDistance = grab.smoothedSignedDistance;
         const pullAmount = clamp(signedDistance / (BLOB_RADIUS * 1.35), 0, 1);

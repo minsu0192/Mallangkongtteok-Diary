@@ -41,22 +41,22 @@ const backgroundOptions: BackgroundOption[] = [
 ];
 
 const shopItems: ShopItem[] = [
-  { mbti: "INTP", name: "감자콩떡이", description: "가만히 있다가 툭 반응해요.", owned: true },
-  { mbti: "ISFJ", name: "소금빵콩떡이", description: "담백하고 은근 다정해요." },
-  { mbti: "INFJ", name: "고구마콩떡이", description: "느릿하게 깊이 생각해요." },
-  { mbti: "ENFP", name: "감자튀김콩떡이", description: "바삭하게 신나 있어요." },
-  { mbti: "INFP", name: "찐빵콩떡이", description: "속마음이 따끈해요." },
-  { mbti: "ESFP", name: "병아리콩떡이", description: "작고 밝게 삐약거려요." },
-  { mbti: "ESFJ", name: "단팥빵콩떡이", description: "달콤하게 챙겨줘요." },
-  { mbti: "ENFJ", name: "슈크림빵콩떡이", description: "부드럽게 응원해요." },
-  { mbti: "ENTJ", name: "치즈콩떡이", description: "진하고 당당해요." },
-  { mbti: "ISFP", name: "마시멜로우콩떡이", description: "조용히 폭신해요." },
-  { mbti: "ISTP", name: "물방울떡콩떡이", description: "투명하고 말이 적어요." },
-  { mbti: "ESTP", name: "사과콩떡이", description: "상큼하게 바로 움직여요." },
-  { mbti: "ISTJ", name: "배콩떡이", description: "차분하고 반듯해요." },
-  { mbti: "ENTP", name: "토마토콩떡이", description: "톡 쏘고 말도 튀어요." },
-  { mbti: "INTJ", name: "구름콩떡이", description: "몽글하게 생각이 많아요." },
-  { mbti: "ESTJ", name: "공책콩떡이", description: "차곡차곡 정리해요." }
+  { mbti: "INTP", name: "감자콩떡이", description: "나는 감쟈.", owned: true },
+  { mbti: "ISFJ", name: "소금빵콩떡이", description: "꼬소하게 기다려요." },
+  { mbti: "INFJ", name: "고구마콩떡이", description: "뜨끈뜨끈 말랑해요." },
+  { mbti: "ENFP", name: "감자튀김콩떡이", description: "바삭! 나 불렀어?" },
+  { mbti: "INFP", name: "찐빵콩떡이", description: "호빵처럼 포옥." },
+  { mbti: "ESFP", name: "병아리콩떡이", description: "삐약, 말랑 왔어요." },
+  { mbti: "ESFJ", name: "단팥빵콩떡이", description: "팥처럼 달콤해요." },
+  { mbti: "ENFJ", name: "슈크림빵콩떡이", description: "슈크림이 포근해요." },
+  { mbti: "ENTJ", name: "치즈콩떡이", description: "치즈처럼 쭈욱." },
+  { mbti: "ISFP", name: "마시멜로우콩떡이", description: "폭신폭신 구름맛." },
+  { mbti: "ISTP", name: "물방울떡콩떡이", description: "또르르 맑아요." },
+  { mbti: "ESTP", name: "사과콩떡이", description: "사각, 상큼해요." },
+  { mbti: "ISTJ", name: "배콩떡이", description: "배시시 시원해요." },
+  { mbti: "ENTP", name: "토마토콩떡이", description: "토독토독 빨개요." },
+  { mbti: "INTJ", name: "구름콩떡이", description: "둥실둥실 떠 있어요." },
+  { mbti: "ESTJ", name: "공책콩떡이", description: "오늘도 끄적끄적." }
 ];
 
 const ownedItems = shopItems.filter((item) => item.owned);
@@ -86,17 +86,42 @@ export default function App() {
     setHapticNoticeOpen(false);
   };
 
+  const playSoftTap = () => {
+    platformBridge.haptic?.("soft");
+  };
+
   const openMenu = () => {
+    playSoftTap();
     setActiveSection(null);
     setMenuOpen(true);
   };
 
   const closeMenu = () => {
+    playSoftTap();
     setMenuOpen(false);
     setActiveSection(null);
   };
 
+  const toggleMenu = () => {
+    if (menuOpen) {
+      closeMenu();
+      return;
+    }
+    openMenu();
+  };
+
+  const selectSection = (section: MenuSection) => {
+    playSoftTap();
+    setActiveSection(section);
+  };
+
+  const returnToMenu = () => {
+    playSoftTap();
+    setActiveSection(null);
+  };
+
   const toggleHaptics = () => {
+    playSoftTap();
     const next = !hapticsOn;
     setHapticsOn(next);
     setHapticsEnabled(next);
@@ -104,6 +129,7 @@ export default function App() {
   };
 
   const chooseBackground = (id: string) => {
+    playSoftTap();
     setBackgroundId(id);
     window.localStorage.setItem(BACKGROUND_KEY, id);
   };
@@ -122,11 +148,11 @@ export default function App() {
               <p><b>iPhone</b> 설정 앱에서 사운드 및 햅틱을 열고 시스템 햅틱을 켜주세요.</p>
               <p><b>Android</b> 설정 앱에서 진동 또는 햅틱 반응을 켜주세요.</p>
             </div>
-            <button type="button" onClick={closeHapticNotice}>알겠어요</button>
+            <button type="button" onClick={() => { playSoftTap(); closeHapticNotice(); }}>알겠어요</button>
           </section>
         </div>
       )}
-      <button className="menu-button" type="button" onClick={openMenu} aria-label="메뉴 열기">
+      <button className="menu-button" type="button" onClick={toggleMenu} aria-label="메뉴 열기">
         메뉴
       </button>
       {menuOpen && (
@@ -140,7 +166,7 @@ export default function App() {
           </div>
 
           {activeSection && (
-            <button className="back-button" type="button" onClick={() => setActiveSection(null)}>
+            <button className="back-button" type="button" onClick={returnToMenu}>
               메뉴로 돌아가기
             </button>
           )}
@@ -148,7 +174,7 @@ export default function App() {
           {!activeSection && (
             <div className="menu-list compact">
               {menuItems.map((item) => (
-                <button className="menu-card" type="button" key={item.title} onClick={() => setActiveSection(item.id)}>
+                <button className="menu-card" type="button" key={item.title} onClick={() => selectSection(item.id)}>
                   <div>
                     <strong>{item.title}</strong>
                     <span>{item.description}</span>
