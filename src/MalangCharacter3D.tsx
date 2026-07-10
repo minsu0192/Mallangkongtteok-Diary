@@ -89,7 +89,8 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID }: Ma
   const [speech, setSpeech] = useState<Speech | null>(null);
   const [perfSnapshot, setPerfSnapshot] = useState<PerfSnapshot | null>(null);
   const species = MALANG_SPECIES[speciesId];
-  const proxySphereRadius = BLOB_RADIUS * 1.06 * Math.max(species.geometryShape.xScale, 1);
+  const displayScale = speciesId === "beachBall" ? 0.88 : 1;
+  const proxySphereRadius = BLOB_RADIUS * 1.06 * Math.max(species.geometryShape.xScale, 1) * displayScale;
   const interaction = species.interaction;
 
   useEffect(() => {
@@ -172,6 +173,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID }: Ma
     };
 
     const mesh = new THREE.Mesh(build.geometry, material);
+    mesh.scale.setScalar(displayScale);
     scene.add(mesh);
     const accessoryGeometries: THREE.BufferGeometry[] = [];
     const accessoryMaterials: THREE.Material[] = [];

@@ -31,6 +31,7 @@ export interface MalangFacePalette {
   mouthColor: string;
   spots: readonly (readonly [number, number, number])[];
   surfacePattern?: "beachBall";
+  expression?: "curious" | "gentle" | "excited" | "dreamy";
 }
 
 function moodKey(mood: MalangMood): string {
@@ -94,6 +95,7 @@ export class MalangFaceTexture {
     const cy = size / 2;
     const rx = size / 2;
     const { activeStretch, pressMood, strain } = mood;
+    const expression = this.palette.expression;
     ctx.clearRect(0, 0, size, size);
 
     if (this.palette.surfacePattern === "beachBall") {
@@ -150,18 +152,47 @@ export class MalangFaceTexture {
 
     const eyeY = cy - rx * 0.02;
     ctx.fillStyle = this.palette.eyeColor;
-    ctx.beginPath();
-    if (activeStretch) {
-      ctx.ellipse(cx - rx * 0.18, eyeY, rx * 0.058, rx * 0.018, -0.08, 0, Math.PI * 2);
-      ctx.ellipse(cx + rx * 0.18, eyeY, rx * 0.058, rx * 0.018, 0.08, 0, Math.PI * 2);
-    } else if (pressMood > 0.18) {
-      ctx.ellipse(cx - rx * 0.18, eyeY + rx * 0.012, rx * 0.052, rx * 0.015, 0, 0, Math.PI * 2);
-      ctx.ellipse(cx + rx * 0.18, eyeY + rx * 0.012, rx * 0.052, rx * 0.015, 0, 0, Math.PI * 2);
+    ctx.strokeStyle = this.palette.eyeColor;
+    ctx.lineWidth = Math.max(3, rx * 0.017);
+    ctx.lineCap = "round";
+    if (expression === "excited" && !activeStretch) {
+      // ENFP: the bright >.< expression stays legible over the pale ball.
+      ctx.beginPath();
+      ctx.moveTo(cx - rx * 0.25, eyeY - rx * 0.055); ctx.lineTo(cx - rx * 0.16, eyeY); ctx.lineTo(cx - rx * 0.25, eyeY + rx * 0.055);
+      ctx.moveTo(cx + rx * 0.25, eyeY - rx * 0.055); ctx.lineTo(cx + rx * 0.16, eyeY); ctx.lineTo(cx + rx * 0.25, eyeY + rx * 0.055);
+      ctx.stroke();
+    } else if (expression === "gentle" && !activeStretch) {
+      ctx.beginPath();
+      ctx.arc(cx - rx * 0.18, eyeY + rx * 0.016, rx * 0.05, Math.PI * 1.12, Math.PI * 1.88);
+      ctx.arc(cx + rx * 0.18, eyeY + rx * 0.016, rx * 0.05, Math.PI * 1.12, Math.PI * 1.88);
+      ctx.stroke();
+    } else if (expression === "dreamy" && !activeStretch) {
+      ctx.globalAlpha = 0.82;
+      ctx.beginPath();
+      ctx.ellipse(cx - rx * 0.18, eyeY, rx * 0.038, rx * 0.055, -0.1, 0, Math.PI * 2);
+      ctx.ellipse(cx + rx * 0.18, eyeY, rx * 0.038, rx * 0.055, 0.1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
     } else {
-      ctx.arc(cx - rx * 0.18, eyeY, rx * 0.045, 0, Math.PI * 2);
-      ctx.arc(cx + rx * 0.18, eyeY, rx * 0.045, 0, Math.PI * 2);
+      ctx.beginPath();
+      if (activeStretch || pressMood > 0.18) {
+        ctx.ellipse(cx - rx * 0.18, eyeY + rx * 0.012, rx * 0.055, rx * 0.016, 0, 0, Math.PI * 2);
+        ctx.ellipse(cx + rx * 0.18, eyeY + rx * 0.012, rx * 0.055, rx * 0.016, 0, 0, Math.PI * 2);
+      } else {
+        ctx.arc(cx - rx * 0.18, eyeY, rx * 0.043, 0, Math.PI * 2);
+        ctx.arc(cx + rx * 0.18, eyeY, rx * 0.043, 0, Math.PI * 2);
+      }
+      ctx.fill();
     }
-    ctx.fill();
+
+    if (expression === "dreamy" && pressMood > 0.16) {
+      // INFP: pressure brings out a tiny, soft teary expression.
+      ctx.fillStyle = "rgba(150, 205, 232, 0.82)";
+      ctx.beginPath();
+      ctx.ellipse(cx - rx * 0.18, eyeY + rx * 0.105, rx * 0.022, rx * 0.04, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx + rx * 0.18, eyeY + rx * 0.105, rx * 0.022, rx * 0.04, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     ctx.strokeStyle = this.palette.mouthColor;
     ctx.fillStyle = this.palette.mouthColor;
