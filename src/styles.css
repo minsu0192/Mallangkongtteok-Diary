@@ -234,9 +234,7 @@ body {
   bottom: 0;
   height: 54%;
   background:
-    radial-gradient(ellipse at 12% 86%, rgba(189, 139, 72, 0.18) 0 1px, transparent 2px),
-    radial-gradient(ellipse at 48% 92%, rgba(190, 139, 73, 0.16) 0 1px, transparent 2px),
-    radial-gradient(ellipse at 76% 82%, rgba(255, 250, 222, 0.8) 0 2px, transparent 3px),
+    radial-gradient(circle at 8% 78%, rgba(142, 102, 56, .22) 0 1px, transparent 1.7px), radial-gradient(circle at 18% 91%, rgba(181, 128, 65, .22) 0 1px, transparent 1.8px), radial-gradient(circle at 29% 83%, rgba(255, 245, 205, .92) 0 1.5px, transparent 2.4px), radial-gradient(circle at 41% 95%, rgba(161, 111, 58, .2) 0 1px, transparent 1.8px), radial-gradient(circle at 53% 80%, rgba(255, 247, 214, .9) 0 1.4px, transparent 2.3px), radial-gradient(circle at 66% 91%, rgba(168, 117, 61, .22) 0 1px, transparent 1.8px), radial-gradient(circle at 76% 82%, rgba(255, 250, 222, .9) 0 2px, transparent 3px), radial-gradient(circle at 91% 94%, rgba(172, 119, 62, .2) 0 1px, transparent 1.8px),
     linear-gradient(180deg, rgba(90, 190, 220, 0.88) 0 47%, rgba(41, 137, 193, 0.96) 48% 56%, #f7dda6 57% 100%);
 }
 

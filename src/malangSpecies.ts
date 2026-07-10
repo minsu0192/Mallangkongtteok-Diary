@@ -35,9 +35,9 @@ const potato: MalangSpeciesDefinition = {
 const saltBread: MalangSpeciesDefinition = {
   // Preserve the historic storage ID so existing collections and selections still work.
   id: "saltBread", displayName: "메론빵콩떡이", mbti: "ISFJ", profile: MALANG_3D_PROFILE_PRESETS.saltBread,
-  geometryColors: { inner: "#ffe9a1", mid: "#eebd58", outer: "#b96f27" }, geometryShape: { xScale: 1.04, ySquash: 0.91, wobbleScale: 0.06, surfacePattern: "melonBread" },
+  geometryColors: { inner: "#f5ffc6", mid: "#bddd68", outer: "#78a845" }, geometryShape: { xScale: 1.04, ySquash: 0.91, wobbleScale: 0.06, surfacePattern: "melonBread" },
   interaction: { pressLimit: 0.7, pullLimit: 0.96, throwMultiplier: 0.4, collisionRestitution: 0.22, movementDrag: 0.95, returnForce: 4.35 },
-  facePalette: { spotColor: "#d28d35", blushColor: "#ef9a7f", eyeColor: "#5b3b23", mouthColor: "#684025", spots: [[0.3, 0.24, 0.012], [0.68, 0.27, 0.01], [0.22, 0.6, 0.011], [0.78, 0.58, 0.012], [0.5, 0.18, 0.009], [0.4, 0.68, 0.01], [0.6, 0.7, 0.009]] },
+  facePalette: { spotColor: "#7fa64a", blushColor: "#ef9a7f", eyeColor: "#4b5a2e", mouthColor: "#536333", spots: [[0.3, 0.24, 0.012], [0.68, 0.27, 0.01], [0.22, 0.6, 0.011], [0.78, 0.58, 0.012], [0.5, 0.18, 0.009], [0.4, 0.68, 0.01], [0.6, 0.7, 0.009]] },
   speechLines: {
     press: ["쿠키껍질도 포옥", "폭신하게 쏙", "살살 눌러줘요", "몽글하게 들어갔어요"], pull: ["속은 폭신하게 늘어나", "천천히 돌아갈게요", "부드럽게 쭉"],
     spin: ["빙그르르 메론", "동글동글 굴러요", "빵글빵글"], bounce: ["톡, 괜찮아요", "천천히 복원중", "폭신하게 콩"],
@@ -49,7 +49,7 @@ const saltBread: MalangSpeciesDefinition = {
 const beachBall: MalangSpeciesDefinition = {
   id: "beachBall", displayName: "비치볼콩떡이", mbti: "ENFP", profile: MALANG_3D_PROFILE_PRESETS.beachBall,
   geometryColors: { inner: "#ffffff", mid: "#e8f7fb", outer: "#91d3e8" }, geometryShape: { xScale: 1, ySquash: 0.98, wobbleScale: 0.04 },
-  interaction: { pressLimit: 0.42, pullLimit: 0.64, throwMultiplier: 1.1, collisionRestitution: 0.82, movementDrag: 0.986, returnForce: 2.3 },
+  interaction: { pressLimit: 0.36, pullLimit: 0.58, throwMultiplier: 1.24, collisionRestitution: 0.94, movementDrag: 0.991, returnForce: 2.8 },
   facePalette: { spotColor: "#ffffff", blushColor: "#f58b93", eyeColor: "#4c3e55", mouthColor: "#4c3e55", surfacePattern: "beachBall", spots: [] },
   speechLines: {
     press: ["파도처럼 통통!", "바람은 꽉 찼어!", "암쏘 핫!"], pull: ["살살~ 비치볼은 덜 늘어나!", "바람 빠진다아~", "다시 통통해질게"],
