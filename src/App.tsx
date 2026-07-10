@@ -9,7 +9,7 @@ type MenuItem = {
   id: MenuSection;
   title: string;
   description: string;
-  status: "준비중" | "사용 가능";
+  status: "준비중" | "가오픈" | "사용 가능";
 };
 
 type ShopItem = {
@@ -31,7 +31,7 @@ const BACKGROUND_KEY = "mallangkong:background";
 
 const menuItems: MenuItem[] = [
   { id: "collection", title: "보관함", description: "내 콩떡이 보기", status: "사용 가능" },
-  { id: "shop", title: "상점", description: "준비중 콩떡이", status: "준비중" },
+  { id: "shop", title: "상점", description: "가오픈 콩떡이", status: "가오픈" },
   { id: "settings", title: "설정", description: "진동과 배경색", status: "사용 가능" }
 ];
 
@@ -43,22 +43,22 @@ const backgroundOptions: BackgroundOption[] = [
 ];
 
 const shopItems: ShopItem[] = [
-  { mbti: "INTP", name: "감자콩떡이", description: "나는 감쟈.", owned: true, speciesId: "potato" },
-  { mbti: "ISFJ", name: "소금빵콩떡이", description: "꼬소하게 기다려요.", owned: true, speciesId: "saltBread" },
-  { mbti: "INFJ", name: "고구마콩떡이", description: "뜨끈뜨끈 말랑해요." },
-  { mbti: "ENFP", name: "감자튀김콩떡이", description: "바삭! 나 불렀어?" },
-  { mbti: "INFP", name: "찐빵콩떡이", description: "호빵처럼 포옥." },
-  { mbti: "ESFP", name: "병아리콩떡이", description: "삐약, 말랑 왔어요." },
-  { mbti: "ESFJ", name: "단팥빵콩떡이", description: "팥처럼 달콤해요." },
-  { mbti: "ENFJ", name: "슈크림빵콩떡이", description: "슈크림이 포근해요." },
-  { mbti: "ENTJ", name: "치즈콩떡이", description: "치즈처럼 쭈욱." },
-  { mbti: "ISFP", name: "마시멜로우콩떡이", description: "폭신폭신 구름맛." },
-  { mbti: "ISTP", name: "물방울떡콩떡이", description: "또르르 맑아요." },
-  { mbti: "ESTP", name: "사과콩떡이", description: "사각, 상큼해요." },
-  { mbti: "ISTJ", name: "배콩떡이", description: "배시시 시원해요." },
-  { mbti: "ENTP", name: "토마토콩떡이", description: "토독토독 빨개요." },
-  { mbti: "INTJ", name: "구름콩떡이", description: "둥실둥실 떠 있어요." },
-  { mbti: "ESTJ", name: "공책콩떡이", description: "오늘도 끄적끄적." }
+  { mbti: "INTP", name: "감자콩떡이", description: "나는 감쟈. 포근한 땅콩이야.", owned: true, speciesId: "potato" },
+  { mbti: "ISFJ", name: "소금빵콩떡이", description: "따끈한 크루아상 위에 소금 톡톡.", owned: true, speciesId: "saltBread" },
+  { mbti: "ENFP", name: "비치볼콩떡이", description: "야호~ 통통 파티 시작!", owned: true, speciesId: "beachBall" },
+  { mbti: "INFP", name: "복숭아콩떡이", description: "날 선택해주다니.. 감동이야.", owned: true, speciesId: "peach" },
+  { mbti: "INFJ", name: "고구마콩떡이", description: "조용히 따끈한 마음을 구워요." },
+  { mbti: "ESFP", name: "병아리콩떡이", description: "삐약! 햇살을 데리고 왔어요." },
+  { mbti: "ESFJ", name: "단팥빵콩떡이", description: "달콤한 팥마음 한 스푼." },
+  { mbti: "ENFJ", name: "슈크림빵콩떡이", description: "포근한 크림처럼 곁에 있을게요." },
+  { mbti: "ENTJ", name: "치즈콩떡이", description: "쭈욱 늘어나는 자신감!" },
+  { mbti: "ISFP", name: "마시멜로우콩떡이", description: "구름 한 조각, 폭신폭신." },
+  { mbti: "ISTP", name: "물방울떡콩떡이", description: "또르르, 맑은 반짝임." },
+  { mbti: "ESTP", name: "사과콩떡이", description: "사각! 상큼한 모험 출발." },
+  { mbti: "ISTJ", name: "배콩떡이", description: "차분하고 시원한 한입." },
+  { mbti: "ENTP", name: "토마토콩떡이", description: "토독토독, 새빨간 아이디어." },
+  { mbti: "INTJ", name: "구름콩떡이", description: "둥실둥실, 생각을 띄워요." },
+  { mbti: "ESTJ", name: "공책콩떡이", description: "오늘의 말랑 계획을 적어요." }
 ];
 
 const ownedItems = shopItems.filter((item) => item.owned);
@@ -197,9 +197,9 @@ export default function App() {
       {previewItem && (
         <div className="preview-info-backdrop" role="dialog" aria-modal="true" aria-label="광고 체험 안내">
           <section className="preview-info">
-            <strong>{previewItem.name} 미리 만져보기</strong>
-            <span>광고를 보면 5분 동안 이 콩떡이를 미리 만져볼 수 있어요.</span>
-            <p>지금은 준비중이라 아직 광고가 열리지 않아요.</p>
+            <strong>{previewItem.name} 광고 체험 준비중</strong>
+            <span>나중에는 광고를 보고 5분 동안 미리 만져볼 수 있어요.</span>
+            <p>지금은 입양과 광고 체험을 준비하고 있어요.</p>
             <button type="button" onClick={closePreviewInfo}>알겠어요</button>
           </section>
         </div>
@@ -302,7 +302,7 @@ export default function App() {
             <div className="shop-preview" aria-label="상점 미리보기">
               <div className="shop-preview-header">
                 <strong>콩떡이 상점</strong>
-                <span>2열 8행 · 준비중 콩떡이</span>
+                <span>가오픈 · 4종 보유중 · 새 콩떡이를 준비하고 있어요</span>
               </div>
               <div className="shop-preview-list">
                 {shopItems.map((item) => (
@@ -310,13 +310,13 @@ export default function App() {
                     <div className="shop-preview-copy">
                       <div className="shop-preview-meta">
                         <span>{item.mbti}</span>
-                        <em>{item.owned ? "무료" : "준비중"}</em>
+                        <em>{item.owned ? "보유중" : "입양 준비중"}</em>
                       </div>
                       <strong>{item.name}</strong>
                       <p>{item.description}</p>
                     </div>
                     <div className="shop-preview-actions">
-                      <button type="button" disabled>{item.owned ? "보유중" : "입양하기"}</button>
+                      <button type="button" disabled>{item.owned ? "보유중" : "입양 준비중"}</button>
                       {!item.owned && <button type="button" onClick={() => openPreviewInfo(item)}>광고 보고 체험하기</button>}
                     </div>
                   </article>

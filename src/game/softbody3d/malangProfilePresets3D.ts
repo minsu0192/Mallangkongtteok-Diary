@@ -108,6 +108,18 @@ const saltBread: MalangSoftBody3DProfile = {
   maxDeformationRatio: 50 / 228
 };
 
+const beachBall: MalangSoftBody3DProfile = {
+  stiffness: 115, damping: 7, pressRadiusRatio: 105 / 285, pressStrength: 56,
+  restoreSpeed: 2.4, jiggleStrength: 0.75, squashAmount: 0.18, bounce: 0.82,
+  surfaceSoftness: 0.16, volumePreservation: 0.94, weight: 0.55, maxDeformationRatio: 32 / 228
+};
+
+const peach: MalangSoftBody3DProfile = {
+  stiffness: 30, damping: 16, pressRadiusRatio: 138 / 285, pressStrength: 76,
+  restoreSpeed: 0.58, jiggleStrength: 0.28, squashAmount: 0.82, bounce: 0.06,
+  surfaceSoftness: 0.78, volumePreservation: 0.58, weight: 1.15, maxDeformationRatio: 78 / 228
+};
+
 /** 말랑콩 방의 기본 촉감. 저항(stiffness*restoreSpeed)은 확실히 높여 얕게 눌리게 하고,
  * 무게(weight)와 감쇠(damping)는 별도로 높여 반응을 느리고 출렁임 없이 묵직하게 만든다. */
 const standard: MalangSoftBody3DProfile = {
@@ -132,7 +144,9 @@ export const MALANG_3D_PROFILE_PRESETS = {
   riceCake,
   jelly,
   character,
-  saltBread
+  saltBread,
+  beachBall,
+  peach
 } as const;
 
 export type Malang3DProfilePresetId = keyof typeof MALANG_3D_PROFILE_PRESETS;

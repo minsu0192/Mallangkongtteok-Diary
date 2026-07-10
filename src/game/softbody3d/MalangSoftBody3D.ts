@@ -157,7 +157,7 @@ export class MalangSoftBody3D {
    * 두 손가락 스트레치 목표를 갱신한다. grabs가 null이거나 2개 미만이면 스트레치 블렌드를
    * 서서히 0으로 되돌린다. 매 프레임 정확히 한 번 호출해야 한다(블렌드 램프 속도가 프레임 기준).
    */
-  setStretchTargets(grabs: THREE.Vector3[] | null) {
+  setStretchTargets(grabs: THREE.Vector3[] | null, maxStretchAmount = 6.2) {
     if (!grabs || grabs.length < 2) {
       if (this.stretchBlend > 0 && this.releaseStabilizeFrames <= 0) {
         this.releaseStabilizeFrames = RELEASE_STABILIZE_FRAMES;
@@ -190,7 +190,7 @@ export class MalangSoftBody3D {
     this.stretchDepthDir = depthDir;
     this.stretchMid.addVectors(a, b).multiplyScalar(0.5);
     this.stretchPullDistance = pullDistance;
-    this.stretchAmount = THREE.MathUtils.clamp(pullDistance / (this.blobRadius * 1.18), 1, 6.2);
+    this.stretchAmount = THREE.MathUtils.clamp(pullDistance / (this.blobRadius * 1.18), 1, maxStretchAmount);
     this.stretchBlend = Math.min(1, this.stretchBlend + 0.18);
     this.multiStretchBlend = 0;
     this.multiStretchCount = 0;

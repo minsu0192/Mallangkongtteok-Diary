@@ -35,6 +35,8 @@ export interface MalangGeometryShape {
   ySquash: number;
   /** 표면 wobble(감자 특유의 울퉁불퉁함) 강도 배율. 0에 가까울수록 매끈한 반죽 표면이 된다. */
   wobbleScale: number;
+  /** 종 전용 실루엣. */
+  silhouette?: "round" | "croissant" | "peach";
 }
 
 const DEFAULT_SHAPE: MalangGeometryShape = { xScale: 1, ySquash: 0.85, wobbleScale: 1 };
@@ -137,8 +139,13 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
         Math.sin(theta * 1.15 + phi * 2.35) * 0.014) *
         wobbleScale;
 
-    const nx = (x / radius) * wobble * xScale;
-    const ny = (y / radius) * wobble * ySquash;
+    const normalizedX = x / radius;
+    const normalizedY = y / radius;
+    const silhouette = shape?.silhouette ?? "round";
+    const croissantLift = silhouette === "croissant" ? (1 - normalizedX * normalizedX) * 0.18 - Math.abs(normalizedX) * 0.06 : 0;
+    const peachGroove = silhouette === "peach" ? Math.exp(-normalizedX * normalizedX * 18) * Math.max(0, normalizedY) * 0.12 : 0;
+    const nx = normalizedX * wobble * xScale;
+    const ny = (normalizedY + croissantLift - peachGroove) * wobble * ySquash;
     const nz = (z / radius) * wobble;
     const newX = nx * radius;
     const newY = ny * radius;

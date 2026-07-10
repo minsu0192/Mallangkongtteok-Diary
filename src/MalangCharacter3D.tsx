@@ -90,6 +90,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID }: Ma
   const [perfSnapshot, setPerfSnapshot] = useState<PerfSnapshot | null>(null);
   const species = MALANG_SPECIES[speciesId];
   const proxySphereRadius = BLOB_RADIUS * 1.06 * Math.max(species.geometryShape.xScale, 1);
+  const interaction = species.interaction;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -170,6 +171,35 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID }: Ma
 
     const mesh = new THREE.Mesh(build.geometry, material);
     scene.add(mesh);
+    const accessoryGeometries: THREE.BufferGeometry[] = [];
+    const accessoryMaterials: THREE.Material[] = [];
+    if (species.accessory === "salt") {
+      const saltMaterial = new THREE.MeshPhysicalMaterial({ color: "#fffdf4", roughness: 0.72, metalness: 0, clearcoat: 0.16 });
+      accessoryMaterials.push(saltMaterial);
+      const saltPositions: ReadonlyArray<readonly [number, number, number, number]> = [
+        [-0.62, 0.56, 0.98, 0.075], [-0.3, 0.74, 1.02, 0.09], [0.08, 0.69, 1.05, 0.065],
+        [0.4, 0.59, 1.0, 0.085], [0.66, 0.38, 0.94, 0.06], [-0.04, 0.9, 0.83, 0.055]
+      ];
+      for (const [x, y, z, size] of saltPositions) {
+        const geometry = new THREE.DodecahedronGeometry(size, 0);
+        accessoryGeometries.push(geometry);
+        const crystal = new THREE.Mesh(geometry, saltMaterial);
+        crystal.position.set(x, y, z);
+        crystal.rotation.set(x * 2.4, y * 1.8, z);
+        mesh.add(crystal);
+      }
+    }
+    if (species.accessory === "leaf") {
+      const leafGeometry = new THREE.SphereGeometry(0.18, 16, 10);
+      const leafMaterial = new THREE.MeshPhysicalMaterial({ color: "#80b86a", roughness: 0.7, clearcoat: 0.1 });
+      accessoryGeometries.push(leafGeometry);
+      accessoryMaterials.push(leafMaterial);
+      const leaf = new THREE.Mesh(leafGeometry, leafMaterial);
+      leaf.scale.set(0.62, 1.2, 0.22);
+      leaf.position.set(0.18, 1.15, 0.56);
+      leaf.rotation.z = -0.48;
+      mesh.add(leaf);
+    }
 
 
     const physics = new MalangSoftBody3D(build, species.profile, BLOB_RADIUS);
@@ -296,7 +326,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID }: Ma
       if (grabs.size === 0 && grab) {
         clampVectorLength(releasedVelocity, THROW_SPEED_LIMIT);
         if (releasedVelocity.length() > BLOB_RADIUS * 0.8) {
-          linearVelocity.copy(releasedVelocity).multiplyScalar(0.55);
+          linearVelocity.copy(releasedVelocity).multiplyScalar(interaction.throwMultiplier);
           angularVelocity += clamp(-releasedVelocity.x * 0.9, -8, 8);
           const releaseNow = event.timeStamp || performance.now();
           pulseHaptic(releasedVelocity.length() > BLOB_RADIUS * 3.2 ? "heavy" : "medium", "release", releaseNow, 160);
@@ -334,10 +364,10 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID }: Ma
           scratchGrabNormal.copy(grab.normalLocal);
         }
         const basePress = -BLOB_RADIUS * 0.16 * grab.pressure;
-        const targetSignedDistance = clamp(planarDragLength + basePress, -BLOB_RADIUS * 0.77, BLOB_RADIUS * 1.35);
+        const targetSignedDistance = clamp(planarDragLength + basePress, -BLOB_RADIUS * interaction.pressLimit, BLOB_RADIUS * interaction.pullLimit);
         grab.smoothedSignedDistance += (targetSignedDistance - grab.smoothedSignedDistance) * grabSmooth;
         const signedDistance = grab.smoothedSignedDistance;
-        const pullAmount = clamp(signedDistance / (BLOB_RADIUS * 1.35), 0, 1);
+        const pullAmount = clamp(signedDistance / (BLOB_RADIUS * interaction.pullLimit), 0, 1);
         physics.applySurfaceGrab(
           scratchGrabAnchor,
           scratchGrabNormal,
@@ -386,7 +416,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID }: Ma
         worldToMeshLocal(activeGrabs[1].smoothedPlaneWorld, stretchTargets[1]);
         localStretchTargets = stretchTargets;
       }
-      physics.setStretchTargets(localStretchTargets);
+      physics.setStretchTargets(localStretchTargets, 1 + interaction.pullLimit * 1.1);
       physics.setMultiStretchTargets(localMultiStretchTargets);
 
       if (activeGrabs.length >= 2) {
@@ -423,9 +453,9 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID }: Ma
       }
 
       if (activeGrabs.length === 0) {
-        scratchReturnForce.copy(mesh.position).multiplyScalar(-4.2);
+        scratchReturnForce.copy(mesh.position).multiplyScalar(-interaction.returnForce);
         linearVelocity.addScaledVector(scratchReturnForce, dt);
-        linearVelocity.multiplyScalar(Math.pow(0.965, dt * 60));
+        linearVelocity.multiplyScalar(Math.pow(interaction.movementDrag, dt * 60));
         mesh.position.addScaledVector(linearVelocity, dt);
 
         const limitX = Math.max(BLOB_RADIUS * 0.5, Math.abs(camera.right) - BLOB_RADIUS * 0.74);
@@ -436,7 +466,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID }: Ma
         if (Math.abs(mesh.position.x) > limitX) {
           wallImpact = Math.max(wallImpact, Math.abs(linearVelocity.x));
           mesh.position.x = Math.sign(mesh.position.x) * limitX;
-          linearVelocity.x *= -0.46;
+          linearVelocity.x *= -interaction.collisionRestitution;
           bounced = true;
         }
         if (Math.abs(mesh.position.y) > limitY) {
@@ -444,7 +474,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID }: Ma
           if (mesh.position.y < -limitY) floorImpact = Math.max(floorImpact, yImpact);
           else wallImpact = Math.max(wallImpact, yImpact);
           mesh.position.y = Math.sign(mesh.position.y) * limitY;
-          linearVelocity.y *= -0.46;
+          linearVelocity.y *= -interaction.collisionRestitution;
           bounced = true;
         }
         if (bounced) {
@@ -552,6 +582,8 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID }: Ma
       faceTexture.dispose();
       build.geometry.dispose();
       material.dispose();
+      accessoryGeometries.forEach((geometry) => geometry.dispose());
+      accessoryMaterials.forEach((accessoryMaterial) => accessoryMaterial.dispose());
       renderer.dispose();
     };
   }, []);

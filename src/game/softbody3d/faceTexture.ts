@@ -32,6 +32,7 @@ export interface MalangFacePalette {
   spots: readonly (readonly [number, number, number])[];
   /** 지정하면 소금빵 특유의 대각선 칼집(스코어링) 자국을 그린다. */
   seamColor?: string;
+  surfacePattern?: "beachBall";
 }
 
 function moodKey(mood: MalangMood): string {
@@ -96,6 +97,26 @@ export class MalangFaceTexture {
     const rx = size / 2;
     const { activeStretch, pressMood, strain } = mood;
     ctx.clearRect(0, 0, size, size);
+
+    if (this.palette.surfacePattern === "beachBall") {
+      ctx.save();
+      const colors = ["#fff8df", "#ef6d6c", "#f7c94e", "#65b9e5"];
+      for (let i = 0; i < colors.length; i += 1) {
+        ctx.fillStyle = colors[i];
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.arc(cx, cy, rx * 1.12, -Math.PI / 2 + i * (Math.PI / 2), -Math.PI / 2 + (i + 1) * (Math.PI / 2));
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.globalAlpha = 0.2;
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = rx * 0.022;
+      ctx.beginPath();
+      ctx.arc(cx, cy, rx * 0.92, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
 
     if (this.palette.seamColor) {
       ctx.save();
