@@ -172,12 +172,17 @@ export default function App() {
         <span className="space-star star-a" />
         <span className="space-star star-b" />
         <span className="space-star star-c" />
+        <span className="space-ship" />
+        <span className="meadow-mountain" />
+        <span className="meadow-forest forest-far" />
+        <span className="meadow-forest forest-near" />
         <span className="meadow-hill hill-a" />
         <span className="meadow-hill hill-b" />
         <span className="meadow-grass grass-a" />
         <span className="meadow-grass grass-b" />
         <span className="meadow-grass grass-c" />
         <span className="sea-sun" />
+        <span className="sea-sailboat" />
         <span className="sea-wave wave-a" />
         <span className="sea-wave wave-b" />
         <span className="sea-wave wave-c" />
