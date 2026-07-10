@@ -1312,3 +1312,88 @@ body {
 @keyframes grass-sway { from { rotate: -2deg; } to { rotate: 3deg; } }
 .softbody-app[data-background="meadow"] .meadow-cloud { animation-duration: 16s; animation-timing-function: ease-in-out; filter: drop-shadow(0 5px 8px rgba(75,143,128,.11)); }
 @media (prefers-reduced-motion: reduce) { .softbody-app[data-background="space"] .space-rocket, .softbody-app[data-background="sea"] .sea-sailboat, .softbody-app[data-background="meadow"] .meadow-grass { animation: none; } }
+
+
+/* Final scene art direction: calm meadow, diagonal rocket, distant detailed ferry. */
+.softbody-app[data-background="meadow"] { background: linear-gradient(180deg, #e8f9d6 0%, #bfe99b 100%) !important; }
+.softbody-app[data-background="meadow"] .background-scene::before,
+.softbody-app[data-background="meadow"] .background-scene::after { display: none; }
+.softbody-app[data-background="meadow"] .background-scene > span { display: none !important; }
+
+.softbody-app[data-background="space"] .space-rocket {
+  left: -9%; bottom: -17%; width: 31px; height: 74px; border-radius: 55% 55% 34% 34%;
+  background: linear-gradient(90deg, #79a7bd 0 17%, #f7ffff 18% 52%, #b7ddea 53% 79%, #5b849e 80% 100%);
+  box-shadow: inset -5px 0 0 rgba(52,96,125,.25), inset 5px 0 0 rgba(255,255,255,.52), 0 0 15px rgba(166,232,255,.28);
+  opacity: 0; animation: rocket-diagonal 68s linear infinite;
+}
+.softbody-app[data-background="space"] .space-rocket::before {
+  left: 8px; top: 14px; width: 15px; height: 15px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #e8ffff 0 20%, #75bedf 45%, #316a92 100%);
+  box-shadow: 0 -23px 0 -2px #efffff, -12px 40px 0 -3px #e66d58, 14px 40px 0 -3px #e66d58;
+}
+.softbody-app[data-background="space"] .space-rocket::after {
+  left: 6px; bottom: -31px; width: 19px; height: 39px;
+  background: radial-gradient(ellipse at 50% 18%, #fff9b8 0 18%, #ffbc54 33%, #f06b45 57%, transparent 72%);
+  clip-path: polygon(50% 100%, 0 0, 33% 16%, 50% 0, 67% 16%, 100% 0); filter: drop-shadow(0 0 10px #ffb45c);
+}
+@keyframes rocket-diagonal { 0%, 86% { transform: translate(0,0) rotate(55deg) scale(.76); opacity: 0; } 87% { opacity: 1; } 97% { transform: translate(118vw,-128vh) rotate(55deg) scale(.9); opacity: 1; } 98%,100% { transform: translate(126vw,-136vh) rotate(55deg) scale(.9); opacity: 0; } }
+
+.softbody-app[data-background="sea"] .background-scene::before {
+  background:
+    radial-gradient(ellipse at 12% 22%, rgba(255,255,255,.35) 0 20px, transparent 21px),
+    radial-gradient(ellipse at 38% 34%, rgba(255,255,255,.23) 0 28px, transparent 29px),
+    radial-gradient(ellipse at 72% 25%, rgba(255,255,255,.32) 0 23px, transparent 24px),
+    radial-gradient(ellipse at 88% 44%, rgba(255,255,255,.18) 0 31px, transparent 32px),
+    radial-gradient(ellipse at 26% 60%, rgba(35,141,187,.18) 0 60px, transparent 61px),
+    radial-gradient(ellipse at 78% 66%, rgba(35,141,187,.16) 0 70px, transparent 71px),
+    radial-gradient(circle at 8% 78%, rgba(142,102,56,.22) 0 1px, transparent 1.7px),
+    radial-gradient(circle at 29% 83%, rgba(255,245,205,.92) 0 1.5px, transparent 2.4px),
+    radial-gradient(circle at 53% 80%, rgba(255,247,214,.9) 0 1.4px, transparent 2.3px),
+    radial-gradient(circle at 76% 82%, rgba(255,250,222,.9) 0 2px, transparent 3px),
+    linear-gradient(180deg, #94ddec 0%, #52b9dc 43%, #2386c1 58%, #f7dda6 59% 100%);
+}
+.softbody-app[data-background="sea"] .sea-sailboat {
+  left: -7%; bottom: 53.1%; width: 29px; height: 13px; border-radius: 3px 3px 10px 10px;
+  background: linear-gradient(180deg, #e0a160 0 33%, #6b4132 34% 100%);
+  box-shadow: inset 0 -2px 0 rgba(59,32,24,.26), 0 2px 0 rgba(255,255,255,.3);
+  animation: ferry-horizon 108s linear infinite;
+}
+.softbody-app[data-background="sea"] .sea-sailboat::before {
+  left: 8px; bottom: 11px; width: 13px; height: 9px; border-radius: 4px 4px 1px 1px;
+  background: #fff8df; box-shadow: 3px 5px 0 -2px #4f99bd, 8px 5px 0 -2px #4f99bd, 9px -7px 0 -5px #d95451;
+}
+.softbody-app[data-background="sea"] .sea-sailboat::after { left: 3px; bottom: -4px; width: 23px; height: 3px; background: rgba(255,255,255,.42); }
+@keyframes ferry-horizon { 0%, 87% { transform: translateX(0) scale(.42); opacity: 0; } 88% { opacity: .88; } 98% { transform: translateX(122vw) scale(.42); opacity: .88; } 99%,100% { transform: translateX(126vw) scale(.42); opacity: 0; } }
+
+
+/* Natural beach pass, informed by calm-shore photo references: depth, shallows, wet sand, irregular foam. */
+.softbody-app[data-background="sea"] .sea-wave { display: none; }
+.softbody-app[data-background="sea"] .background-scene::before {
+  background:
+    radial-gradient(ellipse at 11% 20%, rgba(255,255,255,.26) 0 28px, transparent 29px),
+    radial-gradient(ellipse at 31% 37%, rgba(255,255,255,.17) 0 42px, transparent 43px),
+    radial-gradient(ellipse at 65% 23%, rgba(255,255,255,.23) 0 34px, transparent 35px),
+    radial-gradient(ellipse at 85% 45%, rgba(255,255,255,.14) 0 46px, transparent 47px),
+    radial-gradient(ellipse at 19% 56%, rgba(45,155,181,.16) 0 74px, transparent 75px),
+    radial-gradient(ellipse at 75% 61%, rgba(42,148,180,.14) 0 82px, transparent 83px),
+    radial-gradient(ellipse at 50% 72%, rgba(255,244,205,.48) 0 96px, transparent 97px),
+    radial-gradient(circle at 8% 87%, rgba(151,107,58,.18) 0 1px, transparent 1.8px),
+    radial-gradient(circle at 31% 94%, rgba(255,246,211,.72) 0 1.5px, transparent 2.5px),
+    radial-gradient(circle at 59% 84%, rgba(168,117,61,.16) 0 1px, transparent 1.8px),
+    radial-gradient(circle at 82% 93%, rgba(255,247,218,.68) 0 1.5px, transparent 2.5px),
+    linear-gradient(180deg, #3194bd 0%, #58b8d2 20%, #84d5dc 40%, #b8e9df 53%, #d7e6c7 58%, #d9bd85 62%, #f5d99e 100%);
+}
+.softbody-app[data-background="sea"] .sea-shoreline {
+  display: block; left: -8%; right: -8%; bottom: 25%; height: 12%; border-radius: 48% 52% 0 0 / 30% 30% 0 0;
+  background:
+    radial-gradient(ellipse at 4% 42%, rgba(255,255,255,.83) 0 15px, transparent 17px),
+    radial-gradient(ellipse at 14% 56%, rgba(255,255,255,.7) 0 22px, transparent 24px),
+    radial-gradient(ellipse at 27% 38%, rgba(255,255,255,.8) 0 18px, transparent 20px),
+    radial-gradient(ellipse at 42% 57%, rgba(255,255,255,.66) 0 25px, transparent 27px),
+    radial-gradient(ellipse at 58% 40%, rgba(255,255,255,.82) 0 20px, transparent 22px),
+    radial-gradient(ellipse at 74% 55%, rgba(255,255,255,.7) 0 27px, transparent 29px),
+    radial-gradient(ellipse at 91% 40%, rgba(255,255,255,.8) 0 18px, transparent 20px),
+    linear-gradient(180deg, rgba(255,255,255,.12), rgba(255,246,215,.22));
+  filter: blur(.15px); opacity: .78;
+}
+.softbody-app[data-background="sea"] .sea-sparkle { opacity: .72; }
