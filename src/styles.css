@@ -1492,3 +1492,11 @@ body {
 .softbody-app[data-background="sea"] .background-scene::before,
 .softbody-app[data-background="sea"] .background-scene::after { display: none; }
 .softbody-app[data-background="sea"] .background-scene > span { display: none !important; }
+
+/* Painted potato-field asset for the potatoField background. */
+.softbody-app[data-background="potatoField"] .background-scene {
+  background: #b99a63 url("./assets/potato-field-painted.png") center center / cover no-repeat;
+}
+.softbody-app[data-background="potatoField"] .background-scene::before,
+.softbody-app[data-background="potatoField"] .background-scene::after { display: none; }
+.softbody-app[data-background="potatoField"] .background-scene > span { display: none !important; }
