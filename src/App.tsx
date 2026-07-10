@@ -77,6 +77,7 @@ export default function App() {
   const [previewItem, setPreviewItem] = useState<ShopItem | null>(null);
   const [backgroundId, setBackgroundId] = useState(readStoredBackground);
   const [activeSpeciesId, setActiveSpeciesId] = useState<MalangSpeciesId>(DEFAULT_SPECIES_ID);
+  const [backgroundManuallyChosen, setBackgroundManuallyChosen] = useState(false);
   const background = backgroundOptions.find((option) => option.id === backgroundId) ?? backgroundOptions[0];
 
   useEffect(() => {
@@ -139,12 +140,17 @@ export default function App() {
   const chooseBackground = (id: string) => {
     playSoftTap();
     setBackgroundId(id);
+    setBackgroundManuallyChosen(true);
     window.localStorage.setItem(BACKGROUND_KEY, id);
   };
 
   const selectSpecies = (speciesId: MalangSpeciesId) => {
     playSoftTap();
     setActiveSpeciesId(speciesId);
+    if (speciesId === "beachBall" && !backgroundManuallyChosen) {
+      setBackgroundId("sea");
+      window.localStorage.setItem(BACKGROUND_KEY, "sea");
+    }
     closeMenu();
   };
 

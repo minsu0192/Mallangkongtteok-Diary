@@ -229,10 +229,12 @@ body {
   left: -10%;
   right: -10%;
   bottom: 0;
-  height: 46%;
+  height: 54%;
   background:
-    radial-gradient(ellipse at 50% 0%, rgba(255, 255, 255, 0.42) 0 9%, transparent 42%),
-    linear-gradient(180deg, rgba(90, 190, 220, 0.82) 0%, rgba(34, 119, 184, 0.96) 100%);
+    radial-gradient(ellipse at 12% 86%, rgba(189, 139, 72, 0.18) 0 1px, transparent 2px),
+    radial-gradient(ellipse at 48% 92%, rgba(190, 139, 73, 0.16) 0 1px, transparent 2px),
+    radial-gradient(ellipse at 76% 82%, rgba(255, 250, 222, 0.8) 0 2px, transparent 3px),
+    linear-gradient(180deg, rgba(90, 190, 220, 0.88) 0 47%, rgba(41, 137, 193, 0.96) 48% 56%, #f7dda6 57% 100%);
 }
 
 .softbody-app[data-background="sea"] .background-scene::after {
@@ -240,7 +242,7 @@ body {
   position: absolute;
   left: -12%;
   right: -12%;
-  bottom: 42%;
+  bottom: 51%;
   height: 34px;
   border-radius: 50%;
   background:
@@ -277,18 +279,18 @@ body {
 }
 
 .softbody-app[data-background="sea"] .wave-a {
-  bottom: 31%;
+  bottom: 43%;
 }
 
 .softbody-app[data-background="sea"] .wave-b {
-  bottom: 22%;
+  bottom: 38%;
   left: 18%;
   right: 3%;
   opacity: 0.5;
 }
 
 .softbody-app[data-background="sea"] .wave-c {
-  bottom: 12%;
+  bottom: 34%;
   left: 2%;
   right: 18%;
   opacity: 0.45;

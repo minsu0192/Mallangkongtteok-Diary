@@ -100,21 +100,37 @@ export class MalangFaceTexture {
 
     if (this.palette.surfacePattern === "beachBall") {
       ctx.save();
-      const colors = ["#fff8df", "#ef6d6c", "#f7c94e", "#65b9e5"];
-      for (let i = 0; i < colors.length; i += 1) {
-        ctx.fillStyle = colors[i];
+      ctx.beginPath();
+      ctx.arc(cx, cy, rx * 1.04, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.fillStyle = "#f7c94e";
+      ctx.fillRect(0, 0, size, size);
+      const panel = (color: string, offset: number, flip: number) => {
+        ctx.fillStyle = color;
         ctx.beginPath();
-        ctx.moveTo(cx, cy);
-        ctx.arc(cx, cy, rx * 1.12, -Math.PI / 2 + i * (Math.PI / 2), -Math.PI / 2 + (i + 1) * (Math.PI / 2));
+        ctx.moveTo(-rx * 0.35 + offset, -rx * 0.22);
+        ctx.bezierCurveTo(rx * 0.16 + offset, rx * 0.1 * flip, rx * 0.12 + offset, rx * 0.86 * flip, rx * 0.72 + offset, rx * 1.25);
+        ctx.lineTo(rx * 1.12 + offset, rx * 1.25);
+        ctx.bezierCurveTo(rx * 0.52 + offset, rx * 0.66 * flip, rx * 0.58 + offset, -rx * 0.04 * flip, rx * 0.1 + offset, -rx * 0.3);
         ctx.closePath();
         ctx.fill();
+      };
+      panel("#48a9dd", -rx * 0.62, 1);
+      panel("#fff9e9", -rx * 0.08, -1);
+      panel("#48a9dd", rx * 0.53, 1);
+      ctx.strokeStyle = "rgba(255,255,255,0.82)";
+      ctx.lineWidth = rx * 0.024;
+      for (const offset of [-rx * 0.62, -rx * 0.08, rx * 0.53]) {
+        ctx.beginPath();
+        ctx.moveTo(-rx * 0.32 + offset, -rx * 0.2);
+        ctx.bezierCurveTo(rx * 0.17 + offset, rx * 0.06, rx * 0.15 + offset, rx * 0.74, rx * 0.7 + offset, rx * 1.2);
+        ctx.stroke();
       }
-      ctx.globalAlpha = 0.2;
-      ctx.strokeStyle = "#ffffff";
-      ctx.lineWidth = rx * 0.022;
+      ctx.globalAlpha = 0.16;
+      ctx.fillStyle = "#ffffff";
       ctx.beginPath();
-      ctx.arc(cx, cy, rx * 0.92, 0, Math.PI * 2);
-      ctx.stroke();
+      ctx.ellipse(cx - rx * 0.28, cy - rx * 0.36, rx * 0.24, rx * 0.1, -0.55, 0, Math.PI * 2);
+      ctx.fill();
       ctx.restore();
     }
 

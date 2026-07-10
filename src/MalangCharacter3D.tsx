@@ -173,20 +173,28 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID }: Ma
     scene.add(mesh);
     const accessoryGeometries: THREE.BufferGeometry[] = [];
     const accessoryMaterials: THREE.Material[] = [];
+    const surfaceAttachments: Array<{ object: THREE.Object3D; vertex: number; lift: number; baseScale: THREE.Vector3 }> = [];
+    const attachToSurface = (object: THREE.Object3D, anchor: THREE.Vector3, lift: number) => {
+      let closest = 0;
+      let closestDistance = Infinity;
+      for (let i = 0; i < build.vertexCount; i += 1) {
+        const offset = i * 3;
+        const distance = (build.restPositions[offset] - anchor.x) ** 2 + (build.restPositions[offset + 1] - anchor.y) ** 2 + (build.restPositions[offset + 2] - anchor.z) ** 2;
+        if (distance < closestDistance) { closest = i; closestDistance = distance; }
+      }
+      mesh.add(object);
+      surfaceAttachments.push({ object, vertex: closest, lift, baseScale: object.scale.clone() });
+    };
     if (species.accessory === "salt") {
-      const saltMaterial = new THREE.MeshPhysicalMaterial({ color: "#fffdf4", roughness: 0.72, metalness: 0, clearcoat: 0.16 });
+      const saltMaterial = new THREE.MeshPhysicalMaterial({ color: "#fffdf4", roughness: 0.72, clearcoat: 0.16 });
       accessoryMaterials.push(saltMaterial);
-      const saltPositions: ReadonlyArray<readonly [number, number, number, number]> = [
-        [-0.62, 0.56, 0.98, 0.075], [-0.3, 0.74, 1.02, 0.09], [0.08, 0.69, 1.05, 0.065],
-        [0.4, 0.59, 1.0, 0.085], [0.66, 0.38, 0.94, 0.06], [-0.04, 0.9, 0.83, 0.055]
-      ];
+      const saltPositions: ReadonlyArray<readonly [number, number, number, number]> = [[-0.62, 0.56, 0.98, 0.075], [-0.3, 0.74, 1.02, 0.09], [0.08, 0.69, 1.05, 0.065], [0.4, 0.59, 1.0, 0.085], [0.66, 0.38, 0.94, 0.06], [-0.04, 0.9, 0.83, 0.055]];
       for (const [x, y, z, size] of saltPositions) {
         const geometry = new THREE.DodecahedronGeometry(size, 0);
         accessoryGeometries.push(geometry);
         const crystal = new THREE.Mesh(geometry, saltMaterial);
-        crystal.position.set(x, y, z);
         crystal.rotation.set(x * 2.4, y * 1.8, z);
-        mesh.add(crystal);
+        attachToSurface(crystal, new THREE.Vector3(x, y, z), size * 0.45);
       }
     }
     if (species.accessory === "leaf") {
@@ -196,13 +204,25 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID }: Ma
       accessoryMaterials.push(leafMaterial);
       const leaf = new THREE.Mesh(leafGeometry, leafMaterial);
       leaf.scale.set(0.62, 1.2, 0.22);
-      leaf.position.set(0.18, 1.15, 0.56);
       leaf.rotation.z = -0.48;
-      mesh.add(leaf);
+      attachToSurface(leaf, new THREE.Vector3(0.18, 1.1, 0.56), 0.11);
     }
+    const attachmentNormal = new THREE.Vector3();
+    const updateSurfaceAttachments = () => {
+      const positions = build.geometry.attributes.position.array as Float32Array;
+      for (const attachment of surfaceAttachments) {
+        const offset = attachment.vertex * 3;
+        attachmentNormal.set(positions[offset], positions[offset + 1], positions[offset + 2]).normalize();
+        attachment.object.position.copy(attachmentNormal).multiplyScalar(attachment.lift).add(new THREE.Vector3(positions[offset], positions[offset + 1], positions[offset + 2]));
+        attachment.object.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), attachmentNormal);
+        const pressed = physics.pressDepth[attachment.vertex] / Math.max(0.001, physics.getMaxDeformation());
+        attachment.object.scale.copy(attachment.baseScale).multiplyScalar(1 - Math.min(0.16, pressed * 0.16));
+      }
+    };
 
 
     const physics = new MalangSoftBody3D(build, species.profile, BLOB_RADIUS);
+    updateSurfaceAttachments();
 
     const grabs = new Map<number, Grab>();
     const scratchRay: Ray = { origin: new THREE.Vector3(), direction: new THREE.Vector3() };
@@ -502,6 +522,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID }: Ma
       if (dirty) {
         build.geometry.attributes.position.needsUpdate = true;
         deformationVisualFrame += 1;
+        updateSurfaceAttachments();
         if (deformationVisualFrame >= DEFORMATION_VISUAL_UPDATE_INTERVAL) {
           deformationVisualFrame = 0;
           build.geometry.computeVertexNormals();

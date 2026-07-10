@@ -70,7 +70,7 @@ const saltBread: MalangSpeciesDefinition = {
   mbti: "ISFJ",
   profile: MALANG_3D_PROFILE_PRESETS.saltBread,
   geometryColors: { inner: "#fff6e0", mid: "#f3dba0", outer: "#d9a95c" },
-  geometryShape: { xScale: 1.25, ySquash: 0.62, wobbleScale: 0.4 },
+  geometryShape: { xScale: 1.38, ySquash: 0.78, wobbleScale: 0.12, silhouette: "croissant" },
   interaction: { pressLimit: 0.67, pullLimit: 0.9, throwMultiplier: 0.42, collisionRestitution: 0.28, movementDrag: 0.952, returnForce: 4.8 },
   accessory: "salt",
   facePalette: {

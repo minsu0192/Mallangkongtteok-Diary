@@ -142,11 +142,15 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
     const normalizedX = x / radius;
     const normalizedY = y / radius;
     const silhouette = shape?.silhouette ?? "round";
-    const croissantLift = silhouette === "croissant" ? (1 - normalizedX * normalizedX) * 0.18 - Math.abs(normalizedX) * 0.06 : 0;
+    const croissantTaper = silhouette === "croissant" ? 0.5 + 0.5 * Math.pow(1 - Math.min(1, Math.abs(normalizedX)), 0.48) : 1;
+    const croissantPuff = silhouette === "croissant" ? 1 + 0.12 * Math.cos(normalizedX * Math.PI * 2.6) : 1;
+    const croissantLift = silhouette === "croissant"
+      ? (1 - normalizedX * normalizedX) * 0.3 - Math.abs(normalizedX) * 0.19 + Math.abs(normalizedX) ** 3 * 0.2
+      : 0;
     const peachGroove = silhouette === "peach" ? Math.exp(-normalizedX * normalizedX * 18) * Math.max(0, normalizedY) * 0.12 : 0;
-    const nx = normalizedX * wobble * xScale;
-    const ny = (normalizedY + croissantLift - peachGroove) * wobble * ySquash;
-    const nz = (z / radius) * wobble;
+    const nx = normalizedX * wobble * xScale * (silhouette === "croissant" ? 1 + Math.abs(normalizedX) * 0.1 : 1);
+    const ny = (normalizedY * croissantTaper * croissantPuff + croissantLift - peachGroove) * wobble * ySquash;
+    const nz = (z / radius) * wobble * croissantTaper * croissantPuff;
     const newX = nx * radius;
     const newY = ny * radius;
     const newZ = nz * radius;
