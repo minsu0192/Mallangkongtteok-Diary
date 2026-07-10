@@ -35,6 +35,13 @@ const menuItems: MenuItem[] = [
   { id: "settings", title: "설정", description: "진동과 배경색", status: "사용 가능" }
 ];
 
+const RECOMMENDED_BACKGROUND: Record<MalangSpeciesId, string> = {
+  potato: "basic",
+  peach: "space",
+  beachBall: "sea",
+  saltBread: "meadow"
+};
+
 const backgroundOptions: BackgroundOption[] = [
   { id: "basic", name: "기본", value: "linear-gradient(135deg, #fff8f0 0%, #f4d6bf 52%, #ddeee4 100%)" },
   { id: "space", name: "우주", value: "linear-gradient(180deg, #17192d 0%, #2d2a59 48%, #70517b 100%)" },
@@ -77,7 +84,7 @@ export default function App() {
   const [previewItem, setPreviewItem] = useState<ShopItem | null>(null);
   const [backgroundId, setBackgroundId] = useState(readStoredBackground);
   const [activeSpeciesId, setActiveSpeciesId] = useState<MalangSpeciesId>(DEFAULT_SPECIES_ID);
-  const [backgroundManuallyChosen, setBackgroundManuallyChosen] = useState(() => typeof window !== "undefined" && window.localStorage.getItem(BACKGROUND_KEY) !== null);
+  const [bgSuggestion, setBgSuggestion] = useState<{ speciesId: MalangSpeciesId; backgroundId: string } | null>(null);
   const background = backgroundOptions.find((option) => option.id === backgroundId) ?? backgroundOptions[0];
 
   useEffect(() => {
@@ -140,17 +147,28 @@ export default function App() {
   const chooseBackground = (id: string) => {
     playSoftTap();
     setBackgroundId(id);
-    setBackgroundManuallyChosen(true);
     window.localStorage.setItem(BACKGROUND_KEY, id);
   };
 
   const selectSpecies = (speciesId: MalangSpeciesId) => {
     playSoftTap();
     setActiveSpeciesId(speciesId);
-    if (speciesId === "beachBall" && !backgroundManuallyChosen) {
-      setBackgroundId("sea");
-    }
     closeMenu();
+    const recommendedBackgroundId = RECOMMENDED_BACKGROUND[speciesId];
+    if (recommendedBackgroundId !== backgroundId) {
+      setBgSuggestion({ speciesId, backgroundId: recommendedBackgroundId });
+    }
+  };
+
+  const acceptBgSuggestion = () => {
+    playSoftTap();
+    if (bgSuggestion) chooseBackground(bgSuggestion.backgroundId);
+    setBgSuggestion(null);
+  };
+
+  const dismissBgSuggestion = () => {
+    playSoftTap();
+    setBgSuggestion(null);
   };
 
   const openPreviewInfo = (item: ShopItem) => {
@@ -173,6 +191,7 @@ export default function App() {
         <span className="space-star star-b" />
         <span className="space-star star-c" />
         <span className="space-rocket" />
+        <span className="space-shooting-star" />
         <span className="meadow-cloud cloud-a" />
         <span className="meadow-cloud cloud-b" />
         <span className="meadow-ridge" />
@@ -220,6 +239,18 @@ export default function App() {
             <span>나중에는 광고를 보고 5분 동안 미리 만져볼 수 있어요.</span>
             <p>지금은 입양과 광고 체험을 준비하고 있어요.</p>
             <button type="button" onClick={closePreviewInfo}>알겠어요</button>
+          </section>
+        </div>
+      )}
+      {bgSuggestion && (
+        <div className="bg-suggestion-backdrop" role="dialog" aria-modal="true" aria-label="추천 배경 안내">
+          <section className="bg-suggestion">
+            <strong>{shopItems.find((item) => item.speciesId === bgSuggestion.speciesId)?.name}에게 어울리는 배경으로 바꿀까요?</strong>
+            <span>{backgroundOptions.find((option) => option.id === bgSuggestion.backgroundId)?.name} 배경을 추천해요.</span>
+            <div className="bg-suggestion-actions">
+              <button type="button" onClick={dismissBgSuggestion}>괜찮아요</button>
+              <button type="button" onClick={acceptBgSuggestion}>배경 바꾸기</button>
+            </div>
           </section>
         </div>
       )}
