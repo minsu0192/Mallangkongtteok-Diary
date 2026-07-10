@@ -1175,3 +1175,93 @@ body {
 }
 @keyframes boat-bob { 0%,100% { transform: translateY(0) rotate(-2deg); } 50% { transform: translateY(-5px) rotate(2deg); } }
 @media (prefers-reduced-motion: reduce) { .softbody-app[data-background="space"] .space-ship, .softbody-app[data-background="sea"] .sea-sailboat { animation: none; } }
+
+
+/* Refined meadow and ocean scene pass: rounded forms, no repeated X-patterns or stripe waves. */
+.softbody-app[data-background="meadow"] .meadow-mountain,
+.softbody-app[data-background="meadow"] .meadow-forest,
+.softbody-app[data-background="meadow"] .meadow-hill,
+.softbody-app[data-background="meadow"] .meadow-grass { display: none; }
+.softbody-app[data-background="meadow"] .background-scene::before {
+  left: 0; right: 0; bottom: 0; height: 44%; border-radius: 0;
+  background:
+    radial-gradient(circle at 10% 76%, #fff8bd 0 3px, #edb85f 3.5px 4.5px, transparent 5px),
+    radial-gradient(circle at 26% 88%, #ffd5df 0 3px, #e98ba4 3.5px 4.5px, transparent 5px),
+    radial-gradient(circle at 81% 79%, #fff8bd 0 3px, #edb85f 3.5px 4.5px, transparent 5px),
+    linear-gradient(180deg, #b8e58b 0%, #75c86c 50%, #4eaa61 100%);
+}
+.softbody-app[data-background="meadow"] .meadow-ridge {
+  display: block; position: absolute; left: -8%; right: -8%; bottom: 29%; height: 25%;
+  clip-path: polygon(0 100%, 0 76%, 18% 45%, 34% 58%, 51% 23%, 68% 52%, 84% 38%, 100% 65%, 100% 100%);
+  background: linear-gradient(165deg, #b7d7ad 0%, #83bd8d 100%); opacity: .82;
+}
+.softbody-app[data-background="meadow"] .meadow-ridge::after {
+  content: ""; position: absolute; left: 40%; top: 24%; width: 20%; height: 29%;
+  clip-path: polygon(50% 0, 100% 100%, 60% 76%, 38% 100%, 0 100%); background: rgba(248,255,237,.72);
+}
+.softbody-app[data-background="meadow"] .meadow-tree {
+  display: block; position: absolute; bottom: 21%; width: 24px; height: 58px;
+  background: linear-gradient(90deg, transparent 42%, #815b3f 43% 58%, transparent 59%);
+  filter: drop-shadow(0 3px 2px rgba(53,104,64,.12));
+}
+.softbody-app[data-background="meadow"] .meadow-tree::before {
+  content: ""; position: absolute; left: -14px; top: 1px; width: 53px; height: 44px;
+  border-radius: 52% 48% 48% 52% / 58% 58% 42% 42%;
+  background: radial-gradient(circle at 35% 28%, #c9ec88 0 10%, transparent 11%), linear-gradient(145deg, #78c66c, #3e9d5b);
+  box-shadow: inset -7px -8px 0 rgba(38,122,68,.18);
+}
+.softbody-app[data-background="meadow"] .meadow-tree::after {
+  content: ""; position: absolute; left: -4px; top: -10px; width: 31px; height: 31px;
+  border-radius: 50%; background: #93d878; box-shadow: inset -5px -4px 0 rgba(48,132,67,.16);
+}
+.softbody-app[data-background="meadow"] .tree-a { left: 8%; transform: scale(.78); bottom: 25%; }
+.softbody-app[data-background="meadow"] .tree-b { left: 27%; transform: scale(1.05); }
+.softbody-app[data-background="meadow"] .tree-c { right: 28%; transform: scale(.9); bottom: 24%; }
+.softbody-app[data-background="meadow"] .tree-d { right: 7%; transform: scale(1.16); bottom: 20%; }
+
+.softbody-app[data-background="sea"] .background-scene::before {
+  background:
+    radial-gradient(ellipse at 13% 38%, rgba(255,255,255,.42) 0 13px, transparent 14px),
+    radial-gradient(ellipse at 32% 51%, rgba(255,255,255,.29) 0 18px, transparent 19px),
+    radial-gradient(ellipse at 66% 38%, rgba(255,255,255,.36) 0 16px, transparent 17px),
+    radial-gradient(ellipse at 86% 53%, rgba(255,255,255,.28) 0 20px, transparent 21px),
+    radial-gradient(circle at 8% 78%, rgba(142,102,56,.22) 0 1px, transparent 1.7px),
+    radial-gradient(circle at 29% 83%, rgba(255,245,205,.92) 0 1.5px, transparent 2.4px),
+    radial-gradient(circle at 53% 80%, rgba(255,247,214,.9) 0 1.4px, transparent 2.3px),
+    radial-gradient(circle at 76% 82%, rgba(255,250,222,.9) 0 2px, transparent 3px),
+    linear-gradient(180deg, rgba(126,216,233,.92) 0 46%, rgba(57,165,208,.96) 47% 57%, #f7dda6 58% 100%);
+}
+.softbody-app[data-background="sea"] .sea-wave { height: 18px; background: radial-gradient(ellipse at 14% 50%, rgba(255,255,255,.45) 0 8px, transparent 9px), radial-gradient(ellipse at 48% 50%, rgba(255,255,255,.34) 0 12px, transparent 13px), radial-gradient(ellipse at 82% 50%, rgba(255,255,255,.4) 0 9px, transparent 10px); opacity: .5; }
+.softbody-app[data-background="sea"] .sea-sailboat {
+  display: block; left: -10%; right: auto; bottom: 50.5%; width: 48px; height: 25px;
+  border-radius: 5px 5px 16px 16px; background: linear-gradient(180deg, #bd8352 0 35%, #7b4d32 36% 100%);
+  box-shadow: inset 0 -4px 0 rgba(70,42,29,.22), 0 4px 0 rgba(255,255,255,.25);
+  animation: ferry-cross 24s ease-in-out infinite alternate;
+}
+.softbody-app[data-background="sea"] .sea-sailboat::before {
+  content: ""; position: absolute; left: 12px; bottom: 20px; width: 23px; height: 14px;
+  border-radius: 7px 7px 2px 2px; background: #fff5db;
+  box-shadow: inset 5px 5px 0 rgba(255,255,255,.72), 5px 6px 0 -2px #5e9bc0, 13px 6px 0 -2px #5e9bc0;
+}
+.softbody-app[data-background="sea"] .sea-sailboat::after {
+  content: ""; position: absolute; left: 7px; bottom: -7px; width: 37px; height: 6px;
+  border-radius: 50%; background: rgba(255,255,255,.43); filter: blur(.4px);
+}
+@keyframes ferry-cross { from { transform: translateX(0) translateY(0); } 50% { transform: translateX(52vw) translateY(-2px); } to { transform: translateX(112vw) translateY(0); } }
+@media (prefers-reduced-motion: reduce) { .softbody-app[data-background="sea"] .sea-sailboat { animation: none; left: 72%; } }
+
+
+.softbody-app[data-background="meadow"] .meadow-cloud {
+  display: block; position: absolute; width: clamp(66px, 17vw, 112px); height: clamp(20px, 5vw, 33px);
+  border-radius: 999px; background: rgba(255,255,255,.82);
+  box-shadow: inset 0 -5px 0 rgba(181,222,231,.22), 0 5px 12px rgba(75,143,128,.08);
+  animation: meadow-cloud-drift 19s ease-in-out infinite alternate;
+}
+.softbody-app[data-background="meadow"] .meadow-cloud::before,
+.softbody-app[data-background="meadow"] .meadow-cloud::after { content: ""; position: absolute; border-radius: 50%; background: rgba(255,255,255,.86); }
+.softbody-app[data-background="meadow"] .meadow-cloud::before { width: 43%; height: 105%; left: 21%; bottom: 30%; }
+.softbody-app[data-background="meadow"] .meadow-cloud::after { width: 31%; height: 76%; left: 56%; bottom: 23%; }
+.softbody-app[data-background="meadow"] .cloud-a { top: 13%; left: 9%; }
+.softbody-app[data-background="meadow"] .cloud-b { top: 25%; right: 10%; transform: scale(.68); opacity: .8; animation-delay: -7s; }
+@keyframes meadow-cloud-drift { from { translate: -8px 0; } to { translate: 20px -4px; } }
+@media (prefers-reduced-motion: reduce) { .softbody-app[data-background="meadow"] .meadow-cloud { animation: none; } }

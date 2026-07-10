@@ -43,7 +43,7 @@ const backgroundOptions: BackgroundOption[] = [
 ];
 
 const shopItems: ShopItem[] = [
-  { mbti: "INTP", name: "감자콩떡이", description: "나는 감쟈. 포근한 땅콩이야.", owned: true, speciesId: "potato" },
+  { mbti: "INTP", name: "감자콩떡이", description: "나는 감쟈. 말랑한 콩떡이야.", owned: true, speciesId: "potato" },
   { mbti: "ISFJ", name: "메론빵콩떡이", description: "노릇한 쿠키 껍질 아래 폭신한 메론빵.", owned: true, speciesId: "saltBread" },
   { mbti: "ENFP", name: "비치볼콩떡이", description: "야호~ 통통 파티 시작!", owned: true, speciesId: "beachBall" },
   { mbti: "INFP", name: "복숭아콩떡이", description: "날 선택해주다니.. 감동이야.", owned: true, speciesId: "peach" },
@@ -173,9 +173,13 @@ export default function App() {
         <span className="space-star star-b" />
         <span className="space-star star-c" />
         <span className="space-ship" />
-        <span className="meadow-mountain" />
-        <span className="meadow-forest forest-far" />
-        <span className="meadow-forest forest-near" />
+        <span className="meadow-cloud cloud-a" />
+        <span className="meadow-cloud cloud-b" />
+        <span className="meadow-ridge" />
+        <span className="meadow-tree tree-a" />
+        <span className="meadow-tree tree-b" />
+        <span className="meadow-tree tree-c" />
+        <span className="meadow-tree tree-d" />
         <span className="meadow-hill hill-a" />
         <span className="meadow-hill hill-b" />
         <span className="meadow-grass grass-a" />
