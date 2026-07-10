@@ -147,10 +147,12 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID }: Ma
     const faceTexture = new MalangFaceTexture(species.facePalette);
     const material = new THREE.MeshPhysicalMaterial({
       vertexColors: true,
-      roughness: 0.46,
+      roughness: speciesId === "beachBall" ? 0.28 : 0.46,
       metalness: 0,
-      clearcoat: 0.72,
-      clearcoatRoughness: 0.24,
+      clearcoat: speciesId === "beachBall" ? 0.42 : 0.72,
+      clearcoatRoughness: speciesId === "beachBall" ? 0.16 : 0.24,
+      emissive: speciesId === "beachBall" ? "#dffaff" : "#000000",
+      emissiveIntensity: speciesId === "beachBall" ? 0.18 : 0,
       map: faceTexture.texture,
       side: THREE.DoubleSide
     });
@@ -186,14 +188,22 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID }: Ma
       surfaceAttachments.push({ object, vertex: closest, lift, baseScale: object.scale.clone() });
     };
     if (species.accessory === "leaf") {
-      const leafGeometry = new THREE.SphereGeometry(0.18, 16, 10);
-      const leafMaterial = new THREE.MeshPhysicalMaterial({ color: "#80b86a", roughness: 0.7, clearcoat: 0.1 });
+      // A pointed, asymmetrical leaf reads clearly at phone scale. The group is
+      // surface-anchored while the child retains its local tilt and shape.
+      const leafShape = new THREE.Shape();
+      leafShape.moveTo(0, -0.08);
+      leafShape.bezierCurveTo(-0.42, 0.04, -0.38, 0.7, 0, 1.12);
+      leafShape.bezierCurveTo(0.34, 0.68, 0.46, 0.08, 0, -0.08);
+      const leafGeometry = new THREE.ShapeGeometry(leafShape, 20);
+      const leafMaterial = new THREE.MeshPhysicalMaterial({ color: "#74bb58", roughness: 0.62, clearcoat: 0.13, side: THREE.DoubleSide });
       accessoryGeometries.push(leafGeometry);
       accessoryMaterials.push(leafMaterial);
       const leaf = new THREE.Mesh(leafGeometry, leafMaterial);
-      leaf.scale.set(0.84, 1.62, 0.3);
-      leaf.rotation.z = -0.48;
-      attachToSurface(leaf, new THREE.Vector3(0.02, 1.18, 0.38), 0.11);
+      leaf.rotation.z = -0.58;
+      const leafAnchor = new THREE.Group();
+      leafAnchor.add(leaf);
+      leafAnchor.scale.set(1.28, 1.42, 1);
+      attachToSurface(leafAnchor, new THREE.Vector3(0.02, 1.18, 0.38), 0.12);
     }
     const attachmentNormal = new THREE.Vector3();
     const updateSurfaceAttachments = () => {

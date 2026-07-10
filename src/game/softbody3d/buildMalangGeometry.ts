@@ -169,7 +169,7 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
 
     const dirLen = Math.hypot(newX, newY, newZ) || 1;
     const baseColor = bakeBaseColor(newX / dirLen, newY / dirLen, newZ / dirLen, resolvedColors);
-    if (shape?.surfacePattern === "melonBread") baseColor.multiplyScalar(0.77 + cookieCell * 0.23);
+    if (shape?.surfacePattern === "melonBread") baseColor.multiplyScalar(0.84 + cookieCell * 0.16);
     color[i * 3] = baseColor.r;
     color[i * 3 + 1] = baseColor.g;
     color[i * 3 + 2] = baseColor.b;

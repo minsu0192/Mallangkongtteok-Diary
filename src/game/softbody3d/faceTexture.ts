@@ -103,31 +103,27 @@ export class MalangFaceTexture {
       ctx.clip();
       ctx.fillStyle = "#fcfeff";
       ctx.fillRect(0, 0, size, size);
-      const panel = (color: string, offset: number, flip: number) => {
-        ctx.fillStyle = color;
+      // Two clean, broad panels run smoothly from the crown to the base.
+      // Their continuous curves deliberately avoid a segmented, camouflage look.
+      const verticalPanel = (center: number, bow: number) => {
+        ctx.fillStyle = "#9ce5f5";
         ctx.beginPath();
-        ctx.moveTo(-rx * 0.35 + offset, -rx * 0.22);
-        ctx.bezierCurveTo(rx * 0.16 + offset, rx * 0.1 * flip, rx * 0.12 + offset, rx * 0.86 * flip, rx * 0.72 + offset, rx * 1.25);
-        ctx.lineTo(rx * 1.12 + offset, rx * 1.25);
-        ctx.bezierCurveTo(rx * 0.52 + offset, rx * 0.66 * flip, rx * 0.58 + offset, -rx * 0.04 * flip, rx * 0.1 + offset, -rx * 0.3);
+        ctx.moveTo(cx + (center - 0.19) * rx, -rx * 0.05);
+        ctx.bezierCurveTo(cx + (center - 0.34 + bow) * rx, cy - rx * 0.22, cx + (center - 0.3 - bow) * rx, cy + rx * 0.42, cx + (center - 0.13) * rx, size + rx * 0.05);
+        ctx.lineTo(cx + (center + 0.18) * rx, size + rx * 0.05);
+        ctx.bezierCurveTo(cx + (center + 0.34 - bow) * rx, cy + rx * 0.36, cx + (center + 0.3 + bow) * rx, cy - rx * 0.22, cx + (center + 0.16) * rx, -rx * 0.05);
         ctx.closePath();
         ctx.fill();
-      };
-      panel("#8fd8ef", -rx * 0.62, 1);
-      panel("#fcfeff", -rx * 0.08, -1);
-      panel("#8fd8ef", rx * 0.53, 1);
-      ctx.strokeStyle = "rgba(75, 160, 190, 0.38)";
-      ctx.lineWidth = rx * 0.018;
-      for (const offset of [-rx * 0.62, -rx * 0.08, rx * 0.53]) {
-        ctx.beginPath();
-        ctx.moveTo(-rx * 0.32 + offset, -rx * 0.2);
-        ctx.bezierCurveTo(rx * 0.17 + offset, rx * 0.06, rx * 0.15 + offset, rx * 0.74, rx * 0.7 + offset, rx * 1.2);
+        ctx.strokeStyle = "rgba(78, 179, 207, 0.42)";
+        ctx.lineWidth = rx * 0.013;
         ctx.stroke();
-      }
-      ctx.globalAlpha = 0.18;
+      };
+      verticalPanel(-0.53, 0.14);
+      verticalPanel(0.53, -0.14);
+      ctx.globalAlpha = 0.28;
       ctx.fillStyle = "#ffffff";
       ctx.beginPath();
-      ctx.ellipse(cx - rx * 0.28, cy - rx * 0.36, rx * 0.24, rx * 0.1, -0.55, 0, Math.PI * 2);
+      ctx.ellipse(cx - rx * 0.24, cy - rx * 0.4, rx * 0.26, rx * 0.075, -0.45, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
