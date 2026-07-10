@@ -172,7 +172,7 @@ export default function App() {
         <span className="space-star star-a" />
         <span className="space-star star-b" />
         <span className="space-star star-c" />
-        <span className="space-ship" />
+        <span className="space-rocket" />
         <span className="meadow-cloud cloud-a" />
         <span className="meadow-cloud cloud-b" />
         <span className="meadow-ridge" />
