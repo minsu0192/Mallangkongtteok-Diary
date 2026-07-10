@@ -44,7 +44,7 @@ const backgroundOptions: BackgroundOption[] = [
 
 const shopItems: ShopItem[] = [
   { mbti: "INTP", name: "감자콩떡이", description: "나는 감쟈. 포근한 땅콩이야.", owned: true, speciesId: "potato" },
-  { mbti: "ISFJ", name: "소금빵콩떡이", description: "따끈한 크루아상 위에 소금 톡톡.", owned: true, speciesId: "saltBread" },
+  { mbti: "ISFJ", name: "메론빵콩떡이", description: "노릇한 쿠키 껍질 아래 폭신한 메론빵.", owned: true, speciesId: "saltBread" },
   { mbti: "ENFP", name: "비치볼콩떡이", description: "야호~ 통통 파티 시작!", owned: true, speciesId: "beachBall" },
   { mbti: "INFP", name: "복숭아콩떡이", description: "날 선택해주다니.. 감동이야.", owned: true, speciesId: "peach" },
   { mbti: "INFJ", name: "고구마콩떡이", description: "조용히 따끈한 마음을 구워요." },
@@ -77,7 +77,7 @@ export default function App() {
   const [previewItem, setPreviewItem] = useState<ShopItem | null>(null);
   const [backgroundId, setBackgroundId] = useState(readStoredBackground);
   const [activeSpeciesId, setActiveSpeciesId] = useState<MalangSpeciesId>(DEFAULT_SPECIES_ID);
-  const [backgroundManuallyChosen, setBackgroundManuallyChosen] = useState(false);
+  const [backgroundManuallyChosen, setBackgroundManuallyChosen] = useState(() => typeof window !== "undefined" && window.localStorage.getItem(BACKGROUND_KEY) !== null);
   const background = backgroundOptions.find((option) => option.id === backgroundId) ?? backgroundOptions[0];
 
   useEffect(() => {
@@ -149,7 +149,6 @@ export default function App() {
     setActiveSpeciesId(speciesId);
     if (speciesId === "beachBall" && !backgroundManuallyChosen) {
       setBackgroundId("sea");
-      window.localStorage.setItem(BACKGROUND_KEY, "sea");
     }
     closeMenu();
   };
@@ -182,6 +181,11 @@ export default function App() {
         <span className="sea-wave wave-a" />
         <span className="sea-wave wave-b" />
         <span className="sea-wave wave-c" />
+        <span className="sea-shoreline" />
+        <span className="sea-shell shell-a" />
+        <span className="sea-shell shell-b" />
+        <span className="sea-sparkle sparkle-a" />
+        <span className="sea-sparkle sparkle-b" />
       </div>
       <MalangCharacter3D key={activeSpeciesId} speciesId={activeSpeciesId} />
       {hapticNoticeOpen && (

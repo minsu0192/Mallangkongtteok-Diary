@@ -30,8 +30,6 @@ export interface MalangFacePalette {
   eyeColor: string;
   mouthColor: string;
   spots: readonly (readonly [number, number, number])[];
-  /** 지정하면 소금빵 특유의 대각선 칼집(스코어링) 자국을 그린다. */
-  seamColor?: string;
   surfacePattern?: "beachBall";
 }
 
@@ -103,7 +101,7 @@ export class MalangFaceTexture {
       ctx.beginPath();
       ctx.arc(cx, cy, rx * 1.04, 0, Math.PI * 2);
       ctx.clip();
-      ctx.fillStyle = "#f7c94e";
+      ctx.fillStyle = "#fcfeff";
       ctx.fillRect(0, 0, size, size);
       const panel = (color: string, offset: number, flip: number) => {
         ctx.fillStyle = color;
@@ -115,38 +113,22 @@ export class MalangFaceTexture {
         ctx.closePath();
         ctx.fill();
       };
-      panel("#48a9dd", -rx * 0.62, 1);
-      panel("#fff9e9", -rx * 0.08, -1);
-      panel("#48a9dd", rx * 0.53, 1);
-      ctx.strokeStyle = "rgba(255,255,255,0.82)";
-      ctx.lineWidth = rx * 0.024;
+      panel("#8fd8ef", -rx * 0.62, 1);
+      panel("#fcfeff", -rx * 0.08, -1);
+      panel("#8fd8ef", rx * 0.53, 1);
+      ctx.strokeStyle = "rgba(75, 160, 190, 0.38)";
+      ctx.lineWidth = rx * 0.018;
       for (const offset of [-rx * 0.62, -rx * 0.08, rx * 0.53]) {
         ctx.beginPath();
         ctx.moveTo(-rx * 0.32 + offset, -rx * 0.2);
         ctx.bezierCurveTo(rx * 0.17 + offset, rx * 0.06, rx * 0.15 + offset, rx * 0.74, rx * 0.7 + offset, rx * 1.2);
         ctx.stroke();
       }
-      ctx.globalAlpha = 0.16;
+      ctx.globalAlpha = 0.18;
       ctx.fillStyle = "#ffffff";
       ctx.beginPath();
       ctx.ellipse(cx - rx * 0.28, cy - rx * 0.36, rx * 0.24, rx * 0.1, -0.55, 0, Math.PI * 2);
       ctx.fill();
-      ctx.restore();
-    }
-
-    if (this.palette.seamColor) {
-      ctx.save();
-      ctx.globalAlpha = 0.3;
-      ctx.strokeStyle = this.palette.seamColor;
-      ctx.lineWidth = Math.max(2, rx * 0.014);
-      ctx.lineCap = "round";
-      const seamOffsets = [-0.16, 0, 0.16];
-      for (const offset of seamOffsets) {
-        ctx.beginPath();
-        ctx.moveTo(cx + offset * rx - rx * 0.22, cy - rx * 0.52);
-        ctx.quadraticCurveTo(cx + offset * rx, cy - rx * 0.1, cx + offset * rx + rx * 0.22, cy + rx * 0.5);
-        ctx.stroke();
-      }
       ctx.restore();
     }
 

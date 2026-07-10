@@ -37,6 +37,8 @@ export interface MalangGeometryShape {
   wobbleScale: number;
   /** 종 전용 실루엣. */
   silhouette?: "round" | "croissant" | "peach";
+  /** surface pattern baked into the deforming mesh. */
+  surfacePattern?: "melonBread";
 }
 
 const DEFAULT_SHAPE: MalangGeometryShape = { xScale: 1, ySquash: 0.85, wobbleScale: 1 };
@@ -148,9 +150,14 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
       ? (1 - normalizedX * normalizedX) * 0.3 - Math.abs(normalizedX) * 0.19 + Math.abs(normalizedX) ** 3 * 0.2
       : 0;
     const peachGroove = silhouette === "peach" ? Math.exp(-normalizedX * normalizedX * 18) * Math.max(0, normalizedY) * 0.12 : 0;
-    const nx = normalizedX * wobble * xScale * (silhouette === "croissant" ? 1 + Math.abs(normalizedX) * 0.1 : 1);
-    const ny = (normalizedY * croissantTaper * croissantPuff + croissantLift - peachGroove) * wobble * ySquash;
-    const nz = (z / radius) * wobble * croissantTaper * croissantPuff;
+    const diagonalA = Math.abs(Math.sin(theta * 3.9 + phi * 3.1));
+    const diagonalB = Math.abs(Math.sin(theta * 3.9 - phi * 3.1));
+    const grooveDistance = Math.min(diagonalA, diagonalB);
+    const cookieCell = THREE.MathUtils.smoothstep(grooveDistance, 0.08, 0.38);
+    const cookieRelief = shape?.surfacePattern === "melonBread" ? 0.955 + cookieCell * 0.045 : 1;
+    const nx = normalizedX * wobble * xScale * (silhouette === "croissant" ? 1 + Math.abs(normalizedX) * 0.1 : 1) * cookieRelief;
+    const ny = (normalizedY * croissantTaper * croissantPuff + croissantLift - peachGroove) * wobble * ySquash * cookieRelief;
+    const nz = (z / radius) * wobble * croissantTaper * croissantPuff * cookieRelief;
     const newX = nx * radius;
     const newY = ny * radius;
     const newZ = nz * radius;
@@ -162,6 +169,7 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
 
     const dirLen = Math.hypot(newX, newY, newZ) || 1;
     const baseColor = bakeBaseColor(newX / dirLen, newY / dirLen, newZ / dirLen, resolvedColors);
+    if (shape?.surfacePattern === "melonBread") baseColor.multiplyScalar(0.77 + cookieCell * 0.23);
     color[i * 3] = baseColor.r;
     color[i * 3 + 1] = baseColor.g;
     color[i * 3 + 2] = baseColor.b;
