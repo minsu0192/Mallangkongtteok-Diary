@@ -150,43 +150,73 @@ export class MalangFaceTexture {
     ctx.fill();
     ctx.restore();
 
+    // Five shared interaction stages: idle, light press, deep press, pull,
+    // and strong pull. Each personality keeps the familiar base face at idle.
     const eyeY = cy - rx * 0.02;
+    const lightPress = pressMood > 0.18 && !activeStretch;
+    const deepPress = pressMood > 0.55 && !activeStretch;
+    const pulling = activeStretch && strain <= 0.72;
+    const strongPull = activeStretch && strain > 0.72;
     ctx.fillStyle = this.palette.eyeColor;
     ctx.strokeStyle = this.palette.eyeColor;
     ctx.lineWidth = Math.max(3, rx * 0.017);
     ctx.lineCap = "round";
-    if (expression === "excited" && !activeStretch) {
-      // ENFP: the bright >.< expression stays legible over the pale ball.
+    const dotEyes = (wide = 0.045, tall = wide) => {
+      ctx.beginPath();
+      ctx.ellipse(cx - rx * 0.18, eyeY, rx * wide, rx * tall, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx + rx * 0.18, eyeY, rx * wide, rx * tall, 0, 0, Math.PI * 2);
+      ctx.fill();
+    };
+    const sleepyEyes = () => {
+      ctx.beginPath();
+      ctx.ellipse(cx - rx * 0.18, eyeY + rx * 0.014, rx * 0.052, rx * 0.016, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx + rx * 0.18, eyeY + rx * 0.014, rx * 0.052, rx * 0.016, 0, 0, Math.PI * 2);
+      ctx.fill();
+    };
+    const happyArcs = () => {
+      ctx.beginPath();
+      ctx.arc(cx - rx * 0.18, eyeY + rx * 0.028, rx * 0.052, Math.PI * 1.13, Math.PI * 1.87);
+      ctx.arc(cx + rx * 0.18, eyeY + rx * 0.028, rx * 0.052, Math.PI * 1.13, Math.PI * 1.87);
+      ctx.stroke();
+    };
+    const squeezedEyes = () => {
       ctx.beginPath();
       ctx.moveTo(cx - rx * 0.25, eyeY - rx * 0.055); ctx.lineTo(cx - rx * 0.16, eyeY); ctx.lineTo(cx - rx * 0.25, eyeY + rx * 0.055);
       ctx.moveTo(cx + rx * 0.25, eyeY - rx * 0.055); ctx.lineTo(cx + rx * 0.16, eyeY); ctx.lineTo(cx + rx * 0.25, eyeY + rx * 0.055);
       ctx.stroke();
-    } else if (expression === "gentle" && !activeStretch) {
-      ctx.beginPath();
-      ctx.arc(cx - rx * 0.18, eyeY + rx * 0.016, rx * 0.05, Math.PI * 1.12, Math.PI * 1.88);
-      ctx.arc(cx + rx * 0.18, eyeY + rx * 0.016, rx * 0.05, Math.PI * 1.12, Math.PI * 1.88);
-      ctx.stroke();
-    } else if (expression === "dreamy" && !activeStretch) {
-      ctx.globalAlpha = 0.82;
-      ctx.beginPath();
-      ctx.ellipse(cx - rx * 0.18, eyeY, rx * 0.038, rx * 0.055, -0.1, 0, Math.PI * 2);
-      ctx.ellipse(cx + rx * 0.18, eyeY, rx * 0.038, rx * 0.055, 0.1, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.globalAlpha = 1;
+    };
+
+    if (expression === "excited") {
+      // ENFP: base → sparkling press → delighted squish → >.< pull → >O< strong pull.
+      if (strongPull) squeezedEyes();
+      else if (pulling) happyArcs();
+      else if (deepPress) dotEyes(0.064, 0.064);
+      else if (lightPress) happyArcs();
+      else dotEyes();
+    } else if (expression === "dreamy") {
+      // INFP: base → shy → blushy squish → nervous → tears only at the limit.
+      if (strongPull) sleepyEyes();
+      else if (pulling) dotEyes(0.035, 0.06);
+      else if (deepPress) happyArcs();
+      else if (lightPress) sleepyEyes();
+      else dotEyes();
+    } else if (expression === "gentle") {
+      // ISFJ melon bread: base → pleased → cheeky wink → playful pull → surprised pull.
+      if (strongPull) { dotEyes(0.055, 0.02); }
+      else if (pulling) { happyArcs(); }
+      else if (deepPress) { ctx.beginPath(); ctx.arc(cx - rx * 0.18, eyeY, rx * 0.045, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.arc(cx + rx * 0.18, eyeY, rx * 0.052, Math.PI * 1.12, Math.PI * 1.88); ctx.stroke(); }
+      else if (lightPress) happyArcs();
+      else dotEyes();
     } else {
-      ctx.beginPath();
-      if (activeStretch || pressMood > 0.18) {
-        ctx.ellipse(cx - rx * 0.18, eyeY + rx * 0.012, rx * 0.055, rx * 0.016, 0, 0, Math.PI * 2);
-        ctx.ellipse(cx + rx * 0.18, eyeY + rx * 0.012, rx * 0.055, rx * 0.016, 0, 0, Math.PI * 2);
-      } else {
-        ctx.arc(cx - rx * 0.18, eyeY, rx * 0.043, 0, Math.PI * 2);
-        ctx.arc(cx + rx * 0.18, eyeY, rx * 0.043, 0, Math.PI * 2);
-      }
-      ctx.fill();
+      // INTP: base → analytical squint → compact squish → curious pull → surprised pull.
+      if (strongPull) dotEyes(0.06, 0.025);
+      else if (pulling) { ctx.beginPath(); ctx.ellipse(cx - rx * 0.18, eyeY, rx * 0.035, rx * 0.06, 0, 0, Math.PI * 2); ctx.ellipse(cx + rx * 0.18, eyeY, rx * 0.035, rx * 0.06, 0, 0, Math.PI * 2); ctx.fill(); }
+      else if (deepPress) sleepyEyes();
+      else if (lightPress) dotEyes(0.04, 0.028);
+      else dotEyes();
     }
 
-    if (expression === "dreamy" && pressMood > 0.16) {
-      // INFP: pressure brings out a tiny, soft teary expression.
+    if (expression === "dreamy" && strongPull) {
       ctx.fillStyle = "rgba(150, 205, 232, 0.82)";
       ctx.beginPath();
       ctx.ellipse(cx - rx * 0.18, eyeY + rx * 0.105, rx * 0.022, rx * 0.04, 0, 0, Math.PI * 2);
@@ -198,10 +228,30 @@ export class MalangFaceTexture {
     ctx.fillStyle = this.palette.mouthColor;
     ctx.lineWidth = Math.max(3, rx * 0.018);
     ctx.beginPath();
-    if (activeStretch) {
-      ctx.ellipse(cx, cy + rx * 0.075, rx * (0.045 + strain * 0.018), rx * (0.078 + strain * 0.038), 0, 0, Math.PI * 2);
+    if (expression === "excited" && strongPull) {
+      ctx.ellipse(cx, cy + rx * 0.08, rx * 0.065, rx * 0.086, 0, 0, Math.PI * 2);
       ctx.fill();
-    } else if (pressMood > 0.18) {
+    } else if (expression === "excited" && (pulling || deepPress)) {
+      ctx.ellipse(cx, cy + rx * 0.078, rx * 0.052, rx * 0.064, 0, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (expression === "dreamy" && strongPull) {
+      ctx.moveTo(cx - rx * 0.055, cy + rx * 0.085);
+      ctx.quadraticCurveTo(cx, cy + rx * 0.055, cx + rx * 0.055, cy + rx * 0.085);
+      ctx.stroke();
+    } else if (expression === "dreamy" && (lightPress || deepPress)) {
+      ctx.arc(cx, cy + rx * 0.062, rx * 0.052, 0.3, Math.PI - 0.3);
+      ctx.stroke();
+    } else if (expression === "gentle" && deepPress) {
+      ctx.moveTo(cx - rx * 0.075, cy + rx * 0.065);
+      ctx.quadraticCurveTo(cx, cy + rx * 0.13, cx + rx * 0.075, cy + rx * 0.065);
+      ctx.stroke();
+    } else if (strongPull) {
+      ctx.ellipse(cx, cy + rx * 0.075, rx * 0.05, rx * 0.068, 0, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (pulling) {
+      ctx.ellipse(cx, cy + rx * 0.075, rx * 0.044, rx * 0.055, 0, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (lightPress) {
       ctx.moveTo(cx - rx * 0.07, cy + rx * 0.09);
       ctx.quadraticCurveTo(cx, cy + rx * (0.035 - pressMood * 0.015), cx + rx * 0.07, cy + rx * 0.09);
       ctx.stroke();

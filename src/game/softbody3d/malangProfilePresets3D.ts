@@ -110,8 +110,8 @@ const saltBread: MalangSoftBody3DProfile = {
 
 const beachBall: MalangSoftBody3DProfile = {
   stiffness: 115, damping: 7, pressRadiusRatio: 105 / 285, pressStrength: 56,
-  restoreSpeed: 3.05, jiggleStrength: 0.95, squashAmount: 0.14, bounce: 0.94,
-  surfaceSoftness: 0.11, volumePreservation: 0.97, weight: 0.42, maxDeformationRatio: 26 / 228
+  restoreSpeed: 3.55, jiggleStrength: 1.18, squashAmount: 0.1, bounce: 0.99,
+  surfaceSoftness: 0.08, volumePreservation: 0.985, weight: 0.34, maxDeformationRatio: 22 / 228
 };
 
 const peach: MalangSoftBody3DProfile = {
