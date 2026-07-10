@@ -1397,3 +1397,12 @@ body {
   filter: blur(.15px); opacity: .78;
 }
 .softbody-app[data-background="sea"] .sea-sparkle { opacity: .72; }
+
+
+/* Painted sea asset replaces procedural foam and graphic wave shapes. */
+.softbody-app[data-background="sea"] .background-scene {
+  background: #a5e0ea url("./assets/beach-background-painted.png") center center / cover no-repeat;
+}
+.softbody-app[data-background="sea"] .background-scene::before,
+.softbody-app[data-background="sea"] .background-scene::after { display: none; }
+.softbody-app[data-background="sea"] .background-scene > span { display: none !important; }

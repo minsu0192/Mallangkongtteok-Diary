@@ -237,11 +237,11 @@ export class MalangFaceTexture {
       ctx.fillStyle = "#f29a9b";
       ctx.beginPath();
       // Extend well below the mouth so the pull expression reads as a real 메롱.
-      ctx.ellipse(cx, cy + rx * 0.185, rx * 0.043, rx * 0.082, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx, cy + rx * 0.148, rx * 0.038, rx * 0.048, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.strokeStyle = "rgba(185, 91, 102, .46)";
       ctx.lineWidth = Math.max(2, rx * 0.009);
-      ctx.beginPath(); ctx.moveTo(cx, cy + rx * 0.14); ctx.lineTo(cx, cy + rx * 0.235); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(cx, cy + rx * 0.12); ctx.lineTo(cx, cy + rx * 0.18); ctx.stroke();
     } else if (expression === "gentle" && deepPress) {
       ctx.moveTo(cx - rx * 0.075, cy + rx * 0.065);
       ctx.quadraticCurveTo(cx, cy + rx * 0.13, cx + rx * 0.075, cy + rx * 0.065);
