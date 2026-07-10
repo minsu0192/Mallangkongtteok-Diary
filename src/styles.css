@@ -751,6 +751,70 @@ body {
   font-weight: 900;
 }
 
+.bg-suggestion-backdrop {
+  position: fixed;
+  z-index: 24;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: rgba(65, 42, 34, 0.18);
+  backdrop-filter: blur(4px);
+}
+
+.bg-suggestion {
+  display: grid;
+  gap: 8px;
+  width: min(90vw, 380px);
+  padding: 17px;
+  border: 2px solid rgba(96, 69, 61, 0.16);
+  border-radius: 18px;
+  background: rgba(255, 250, 243, 0.96);
+  box-shadow: 0 18px 48px rgba(91, 58, 42, 0.24);
+  color: #4b332b;
+}
+
+.bg-suggestion strong {
+  font-size: 14px;
+  font-weight: 900;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+}
+
+.bg-suggestion span {
+  color: #84604e;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+}
+
+.bg-suggestion-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 7px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.bg-suggestion-actions button {
+  min-height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(196, 137, 82, 0.18);
+  color: #5a4038;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 900;
+  line-height: 1.15;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+}
+
 .settings-panel {
   display: grid;
   gap: 8px;
@@ -1324,6 +1388,9 @@ body {
   left: -9%; bottom: -17%; width: 31px; height: 74px; border-radius: 55% 55% 34% 34%;
   background: linear-gradient(90deg, #79a7bd 0 17%, #f7ffff 18% 52%, #b7ddea 53% 79%, #5b849e 80% 100%);
   box-shadow: inset -5px 0 0 rgba(52,96,125,.25), inset 5px 0 0 rgba(255,255,255,.52), 0 0 15px rgba(166,232,255,.28);
+  /* Nose points up at rotate(0); rotating clockwise by (90deg - travel angle) keeps the nose
+     aimed exactly along the translate(118vw,-128vh) path regardless of viewport aspect ratio. */
+  --rocket-heading: calc(90deg - atan2(128vh, 118vw));
   opacity: 0; animation: rocket-diagonal 68s linear infinite;
 }
 .softbody-app[data-background="space"] .space-rocket::before {
@@ -1336,7 +1403,26 @@ body {
   background: radial-gradient(ellipse at 50% 18%, #fff9b8 0 18%, #ffbc54 33%, #f06b45 57%, transparent 72%);
   clip-path: polygon(50% 100%, 0 0, 33% 16%, 50% 0, 67% 16%, 100% 0); filter: drop-shadow(0 0 10px #ffb45c);
 }
-@keyframes rocket-diagonal { 0%, 86% { transform: translate(0,0) rotate(55deg) scale(.76); opacity: 0; } 87% { opacity: 1; } 97% { transform: translate(118vw,-128vh) rotate(55deg) scale(.9); opacity: 1; } 98%,100% { transform: translate(126vw,-136vh) rotate(55deg) scale(.9); opacity: 0; } }
+@keyframes rocket-diagonal { 0%, 86% { transform: translate(0,0) rotate(var(--rocket-heading)) scale(.76); opacity: 0; } 87% { opacity: 1; } 97% { transform: translate(118vw,-128vh) rotate(var(--rocket-heading)) scale(.9); opacity: 1; } 98%,100% { transform: translate(126vw,-136vh) rotate(var(--rocket-heading)) scale(.9); opacity: 0; } }
+
+.space-shooting-star { display: none; }
+.softbody-app[data-background="space"] .space-shooting-star {
+  display: block; position: absolute; top: 14%; left: 58%; width: 3px; height: 3px; border-radius: 50%;
+  background: #fff; box-shadow: 0 0 6px 2px rgba(255,255,255,.85);
+  --shoot-heading: calc(90deg - atan2(-26vh, 38vw));
+  opacity: 0; animation: shooting-star-streak 30s linear infinite;
+}
+.softbody-app[data-background="space"] .space-shooting-star::after {
+  content: ""; position: absolute; left: 50%; top: 0; width: 2px; height: 64px; transform: translateX(-50%);
+  background: linear-gradient(to bottom, rgba(255,255,255,.85), transparent);
+}
+@keyframes shooting-star-streak {
+  0%, 92% { transform: translate(0,0) rotate(var(--shoot-heading)); opacity: 0; }
+  92.5% { opacity: 1; }
+  94.5% { transform: translate(38vw,26vh) rotate(var(--shoot-heading)); opacity: 1; }
+  95%, 100% { transform: translate(38vw,26vh) rotate(var(--shoot-heading)); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .softbody-app[data-background="space"] .space-shooting-star { animation: none; } }
 
 .softbody-app[data-background="sea"] .background-scene::before {
   background:
