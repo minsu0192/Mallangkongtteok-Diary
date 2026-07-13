@@ -256,7 +256,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     let custardFlowMesh: THREE.Mesh | null = null;
     let custardFlowBasePositions: Float32Array | null = null;
     let custardCreamMaterial: THREE.MeshPhysicalMaterial | null = null;
-    let custardMouthMaterial: THREE.MeshPhysicalMaterial | null = null;
+    let custardMouthMaterial: THREE.MeshBasicMaterial | null = null;
     let custardFlow = 0;
     let custardFlowClock = 0;
     let custardReleaseAge = 1;
@@ -265,7 +265,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       custardCream = new THREE.Group();
       custardSpray = new THREE.Group();
       const creamBlobGeometry = new THREE.SphereGeometry(0.19, 20, 16);
-      const vomitMouthGeometry = new THREE.SphereGeometry(0.25, 24, 18);
+      const vomitMouthGeometry = new THREE.CircleGeometry(0.19, 64);
       const creamFlowShape = new THREE.Shape();
       creamFlowShape.moveTo(-0.1, -0.03);
       creamFlowShape.bezierCurveTo(-0.2, -0.1, -0.23, -0.25, -0.3, -0.38);
@@ -295,12 +295,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         transparent: true,
         opacity: 1
       });
-      custardMouthMaterial = new THREE.MeshPhysicalMaterial({
-        color: "#4b2824",
-        roughness: 0.42,
-        clearcoat: 0.18,
-        clearcoatRoughness: 0.34
-      });
+      custardMouthMaterial = new THREE.MeshBasicMaterial({ color: "#4b2824" });
       accessoryGeometries.push(creamBlobGeometry, creamFlowGeometry, vomitMouthGeometry);
       accessoryMaterials.push(custardCreamMaterial, custardMouthMaterial);
       custardFlowMesh = new THREE.Mesh(creamFlowGeometry, custardCreamMaterial);
@@ -308,15 +303,15 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       custardFlowBasePositions = Float32Array.from(creamFlowGeometry.attributes.position.array as ArrayLike<number>);
       custardSpray.add(custardFlowMesh);
       custardVomitMouth = new THREE.Mesh(vomitMouthGeometry, custardMouthMaterial);
-      custardVomitMouth.position.set(0, 0.035, -0.04);
-      custardVomitMouth.scale.set(1.12, 1.34, 0.14);
+      custardVomitMouth.position.set(0, 0.01, 0.018);
+      custardVomitMouth.scale.set(1.06, 1.18, 1);
       custardVomitMouth.visible = false;
       custardMouthCap = new THREE.Mesh(creamBlobGeometry, custardCreamMaterial);
       custardSpray.visible = false;
       custardMouthCap.visible = false;
       custardCream.add(custardVomitMouth, custardSpray, custardMouthCap);
       custardMouthAnchor.add(custardCream);
-      attachToSurface(custardMouthAnchor, new THREE.Vector3(0, -0.22, 1.12), 0.04);
+      attachToSurface(custardMouthAnchor, new THREE.Vector3(0, -0.26, 1.12), 0.04);
     }
 
     type SoapBubble = {
@@ -864,21 +859,21 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         const flowWave = Math.sin(custardFlowClock * 7.8) * visibleFlow;
         const flowSurge = 0.86 + ((custardFlowClock * 1.65) % 1) * 0.14;
         const mouthPulse = 1 + Math.sin(custardFlowClock * 4.6) * visibleFlow * 0.07;
-        custardVomitMouth.position.set(flowWave * 0.012, 0.035, -0.04);
-        custardVomitMouth.rotation.z = flowWave * 0.035;
+        custardVomitMouth.position.set(0, 0.01, 0.018);
+        custardVomitMouth.rotation.z = 0;
         custardVomitMouth.scale.set(
-          (1.12 + visibleFlow * 0.2) * mouthPulse,
-          (1.24 + visibleFlow * 0.28) / mouthPulse,
-          0.14
+          (1.06 + visibleFlow * 0.08) * mouthPulse,
+          (1.18 + visibleFlow * 0.1) * mouthPulse,
+          1
         );
-        custardSpray.position.set(flowWave * 0.055, -0.18, 0);
+        custardSpray.position.set(flowWave * 0.055, -0.13, 0);
         custardSpray.rotation.z = flowWave * 0.065;
         custardSpray.scale.set(
           (0.9 + visibleFlow * 0.5) * (1 + flowWave * 0.045),
           (0.28 + visibleFlow * 0.58) * flowSurge,
           0.86 + visibleFlow * 0.14
         );
-        custardMouthCap.position.set(flowWave * 0.018, -0.205, 0.055);
+        custardMouthCap.position.set(flowWave * 0.018, -0.15, 0.055);
         custardMouthCap.scale.set(
           (0.76 + visibleFlow * 0.22) * cutePulse,
           0.25 + visibleFlow * 0.1,
@@ -897,6 +892,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
             + Math.sin(custardFlowClock * 13 - downFlow * 14) * downFlow * visibleFlow * 0.016;
         }
         flowPosition.needsUpdate = true;
+        custardFlowMesh.geometry.computeVertexNormals();
 
         if (isCustardSqueezing && !wasCustardSqueezing) {
           soundEngine.play("custardSqueeze", { intensity: Math.max(0.25, squeezeStrength), speciesId });
