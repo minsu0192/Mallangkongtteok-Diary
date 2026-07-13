@@ -26,6 +26,8 @@ export interface MalangGeometryColors {
   inner: string;
   mid: string;
   outer: string;
+  /** Optional filling color used by layered pastry silhouettes. */
+  filling?: string;
 }
 
 export interface MalangGeometryShape {
@@ -36,7 +38,7 @@ export interface MalangGeometryShape {
   /** 표면 wobble(감자 특유의 울퉁불퉁함) 강도 배율. 0에 가까울수록 매끈한 반죽 표면이 된다. */
   wobbleScale: number;
   /** 종 전용 실루엣. */
-  silhouette?: "round" | "croissant" | "peach" | "choux" | "soap" | "raindropCake" | "cloud";
+  silhouette?: "round" | "croissant" | "peach" | "choux" | "creamPuff" | "soap" | "raindropCake" | "cloud";
   /** surface pattern baked into the deforming mesh. */
   surfacePattern?: "melonBread" | "chouxCracks";
 }
@@ -122,6 +124,7 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
     mid: new THREE.Color(colors?.mid ?? DEFAULT_COLOR_MID),
     outer: new THREE.Color(colors?.outer ?? DEFAULT_COLOR_OUTER)
   };
+  const fillingColor = new THREE.Color(colors?.filling ?? "#fff1a8");
   const { xScale, ySquash, wobbleScale } = shape ?? DEFAULT_SHAPE;
 
   const uv = new Float32Array(vertexCount * 2);
@@ -150,9 +153,15 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
       ? (1 - normalizedX * normalizedX) * 0.3 - Math.abs(normalizedX) * 0.19 + Math.abs(normalizedX) ** 3 * 0.2
       : 0;
     const peachGroove = silhouette === "peach" ? Math.exp(-normalizedX * normalizedX * 18) * Math.max(0, normalizedY) * 0.12 : 0;
+    const peachBottom = silhouette === "peach" ? THREE.MathUtils.smoothstep(-normalizedY, 0.18, 0.92) : 0;
+    const peachWidth = 1 - peachBottom * 0.34;
+    const peachPoint = silhouette === "peach" ? peachBottom * peachBottom * 0.105 : 0;
     // Shapes follow real choux buns, rounded soap bars, low raindrop-cake domes, and connected cumulus lobes.
-    const chouxCrown = silhouette === "choux"
+    const chouxCrown = silhouette === "choux" || silhouette === "creamPuff"
       ? 1 + (0.065 + Math.max(0, normalizedY) * 0.055) * Math.sin(theta * 7 + 0.6) + Math.max(0, normalizedY) * 0.035 * Math.sin(theta * 11 - 0.4)
+      : 1;
+    const creamPuffBand = silhouette === "creamPuff"
+      ? 1 + 0.12 * Math.exp(-Math.pow(Math.abs(normalizedY) / 0.2, 2)) - 0.07 * Math.exp(-Math.pow((Math.abs(normalizedY) - 0.31) / 0.1, 2))
       : 1;
     const soapX = silhouette === "soap" ? Math.sign(normalizedX) * Math.pow(Math.abs(normalizedX), 0.56) : normalizedX;
     const soapY = silhouette === "soap" ? Math.sign(normalizedY) * Math.pow(Math.abs(normalizedY), 0.56) : normalizedY;
@@ -160,8 +169,13 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
       ? (normalizedY < -0.72 ? -0.72 + (normalizedY + 0.72) * 0.18 : normalizedY)
       : normalizedY;
     const domeFlare = silhouette === "raindropCake" ? 1 + Math.max(0, -normalizedY) * 0.075 : 1;
-    // Separate overlapping puffs create the recognizable cumulus outline.
-    const cloudLobes = 1;
+    const cloudCrown = silhouette === "cloud" && normalizedY > 0
+      ? normalizedY * (
+          0.11 * Math.exp(-Math.pow((normalizedX + 0.56) / 0.28, 2)) +
+          0.22 * Math.exp(-Math.pow(normalizedX / 0.34, 2)) +
+          0.1 * Math.exp(-Math.pow((normalizedX - 0.56) / 0.28, 2))
+        )
+      : 0;
     const diagonalA = Math.abs(Math.sin(theta * 3.9 + phi * 3.1));
     const diagonalB = Math.abs(Math.sin(theta * 3.9 - phi * 3.1));
     const grooveDistance = Math.min(diagonalA, diagonalB);
@@ -170,12 +184,13 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
     const chouxCrack = shape?.surfacePattern === "chouxCracks"
       ? 0.975 + 0.025 * THREE.MathUtils.smoothstep(Math.abs(Math.sin(theta * 6.5 + phi * 4.2)), 0.08, 0.34)
       : 1;
-    const nx = soapX * domeFlare * cloudLobes * chouxCrown * wobble * xScale * (silhouette === "croissant" ? 1 + Math.abs(normalizedX) * 0.1 : 1) * cookieRelief * chouxCrack;
-    const ny = (soapY * croissantTaper * croissantPuff + croissantLift - peachGroove) * cloudLobes * chouxCrown * wobble * ySquash * cookieRelief * chouxCrack;
-    const chouxBaseY = silhouette === "choux" && ny < -0.5 ? -0.5 + (ny + 0.5) * 0.16 : ny;
+    const nx = soapX * peachWidth * domeFlare * chouxCrown * creamPuffBand * wobble * xScale * (silhouette === "croissant" ? 1 + Math.abs(normalizedX) * 0.1 : 1) * cookieRelief * chouxCrack;
+    const cloudY = silhouette === "cloud" && normalizedY < -0.56 ? -0.56 + (normalizedY + 0.56) * 0.14 : normalizedY;
+    const ny = (cloudY * croissantTaper * croissantPuff + croissantLift - peachGroove - peachPoint + cloudCrown) * chouxCrown * wobble * ySquash * cookieRelief * chouxCrack;
+    const chouxBaseY = (silhouette === "choux" || silhouette === "creamPuff") && ny < -0.5 ? -0.5 + (ny + 0.5) * 0.16 : ny;
     const resolvedY = silhouette === "raindropCake" ? domeY * wobble * ySquash : chouxBaseY;
     const depthScale = silhouette === "soap" ? 0.68 : silhouette === "raindropCake" ? 0.92 : 1;
-    const nz = (z / radius) * domeFlare * cloudLobes * chouxCrown * wobble * croissantTaper * croissantPuff * cookieRelief * chouxCrack * depthScale;
+    const nz = (z / radius) * (silhouette === "peach" ? 1 - peachBottom * 0.18 : 1) * domeFlare * chouxCrown * creamPuffBand * wobble * croissantTaper * croissantPuff * cookieRelief * chouxCrack * depthScale;
     const newX = nx * radius;
     const newY = resolvedY * radius;
     const newZ = nz * radius;
@@ -187,6 +202,11 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
 
     const dirLen = Math.hypot(newX, newY, newZ) || 1;
     const baseColor = bakeBaseColor(newX / dirLen, newY / dirLen, newZ / dirLen, resolvedColors);
+    if (silhouette === "creamPuff") {
+      const fillingMix = 1 - THREE.MathUtils.smoothstep(Math.abs(normalizedY), 0.18, 0.28);
+      const fillingShade = fillingColor.clone().multiplyScalar(0.94 + Math.max(0, newZ / radius) * 0.08);
+      baseColor.lerp(fillingShade, fillingMix);
+    }
     if (shape?.surfacePattern === "melonBread") baseColor.multiplyScalar(0.84 + cookieCell * 0.16);
     if (shape?.surfacePattern === "chouxCracks") baseColor.multiplyScalar(0.9 + chouxCrack * 0.1);
     color[i * 3] = baseColor.r;

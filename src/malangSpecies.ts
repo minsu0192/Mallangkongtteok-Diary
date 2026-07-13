@@ -86,7 +86,7 @@ const peach: MalangSpeciesDefinition = {
 
 const custard: MalangSpeciesDefinition = {
   id: "custard", displayName: "슈크림콩떡이", mbti: "ISTJ", profile: MALANG_3D_PROFILE_PRESETS.saltBread,
-  geometryColors: { inner: "#fff0a0", mid: "#dda044", outer: "#9b5828" }, geometryShape: { xScale: 1, ySquash: 0.84, wobbleScale: 0.1, silhouette: "choux", surfacePattern: "chouxCracks" },
+  geometryColors: { inner: "#f2b45d", mid: "#d7832f", outer: "#914814", filling: "#fff0a4" }, geometryShape: { xScale: 1.04, ySquash: 0.9, wobbleScale: 0.08, silhouette: "creamPuff", surfacePattern: "chouxCracks" },
   interaction: { pressLimit: 0.7, pullLimit: 0.9, throwMultiplier: 0.38, collisionRestitution: 0.2, movementDrag: 0.95, returnForce: 4.5 },
   facePalette: { expression: "gentle", spotColor: "#a86a31", blushColor: "#ef9a7f", eyeColor: "#5b3b28", mouthColor: "#68432d", spots: [[0.23, 0.28, 0.012], [0.7, 0.22, 0.01], [0.78, 0.57, 0.011]] },
   speechLines: {
@@ -125,14 +125,14 @@ const waterMochi: MalangSpeciesDefinition = {
 
 const cloud: MalangSpeciesDefinition = {
   id: "cloud", displayName: "구름콩떡이", mbti: "INTJ", profile: MALANG_3D_PROFILE_PRESETS.character,
-  geometryColors: { inner: "#ffffff", mid: "#f5f9ff", outer: "#dce9f8" }, geometryShape: { xScale: 0.88, ySquash: 0.76, wobbleScale: 0, silhouette: "cloud" },
+  geometryColors: { inner: "#ffffff", mid: "#f5f9ff", outer: "#dce9f8" }, geometryShape: { xScale: 1.12, ySquash: 0.76, wobbleScale: 0, silhouette: "cloud" },
   interaction: { pressLimit: 0.64, pullLimit: 1.04, throwMultiplier: 0.46, collisionRestitution: 0.34, movementDrag: 0.963, returnForce: 4.05 },
   facePalette: { expression: "curious", spotColor: "#b7cae7", blushColor: "#e7a3b5", eyeColor: "#40516d", mouthColor: "#4b5d78", spots: [] },
   speechLines: {
-    press: ["압력 변화 확인", "생각이 납작해졌어", "계획에는 있었어"], pull: ["가능 범위 계산 중", "구름선이 늘어나", "예상보다 흥미롭네"],
-    spin: ["궤도 계산 완료", "관점을 바꾸는 중", "한 바퀴면 충분해"], bounce: ["착지 오차 없음", "다음 경로 계산", "복귀하겠다"],
-    idle: ["생각을 정리하는 중", "하늘은 좋은 작업실이야", "다음 수를 보고 있어"], hold: ["조용하면 괜찮아", "잠시 머물러도 돼", "안정적이군"],
-    morning: ["계획대로 시작하자", "맑은 아침이군", "오늘 목표 확인"], lunch: ["효율적으로 쉬자", "점심도 계획 안에 있어", "에너지 보충"], night: ["오늘 분석은 끝", "생각을 접어둘게", "내일 이어서 하자"]
+    press: ["폭신하게 꾸욱", "앗, 납작구름!", "간질간질 몽실"], pull: ["쭈욱 늘어났어", "살살 당겨줘~", "구름꼬리 길어진다"],
+    spin: ["빙글몽글~", "하늘 한 바퀴!", "구름 춤춘다"], bounce: ["콩! 다시 몽실", "폭신 착지~", "통통 떠올라"],
+    idle: ["몽실몽실 놀자", "오늘 하늘 포근해", "옆에 둥실 있을게"], hold: ["포옥 안아줘", "손이 따뜻해", "조금만 더 같이"],
+    morning: ["좋은 아침, 몽실!", "햇살이 간질간질", "둥실 일어났어"], lunch: ["구름도 냠냠", "같이 쉬어갈래?", "배가 몽글 고파"], night: ["달빛 덮고 잘 자", "포근한 꿈 꿔", "별 옆에 둥실둥실"]
   }
 };
 

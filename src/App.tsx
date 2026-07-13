@@ -5,6 +5,7 @@ import { DEFAULT_SPECIES_ID, MALANG_SPECIES, type MalangSpeciesId } from "./mala
 import { useMalangProgress } from "./useMalangProgress";
 import { hasSeenAffectionIntro, markAffectionIntroSeen } from "./malangProgress";
 import { adsBridge } from "./adsBridge";
+import { getSoundEnabled, setSoundEnabled, soundEngine } from "./soundEngine";
 
 type MenuSection = "collection" | "shop" | "settings";
 
@@ -34,7 +35,7 @@ const BACKGROUND_KEY = "mallangkong:background";
 const menuItems: MenuItem[] = [
   { id: "collection", title: "보관함", description: "내 콩떡이 보기", status: "사용 가능" },
   { id: "shop", title: "상점", description: "가오픈 콩떡이", status: "가오픈" },
-  { id: "settings", title: "설정", description: "진동과 배경색", status: "사용 가능" }
+  { id: "settings", title: "설정", description: "진동과 배경", status: "사용 가능" }
 ];
 
 const RECOMMENDED_BACKGROUND: Record<MalangSpeciesId, string> = {
@@ -91,6 +92,7 @@ export default function App() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [activeSection, setActiveSection] = useState<MenuSection | null>(null);
   const [hapticsOn, setHapticsOn] = useState(() => getHapticsEnabled());
+  const [soundsOn, setSoundsOn] = useState(() => getSoundEnabled());
   const [hapticNoticeOpen, setHapticNoticeOpen] = useState(false);
   const [previewItem, setPreviewItem] = useState<ShopItem | null>(null);
   const [backgroundId, setBackgroundId] = useState(readStoredBackground);
@@ -152,6 +154,7 @@ export default function App() {
 
   const playSoftTap = () => {
     platformBridge.haptic?.("soft");
+    soundEngine.play("touch", { intensity: 0.28, speciesId: activeSpeciesId });
   };
 
   const openMenu = () => {
@@ -221,6 +224,15 @@ export default function App() {
     setHapticsOn(next);
     setHapticsEnabled(next);
     if (next) platformBridge.haptic?.("medium");
+  };
+
+  const toggleSounds = () => {
+    const next = !soundsOn;
+    setSoundsOn(next);
+    setSoundEnabled(next);
+    if (next) {
+      void soundEngine.unlock().then(() => soundEngine.play("touch", { intensity: 0.42, speciesId: activeSpeciesId }));
+    }
   };
 
   const chooseBackground = (id: string) => {
@@ -441,22 +453,34 @@ export default function App() {
                   <span>{hapticsOn ? "ON" : "OFF"}</span>
                 </button>
               </div>
+              <div className="settings-row">
+                <div>
+                  <strong>효과음</strong>
+                  <span>콩떡이를 만질 때 귀여운 소리가 나요</span>
+                </div>
+                <button className={soundsOn ? "toggle-button on" : "toggle-button"} type="button" onClick={toggleSounds} aria-pressed={soundsOn}>
+                  <span>{soundsOn ? "ON" : "OFF"}</span>
+                </button>
+              </div>
               <div className="settings-row colors">
                 <div>
-                  <strong>배경색</strong>
+                  <strong>배경</strong>
                   <span>콩떡이 뒤의 분위기를 바꿔요</span>
                 </div>
-                <div className="color-swatches" role="list" aria-label="배경색 선택">
+                <div className="background-options" role="list" aria-label="배경 선택">
                   {backgroundOptions.map((option) => (
                     <button
-                      className={option.id === backgroundId ? "color-swatch selected" : "color-swatch"}
+                      className={option.id === backgroundId ? "background-option selected" : "background-option"}
+                      data-background-preview={option.id}
                       key={option.id}
                       type="button"
                       onClick={() => chooseBackground(option.id)}
-                      style={{ background: option.value }}
+                      style={{ "--background-preview": option.value } as CSSProperties}
                       aria-label={option.name + " 배경"}
                       aria-pressed={option.id === backgroundId}
-                    />
+                    >
+                      <span>{option.name}</span>
+                    </button>
                   ))}
                 </div>
               </div>

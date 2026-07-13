@@ -6,6 +6,7 @@ import { pointerToWorldRay, raycastProxySphere, intersectPlaneZ, type Ray } from
 import { MalangFaceTexture } from "./game/softbody3d/faceTexture";
 import { platformBridge, type HapticStyle } from "./platformBridge";
 import { MALANG_SPECIES, DEFAULT_SPECIES_ID, type MalangSpeciesId, type SpeechMood } from "./malangSpecies";
+import { soundEngine, type SoundCue } from "./soundEngine";
 
 const BLOB_RADIUS = 1.4;
 const ICOSAHEDRON_DETAIL = 4;
@@ -117,11 +118,22 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     const lastHapticAt = new Map<HapticKey, number>();
     let wasLimitPulling = false;
     let wasDeepPressed = false;
+    let wasCustardSqueezing = false;
+    let wasTongueOut = false;
+    const soundForHaptic: Record<HapticKey, SoundCue> = {
+      touch: "touch", press: "press", pull: "pull", limit: "compressed",
+      release: "release", wall: "wall", floor: "floor", compressed: "compressed"
+    };
+    const hapticIntensity: Record<HapticStyle, number> = {
+      soft: 0.34, light: 0.46, tick: 0.28, medium: 0.68,
+      heavy: 0.94, warning: 0.86, rumble: 1
+    };
     const pulseHaptic = (style: HapticStyle, key: HapticKey, now: number, cooldownMs: number) => {
       const last = lastHapticAt.get(key) ?? -Infinity;
       if (now - last < cooldownMs) return;
       lastHapticAt.set(key, now);
       platformBridge.haptic?.(style);
+      soundEngine.play(soundForHaptic[key], { intensity: hapticIntensity[style], speciesId });
     };
     const showSpeechText = (text: string, now = performance.now(), force = false) => {
       if (!force && now - lastSpeechAt < 1200) return;
@@ -208,84 +220,106 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       surfaceAttachments.push({ object, vertex: closest, lift, baseScale: object.scale.clone() });
     };
     if (species.accessory === "leaf") {
-      // A pointed, asymmetrical leaf reads clearly at phone scale. The group is
-      // surface-anchored while the child retains its local tilt and shape.
-      const leafShape = new THREE.Shape();
-      leafShape.moveTo(0, -0.08);
-      leafShape.bezierCurveTo(-0.42, 0.04, -0.38, 0.7, 0, 1.12);
-      leafShape.bezierCurveTo(0.34, 0.68, 0.46, 0.08, 0, -0.08);
-      const leafGeometry = new THREE.ShapeGeometry(leafShape, 20);
-      const leafMaterial = new THREE.MeshPhysicalMaterial({ color: "#74bb58", roughness: 0.62, clearcoat: 0.13, side: THREE.DoubleSide });
+      // A rounded, tapered volume catches the same light as the peach body.
+      const leafGeometry = new THREE.SphereGeometry(1, 28, 18);
+      const leafPositions = leafGeometry.attributes.position as THREE.BufferAttribute;
+      for (let i = 0; i < leafPositions.count; i += 1) {
+        const x = leafPositions.getX(i);
+        const y = leafPositions.getY(i);
+        const z = leafPositions.getZ(i);
+        leafPositions.setXYZ(i, x * (0.38 + (y + 1) * 0.035), y * 0.72, z * 0.13 + x * 0.045);
+      }
+      leafGeometry.computeVertexNormals();
+      const leafMaterial = new THREE.MeshPhysicalMaterial({ color: "#74bb58", roughness: 0.44, clearcoat: 0.48, clearcoatRoughness: 0.24 });
       accessoryGeometries.push(leafGeometry);
       accessoryMaterials.push(leafMaterial);
       const leaf = new THREE.Mesh(leafGeometry, leafMaterial);
-      leaf.rotation.z = -0.58;
+      leaf.rotation.set(0.2, -0.28, -0.72);
       const leafAnchor = new THREE.Group();
       leafAnchor.add(leaf);
-      leafAnchor.scale.set(1.28, 1.42, 1);
-      attachToSurface(leafAnchor, new THREE.Vector3(0.02, 1.18, 0.38), 0.12);
+      leafAnchor.scale.set(0.82, 0.9, 0.82);
+      attachToSurface(leafAnchor, new THREE.Vector3(0.02, 1.18, 0.38), 0.1);
     }
+
     let custardCream: THREE.Group | null = null;
+    let custardCreamBody: THREE.Mesh | null = null;
     if (speciesId === "custard") {
-      // A tiny Gudetama-like "bleh" of custard, anchored to the deforming mouth.
-      // The anchor follows translation, rotation, and the mouth surface itself.
-      const custardMouthAnchor = new THREE.Group();
+      // Cream is squeezed from the lower shell seam, well below the face.
+      const custardSeamAnchor = new THREE.Group();
       custardCream = new THREE.Group();
-      const creamGeometry = new THREE.SphereGeometry(0.075, 16, 10);
-      const creamMaterial = new THREE.MeshPhysicalMaterial({ color: "#fff2a6", roughness: 0.3, clearcoat: 0.38 });
+      const creamGeometry = new THREE.CapsuleGeometry(0.13, 0.48, 10, 20);
+      const creamMaterial = new THREE.MeshPhysicalMaterial({ color: "#fff2a6", roughness: 0.24, clearcoat: 0.58, clearcoatRoughness: 0.18 });
       accessoryGeometries.push(creamGeometry);
       accessoryMaterials.push(creamMaterial);
-      for (let i = 0; i < 3; i += 1) {
-        const drop = new THREE.Mesh(creamGeometry, creamMaterial);
-        drop.position.set(Math.sin(i * 1.8) * 0.014, -i * 0.082, i * 0.018);
-        drop.scale.set(1 - i * 0.14, 0.82 + i * 0.08, 0.9);
-        custardCream.add(drop);
-      }
-      custardCream.position.set(0, -0.015, 0.015);
-      custardCream.scale.setScalar(0.01);
+      custardCreamBody = new THREE.Mesh(creamGeometry, creamMaterial);
+      custardCreamBody.position.set(0.2, -0.25, 0.035);
+      custardCream.add(custardCreamBody);
+      custardCream.scale.set(0.01, 0.01, 0.01);
       custardCream.visible = false;
-      custardMouthAnchor.add(custardCream);
-      attachToSurface(custardMouthAnchor, new THREE.Vector3(0, -0.16, 1.28), 0.035);
+      custardSeamAnchor.add(custardCream);
+      attachToSurface(custardSeamAnchor, new THREE.Vector3(0.2, -0.58, 1.05), 0.035);
     }
 
-    if (isCloud) {
-      // A classic cumulus outline: a broad soft base with a high center crown
-      // and overlapping side puffs, all kept behind the face-bearing core.
-      const puffGeometry = new THREE.SphereGeometry(0.7, 28, 20);
-      const puffMaterial = new THREE.MeshPhysicalMaterial({ color: "#f8fbff", roughness: 0.82, clearcoat: 0.12 });
-      accessoryGeometries.push(puffGeometry);
-      accessoryMaterials.push(puffMaterial);
-      const puffLayout: Array<[number, number, number, number, number]> = [
-        [-1.02, -0.2, 0.72, 0.58, -0.32], [-0.56, -0.4, 0.88, 0.58, -0.3],
-        [0, -0.46, 1.08, 0.58, -0.34], [0.58, -0.39, 0.88, 0.58, -0.3],
-        [1.02, -0.18, 0.72, 0.58, -0.32], [-0.5, 0.26, 0.82, 0.86, -0.36],
-        [0.02, 0.55, 0.94, 1.02, -0.4], [0.58, 0.25, 0.8, 0.82, -0.36]
-      ];
-      for (const [x, y, sx, sy, z] of puffLayout) {
-        const puff = new THREE.Mesh(puffGeometry, puffMaterial);
-        puff.position.set(x, y, z);
-        puff.scale.set(sx, sy, 0.7);
-        mesh.add(puff);
-      }
-    }
-
-    type SoapTrailBubble = { mesh: THREE.Mesh; material: THREE.MeshBasicMaterial; bornAt: number };
-    const soapTrailBubbles: SoapTrailBubble[] = [];
-    let soapTrailCursor = 0;
-    const lastSoapTrailPosition = new THREE.Vector3();
+    type SoapBubble = {
+      mesh: THREE.Mesh;
+      material: THREE.MeshPhysicalMaterial;
+      bornAt: number;
+      lifeMs: number;
+      riseSpeed: number;
+      drift: number;
+      phase: number;
+      baseScale: number;
+    };
+    const soapBubbles: SoapBubble[] = [];
+    let soapBubbleCursor = 0;
+    let nextSoapBubbleAt = 0;
+    let soapRecoveryUntil = 0;
+    const soapRecoveryOrigins: THREE.Vector3[] = [];
     if (isSoap) {
-      const trailGeometry = new THREE.RingGeometry(0.055, 0.09, 18);
-      accessoryGeometries.push(trailGeometry);
-      for (let i = 0; i < 22; i += 1) {
-        const trailMaterial = new THREE.MeshBasicMaterial({ color: i % 3 === 0 ? "#fff7b2" : "#ffffff", transparent: true, opacity: 0, depthWrite: false });
-        const bubble = new THREE.Mesh(trailGeometry, trailMaterial);
+      const bubbleGeometry = new THREE.SphereGeometry(0.13, 18, 12);
+      accessoryGeometries.push(bubbleGeometry);
+      for (let i = 0; i < 30; i += 1) {
+        const bubbleMaterial = new THREE.MeshPhysicalMaterial({
+          color: i % 4 === 0 ? "#fff4a8" : "#ffffff",
+          transparent: true,
+          opacity: 0,
+          roughness: 0.08,
+          clearcoat: 1,
+          clearcoatRoughness: 0.04,
+          transmission: 0.08,
+          depthWrite: false
+        });
+        const bubble = new THREE.Mesh(bubbleGeometry, bubbleMaterial);
         bubble.visible = false;
-        bubble.position.z = 0.24;
         scene.add(bubble);
-        accessoryMaterials.push(trailMaterial);
-        soapTrailBubbles.push({ mesh: bubble, material: trailMaterial, bornAt: -Infinity });
+        accessoryMaterials.push(bubbleMaterial);
+        soapBubbles.push({ mesh: bubble, material: bubbleMaterial, bornAt: -Infinity, lifeMs: 1400, riseSpeed: 0.25, drift: 0, phase: 0, baseScale: 1 });
       }
     }
+    const emitSoapBubbles = (localOrigin: THREE.Vector3, now: number, count = 4) => {
+      if (soapBubbles.length === 0) return;
+      soundEngine.play("soapBubble", { intensity: clamp(count / 5, 0.45, 1), speciesId });
+      mesh.updateMatrixWorld(true);
+      const worldOrigin = mesh.localToWorld(localOrigin.clone());
+      for (let i = 0; i < count; i += 1) {
+        const bubble = soapBubbles[soapBubbleCursor % soapBubbles.length];
+        soapBubbleCursor += 1;
+        bubble.bornAt = now;
+        bubble.lifeMs = 1150 + Math.random() * 650;
+        bubble.riseSpeed = 0.22 + Math.random() * 0.2;
+        bubble.drift = (Math.random() - 0.5) * 0.16;
+        bubble.phase = Math.random() * Math.PI * 2;
+        bubble.baseScale = 0.72 + Math.random() * 0.78;
+        bubble.mesh.position.set(
+          worldOrigin.x + (Math.random() - 0.5) * 0.22,
+          worldOrigin.y + (Math.random() - 0.5) * 0.12,
+          Math.max(0.3, worldOrigin.z + 0.08 + Math.random() * 0.08)
+        );
+        bubble.mesh.scale.setScalar(bubble.baseScale);
+        bubble.material.opacity = 0;
+        bubble.mesh.visible = true;
+      }
+    };
     const attachmentNormal = new THREE.Vector3();
     const updateSurfaceAttachments = () => {
       const positions = build.geometry.attributes.position.array as Float32Array;
@@ -377,6 +411,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
 
     const pointerDown = (event: PointerEvent) => {
       event.preventDefault();
+      void soundEngine.unlock();
       canvas.setPointerCapture(event.pointerId);
       const world = new THREE.Vector3();
       const planeWorld = new THREE.Vector3();
@@ -404,7 +439,9 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         pullDirLocal: normalLocal.clone()
       });
       linearVelocity.multiplyScalar(0.25);
-      pulseHaptic("soft", "touch", event.timeStamp || performance.now(), 90);
+      const touchNow = event.timeStamp || performance.now();
+      if (isSoap) emitSoapBubbles(anchorLocal, touchNow, 5);
+      pulseHaptic("soft", "touch", touchNow, 90);
     };
 
     const pointerMove = (event: PointerEvent) => {
@@ -427,6 +464,11 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       const grab = grabs.get(event.pointerId);
       const hadTwoGrabsBeforeRelease = grabs.size === 2;
       if (grab) releasedVelocity.copy(grab.velocityWorld);
+      if (isSoap && grab) {
+        soapRecoveryOrigins.push(grab.anchorLocal.clone());
+        if (soapRecoveryOrigins.length > 3) soapRecoveryOrigins.shift();
+        soapRecoveryUntil = (event.timeStamp || performance.now()) + 800;
+      }
       grabs.delete(event.pointerId);
       const releaseNow = event.timeStamp || performance.now();
       const remainingGrabCount = grabs.size;
@@ -449,6 +491,14 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       }
 
       if (remainingGrabCount === 0 && grab) {
+        soundEngine.play("release", {
+          intensity: clamp(
+            Math.max(Math.abs(grab.smoothedSignedDistance) / (BLOB_RADIUS * 0.7), releasedVelocity.length() / (BLOB_RADIUS * 3)),
+            0.25,
+            1
+          ),
+          speciesId
+        });
         // 천천히 쭉 당기기만 하고 손가락은 거의 안 움직인 채 뗀 경우에도, 당겨진
         // 거리 자체를 발사 속도에 더해 고무줄처럼 날아가게 한다. (비치볼 전용 기믹)
         if (arcadeLaunch && grab.smoothedSignedDistance > BLOB_RADIUS * 0.15) {
@@ -610,7 +660,10 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         if (lastTwoFingerAngle !== null) {
           const delta = shortestAngleDelta(angle, lastTwoFingerAngle);
           angularVelocity += clamp(delta / dt, -14, 14) * 0.13 * (arcadeLaunch?.spinGain ?? 1);
-          if (Math.abs(delta) > 0.045) showSpeech("spin", now);
+          if (Math.abs(delta) > 0.045) {
+            showSpeech("spin", now);
+            soundEngine.play("spin", { intensity: clamp(Math.abs(delta) * 5, 0.25, 1), speciesId });
+          }
         }
         lastTwoFingerAngle = angle;
       } else {
@@ -691,42 +744,46 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       const stretchPull = activeStretch
         ? activeGrabs[0].smoothedPlaneWorld.distanceTo(activeGrabs[1].smoothedPlaneWorld) / Math.max(0.001, BLOB_RADIUS * 1.32)
         : 0;
-      if (custardCream) {
-        const squeezeStrength = activeGrabs.length > 0 ? clamp((maxPress - 0.32) * 1.35, 0, 1) : 0;
-        custardCream.visible = squeezeStrength > 0.04;
-        // Intentionally tiny: a short, soft "bleh", never a large filling rope.
-        const creamScale = 0.46 + squeezeStrength * 0.24;
-        custardCream.scale.set(creamScale, 0.2 + squeezeStrength * 0.62, creamScale);
-      }
-      if (soapTrailBubbles.length > 0) {
-        const travel = mesh.position.distanceTo(lastSoapTrailPosition);
-        const recentHandSpeed = activeGrabs.reduce((speed, grab) => now - grab.lastEventTime < 150 ? Math.max(speed, grab.velocityWorld.length()) : speed, 0);
-        if (travel > 0.12 && (recentHandSpeed > 0.18 || linearVelocity.length() > 0.2)) {
-          for (let i = 0; i < 2; i += 1) {
-            const trail = soapTrailBubbles[soapTrailCursor % soapTrailBubbles.length];
-            soapTrailCursor += 1;
-            const side = i === 0 ? -1 : 1;
-            trail.mesh.position.set(
-              lastSoapTrailPosition.x + (mesh.position.x - lastSoapTrailPosition.x) * 0.35 + side * 0.11,
-              lastSoapTrailPosition.y + (mesh.position.y - lastSoapTrailPosition.y) * 0.35 - 0.34 + i * 0.08,
-              0.24
-            );
-            trail.mesh.scale.setScalar(0.62 + (soapTrailCursor % 4) * 0.1);
-            trail.mesh.visible = true;
-            trail.bornAt = now;
-          }
-          lastSoapTrailPosition.copy(mesh.position);
+      if (custardCream && custardCreamBody) {
+        const rawPress = activeGrabs.reduce(
+          (amount, grab) => Math.max(amount, clamp(-grab.smoothedSignedDistance / (BLOB_RADIUS * 0.55), 0, 1)),
+          0
+        );
+        const squeezeStrength = clamp((rawPress - 0.28) / 0.72, 0, 1);
+        custardCream.visible = squeezeStrength > 0.015;
+        const easedSqueeze = squeezeStrength * squeezeStrength * (3 - 2 * squeezeStrength);
+        custardCream.scale.set(0.62 + easedSqueeze * 0.28, 0.05 + easedSqueeze * 0.95, 0.62 + easedSqueeze * 0.2);
+        custardCreamBody.position.y = -0.08 - easedSqueeze * 0.24;
+        const isCustardSqueezing = squeezeStrength > 0.08;
+        if (isCustardSqueezing && !wasCustardSqueezing) {
+          soundEngine.play("custardSqueeze", { intensity: 0.72, speciesId });
+        } else if (!isCustardSqueezing && wasCustardSqueezing) {
+          soundEngine.play("custardRetract", { intensity: 0.58, speciesId });
         }
-        for (const trail of soapTrailBubbles) {
-          const age = now - trail.bornAt;
-          if (age >= 1500) {
-            trail.mesh.visible = false;
+        wasCustardSqueezing = isCustardSqueezing;
+      }
+      if (soapBubbles.length > 0) {
+        if (activeGrabs.length > 0 && now >= nextSoapBubbleAt) {
+          for (const grab of activeGrabs) emitSoapBubbles(grab.anchorLocal, now, 3 + Math.floor(Math.random() * 3));
+          nextSoapBubbleAt = now + 115;
+        } else if (activeGrabs.length === 0 && now < soapRecoveryUntil && now >= nextSoapBubbleAt && soapRecoveryOrigins.length > 0) {
+          const origin = soapRecoveryOrigins[Math.floor(Math.random() * soapRecoveryOrigins.length)];
+          emitSoapBubbles(origin, now, 4);
+          nextSoapBubbleAt = now + 125;
+        }
+        for (const bubble of soapBubbles) {
+          if (!bubble.mesh.visible) continue;
+          const age = now - bubble.bornAt;
+          if (age >= bubble.lifeMs) {
+            bubble.mesh.visible = false;
+            bubble.material.opacity = 0;
             continue;
           }
-          const life = clamp(age / 1500, 0, 1);
-          trail.material.opacity = Math.sin(life * Math.PI) * 0.62;
-          trail.mesh.scale.multiplyScalar(1 + dt * 0.42);
-          trail.mesh.position.y += dt * 0.045;
+          const life = clamp(age / bubble.lifeMs, 0, 1);
+          bubble.material.opacity = Math.sin(life * Math.PI) * 0.68;
+          bubble.mesh.position.y += bubble.riseSpeed * dt;
+          bubble.mesh.position.x += (bubble.drift + Math.sin(life * Math.PI * 3 + bubble.phase) * 0.035) * dt;
+          bubble.mesh.scale.setScalar(bubble.baseScale * (1 + life * 0.48));
         }
       }
       faceTexture.update({
@@ -734,6 +791,9 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         activeStretch,
         strain: clamp(stretchPull - 0.6, 0, 1.6)
       });
+      const tongueOut = speciesId === "saltBread" && activeStretch && stretchPull > 0.62;
+      if (tongueOut && !wasTongueOut) soundEngine.play("tongue", { intensity: 0.62, speciesId });
+      wasTongueOut = tongueOut;
 
       renderer.render(scene, camera);
 

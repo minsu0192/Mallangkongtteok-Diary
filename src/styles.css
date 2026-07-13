@@ -998,21 +998,106 @@ body {
   margin-left: -20px;
 }
 
-.color-swatches {
+.settings-row.colors {
+  grid-template-columns: minmax(0, 1fr);
+  align-items: stretch;
+}
+
+.background-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  min-width: 0;
+}
+
+.background-option {
+  position: relative;
   display: flex;
-  gap: 7px;
-}
-
-.color-swatch {
-  width: 30px;
-  height: 30px;
+  align-items: flex-end;
+  min-width: 0;
+  aspect-ratio: 1.45;
+  padding: 0;
+  overflow: hidden;
   border: 2px solid rgba(96, 69, 61, 0.16);
-  border-radius: 999px;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.45);
+  border-radius: 12px;
+  background: var(--background-preview);
+  background-position: center;
+  background-size: cover;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.34);
+  font: inherit;
+  transition: transform 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
 }
 
-.color-swatch.selected {
-  border-color: rgba(75, 51, 43, 0.72);
+.background-option:active {
+  transform: scale(0.97);
+}
+
+.background-option span {
+  width: 100%;
+  padding: 13px 5px 5px;
+  background: linear-gradient(180deg, transparent, rgba(45, 31, 27, 0.72));
+  color: #fff;
+  font-size: 10px;
+  font-weight: 900;
+  line-height: 1.2;
+  text-align: left;
+  text-shadow: 0 1px 2px rgba(34, 20, 16, 0.48);
+}
+
+.background-option.selected {
+  border-color: #5f8d78;
+  box-shadow: 0 0 0 2px rgba(255, 250, 243, 0.95), 0 0 0 4px rgba(95, 141, 120, 0.58);
+}
+
+.background-option.selected::after {
+  content: "✓";
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.94);
+  color: #3f735b;
+  font-size: 12px;
+  font-weight: 1000;
+  box-shadow: 0 2px 7px rgba(49, 34, 29, 0.2);
+}
+
+.background-option[data-background-preview="meadow"] {
+  background-image: url("./assets/melon-field-painted.png");
+}
+
+.background-option[data-background-preview="sea"] {
+  background-image: url("./assets/beach-background-painted.png");
+}
+
+.background-option[data-background-preview="potatoField"] {
+  background-image: url("./assets/potato-field-painted.png");
+}
+
+.background-option[data-background-preview="bakery"] {
+  background-image: url("./assets/bakery-background-painted.png");
+}
+
+.background-option[data-background-preview="sauna"] {
+  background-image: url("./assets/sauna-background-painted.png");
+}
+
+.background-option[data-background-preview="japan"] {
+  background-image: url("./assets/japan-background-painted.png");
+}
+
+.background-option[data-background-preview="sky"] {
+  background-image: url("./assets/sky-background-painted.png");
+}
+
+@media (max-width: 380px) {
+  .background-options {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .shop-preview {
