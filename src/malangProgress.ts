@@ -1,6 +1,6 @@
 import type { MalangSpeciesId } from "./malangSpecies";
 
-// 사업자 등록/수익화를 보류하는 동안에는 해금 대상이 없다 — 출시된 4종을 전부 기본 보유로 제공한다.
+// 사업자 등록/수익화를 보류하는 동안에는 해금 대상이 없다 — 출시된 8종을 전부 기본 보유로 제공한다.
 // 나중에 새 말랑이를 추가할 때 이 배열에 순서대로 넣으면 친밀도 해금이 다시 켜진다.
 export const UNLOCK_ORDER: MalangSpeciesId[] = [];
 const TIER_DURATIONS_MS: number[] = [];
@@ -19,8 +19,8 @@ const AFFECTION_KEY = "mallangkong:affection";
 const AFFECTION_INTRO_SEEN_KEY = "mallangkong:affection-intro-seen";
 const RENTAL_KEY = "mallangkong:rental";
 const RENTAL_DURATION_MS = 5 * 60_000;
-// 수익화 보류 기간 동안은 이미 출시된 4종을 전부 기본 보유로 제공한다.
-const DEFAULT_OWNED_SPECIES: MalangSpeciesId[] = ["potato", "saltBread", "beachBall", "peach"];
+// 수익화 보류 기간 동안은 이미 출시된 8종을 전부 기본 보유로 제공한다.
+const DEFAULT_OWNED_SPECIES: MalangSpeciesId[] = ["potato", "saltBread", "beachBall", "peach", "custard", "soap", "waterMochi", "cloud"];
 
 function readJson<T>(key: string): T | null {
   if (typeof window === "undefined") return null;
@@ -41,7 +41,7 @@ function writeJson(key: string, value: unknown) {
 export function loadOwnedSpecies(): MalangSpeciesId[] {
   const stored = readJson<MalangSpeciesId[]>(OWNED_KEY);
   if (!stored || !Array.isArray(stored) || stored.length === 0) return [...DEFAULT_OWNED_SPECIES];
-  return stored;
+  return [...new Set([...stored, ...DEFAULT_OWNED_SPECIES])];
 }
 
 export function saveOwnedSpecies(list: MalangSpeciesId[]): void {
