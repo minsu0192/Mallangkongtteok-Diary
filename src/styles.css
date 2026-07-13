@@ -639,6 +639,7 @@ body {
 }
 
 
+.update-notice-backdrop,
 .haptic-notice-backdrop {
   position: fixed;
   z-index: 24;
@@ -649,6 +650,38 @@ body {
   background: rgba(65, 42, 34, 0.18);
   backdrop-filter: blur(4px);
 }
+
+.update-notice {
+  display: grid;
+  gap: 11px;
+  width: min(90vw, 390px);
+  padding: 20px;
+  border: 2px solid rgba(54, 139, 179, 0.2);
+  border-radius: 24px;
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.98), rgba(231, 249, 255, 0.97));
+  box-shadow: 0 22px 56px rgba(35, 113, 151, 0.25);
+  color: #31586d;
+}
+
+.update-notice-kicker {
+  justify-self: start;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: #70c9e4;
+  color: white;
+  font-size: 10px;
+  font-weight: 950;
+  letter-spacing: 0.08em;
+}
+
+.update-notice strong { font-size: 18px; font-weight: 950; line-height: 1.25; word-break: keep-all; }
+.update-notice ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.update-notice li { display: grid; gap: 2px; padding: 10px 12px; border-radius: 14px; background: rgba(255, 255, 255, 0.72); }
+.update-notice li b { font-size: 13px; color: #32789a; }
+.update-notice li span { font-size: 11px; font-weight: 800; line-height: 1.4; color: #658392; word-break: keep-all; }
+.update-notice-actions { display: flex; justify-content: flex-end; gap: 7px; flex-wrap: wrap; }
+.update-notice button { min-height: 34px; padding: 0 13px; border: 0; border-radius: 999px; background: rgba(74, 166, 204, 0.15); color: #39748f; font: inherit; font-size: 12px; font-weight: 900; }
+.update-notice button:last-child { background: #58b6d7; color: white; }
 
 .haptic-notice {
   display: grid;

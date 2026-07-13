@@ -137,4 +137,4 @@ const cloud: MalangSpeciesDefinition = {
 };
 
 export const MALANG_SPECIES: Record<MalangSpeciesId, MalangSpeciesDefinition> = { potato, saltBread, beachBall, peach, custard, soap, waterMochi, cloud };
-export const DEFAULT_SPECIES_ID: MalangSpeciesId = "potato";
+export const DEFAULT_SPECIES_ID: MalangSpeciesId = "beachBall";

@@ -249,12 +249,10 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       attachToSurface(leafAnchor, new THREE.Vector3(0, 1.18, 0.34), 0.08);
     }
 
-    type CustardDrop = { mesh: THREE.Mesh; phase: number; sway: number; size: number };
     let custardCream: THREE.Group | null = null;
     let custardSpray: THREE.Group | null = null;
     let custardMouthCap: THREE.Mesh | null = null;
     let custardCreamMaterial: THREE.MeshPhysicalMaterial | null = null;
-    const custardDrops: CustardDrop[] = [];
     let custardFlow = 0;
     let custardFlowClock = 0;
     let custardReleaseAge = 1;
@@ -263,6 +261,25 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       custardCream = new THREE.Group();
       custardSpray = new THREE.Group();
       const creamBlobGeometry = new THREE.SphereGeometry(0.19, 20, 16);
+      const creamFlowShape = new THREE.Shape();
+      creamFlowShape.moveTo(-0.1, -0.03);
+      creamFlowShape.bezierCurveTo(-0.2, -0.1, -0.23, -0.25, -0.3, -0.38);
+      creamFlowShape.bezierCurveTo(-0.38, -0.52, -0.31, -0.67, -0.43, -0.73);
+      creamFlowShape.quadraticCurveTo(-0.3, -0.83, -0.14, -0.74);
+      creamFlowShape.quadraticCurveTo(0, -0.86, 0.15, -0.73);
+      creamFlowShape.quadraticCurveTo(0.3, -0.82, 0.43, -0.7);
+      creamFlowShape.bezierCurveTo(0.32, -0.61, 0.38, -0.5, 0.29, -0.37);
+      creamFlowShape.bezierCurveTo(0.22, -0.24, 0.2, -0.1, 0.1, -0.03);
+      creamFlowShape.quadraticCurveTo(0, 0.015, -0.1, -0.03);
+      const creamFlowGeometry = new THREE.ExtrudeGeometry(creamFlowShape, {
+        depth: 0.11,
+        steps: 1,
+        bevelEnabled: true,
+        bevelThickness: 0.025,
+        bevelSize: 0.018,
+        bevelSegments: 3
+      });
+      creamFlowGeometry.computeVertexNormals();
       custardCreamMaterial = new THREE.MeshPhysicalMaterial({
         color: "#fff3b6",
         roughness: 0.3,
@@ -273,36 +290,15 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         transparent: true,
         opacity: 1
       });
-      accessoryGeometries.push(creamBlobGeometry);
+      accessoryGeometries.push(creamBlobGeometry, creamFlowGeometry);
       accessoryMaterials.push(custardCreamMaterial);
-      const sprayBlobs: Array<[number, number, number, number]> = [
-        [0, -0.1, 0.72, 0.72],
-        [-0.09, -0.23, 0.84, 0.82], [0.09, -0.23, 0.84, 0.82],
-        [-0.19, -0.37, 0.94, 0.86], [0, -0.4, 1.02, 0.92], [0.19, -0.37, 0.94, 0.86],
-        [-0.31, -0.53, 1.02, 0.78], [-0.11, -0.57, 1.08, 0.84],
-        [0.11, -0.57, 1.08, 0.84], [0.31, -0.53, 1.02, 0.78]
-      ];
-      for (const [x, y, sx, sy] of sprayBlobs) {
-        const blob = new THREE.Mesh(creamBlobGeometry, custardCreamMaterial);
-        blob.position.set(x, y, 0.035);
-        blob.scale.set(sx, sy, 0.9);
-        custardSpray.add(blob);
-      }
+      const flowSheet = new THREE.Mesh(creamFlowGeometry, custardCreamMaterial);
+      flowSheet.position.z = -0.015;
+      custardSpray.add(flowSheet);
       custardMouthCap = new THREE.Mesh(creamBlobGeometry, custardCreamMaterial);
       custardSpray.visible = false;
       custardMouthCap.visible = false;
       custardCream.add(custardSpray, custardMouthCap);
-      for (let index = 0; index < 14; index += 1) {
-        const drop = new THREE.Mesh(creamBlobGeometry, custardCreamMaterial);
-        drop.visible = false;
-        custardCream.add(drop);
-        custardDrops.push({
-          mesh: drop,
-          phase: index / 14,
-          sway: Math.sin(index * 2.17) * 0.16,
-          size: 0.5 + ((index * 7) % 9) / 24
-        });
-      }
       custardMouthAnchor.add(custardCream);
       attachToSurface(custardMouthAnchor, new THREE.Vector3(0, -0.22, 1.12), 0.04);
     }
@@ -588,7 +584,11 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
           showSpeech("spin", releaseNow, true);
         } else if (releasedVelocity.length() > BLOB_RADIUS * 0.8) {
           linearVelocity.copy(releasedVelocity).multiplyScalar(interaction.throwMultiplier);
-          angularVelocity += clamp(-releasedVelocity.x * 0.9, -8, 8);
+          angularVelocity += clamp(
+            -releasedVelocity.x * (isCloud ? 2.8 : 0.9),
+            isCloud ? -18 : -8,
+            isCloud ? 18 : 8
+          );
           pulseHaptic(releasedVelocity.length() > BLOB_RADIUS * 3.2 ? "heavy" : "medium", "release", releaseNow, 160);
           showSpeech("bounce", releaseNow, true);
         }
@@ -730,7 +730,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         const angle = Math.atan2(dy, dx);
         if (lastTwoFingerAngle !== null) {
           const delta = shortestAngleDelta(angle, lastTwoFingerAngle);
-          angularVelocity += clamp(delta / dt, -14, 14) * 0.13 * (arcadeLaunch?.spinGain ?? 1);
+          angularVelocity += clamp(delta / dt, -14, 14) * 0.13 * (isCloud ? 5.2 : (arcadeLaunch?.spinGain ?? 1));
           if (Math.abs(delta) > 0.045) {
             showSpeech("spin", now);
             soundEngine.play("spin", { intensity: clamp(Math.abs(delta) * 5, 0.25, 1), speciesId });
@@ -783,7 +783,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       }
 
       mesh.rotation.z += angularVelocity * dt;
-      angularVelocity *= Math.pow(0.972, dt * 60);
+      angularVelocity *= Math.pow(isCloud ? 0.993 : 0.972, dt * 60);
       if (Math.abs(angularVelocity) < 0.002) angularVelocity = 0;
 
       const physicsStart = performance.now();
@@ -844,26 +844,21 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         custardCreamMaterial.opacity = releaseOpacity;
         custardSpray.visible = custardCream.visible;
         custardMouthCap.visible = custardCream.visible;
-        custardSpray.position.set(Math.sin(custardFlowClock * 4) * visibleFlow * 0.025, -0.03, 0);
-        custardSpray.scale.set((0.46 + visibleFlow * 0.76) * cutePulse, 0.42 + visibleFlow * 0.66, 0.72 + visibleFlow * 0.26);
-        custardMouthCap.position.set(0, -0.025, 0.045);
-        custardMouthCap.scale.setScalar((0.62 + visibleFlow * 0.36) * cutePulse);
-
-        for (const drop of custardDrops) {
-          const travel = (custardFlowClock * (0.66 + drop.size * 0.22) + drop.phase) % 1;
-          const activeDrop = visibleFlow > 0.12 && travel < 0.9;
-          drop.mesh.visible = custardCream.visible && activeDrop;
-          if (!activeDrop) continue;
-          const cappedTravel = Math.min(travel, 0.78);
-          const spread = 0.04 + cappedTravel * 0.42;
-          drop.mesh.position.set(
-            drop.sway * (0.45 + cappedTravel * 2.4) + Math.sin((travel + drop.phase) * Math.PI * 3) * spread * 0.18,
-            -0.14 - cappedTravel * 0.78,
-            0.045 + Math.cos(drop.phase * Math.PI * 2) * 0.03
-          );
-          const pulse = drop.size * (0.82 + Math.sin(cappedTravel * Math.PI) * 0.34) * (0.76 + visibleFlow * 0.34);
-          drop.mesh.scale.set(pulse * (0.9 + cappedTravel * 0.28), pulse, pulse);
-        }
+        const flowWave = Math.sin(custardFlowClock * 7.2) * visibleFlow;
+        const flowSurge = 0.94 + ((custardFlowClock * 1.4) % 1) * 0.06;
+        custardSpray.position.set(flowWave * 0.035, -0.025, 0);
+        custardSpray.rotation.z = flowWave * 0.045;
+        custardSpray.scale.set(
+          (0.72 + visibleFlow * 0.46) * (1 + flowWave * 0.035),
+          (0.34 + visibleFlow * 0.66) * flowSurge,
+          0.82 + visibleFlow * 0.18
+        );
+        custardMouthCap.position.set(0, -0.02, 0.045);
+        custardMouthCap.scale.set(
+          (0.66 + visibleFlow * 0.26) * cutePulse,
+          0.42 + visibleFlow * 0.2,
+          0.74 + visibleFlow * 0.16
+        );
 
         if (isCustardSqueezing && !wasCustardSqueezing) {
           soundEngine.play("custardSqueeze", { intensity: Math.max(0.25, squeezeStrength), speciesId });

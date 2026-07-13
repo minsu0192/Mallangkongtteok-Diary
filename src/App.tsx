@@ -31,6 +31,7 @@ type BackgroundOption = {
 
 const HAPTIC_NOTICE_HIDE_DATE_KEY = "mallangkong:haptic-notice-hide-date";
 const BACKGROUND_KEY = "mallangkong:background";
+const UPDATE_NOTICE_DISMISSED_KEY = "mallangkong:update-notice:summer-2026";
 
 const menuItems: MenuItem[] = [
   { id: "collection", title: "보관함", description: "내 콩떡이 보기", status: "사용 가능" },
@@ -80,7 +81,7 @@ const shopItems: ShopItem[] = [
   { mbti: "ESTJ", name: "공책콩떡이", description: "오늘의 말랑 계획을 적어요." }
 ];
 
-const DEFAULT_BACKGROUND_ID = "potatoField";
+const DEFAULT_BACKGROUND_ID = "sea";
 
 function readStoredBackground() {
   if (typeof window === "undefined") return DEFAULT_BACKGROUND_ID;
@@ -94,6 +95,9 @@ export default function App() {
   const [hapticsOn, setHapticsOn] = useState(() => getHapticsEnabled());
   const [soundsOn, setSoundsOn] = useState(() => getSoundEnabled());
   const [hapticNoticeOpen, setHapticNoticeOpen] = useState(false);
+  const [updateNoticeOpen, setUpdateNoticeOpen] = useState(() =>
+    typeof window !== "undefined" && window.localStorage.getItem(UPDATE_NOTICE_DISMISSED_KEY) !== "true"
+  );
   const [previewItem, setPreviewItem] = useState<ShopItem | null>(null);
   const [backgroundId, setBackgroundId] = useState(readStoredBackground);
   const [activeSpeciesId, setActiveSpeciesId] = useState<MalangSpeciesId>(DEFAULT_SPECIES_ID);
@@ -116,18 +120,19 @@ export default function App() {
   } = useMalangProgress();
 
   useEffect(() => {
+    if (updateNoticeOpen) return;
     const today = new Date().toISOString().slice(0, 10);
     if (window.localStorage.getItem(HAPTIC_NOTICE_HIDE_DATE_KEY) === today) return;
     const timer = window.setTimeout(() => setHapticNoticeOpen(true), 520);
     return () => window.clearTimeout(timer);
-  }, []);
+  }, [updateNoticeOpen]);
 
   useEffect(() => {
-    if (!nextUnlockTarget) return;
+    if (updateNoticeOpen || !nextUnlockTarget) return;
     if (hasSeenAffectionIntro()) return;
     const timer = window.setTimeout(() => setAffectionIntroOpen(true), 900);
     return () => window.clearTimeout(timer);
-  }, [nextUnlockTarget]);
+  }, [nextUnlockTarget, updateNoticeOpen]);
 
   useEffect(() => {
     refreshRental();
@@ -150,6 +155,11 @@ export default function App() {
       window.localStorage.setItem(HAPTIC_NOTICE_HIDE_DATE_KEY, today);
     }
     setHapticNoticeOpen(false);
+  };
+
+  const closeUpdateNotice = (neverShowAgain = false) => {
+    if (neverShowAgain) window.localStorage.setItem(UPDATE_NOTICE_DISMISSED_KEY, "true");
+    setUpdateNoticeOpen(false);
   };
 
   const playSoftTap = () => {
@@ -307,6 +317,23 @@ export default function App() {
         <span className="sea-sparkle sparkle-b" />
       </div>
       <MalangCharacter3D key={activeSpeciesId} speciesId={activeSpeciesId} onAffectionTick={registerAffectionTick} />
+      {updateNoticeOpen && (
+        <div className="update-notice-backdrop" role="dialog" aria-modal="true" aria-label="업데이트 안내">
+          <section className="update-notice">
+            <span className="update-notice-kicker">SUMMER UPDATE</span>
+            <strong>말랑한 친구들이 더 찾아왔어요!</strong>
+            <ul>
+              <li><b>새 말랑이 4종</b><span>복숭아 · 비누 · 물방울떡 · 구름</span></li>
+              <li><b>귀여운 효과음 추가</b><span>콩떡이와 상황마다 다른 소리가 나요</span></li>
+              <li><b>여름 메인 화면</b><span>비치볼콩떡이와 시원한 바다에서 시작해요</span></li>
+            </ul>
+            <div className="update-notice-actions">
+              <button type="button" onClick={() => { playSoftTap(); closeUpdateNotice(false); }}>다음에 또 보기</button>
+              <button type="button" onClick={() => { playSoftTap(); closeUpdateNotice(true); }}>다시 보지 않기</button>
+            </div>
+          </section>
+        </div>
+      )}
       {nextUnlockTarget && (
         <div className="affection-indicator" aria-live="polite">
           다음 말랑이: {MALANG_SPECIES[nextUnlockTarget].displayName} · 친밀도 {affectionPercent}%
