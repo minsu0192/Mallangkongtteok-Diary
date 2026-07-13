@@ -86,7 +86,7 @@ const peach: MalangSpeciesDefinition = {
 
 const custard: MalangSpeciesDefinition = {
   id: "custard", displayName: "슈크림콩떡이", mbti: "ISTJ", profile: MALANG_3D_PROFILE_PRESETS.saltBread,
-  geometryColors: { inner: "#fff1a8", mid: "#e9ad4d", outer: "#a9682f" }, geometryShape: { xScale: 1.04, ySquash: 0.9, wobbleScale: 0.12, silhouette: "choux", surfacePattern: "chouxCracks" },
+  geometryColors: { inner: "#fff0a0", mid: "#dda044", outer: "#9b5828" }, geometryShape: { xScale: 1, ySquash: 0.84, wobbleScale: 0.1, silhouette: "choux", surfacePattern: "chouxCracks" },
   interaction: { pressLimit: 0.7, pullLimit: 0.9, throwMultiplier: 0.38, collisionRestitution: 0.2, movementDrag: 0.95, returnForce: 4.5 },
   facePalette: { expression: "gentle", spotColor: "#a86a31", blushColor: "#ef9a7f", eyeColor: "#5b3b28", mouthColor: "#68432d", spots: [[0.23, 0.28, 0.012], [0.7, 0.22, 0.01], [0.78, 0.57, 0.011]] },
   speechLines: {
@@ -99,9 +99,9 @@ const custard: MalangSpeciesDefinition = {
 
 const soap: MalangSpeciesDefinition = {
   id: "soap", displayName: "비누콩떡이", mbti: "ENFJ", profile: MALANG_3D_PROFILE_PRESETS.riceCake,
-  geometryColors: { inner: "#efffff", mid: "#aee8df", outer: "#65bdb7" }, geometryShape: { xScale: 1.12, ySquash: 0.78, wobbleScale: 0.02, silhouette: "soap" },
-  interaction: { pressLimit: 0.78, pullLimit: 1.12, throwMultiplier: 0.42, collisionRestitution: 0.28, movementDrag: 0.956, returnForce: 4.2 },
-  facePalette: { expression: "dreamy", spotColor: "#71c9c1", blushColor: "#f2a5ac", eyeColor: "#3f716f", mouthColor: "#4d7b78", spots: [] },
+  geometryColors: { inner: "#fff9b8", mid: "#f4d84f", outer: "#d5aa22" }, geometryShape: { xScale: 1.04, ySquash: 0.7, wobbleScale: 0, silhouette: "soap" },
+  interaction: { pressLimit: 0.42, pullLimit: 0.68, throwMultiplier: 1.08, collisionRestitution: 0.52, movementDrag: 0.991, returnForce: 2.65 },
+  facePalette: { expression: "dreamy", spotColor: "#e1bd35", blushColor: "#f1a19d", eyeColor: "#66531e", mouthColor: "#725d20", spots: [] },
   speechLines: {
     press: ["보글보글 괜찮아?", "몽글몽글 씻어줄게", "거품이 피어났어"], pull: ["내가 곁에 있을게", "마음까지 쭈욱", "천천히 놓아줘"],
     spin: ["거품 동그라미", "함께 빙글빙글", "보글보글 한 바퀴"], bounce: ["폭신하게 받았어", "괜찮아, 다시 가자", "몽글 착지"],
@@ -112,7 +112,7 @@ const soap: MalangSpeciesDefinition = {
 
 const waterMochi: MalangSpeciesDefinition = {
   id: "waterMochi", displayName: "물방울떡이", mbti: "ISTP", profile: MALANG_3D_PROFILE_PRESETS.jelly,
-  geometryColors: { inner: "#f4ffff", mid: "#aee9f2", outer: "#5bb8cf" }, geometryShape: { xScale: 1.1, ySquash: 0.72, wobbleScale: 0.01, silhouette: "raindropCake" },
+  geometryColors: { inner: "#f4ffff", mid: "#aee9f2", outer: "#5bb8cf" }, geometryShape: { xScale: 1.02, ySquash: 0.9, wobbleScale: 0.01, silhouette: "raindropCake" },
   interaction: { pressLimit: 0.82, pullLimit: 1.25, throwMultiplier: 0.62, collisionRestitution: 0.62, movementDrag: 0.975, returnForce: 3.8 },
   facePalette: { expression: "curious", spotColor: "#8bdce7", blushColor: "#eda7af", eyeColor: "#285e70", mouthColor: "#356a79", spots: [] },
   speechLines: {
@@ -125,7 +125,7 @@ const waterMochi: MalangSpeciesDefinition = {
 
 const cloud: MalangSpeciesDefinition = {
   id: "cloud", displayName: "구름콩떡이", mbti: "INTJ", profile: MALANG_3D_PROFILE_PRESETS.character,
-  geometryColors: { inner: "#ffffff", mid: "#dcecff", outer: "#a7bee2" }, geometryShape: { xScale: 1.12, ySquash: 0.82, wobbleScale: 0.03, silhouette: "cloud" },
+  geometryColors: { inner: "#ffffff", mid: "#f5f9ff", outer: "#dce9f8" }, geometryShape: { xScale: 0.88, ySquash: 0.76, wobbleScale: 0, silhouette: "cloud" },
   interaction: { pressLimit: 0.64, pullLimit: 1.04, throwMultiplier: 0.46, collisionRestitution: 0.34, movementDrag: 0.963, returnForce: 4.05 },
   facePalette: { expression: "curious", spotColor: "#b7cae7", blushColor: "#e7a3b5", eyeColor: "#40516d", mouthColor: "#4b5d78", spots: [] },
   speechLines: {

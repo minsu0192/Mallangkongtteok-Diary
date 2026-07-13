@@ -152,21 +152,16 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
     const peachGroove = silhouette === "peach" ? Math.exp(-normalizedX * normalizedX * 18) * Math.max(0, normalizedY) * 0.12 : 0;
     // Shapes follow real choux buns, rounded soap bars, low raindrop-cake domes, and connected cumulus lobes.
     const chouxCrown = silhouette === "choux"
-      ? 1 + Math.max(0, normalizedY) * (0.025 * Math.sin(theta * 7 + 0.6) + 0.018 * Math.sin(theta * 11 - 0.4))
+      ? 1 + (0.065 + Math.max(0, normalizedY) * 0.055) * Math.sin(theta * 7 + 0.6) + Math.max(0, normalizedY) * 0.035 * Math.sin(theta * 11 - 0.4)
       : 1;
-    const soapX = silhouette === "soap" ? Math.sign(normalizedX) * Math.pow(Math.abs(normalizedX), 0.78) : normalizedX;
-    const soapY = silhouette === "soap" ? Math.sign(normalizedY) * Math.pow(Math.abs(normalizedY), 0.78) : normalizedY;
+    const soapX = silhouette === "soap" ? Math.sign(normalizedX) * Math.pow(Math.abs(normalizedX), 0.56) : normalizedX;
+    const soapY = silhouette === "soap" ? Math.sign(normalizedY) * Math.pow(Math.abs(normalizedY), 0.56) : normalizedY;
     const domeY = silhouette === "raindropCake"
-      ? (normalizedY < -0.42 ? -0.42 + (normalizedY + 0.42) * 0.1 : normalizedY)
+      ? (normalizedY < -0.72 ? -0.72 + (normalizedY + 0.72) * 0.18 : normalizedY)
       : normalizedY;
-    const domeFlare = silhouette === "raindropCake" ? 1 + Math.max(0, -normalizedY) * 0.12 : 1;
-    const cloudLobes = silhouette === "cloud"
-      ? 1
-        + 0.13 * Math.exp(-((normalizedX + 0.5) ** 2 + (normalizedY - 0.08) ** 2) / 0.09)
-        + 0.19 * Math.exp(-((normalizedX + 0.12) ** 2 + (normalizedY - 0.5) ** 2) / 0.1)
-        + 0.16 * Math.exp(-((normalizedX - 0.34) ** 2 + (normalizedY - 0.3) ** 2) / 0.1)
-        + 0.09 * Math.exp(-((normalizedX - 0.61) ** 2 + (normalizedY + 0.02) ** 2) / 0.08)
-      : 1;
+    const domeFlare = silhouette === "raindropCake" ? 1 + Math.max(0, -normalizedY) * 0.075 : 1;
+    // Separate overlapping puffs create the recognizable cumulus outline.
+    const cloudLobes = 1;
     const diagonalA = Math.abs(Math.sin(theta * 3.9 + phi * 3.1));
     const diagonalB = Math.abs(Math.sin(theta * 3.9 - phi * 3.1));
     const grooveDistance = Math.min(diagonalA, diagonalB);
@@ -177,7 +172,8 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
       : 1;
     const nx = soapX * domeFlare * cloudLobes * chouxCrown * wobble * xScale * (silhouette === "croissant" ? 1 + Math.abs(normalizedX) * 0.1 : 1) * cookieRelief * chouxCrack;
     const ny = (soapY * croissantTaper * croissantPuff + croissantLift - peachGroove) * cloudLobes * chouxCrown * wobble * ySquash * cookieRelief * chouxCrack;
-    const resolvedY = silhouette === "raindropCake" ? domeY * wobble * ySquash : ny;
+    const chouxBaseY = silhouette === "choux" && ny < -0.5 ? -0.5 + (ny + 0.5) * 0.16 : ny;
+    const resolvedY = silhouette === "raindropCake" ? domeY * wobble * ySquash : chouxBaseY;
     const depthScale = silhouette === "soap" ? 0.68 : silhouette === "raindropCake" ? 0.92 : 1;
     const nz = (z / radius) * domeFlare * cloudLobes * chouxCrown * wobble * croissantTaper * croissantPuff * cookieRelief * chouxCrack * depthScale;
     const newX = nx * radius;

@@ -41,6 +41,7 @@ type Grab = {
   lastWorld: THREE.Vector3;
   planeWorld: THREE.Vector3;
   lastPlaneWorld: THREE.Vector3;
+  appliedPlaneWorld: THREE.Vector3;
   smoothedWorld: THREE.Vector3;
   smoothedPlaneWorld: THREE.Vector3;
   smoothedSignedDistance: number;
@@ -100,7 +101,8 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
   const species = MALANG_SPECIES[speciesId];
   const isWaterMochi = speciesId === "waterMochi";
   const isCloud = speciesId === "cloud";
-  const displayScale = speciesId === "beachBall" ? 0.88 : isWaterMochi ? 0.94 : isCloud ? 0.92 : 1;
+  const isSoap = speciesId === "soap";
+  const displayScale = speciesId === "beachBall" ? 0.88 : isWaterMochi ? 0.94 : isCloud ? 0.94 : isSoap ? 0.82 : speciesId === "custard" ? 0.94 : 1;
   const proxySphereRadius = BLOB_RADIUS * 1.06 * Math.max(species.geometryShape.xScale, 1) * displayScale;
   const interaction = species.interaction;
   const arcadeLaunch = species.arcadeLaunch;
@@ -224,39 +226,65 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       attachToSurface(leafAnchor, new THREE.Vector3(0.02, 1.18, 0.38), 0.12);
     }
     let custardCream: THREE.Group | null = null;
-    const soapBubbles: THREE.Mesh[] = [];
     if (speciesId === "custard") {
+      // A tiny Gudetama-like "bleh" of custard, anchored to the deforming mouth.
+      // The anchor follows translation, rotation, and the mouth surface itself.
+      const custardMouthAnchor = new THREE.Group();
       custardCream = new THREE.Group();
-      const creamGeometry = new THREE.SphereGeometry(0.16, 18, 12);
-      const creamMaterial = new THREE.MeshPhysicalMaterial({ color: "#fff0a8", roughness: 0.34, clearcoat: 0.45 });
+      const creamGeometry = new THREE.SphereGeometry(0.075, 16, 10);
+      const creamMaterial = new THREE.MeshPhysicalMaterial({ color: "#fff2a6", roughness: 0.3, clearcoat: 0.38 });
       accessoryGeometries.push(creamGeometry);
       accessoryMaterials.push(creamMaterial);
-      for (let i = 0; i < 4; i += 1) {
-        const pearl = new THREE.Mesh(creamGeometry, creamMaterial);
-        pearl.position.set(Math.sin(i * 1.7) * 0.045, -i * 0.19, 0);
-        pearl.scale.setScalar(1 - i * 0.08);
-        custardCream.add(pearl);
+      for (let i = 0; i < 3; i += 1) {
+        const drop = new THREE.Mesh(creamGeometry, creamMaterial);
+        drop.position.set(Math.sin(i * 1.8) * 0.014, -i * 0.082, i * 0.018);
+        drop.scale.set(1 - i * 0.14, 0.82 + i * 0.08, 0.9);
+        custardCream.add(drop);
       }
-      custardCream.position.set(0.52, -0.62, 1.02);
-      custardCream.rotation.z = -0.32;
-      custardCream.scale.set(0.01, 0.01, 0.01);
+      custardCream.position.set(0, -0.015, 0.015);
+      custardCream.scale.setScalar(0.01);
       custardCream.visible = false;
-      mesh.add(custardCream);
+      custardMouthAnchor.add(custardCream);
+      attachToSurface(custardMouthAnchor, new THREE.Vector3(0, -0.16, 1.28), 0.035);
     }
-    if (speciesId === "soap") {
-      const bubbleGeometry = new THREE.SphereGeometry(0.12, 16, 12);
-      const bubbleMaterial = new THREE.MeshPhysicalMaterial({ color: "#eaffff", transparent: true, opacity: 0.46, roughness: 0.05, clearcoat: 1, clearcoatRoughness: 0.02 });
-      accessoryGeometries.push(bubbleGeometry);
-      accessoryMaterials.push(bubbleMaterial);
-      const bubbleOffsets = [[-0.62, 0.62], [-0.31, 0.86], [0.02, 0.7], [0.38, 0.82], [0.68, 0.48], [-0.74, 0.18], [0.7, 0.08]];
-      bubbleOffsets.forEach(([x, y], index) => {
-        const bubble = new THREE.Mesh(bubbleGeometry, bubbleMaterial);
-        bubble.position.set(x, y, 1.06 + (index % 3) * 0.05);
-        bubble.scale.setScalar(0.01);
+
+    if (isCloud) {
+      // A classic cumulus outline: a broad soft base with a high center crown
+      // and overlapping side puffs, all kept behind the face-bearing core.
+      const puffGeometry = new THREE.SphereGeometry(0.7, 28, 20);
+      const puffMaterial = new THREE.MeshPhysicalMaterial({ color: "#f8fbff", roughness: 0.82, clearcoat: 0.12 });
+      accessoryGeometries.push(puffGeometry);
+      accessoryMaterials.push(puffMaterial);
+      const puffLayout: Array<[number, number, number, number, number]> = [
+        [-1.02, -0.2, 0.72, 0.58, -0.32], [-0.56, -0.4, 0.88, 0.58, -0.3],
+        [0, -0.46, 1.08, 0.58, -0.34], [0.58, -0.39, 0.88, 0.58, -0.3],
+        [1.02, -0.18, 0.72, 0.58, -0.32], [-0.5, 0.26, 0.82, 0.86, -0.36],
+        [0.02, 0.55, 0.94, 1.02, -0.4], [0.58, 0.25, 0.8, 0.82, -0.36]
+      ];
+      for (const [x, y, sx, sy, z] of puffLayout) {
+        const puff = new THREE.Mesh(puffGeometry, puffMaterial);
+        puff.position.set(x, y, z);
+        puff.scale.set(sx, sy, 0.7);
+        mesh.add(puff);
+      }
+    }
+
+    type SoapTrailBubble = { mesh: THREE.Mesh; material: THREE.MeshBasicMaterial; bornAt: number };
+    const soapTrailBubbles: SoapTrailBubble[] = [];
+    let soapTrailCursor = 0;
+    const lastSoapTrailPosition = new THREE.Vector3();
+    if (isSoap) {
+      const trailGeometry = new THREE.RingGeometry(0.055, 0.09, 18);
+      accessoryGeometries.push(trailGeometry);
+      for (let i = 0; i < 22; i += 1) {
+        const trailMaterial = new THREE.MeshBasicMaterial({ color: i % 3 === 0 ? "#fff7b2" : "#ffffff", transparent: true, opacity: 0, depthWrite: false });
+        const bubble = new THREE.Mesh(trailGeometry, trailMaterial);
         bubble.visible = false;
-        soapBubbles.push(bubble);
-        mesh.add(bubble);
-      });
+        bubble.position.z = 0.24;
+        scene.add(bubble);
+        accessoryMaterials.push(trailMaterial);
+        soapTrailBubbles.push({ mesh: bubble, material: trailMaterial, bornAt: -Infinity });
+      }
     }
     const attachmentNormal = new THREE.Vector3();
     const updateSurfaceAttachments = () => {
@@ -363,6 +391,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         lastWorld: world.clone(),
         planeWorld,
         lastPlaneWorld: planeWorld.clone(),
+        appliedPlaneWorld: planeWorld.clone(),
         smoothedWorld: world.clone(),
         smoothedPlaneWorld: planeWorld.clone(),
         smoothedSignedDistance: 0,
@@ -476,7 +505,19 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         grab.smoothedPlaneWorld.lerp(grab.planeWorld, grabSmooth);
       }
       mesh.updateMatrixWorld(true);
-      if (activeGrabs.length === 1) {
+      if (isSoap && activeGrabs.length === 1) {
+        // One finger glides the firm bar instead of denting it. The latest hand
+        // velocity is retained so release feels slick and carries momentum.
+        const grab = activeGrabs[0];
+        scratchLocalA.subVectors(grab.smoothedPlaneWorld, grab.appliedPlaneWorld);
+        scratchLocalA.z = 0;
+        mesh.position.addScaledVector(scratchLocalA, 1.12);
+        grab.appliedPlaneWorld.copy(grab.smoothedPlaneWorld);
+        grab.smoothedSignedDistance = 0;
+        linearVelocity.lerp(grab.velocityWorld, 0.38);
+        clampVectorLength(linearVelocity, THROW_SPEED_LIMIT);
+        wasDeepPressed = false;
+      } else if (activeGrabs.length === 1) {
         const grab = activeGrabs[0];
         const currentPlaneLocal = worldToMeshLocal(grab.smoothedPlaneWorld);
         const dragLocal = currentPlaneLocal.sub(grab.startPlaneLocal);
@@ -646,24 +687,47 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       }
 
       const activeStretch = activeGrabs.length >= 2;
-      const maxPress = activeGrabs.reduce((max, grab) => Math.max(max, grab.pressure), 0);
+      const maxPress = isSoap && activeGrabs.length < 2 ? 0 : activeGrabs.reduce((max, grab) => Math.max(max, grab.pressure), 0);
       const stretchPull = activeStretch
         ? activeGrabs[0].smoothedPlaneWorld.distanceTo(activeGrabs[1].smoothedPlaneWorld) / Math.max(0.001, BLOB_RADIUS * 1.32)
         : 0;
       if (custardCream) {
-        const squeezeStrength = activeGrabs.length > 0 ? clamp((maxPress - 0.22) * 1.7, 0, 1) : 0;
+        const squeezeStrength = activeGrabs.length > 0 ? clamp((maxPress - 0.32) * 1.35, 0, 1) : 0;
         custardCream.visible = squeezeStrength > 0.04;
-        custardCream.scale.set(0.72 + squeezeStrength * 0.2, 0.12 + squeezeStrength * 1.45, 0.72 + squeezeStrength * 0.2);
+        // Intentionally tiny: a short, soft "bleh", never a large filling rope.
+        const creamScale = 0.46 + squeezeStrength * 0.24;
+        custardCream.scale.set(creamScale, 0.2 + squeezeStrength * 0.62, creamScale);
       }
-      if (soapBubbles.length > 0) {
-        const rubSpeed = activeGrabs.reduce((speed, grab) => now - grab.lastEventTime < 140 ? Math.max(speed, grab.velocityWorld.length()) : speed, 0);
-        const foamStrength = activeGrabs.length > 0 ? clamp(rubSpeed / (BLOB_RADIUS * 2.1), 0, 1) : 0;
-        soapBubbles.forEach((bubble, index) => {
-          bubble.visible = foamStrength > 0.025;
-          const pulse = 0.72 + Math.sin(now * 0.004 + index * 1.3) * 0.18;
-          bubble.scale.setScalar(foamStrength * pulse * (0.75 + (index % 3) * 0.16));
-          bubble.position.y += Math.sin(now * 0.0025 + index) * foamStrength * 0.0007;
-        });
+      if (soapTrailBubbles.length > 0) {
+        const travel = mesh.position.distanceTo(lastSoapTrailPosition);
+        const recentHandSpeed = activeGrabs.reduce((speed, grab) => now - grab.lastEventTime < 150 ? Math.max(speed, grab.velocityWorld.length()) : speed, 0);
+        if (travel > 0.12 && (recentHandSpeed > 0.18 || linearVelocity.length() > 0.2)) {
+          for (let i = 0; i < 2; i += 1) {
+            const trail = soapTrailBubbles[soapTrailCursor % soapTrailBubbles.length];
+            soapTrailCursor += 1;
+            const side = i === 0 ? -1 : 1;
+            trail.mesh.position.set(
+              lastSoapTrailPosition.x + (mesh.position.x - lastSoapTrailPosition.x) * 0.35 + side * 0.11,
+              lastSoapTrailPosition.y + (mesh.position.y - lastSoapTrailPosition.y) * 0.35 - 0.34 + i * 0.08,
+              0.24
+            );
+            trail.mesh.scale.setScalar(0.62 + (soapTrailCursor % 4) * 0.1);
+            trail.mesh.visible = true;
+            trail.bornAt = now;
+          }
+          lastSoapTrailPosition.copy(mesh.position);
+        }
+        for (const trail of soapTrailBubbles) {
+          const age = now - trail.bornAt;
+          if (age >= 1500) {
+            trail.mesh.visible = false;
+            continue;
+          }
+          const life = clamp(age / 1500, 0, 1);
+          trail.material.opacity = Math.sin(life * Math.PI) * 0.62;
+          trail.mesh.scale.multiplyScalar(1 + dt * 0.42);
+          trail.mesh.position.y += dt * 0.045;
+        }
       }
       faceTexture.update({
         pressMood: clamp(maxPress - 0.45, 0, 1),
