@@ -220,64 +220,83 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       surfaceAttachments.push({ object, vertex: closest, lift, baseScale: object.scale.clone() });
     };
     if (species.accessory === "leaf") {
-      // A peach leaf is a plump almond volume: rounded through the middle, with
-      // both ends converging and a softly raised center vein.
-      const leafGeometry = new THREE.SphereGeometry(1, 32, 20);
-      const leafPositions = leafGeometry.attributes.position as THREE.BufferAttribute;
-      for (let i = 0; i < leafPositions.count; i += 1) {
-        const x = leafPositions.getX(i);
-        const y = leafPositions.getY(i);
-        const z = leafPositions.getZ(i);
-        const lowerTip = THREE.MathUtils.smoothstep(-y, 0.38, 0.98);
-        const width = 0.5 * (1 - lowerTip * 0.26);
-        const curvedDepth = z * 0.2 + (1 - y * y) * 0.075;
-        leafPositions.setXYZ(i, x * width, y * 0.64 - lowerTip * 0.055, curvedDepth);
-      }
+      // Rebuild the peach topper from dedicated beveled shapes instead of a
+      // stretched sphere, matching the reference icon silhouette.
+      const leafShape = new THREE.Shape();
+      leafShape.moveTo(0, -0.58);
+      leafShape.bezierCurveTo(-0.34, -0.34, -0.38, 0.22, 0, 0.6);
+      leafShape.bezierCurveTo(0.42, 0.2, 0.34, -0.34, 0, -0.58);
+      const leafGeometry = new THREE.ExtrudeGeometry(leafShape, {
+        depth: 0.12,
+        steps: 1,
+        bevelEnabled: true,
+        bevelThickness: 0.035,
+        bevelSize: 0.035,
+        bevelSegments: 4
+      });
+      leafGeometry.center();
       leafGeometry.computeVertexNormals();
-      const leafMaterial = new THREE.MeshPhysicalMaterial({ color: "#70b957", roughness: 0.43, clearcoat: 0.42, clearcoatRoughness: 0.25 });
-      accessoryGeometries.push(leafGeometry);
-      accessoryMaterials.push(leafMaterial);
-      const leaf = new THREE.Mesh(leafGeometry, leafMaterial);
-      leaf.rotation.set(0.18, -0.28, -0.58);
+      const leafMaterial = new THREE.MeshPhysicalMaterial({ color: "#67b84f", roughness: 0.4, clearcoat: 0.42, clearcoatRoughness: 0.24 });
+      const stemGeometry = new THREE.CapsuleGeometry(0.055, 0.25, 8, 14);
+      const stemMaterial = new THREE.MeshPhysicalMaterial({ color: "#8a5834", roughness: 0.58, clearcoat: 0.12 });
+      accessoryGeometries.push(leafGeometry, stemGeometry);
+      accessoryMaterials.push(leafMaterial, stemMaterial);
       const leafAnchor = new THREE.Group();
-      leafAnchor.add(leaf);
-      leafAnchor.scale.set(0.86, 0.9, 0.86);
-      attachToSurface(leafAnchor, new THREE.Vector3(0.01, 1.17, 0.38), 0.1);
+      const stem = new THREE.Mesh(stemGeometry, stemMaterial);
+      stem.position.set(0.035, 0.13, 0.015);
+      stem.rotation.z = -0.18;
+      const leaf = new THREE.Mesh(leafGeometry, leafMaterial);
+      leaf.position.set(0.3, 0.24, 0.045);
+      leaf.rotation.set(0.2, -0.16, -0.76);
+      leaf.scale.set(0.95, 0.95, 0.95);
+      leafAnchor.add(stem, leaf);
+      attachToSurface(leafAnchor, new THREE.Vector3(0, 1.18, 0.34), 0.08);
     }
 
+    type CustardDrop = { mesh: THREE.Mesh; phase: number; sway: number; size: number };
     let custardCream: THREE.Group | null = null;
+    let custardColumn: THREE.Mesh | null = null;
+    let custardMouthCap: THREE.Mesh | null = null;
+    let custardCreamMaterial: THREE.MeshPhysicalMaterial | null = null;
+    const custardDrops: CustardDrop[] = [];
+    let custardFlow = 0;
+    let custardFlowClock = 0;
+    let custardReleaseAge = 1;
     if (speciesId === "custard") {
-      // The filling starts exactly at the mouth and grows downward like a thick,
-      // rounded cartoon stream instead of leaking sideways from the bread seam.
       const custardMouthAnchor = new THREE.Group();
       custardCream = new THREE.Group();
-      const creamGeometry = new THREE.CapsuleGeometry(0.13, 0.56, 12, 22);
-      const creamMaterial = new THREE.MeshPhysicalMaterial({
-        color: "#fff4bd",
-        roughness: 0.34,
-        clearcoat: 0.3,
-        clearcoatRoughness: 0.24,
-        emissive: "#fff2b5",
-        emissiveIntensity: 0.045
+      const columnGeometry = new THREE.CapsuleGeometry(0.2, 0.75, 14, 24);
+      const dropGeometry = new THREE.SphereGeometry(0.2, 18, 14);
+      custardCreamMaterial = new THREE.MeshPhysicalMaterial({
+        color: "#fff3b6",
+        roughness: 0.3,
+        clearcoat: 0.34,
+        clearcoatRoughness: 0.2,
+        emissive: "#fff0aa",
+        emissiveIntensity: 0.055,
+        transparent: true,
+        opacity: 1
       });
-      accessoryGeometries.push(creamGeometry);
-      accessoryMaterials.push(creamMaterial);
-      const creamStreams: Array<[number, number, number, number, number]> = [
-        [-0.11, -0.25, 0.7, 0.9, -0.025],
-        [0, -0.35, 1.0, 1.28, 0.018],
-        [0.11, -0.27, 0.74, 1.0, 0.035]
-      ];
-      for (const [x, y, sx, sy, rotation] of creamStreams) {
-        const stream = new THREE.Mesh(creamGeometry, creamMaterial);
-        stream.position.set(x, y, 0.04);
-        stream.scale.set(sx, sy, 0.94);
-        stream.rotation.z = rotation;
-        custardCream.add(stream);
+      accessoryGeometries.push(columnGeometry, dropGeometry);
+      accessoryMaterials.push(custardCreamMaterial);
+      custardColumn = new THREE.Mesh(columnGeometry, custardCreamMaterial);
+      custardMouthCap = new THREE.Mesh(dropGeometry, custardCreamMaterial);
+      custardColumn.visible = false;
+      custardMouthCap.visible = false;
+      custardCream.add(custardColumn, custardMouthCap);
+      for (let index = 0; index < 16; index += 1) {
+        const drop = new THREE.Mesh(dropGeometry, custardCreamMaterial);
+        drop.visible = false;
+        custardCream.add(drop);
+        custardDrops.push({
+          mesh: drop,
+          phase: index / 16,
+          sway: Math.sin(index * 2.17) * 0.13,
+          size: 0.58 + ((index * 7) % 9) / 18
+        });
       }
-      custardCream.scale.set(0.01, 0.01, 0.01);
-      custardCream.visible = false;
       custardMouthAnchor.add(custardCream);
-      attachToSurface(custardMouthAnchor, new THREE.Vector3(0, -0.12, 1.06), 0.045);
+      attachToSurface(custardMouthAnchor, new THREE.Vector3(0, -0.1, 1.12), 0.035);
     }
 
     type SoapBubble = {
@@ -789,22 +808,57 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         ? activeGrabs[0].smoothedPlaneWorld.distanceTo(activeGrabs[1].smoothedPlaneWorld) / Math.max(0.001, BLOB_RADIUS * 1.32)
         : 0;
       let custardSqueezeStrength = 0;
-      if (custardCream) {
+      if (custardCream && custardColumn && custardMouthCap && custardCreamMaterial) {
         const rawPress = activeGrabs.reduce(
           (amount, grab) => Math.max(amount, clamp(-grab.smoothedSignedDistance / (BLOB_RADIUS * 0.55), 0, 1)),
           0
         );
-        const squeezeStrength = clamp((rawPress - 0.28) / 0.72, 0, 1);
+        const squeezeStrength = clamp((rawPress - 0.22) / 0.78, 0, 1);
         custardSqueezeStrength = squeezeStrength;
-        custardCream.visible = squeezeStrength > 0.015;
-        const easedSqueeze = squeezeStrength * squeezeStrength * (3 - 2 * squeezeStrength);
-        custardCream.scale.set(0.7 + easedSqueeze * 0.22, 0.035 + easedSqueeze * 1.32, 0.7 + easedSqueeze * 0.18);
-        custardCream.position.y = -0.02 - easedSqueeze * 0.3;
-        const isCustardSqueezing = squeezeStrength > 0.08;
+        const isCustardSqueezing = squeezeStrength > 0.025;
+        if (isCustardSqueezing) {
+          custardFlow += (squeezeStrength - custardFlow) * Math.min(1, dt * 5.2);
+          custardReleaseAge = 0;
+          custardFlowClock += dt * (1.8 + squeezeStrength * 2.8);
+        } else {
+          custardReleaseAge += dt;
+          custardFlow = Math.max(0, custardFlow - dt / 0.45);
+          custardFlowClock += dt * 2.2;
+        }
+
+        const visibleFlow = clamp(custardFlow, 0, 1);
+        const streamLength = 0.08 + visibleFlow * 2.35;
+        const releaseFall = isCustardSqueezing ? 0 : custardReleaseAge * custardReleaseAge * 2.8;
+        const releaseOpacity = isCustardSqueezing ? 1 : clamp(1 - custardReleaseAge / 0.45, 0, 1);
+        custardCream.visible = visibleFlow > 0.008 && releaseOpacity > 0.01;
+        custardCream.position.set(0, -releaseFall, 0);
+        custardCreamMaterial.opacity = releaseOpacity;
+        custardColumn.visible = custardCream.visible;
+        custardMouthCap.visible = custardCream.visible;
+        custardColumn.position.set(0, -streamLength * 0.5, 0.035);
+        custardColumn.scale.set(0.72 + visibleFlow * 0.48, Math.max(0.04, streamLength / 1.15), 0.86 + visibleFlow * 0.18);
+        custardMouthCap.position.set(0, -0.035, 0.045);
+        custardMouthCap.scale.setScalar(0.72 + visibleFlow * 0.52);
+
+        for (const drop of custardDrops) {
+          const travel = (custardFlowClock * (0.72 + drop.size * 0.25) + drop.phase) % 1;
+          const activeDrop = visibleFlow > 0.1 && travel < 0.92;
+          drop.mesh.visible = custardCream.visible && activeDrop;
+          if (!activeDrop) continue;
+          const spread = 0.06 + travel * 0.16;
+          drop.mesh.position.set(
+            drop.sway * spread + Math.sin((travel + drop.phase) * Math.PI * 4) * 0.045,
+            -0.12 - travel * (streamLength + 0.62),
+            0.04 + Math.cos(drop.phase * Math.PI * 2) * 0.035
+          );
+          const pulse = drop.size * (0.82 + Math.sin(travel * Math.PI) * 0.38) * (0.72 + visibleFlow * 0.45);
+          drop.mesh.scale.set(pulse * 0.95, pulse * 1.16, pulse);
+        }
+
         if (isCustardSqueezing && !wasCustardSqueezing) {
           soundEngine.play("custardSqueeze", { intensity: Math.max(0.25, squeezeStrength), speciesId });
         } else if (!isCustardSqueezing && wasCustardSqueezing) {
-          soundEngine.play("custardRetract", { intensity: 0.58, speciesId });
+          soundEngine.play("custardRetract", { intensity: Math.max(0.3, custardFlow), speciesId });
         }
         wasCustardSqueezing = isCustardSqueezing;
       }
@@ -836,7 +890,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         pressMood: clamp(maxPress - 0.45, 0, 1),
         activeStretch,
         strain: clamp(stretchPull - 0.6, 0, 1.6),
-        hideMouth: speciesId === "custard" && custardSqueezeStrength > 0.08
+        hideMouth: speciesId === "custard" && (custardSqueezeStrength > 0.025 || custardFlow > 0.008)
       });
       const tongueOut = speciesId === "saltBread" && activeStretch && stretchPull > 0.62;
       if (tongueOut && !wasTongueOut) soundEngine.play("tongue", { intensity: 0.62, speciesId });

@@ -104,6 +104,66 @@ function buildEdgeData(geometry: THREE.BufferGeometry, restPositions: Float32Arr
   return { edgeIndices, edgeRestLengths };
 }
 
+type OutlinePoint = readonly [number, number];
+
+const CLOUD_CIRCLES: readonly (readonly [number, number, number])[] = [
+  [0, 0, 0.7],
+  [-0.58, -0.2, 0.43], [-0.48, 0.2, 0.5], [-0.24, 0.5, 0.46],
+  [0.1, 0.57, 0.49], [0.44, 0.4, 0.45], [0.65, 0.08, 0.4],
+  [0.55, -0.28, 0.43], [0.2, -0.48, 0.47], [-0.24, -0.46, 0.45]
+];
+
+function cloudUnionRadius(angle: number) {
+  const dx = Math.cos(angle);
+  const dy = Math.sin(angle);
+  let radius = 0;
+  for (const [cx, cy, circleRadius] of CLOUD_CIRCLES) {
+    const projection = cx * dx + cy * dy;
+    const perpendicularSq = cx * cx + cy * cy - projection * projection;
+    const discriminant = circleRadius * circleRadius - perpendicularSq;
+    if (discriminant < 0) continue;
+    radius = Math.max(radius, projection + Math.sqrt(discriminant));
+  }
+  return radius / 1.075;
+}
+
+function cubicPoint(a: OutlinePoint, b: OutlinePoint, c: OutlinePoint, d: OutlinePoint, t: number): OutlinePoint {
+  const u = 1 - t;
+  const aa = u * u * u;
+  const bb = 3 * u * u * t;
+  const cc = 3 * u * t * t;
+  const dd = t * t * t;
+  return [a[0] * aa + b[0] * bb + c[0] * cc + d[0] * dd, a[1] * aa + b[1] * bb + c[1] * cc + d[1] * dd];
+}
+
+const PEACH_CURVES: readonly (readonly [OutlinePoint, OutlinePoint, OutlinePoint, OutlinePoint])[] = [
+  [[0, -1.04], [-0.44, -0.8], [-0.84, -0.48], [-0.86, 0.08]],
+  [[-0.86, 0.08], [-0.86, 0.58], [-0.52, 0.96], [0, 0.7]],
+  [[0, 0.7], [0.5, 0.96], [0.85, 0.58], [0.84, 0.08]],
+  [[0.84, 0.08], [0.82, -0.48], [0.42, -0.8], [0, -1.04]]
+];
+const PEACH_OUTLINE: OutlinePoint[] = PEACH_CURVES.flatMap((curve) =>
+  Array.from({ length: 32 }, (_, index) => cubicPoint(curve[0], curve[1], curve[2], curve[3], index / 32))
+);
+
+function peachOutlineRadius(angle: number) {
+  const dx = Math.cos(angle);
+  const dy = Math.sin(angle);
+  let radius = 0;
+  for (let index = 0; index < PEACH_OUTLINE.length; index += 1) {
+    const a = PEACH_OUTLINE[index];
+    const b = PEACH_OUTLINE[(index + 1) % PEACH_OUTLINE.length];
+    const sx = b[0] - a[0];
+    const sy = b[1] - a[1];
+    const denominator = dx * sy - dy * sx;
+    if (Math.abs(denominator) < 1e-6) continue;
+    const rayDistance = (a[0] * sy - a[1] * sx) / denominator;
+    const segmentAmount = (a[0] * dy - a[1] * dx) / denominator;
+    if (rayDistance >= 0 && segmentAmount >= 0 && segmentAmount <= 1) radius = Math.max(radius, rayDistance);
+  }
+  return radius;
+}
+
 /**
  * 매끈한 감자말랑이 블롭 지오메트리를 만든다.
  *
@@ -152,18 +212,6 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
     const croissantLift = silhouette === "croissant"
       ? (1 - normalizedX * normalizedX) * 0.3 - Math.abs(normalizedX) * 0.19 + Math.abs(normalizedX) ** 3 * 0.2
       : 0;
-    // A plump peach has broad shoulders, a shallow crown cleft, and only the
-    // final bottom section converges into a crisp point.
-    const peachGroove = silhouette === "peach"
-      ? Math.exp(-normalizedX * normalizedX * 20) * THREE.MathUtils.smoothstep(normalizedY, 0.06, 0.96) * 0.13
-      : 0;
-    const peachLower = silhouette === "peach" ? THREE.MathUtils.smoothstep(-normalizedY, 0.18, 0.88) : 0;
-    const peachTip = silhouette === "peach" ? THREE.MathUtils.smoothstep(-normalizedY, 0.7, 0.99) : 0;
-    const peachShoulder = silhouette === "peach"
-      ? 1 + Math.exp(-Math.pow((normalizedY - 0.24) / 0.48, 2)) * 0.075
-      : 1;
-    const peachWidth = peachShoulder * (1 - peachLower * 0.16 - peachTip * 0.34);
-    const peachPoint = silhouette === "peach" ? peachTip * peachTip * 0.21 : 0;
     // Shapes follow real choux buns, rounded soap bars, low raindrop-cake domes, and connected cumulus lobes.
     const chouxCrown = silhouette === "choux"
       ? 1 + (0.065 + Math.max(0, normalizedY) * 0.055) * Math.sin(theta * 7 + 0.6) + Math.max(0, normalizedY) * 0.035 * Math.sin(theta * 11 - 0.4)
@@ -179,13 +227,6 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
       ? (normalizedY < -0.72 ? -0.72 + (normalizedY + 0.72) * 0.18 : normalizedY)
       : normalizedY;
     const domeFlare = silhouette === "raindropCake" ? 1 + Math.max(0, -normalizedY) * 0.075 : 1;
-    const cloudOutlineAngle = Math.atan2(normalizedY, normalizedX);
-    const cloudLobeWave = (Math.cos(cloudOutlineAngle * 8 + 0.12) + 1) * 0.5;
-    // Eight broad convex puffs rise from a round base outline. Keeping the
-    // valleys at the base radius avoids the sharp gear-like look of raw cosine.
-    const cloudOutline = silhouette === "cloud"
-      ? 1 + 0.16 * Math.pow(cloudLobeWave, 3.2)
-      : 1;
     const diagonalA = Math.abs(Math.sin(theta * 3.9 + phi * 3.1));
     const diagonalB = Math.abs(Math.sin(theta * 3.9 - phi * 3.1));
     const grooveDistance = Math.min(diagonalA, diagonalB);
@@ -197,15 +238,32 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
     const creamPuffTopScale = silhouette === "creamPuff" && normalizedY > 0
       ? 1 - THREE.MathUtils.smoothstep(normalizedY, 0.08, 0.9) * 0.14
       : 1;
-    const nx = soapX * peachWidth * cloudOutline * domeFlare * chouxCrown * creamPuffBand * creamPuffTopScale * wobble * xScale * (silhouette === "croissant" ? 1 + Math.abs(normalizedX) * 0.1 : 1) * cookieRelief * chouxCrack;
-    const ny = (normalizedY * cloudOutline * croissantTaper * croissantPuff + croissantLift - peachGroove - peachPoint) * chouxCrown * wobble * ySquash * cookieRelief * chouxCrack;
+    const nx = soapX * domeFlare * chouxCrown * creamPuffBand * creamPuffTopScale * wobble * xScale * (silhouette === "croissant" ? 1 + Math.abs(normalizedX) * 0.1 : 1) * cookieRelief * chouxCrack;
+    const ny = (normalizedY * croissantTaper * croissantPuff + croissantLift) * chouxCrown * wobble * ySquash * cookieRelief * chouxCrack;
     const chouxBaseY = (silhouette === "choux" || silhouette === "creamPuff") && ny < -0.5 ? -0.5 + (ny + 0.5) * 0.16 : ny;
     const resolvedY = silhouette === "raindropCake" ? domeY * wobble * ySquash : chouxBaseY;
     const depthScale = silhouette === "soap" ? 0.68 : silhouette === "raindropCake" ? 0.92 : 1;
-    const nz = (z / radius) * (silhouette === "peach" ? 1 - peachTip * 0.1 : 1) * (silhouette === "cloud" ? 0.96 + (cloudOutline - 1) * 0.68 : 1) * domeFlare * chouxCrown * creamPuffBand * creamPuffTopScale * wobble * croissantTaper * croissantPuff * cookieRelief * chouxCrack * depthScale;
-    const newX = nx * radius;
-    const newY = resolvedY * radius;
-    const newZ = nz * radius;
+    const nz = (z / radius) * domeFlare * chouxCrown * creamPuffBand * creamPuffTopScale * wobble * croissantTaper * croissantPuff * cookieRelief * chouxCrack * depthScale;
+    let newX = nx * radius;
+    let newY = resolvedY * radius;
+    let newZ = nz * radius;
+
+    if (silhouette === "cloud" || silhouette === "peach") {
+      const planarRadius = Math.hypot(normalizedX, normalizedY);
+      const outlineAngle = Math.atan2(normalizedY, normalizedX);
+      const outlineRadius = silhouette === "cloud" ? cloudUnionRadius(outlineAngle) : peachOutlineRadius(outlineAngle);
+      newX = Math.cos(outlineAngle) * planarRadius * outlineRadius * radius * xScale;
+      newY = Math.sin(outlineAngle) * planarRadius * outlineRadius * radius * ySquash;
+      newZ = normalizedX === 0 && normalizedY === 0 && z === 0
+        ? 0
+        : (z / radius) * radius * (silhouette === "cloud" ? 0.9 + outlineRadius * 0.1 : 0.88);
+      if (silhouette === "peach" && newZ > 0) {
+        const seam = Math.exp(-Math.pow(newX / (radius * 0.12), 2))
+          * THREE.MathUtils.smoothstep(newY / radius, 0.16, 0.78)
+          * (newZ / radius);
+        newZ -= seam * radius * 0.085;
+      }
+    }
     position.setXYZ(i, newX, newY, newZ);
 
     // 정면 직교 투영 UV(구 기본 UV의 극점 이음선을 피하기 위해 별도로 굽는다).
