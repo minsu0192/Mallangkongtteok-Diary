@@ -24,7 +24,12 @@
       "Bash(git ls-remote *)",
       "Bash(gh api *)",
       "Bash(grep -v \"^src/storage.ts$\")",
-      "Bash(git checkout *)"
+      "Bash(git checkout *)",
+      "Bash(echo \"exit:$?\")",
+      "Bash(npx --no-install playwright --version)",
+      "Bash(curl -sf http://localhost:5173/)",
+      "Bash(echo \"---status:$?\")",
+      "Bash(gh pr *)"
     ]
   }
 }
