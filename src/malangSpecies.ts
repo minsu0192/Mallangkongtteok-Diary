@@ -90,10 +90,10 @@ const custard: MalangSpeciesDefinition = {
   interaction: { pressLimit: 0.7, pullLimit: 0.9, throwMultiplier: 0.38, collisionRestitution: 0.2, movementDrag: 0.95, returnForce: 4.5 },
   facePalette: { expression: "gentle", spotColor: "#a86a31", blushColor: "#ef9a7f", eyeColor: "#5b3b28", mouthColor: "#68432d", spots: [[0.23, 0.28, 0.012], [0.7, 0.22, 0.01], [0.78, 0.57, 0.011]] },
   speechLines: {
-    press: ["크림 쭈우욱~", "앗, 삐져나와!", "말랑하게 꾸욱!"], pull: ["쭈욱 늘어났슈~", "살살 잡아줘~", "크림 안 놓칠래"],
-    spin: ["슈르르 빙글~", "크림도 빙글빙글", "한 바퀴 슈웅!"], bounce: ["슈콩! 착지~", "크림은 무사해!", "통통 다시 왔슈"],
-    idle: ["나랑 놀아줄래?", "크림 한입 줄까?", "오늘도 달콤해~"], hold: ["포옥 잡아줘", "손이 따끈따끈", "조금만 더 안아줘"],
-    morning: ["잘 잤슈~?", "달콤한 아침이야", "크림도 일어났어!"], lunch: ["냠냠 같이 먹자", "크림 간식 어때?", "배가 꼬르륵~"], night: ["폭신하게 잘 자", "달콤한 꿈 꿔~", "내일 또 놀자!"]
+    press: ["슈슈슈 슈크림빵!", "크림 쭈우욱~", "슈우욱 꾸욱!"], pull: ["슈슈슈~ 늘어난다!", "쭈욱 늘어났슈~", "살살 잡아줘슈"],
+    spin: ["슈슈슈 슈크림빵~", "슈르르 빙글!", "크림도 빙글빙글"], bounce: ["슈콩! 착지~", "슈슈슈, 통통!", "크림은 무사해슈"],
+    idle: ["슈슈슈 슈크림빵!", "달콤한 슈 한입~", "크림이 포오옥"], hold: ["슈크림 꼬옥~", "포옥 잡아줘슈", "따끈따끈하슈"],
+    morning: ["슈슈슈 좋은 아침!", "슈크림도 일어났슈", "달콤하게 시작하슈~"], lunch: ["슈슈슈 냠냠!", "슈크림 한입 할래?", "배가 꼬르륵이슈"], night: ["슈슈슈 잘 자~", "슈크림 꿈 꿔슈", "내일 또 만나슈!"]
   }
 };
 
@@ -116,10 +116,10 @@ const waterMochi: MalangSpeciesDefinition = {
   interaction: { pressLimit: 0.82, pullLimit: 1.25, throwMultiplier: 0.62, collisionRestitution: 0.62, movementDrag: 0.975, returnForce: 3.8 },
   facePalette: { expression: "curious", spotColor: "#8bdce7", blushColor: "#eda7af", eyeColor: "#285e70", mouthColor: "#356a79", spots: [] },
   speechLines: {
-    press: ["출렁출렁~", "앗, 물결 간지러!", "말랑하게 콕!"], pull: ["쭈욱 물꼬리~", "살살 늘려줘", "나 길어졌어!"],
-    spin: ["또르르 빙글~", "물방울 춤춘다!", "빙글빙글 출렁"], bounce: ["퐁당콩!", "통통 물방울~", "다시 출렁 왔어"],
-    idle: ["나랑 찰랑 놀자", "투명해서 예쁘지?", "물방울 콩떡이야!"], hold: ["손이 따뜻해~", "꼬옥 잡아줘", "여기 있을래"],
-    morning: ["맑은 아침이야!", "찰랑찰랑 일어나~", "잘 잤어?"], lunch: ["시원하게 냠냠", "같이 쉬어가자", "물 한 모금 꼴깍!"], night: ["달빛이 찰랑찰랑", "포롱포롱 잘 자", "맑은 꿈 꿔~"]
+    press: ["오이데 오이데~", "앗, 출렁!", "오이쉬~"], pull: ["마뗴루요~", "오이데 오이데!", "쭈욱 출렁~"],
+    spin: ["야호~!", "또르르 빙글!", "오이데 오이데~"], bounce: ["야호! 퐁당콩~", "통통 출렁!", "오이쉬~"],
+    idle: ["오이데 오이데~", "마뗴루요~", "야호!"], hold: ["오이데~", "꼬옥 있어줘", "오이쉬~"],
+    morning: ["야호, 아사다요~", "오이데 오이데!", "맑게 출렁~"], lunch: ["오이쉬~", "같이 냠냠!", "찰랑찰랑~"], night: ["마뗴루요~", "오야스미~", "달빛이 찰랑~"]
   }
 };
 
@@ -129,10 +129,10 @@ const cloud: MalangSpeciesDefinition = {
   interaction: { pressLimit: 0.64, pullLimit: 1.04, throwMultiplier: 0.46, collisionRestitution: 0.34, movementDrag: 0.963, returnForce: 4.05 },
   facePalette: { expression: "curious", spotColor: "#b7cae7", blushColor: "#e7a3b5", eyeColor: "#40516d", mouthColor: "#4b5d78", spots: [] },
   speechLines: {
-    press: ["몽실이 꾸욱!", "폭신폭신 간지러~", "앗, 납작해졌어!"], pull: ["구름꼬리 쭈욱~", "살살 늘려줘잉", "나 길어졌몽!"],
-    spin: ["몽글빙글~", "둥실둥실 춤춰!", "하늘 한 바퀴!"], bounce: ["폭신콩!", "몽실하게 착지~", "다시 둥실!"],
-    idle: ["몽실이랑 놀자!", "구름 한입 할래?", "옆에 둥실 있을게"], hold: ["포옥 안아줘", "꼬옥 붙어있자", "손이 포근해~"],
-    morning: ["몽실한 아침!", "햇살이 간질간질~", "둥실 일어났어!"], lunch: ["구름빵 냠냠", "같이 쉬어갈래?", "배가 몽글 고파~"], night: ["달빛 이불 덮자", "포근한 꿈 꿔~", "별 옆에서 잘래"]
+    press: ["꾸릉꾸릉~", "포그으은 꾸욱!", "몽글 납작~"], pull: ["슈우웅~", "꾸릉꾸릉 늘어난다!", "구름꼬리 쭈욱~"],
+    spin: ["슈우웅~!", "붕붕 빙글~", "꾸릉꾸릉~"], bounce: ["붕붕, 폭신콩!", "포그으은 착지~", "다시 슈우웅!"],
+    idle: ["꾸릉꾸릉~", "붕붕 떠다닐래?", "포그으은 구름이야"], hold: ["포그으은 안아줘", "꾸릉꾸릉 꼬옥~", "붕붕 붙어있자"],
+    morning: ["꾸릉꾸릉 좋은 아침!", "슈우웅 일어났어~", "포그으은 햇살"], lunch: ["붕붕 쉬어가자~", "꾸릉꾸릉 냠냠", "포그으은 낮잠"], night: ["포그으은 꿈 꿔~", "꾸릉꾸릉 잘 자", "별 옆으로 슈우웅~"]
   }
 };
 
