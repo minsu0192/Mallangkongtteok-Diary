@@ -16,6 +16,9 @@ const THROW_SPEED_LIMIT = BLOB_RADIUS * 6.4;
 const GRAB_SMOOTHING_HZ = 18;
 const PERF_SAMPLE_INTERVAL_MS = 250;
 const DEFORMATION_VISUAL_UPDATE_INTERVAL = 2;
+const HOLD_SPEECH_DELAY_MS = 1500;
+const IDLE_SPEECH_MIN_INTERVAL_MS = 18000;
+const IDLE_SPEECH_MAX_INTERVAL_MS = 32000;
 
 type Speech = {
   id: number;
@@ -81,10 +84,15 @@ function timeGreetingMood(): SpeechMood {
 
 interface MalangCharacter3DProps {
   speciesId?: MalangSpeciesId;
+  onAffectionTick?: (deltaMs: number) => void;
 }
 
-export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID }: MalangCharacter3DProps) {
+export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAffectionTick }: MalangCharacter3DProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const onAffectionTickRef = useRef(onAffectionTick);
+  useEffect(() => {
+    onAffectionTickRef.current = onAffectionTick;
+  }, [onAffectionTick]);
   const debugPerfEnabled = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("debugPerf");
   const [speech, setSpeech] = useState<Speech | null>(null);
   const [perfSnapshot, setPerfSnapshot] = useState<PerfSnapshot | null>(null);
@@ -244,6 +252,9 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID }: Ma
     let perfPhysicsMsTotal = 0;
     let lastPerfSample = 0;
     let deformationVisualFrame = 0;
+    let engagementAccumMs = 0;
+    let lastEngagementFlushAt = performance.now();
+    let lastTickAt: number | null = null;
 
     const resize = () => {
       const rect = canvas.getBoundingClientRect();
@@ -366,6 +377,20 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID }: Ma
 
       activeGrabs.length = 0;
       grabs.forEach((grab) => activeGrabs.push(grab));
+
+      if (lastTickAt !== null) {
+        const dtMs = Math.min(now - lastTickAt, 250);
+        if (activeGrabs.length > 0) engagementAccumMs += dtMs;
+      }
+      lastTickAt = now;
+      if (now - lastEngagementFlushAt >= 1000) {
+        if (engagementAccumMs > 0) {
+          onAffectionTickRef.current?.(engagementAccumMs);
+          engagementAccumMs = 0;
+        }
+        lastEngagementFlushAt = now;
+      }
+
       const grabSmooth = 1 - Math.exp(-GRAB_SMOOTHING_HZ * dt);
       for (const grab of activeGrabs) {
         grab.smoothedWorld.lerp(grab.world, grabSmooth);
@@ -590,6 +615,10 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID }: Ma
     frameHandle = requestAnimationFrame(tick);
 
     return () => {
+      if (engagementAccumMs > 0) {
+        onAffectionTickRef.current?.(engagementAccumMs);
+        engagementAccumMs = 0;
+      }
       window.removeEventListener("resize", resize);
       canvas.removeEventListener("pointerdown", pointerDown);
       canvas.removeEventListener("pointermove", pointerMove);

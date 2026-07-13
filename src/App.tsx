@@ -1,7 +1,10 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import MalangCharacter3D from "./MalangCharacter3D";
 import { getHapticsEnabled, platformBridge, setHapticsEnabled } from "./platformBridge";
-import { DEFAULT_SPECIES_ID, type MalangSpeciesId } from "./malangSpecies";
+import { DEFAULT_SPECIES_ID, MALANG_SPECIES, type MalangSpeciesId } from "./malangSpecies";
+import { useMalangProgress } from "./useMalangProgress";
+import { hasSeenAffectionIntro, markAffectionIntroSeen } from "./malangProgress";
+import { adsBridge } from "./adsBridge";
 
 type MenuSection = "collection" | "shop" | "settings";
 
@@ -16,7 +19,6 @@ type ShopItem = {
   mbti: string;
   name: string;
   description: string;
-  owned?: boolean;
   speciesId?: MalangSpeciesId;
 };
 
@@ -51,10 +53,10 @@ const backgroundOptions: BackgroundOption[] = [
 ];
 
 const shopItems: ShopItem[] = [
-  { mbti: "INTP", name: "감자콩떡이", description: "나는 감쟈. 말랑한 콩떡이야.", owned: true, speciesId: "potato" },
-  { mbti: "ISFJ", name: "메론빵콩떡이", description: "노릇한 쿠키 껍질 아래 폭신한 메론빵.", owned: true, speciesId: "saltBread" },
-  { mbti: "ENFP", name: "비치볼콩떡이", description: "야호~ 통통 파티 시작!", owned: true, speciesId: "beachBall" },
-  { mbti: "INFP", name: "복숭아콩떡이", description: "날 선택해주다니.. 감동이야.", owned: true, speciesId: "peach" },
+  { mbti: "INTP", name: "감자콩떡이", description: "나는 감쟈. 말랑한 콩떡이야.", speciesId: "potato" },
+  { mbti: "ISFJ", name: "메론빵콩떡이", description: "노릇한 쿠키 껍질 아래 폭신한 메론빵.", speciesId: "saltBread" },
+  { mbti: "ENFP", name: "비치볼콩떡이", description: "야호~ 통통 파티 시작!", speciesId: "beachBall" },
+  { mbti: "INFP", name: "복숭아콩떡이", description: "날 선택해주다니.. 감동이야.", speciesId: "peach" },
   { mbti: "INFJ", name: "고구마콩떡이", description: "조용히 따끈한 마음을 구워요." },
   { mbti: "ESFP", name: "병아리콩떡이", description: "삐약! 햇살을 데리고 왔어요." },
   { mbti: "ESFJ", name: "단팥빵콩떡이", description: "달콤한 팥마음 한 스푼." },
@@ -68,8 +70,6 @@ const shopItems: ShopItem[] = [
   { mbti: "INTJ", name: "구름콩떡이", description: "둥실둥실, 생각을 띄워요." },
   { mbti: "ESTJ", name: "공책콩떡이", description: "오늘의 말랑 계획을 적어요." }
 ];
-
-const ownedItems = shopItems.filter((item) => item.owned);
 
 function readStoredBackground() {
   if (typeof window === "undefined") return backgroundOptions[0].id;
@@ -86,7 +86,19 @@ export default function App() {
   const [backgroundId, setBackgroundId] = useState(readStoredBackground);
   const [activeSpeciesId, setActiveSpeciesId] = useState<MalangSpeciesId>(DEFAULT_SPECIES_ID);
   const [bgSuggestion, setBgSuggestion] = useState<{ speciesId: MalangSpeciesId; backgroundId: string } | null>(null);
+  const [affectionIntroOpen, setAffectionIntroOpen] = useState(false);
   const background = backgroundOptions.find((option) => option.id === backgroundId) ?? backgroundOptions[0];
+  const {
+    ownedSpecies,
+    rental,
+    justUnlocked,
+    nextUnlockTarget,
+    affectionPercent,
+    registerAffectionTick,
+    refreshRental,
+    grantRental,
+    dismissUnlockAnnouncement
+  } = useMalangProgress();
 
   useEffect(() => {
     const today = new Date().toISOString().slice(0, 10);
@@ -94,6 +106,28 @@ export default function App() {
     const timer = window.setTimeout(() => setHapticNoticeOpen(true), 520);
     return () => window.clearTimeout(timer);
   }, []);
+
+  useEffect(() => {
+    if (!nextUnlockTarget) return;
+    if (hasSeenAffectionIntro()) return;
+    const timer = window.setTimeout(() => setAffectionIntroOpen(true), 900);
+    return () => window.clearTimeout(timer);
+  }, [nextUnlockTarget]);
+
+  useEffect(() => {
+    refreshRental();
+  }, [refreshRental]);
+
+  useEffect(() => {
+    if (!rental) return;
+    const id = window.setInterval(refreshRental, 20_000);
+    return () => window.clearInterval(id);
+  }, [rental, refreshRental]);
+
+  useEffect(() => {
+    const stillUsable = ownedSpecies.includes(activeSpeciesId) || rental?.speciesId === activeSpeciesId;
+    if (!stillUsable) setActiveSpeciesId(DEFAULT_SPECIES_ID);
+  }, [ownedSpecies, rental, activeSpeciesId]);
 
   const closeHapticNotice = (hideToday = false) => {
     if (hideToday) {
@@ -109,8 +143,39 @@ export default function App() {
 
   const openMenu = () => {
     playSoftTap();
+    refreshRental();
     setActiveSection(null);
     setMenuOpen(true);
+  };
+
+  const closeAffectionIntro = () => {
+    playSoftTap();
+    markAffectionIntroSeen();
+    setAffectionIntroOpen(false);
+  };
+
+  const getItemStatus = (item: ShopItem): "owned" | "rented" | "locked" => {
+    if (!item.speciesId) return "locked";
+    if (ownedSpecies.includes(item.speciesId)) return "owned";
+    if (rental?.speciesId === item.speciesId) return "rented";
+    return "locked";
+  };
+
+  const collectionItems = shopItems.filter((item) => item.speciesId && getItemStatus(item) !== "locked");
+
+  const handleWatchAd = (item: ShopItem) => {
+    playSoftTap();
+    if (!item.speciesId) {
+      openPreviewInfo(item);
+      return;
+    }
+    const speciesId = item.speciesId;
+    adsBridge.requestRewardedAd((result) => {
+      if (result === "earned") {
+        playSoftTap();
+        grantRental(speciesId);
+      }
+    });
   };
 
   const closeMenu = () => {
@@ -216,7 +281,12 @@ export default function App() {
         <span className="sea-sparkle sparkle-a" />
         <span className="sea-sparkle sparkle-b" />
       </div>
-      <MalangCharacter3D key={activeSpeciesId} speciesId={activeSpeciesId} />
+      <MalangCharacter3D key={activeSpeciesId} speciesId={activeSpeciesId} onAffectionTick={registerAffectionTick} />
+      {nextUnlockTarget && (
+        <div className="affection-indicator" aria-live="polite">
+          다음 말랑이: {MALANG_SPECIES[nextUnlockTarget].displayName} · 친밀도 {affectionPercent}%
+        </div>
+      )}
       {hapticNoticeOpen && (
         <div className="haptic-notice-backdrop" role="dialog" aria-modal="true" aria-label="진동 안내">
           <section className="haptic-notice">
@@ -251,6 +321,37 @@ export default function App() {
             <div className="bg-suggestion-actions">
               <button type="button" onClick={dismissBgSuggestion}>괜찮아요</button>
               <button type="button" onClick={acceptBgSuggestion}>배경 바꾸기</button>
+            </div>
+          </section>
+        </div>
+      )}
+      {affectionIntroOpen && (
+        <div className="affection-intro-backdrop" role="dialog" aria-modal="true" aria-label="친밀도 안내">
+          <section className="affection-intro">
+            <strong>친밀도가 자라나요</strong>
+            <span>콩떡이를 만지는 동안 친밀도가 올라가요. 누르기만 하지 말고 잡아당기고, 쭉 늘리고, 두 손가락으로 돌려보면서 다양하게 만져보세요!</span>
+            <button type="button" onClick={closeAffectionIntro}>알겠어요</button>
+          </section>
+        </div>
+      )}
+      {justUnlocked && (
+        <div className="unlock-announcement-backdrop" role="dialog" aria-modal="true" aria-label="새로운 콩떡이 안내">
+          <section className="unlock-announcement">
+            <strong>새로운 말랑이가 나타났어요!</strong>
+            <span>{MALANG_SPECIES[justUnlocked].displayName}와 친해졌어요.</span>
+            <div className="unlock-announcement-actions">
+              <button type="button" onClick={() => { playSoftTap(); dismissUnlockAnnouncement(); }}>알겠어요</button>
+              <button
+                type="button"
+                onClick={() => {
+                  playSoftTap();
+                  setActiveSpeciesId(justUnlocked);
+                  closeMenu();
+                  dismissUnlockAnnouncement();
+                }}
+              >
+                지금 만나기
+              </button>
             </div>
           </section>
         </div>
@@ -291,27 +392,27 @@ export default function App() {
           {activeSection === "collection" && (
             <section className="menu-section" aria-label="보관함">
               <div className="shop-preview-list collection-list">
-                {ownedItems.map((item) => (
-                  <article className="shop-preview-card owned" key={item.name}>
-                    <div className="shop-preview-copy">
-                      <div className="shop-preview-meta">
-                        <span>{item.mbti}</span>
-                        <em>{item.speciesId === activeSpeciesId ? "만지는 중" : "보유중"}</em>
+                {collectionItems.map((item) => {
+                  const status = getItemStatus(item);
+                  const label = item.speciesId === activeSpeciesId ? "만지는 중" : status === "rented" ? "대여중" : "보유중";
+                  return (
+                    <article className={status === "rented" ? "shop-preview-card rented" : "shop-preview-card owned"} key={item.name}>
+                      <div className="shop-preview-copy">
+                        <div className="shop-preview-meta">
+                          <span>{item.mbti}</span>
+                          <em>{label}</em>
+                        </div>
+                        <strong>{item.name}</strong>
+                        <p>{item.description}</p>
                       </div>
-                      <strong>{item.name}</strong>
-                      <p>{item.description}</p>
-                    </div>
-                    <div className="shop-preview-actions">
-                      {item.speciesId ? (
+                      <div className="shop-preview-actions">
                         <button type="button" disabled={item.speciesId === activeSpeciesId} onClick={() => selectSpecies(item.speciesId!)}>
                           {item.speciesId === activeSpeciesId ? "만지는 중" : "이 콩떡이 만지기"}
                         </button>
-                      ) : (
-                        <button type="button" disabled>보유중</button>
-                      )}
-                    </div>
-                  </article>
-                ))}
+                      </div>
+                    </article>
+                  );
+                })}
               </div>
             </section>
           )}
@@ -353,25 +454,31 @@ export default function App() {
             <div className="shop-preview" aria-label="상점 미리보기">
               <div className="shop-preview-header">
                 <strong>콩떡이 상점</strong>
-                <span>가오픈 · 4종 보유중 · 새 콩떡이를 준비하고 있어요</span>
+                <span>가오픈 · {ownedSpecies.length}종 보유중 · 새 콩떡이를 준비하고 있어요</span>
               </div>
               <div className="shop-preview-list">
-                {shopItems.map((item) => (
-                  <article className={item.owned ? "shop-preview-card owned" : "shop-preview-card"} key={item.name}>
-                    <div className="shop-preview-copy">
-                      <div className="shop-preview-meta">
-                        <span>{item.mbti}</span>
-                        <em>{item.owned ? "보유중" : "입양 준비중"}</em>
+                {shopItems.map((item) => {
+                  const status = getItemStatus(item);
+                  const label = status === "owned" ? "보유중" : status === "rented" ? "대여중" : "입양 준비중";
+                  const cardClassName =
+                    status === "owned" ? "shop-preview-card owned" : status === "rented" ? "shop-preview-card rented" : "shop-preview-card";
+                  return (
+                    <article className={cardClassName} key={item.name}>
+                      <div className="shop-preview-copy">
+                        <div className="shop-preview-meta">
+                          <span>{item.mbti}</span>
+                          <em>{label}</em>
+                        </div>
+                        <strong>{item.name}</strong>
+                        <p>{item.description}</p>
                       </div>
-                      <strong>{item.name}</strong>
-                      <p>{item.description}</p>
-                    </div>
-                    <div className="shop-preview-actions">
-                      <button type="button" disabled>{item.owned ? "보유중" : "입양 준비중"}</button>
-                      {!item.owned && <button type="button" onClick={() => openPreviewInfo(item)}>광고 보고 체험하기</button>}
-                    </div>
-                  </article>
-                ))}
+                      <div className="shop-preview-actions">
+                        <button type="button" disabled>{label}</button>
+                        {status === "locked" && <button type="button" onClick={() => handleWatchAd(item)}>광고 보고 체험하기</button>}
+                      </div>
+                    </article>
+                  );
+                })}
               </div>
             </div>
           )}
