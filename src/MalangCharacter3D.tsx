@@ -252,7 +252,11 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     let custardCream: THREE.Group | null = null;
     let custardSpray: THREE.Group | null = null;
     let custardMouthCap: THREE.Mesh | null = null;
+    let custardVomitMouth: THREE.Mesh | null = null;
+    let custardFlowMesh: THREE.Mesh | null = null;
+    let custardFlowBasePositions: Float32Array | null = null;
     let custardCreamMaterial: THREE.MeshPhysicalMaterial | null = null;
+    let custardMouthMaterial: THREE.MeshPhysicalMaterial | null = null;
     let custardFlow = 0;
     let custardFlowClock = 0;
     let custardReleaseAge = 1;
@@ -261,6 +265,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       custardCream = new THREE.Group();
       custardSpray = new THREE.Group();
       const creamBlobGeometry = new THREE.SphereGeometry(0.19, 20, 16);
+      const vomitMouthGeometry = new THREE.SphereGeometry(0.25, 24, 18);
       const creamFlowShape = new THREE.Shape();
       creamFlowShape.moveTo(-0.1, -0.03);
       creamFlowShape.bezierCurveTo(-0.2, -0.1, -0.23, -0.25, -0.3, -0.38);
@@ -290,15 +295,26 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         transparent: true,
         opacity: 1
       });
-      accessoryGeometries.push(creamBlobGeometry, creamFlowGeometry);
-      accessoryMaterials.push(custardCreamMaterial);
-      const flowSheet = new THREE.Mesh(creamFlowGeometry, custardCreamMaterial);
-      flowSheet.position.z = -0.015;
-      custardSpray.add(flowSheet);
+      custardMouthMaterial = new THREE.MeshPhysicalMaterial({
+        color: "#4b2824",
+        roughness: 0.42,
+        clearcoat: 0.18,
+        clearcoatRoughness: 0.34
+      });
+      accessoryGeometries.push(creamBlobGeometry, creamFlowGeometry, vomitMouthGeometry);
+      accessoryMaterials.push(custardCreamMaterial, custardMouthMaterial);
+      custardFlowMesh = new THREE.Mesh(creamFlowGeometry, custardCreamMaterial);
+      custardFlowMesh.position.z = -0.015;
+      custardFlowBasePositions = Float32Array.from(creamFlowGeometry.attributes.position.array as ArrayLike<number>);
+      custardSpray.add(custardFlowMesh);
+      custardVomitMouth = new THREE.Mesh(vomitMouthGeometry, custardMouthMaterial);
+      custardVomitMouth.position.set(0, 0.035, -0.04);
+      custardVomitMouth.scale.set(1.12, 1.34, 0.14);
+      custardVomitMouth.visible = false;
       custardMouthCap = new THREE.Mesh(creamBlobGeometry, custardCreamMaterial);
       custardSpray.visible = false;
       custardMouthCap.visible = false;
-      custardCream.add(custardSpray, custardMouthCap);
+      custardCream.add(custardVomitMouth, custardSpray, custardMouthCap);
       custardMouthAnchor.add(custardCream);
       attachToSurface(custardMouthAnchor, new THREE.Vector3(0, -0.22, 1.12), 0.04);
     }
@@ -816,7 +832,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         ? activeGrabs[0].smoothedPlaneWorld.distanceTo(activeGrabs[1].smoothedPlaneWorld) / Math.max(0.001, BLOB_RADIUS * 1.32)
         : 0;
       let custardSqueezeStrength = 0;
-      if (custardCream && custardSpray && custardMouthCap && custardCreamMaterial) {
+      if (custardCream && custardSpray && custardMouthCap && custardVomitMouth && custardFlowMesh && custardFlowBasePositions && custardCreamMaterial) {
         const rawPress = activeGrabs.reduce(
           (amount, grab) => Math.max(amount, clamp(-grab.smoothedSignedDistance / (BLOB_RADIUS * 0.48), 0, 1)),
           0
@@ -844,21 +860,43 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         custardCreamMaterial.opacity = releaseOpacity;
         custardSpray.visible = custardCream.visible;
         custardMouthCap.visible = custardCream.visible;
-        const flowWave = Math.sin(custardFlowClock * 7.2) * visibleFlow;
-        const flowSurge = 0.94 + ((custardFlowClock * 1.4) % 1) * 0.06;
-        custardSpray.position.set(flowWave * 0.035, -0.025, 0);
-        custardSpray.rotation.z = flowWave * 0.045;
+        custardVomitMouth.visible = custardCream.visible;
+        const flowWave = Math.sin(custardFlowClock * 7.8) * visibleFlow;
+        const flowSurge = 0.86 + ((custardFlowClock * 1.65) % 1) * 0.14;
+        const mouthPulse = 1 + Math.sin(custardFlowClock * 4.6) * visibleFlow * 0.07;
+        custardVomitMouth.position.set(flowWave * 0.012, 0.035, -0.04);
+        custardVomitMouth.rotation.z = flowWave * 0.035;
+        custardVomitMouth.scale.set(
+          (1.12 + visibleFlow * 0.2) * mouthPulse,
+          (1.24 + visibleFlow * 0.28) / mouthPulse,
+          0.14
+        );
+        custardSpray.position.set(flowWave * 0.055, -0.18, 0);
+        custardSpray.rotation.z = flowWave * 0.065;
         custardSpray.scale.set(
-          (0.72 + visibleFlow * 0.46) * (1 + flowWave * 0.035),
-          (0.34 + visibleFlow * 0.66) * flowSurge,
-          0.82 + visibleFlow * 0.18
+          (0.9 + visibleFlow * 0.5) * (1 + flowWave * 0.045),
+          (0.28 + visibleFlow * 0.58) * flowSurge,
+          0.86 + visibleFlow * 0.14
         );
-        custardMouthCap.position.set(0, -0.02, 0.045);
+        custardMouthCap.position.set(flowWave * 0.018, -0.205, 0.055);
         custardMouthCap.scale.set(
-          (0.66 + visibleFlow * 0.26) * cutePulse,
-          0.42 + visibleFlow * 0.2,
-          0.74 + visibleFlow * 0.16
+          (0.76 + visibleFlow * 0.22) * cutePulse,
+          0.25 + visibleFlow * 0.1,
+          0.72 + visibleFlow * 0.14
         );
+
+        const flowPosition = custardFlowMesh.geometry.attributes.position as THREE.BufferAttribute;
+        const flowPositions = flowPosition.array as Float32Array;
+        for (let index = 0; index < flowPositions.length; index += 3) {
+          const baseX = custardFlowBasePositions[index];
+          const baseY = custardFlowBasePositions[index + 1];
+          const downFlow = clamp((-baseY - 0.02) / 0.84, 0, 1);
+          flowPositions[index] = baseX
+            + Math.sin(custardFlowClock * 9.5 - downFlow * 10.5) * downFlow * visibleFlow * 0.052;
+          flowPositions[index + 1] = baseY
+            + Math.sin(custardFlowClock * 13 - downFlow * 14) * downFlow * visibleFlow * 0.016;
+        }
+        flowPosition.needsUpdate = true;
 
         if (isCustardSqueezing && !wasCustardSqueezing) {
           soundEngine.play("custardSqueeze", { intensity: Math.max(0.25, squeezeStrength), speciesId });
