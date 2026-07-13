@@ -323,7 +323,8 @@ export default function App() {
             <span className="update-notice-kicker">SUMMER UPDATE</span>
             <strong>말랑한 친구들이 더 찾아왔어요!</strong>
             <ul>
-              <li><b>새 말랑이 4종</b><span>복숭아 · 비누 · 물방울떡 · 구름</span></li>
+              <li><b>새 말랑이 4종</b><span>슈크림 · 구름 · 비누 · 물방울떡</span></li>
+              <li><b>복숭아콩떡이 새 단장</b><span>더 복숭아다운 둥글고 뾰족한 모양으로 바뀌었어요</span></li>
               <li><b>귀여운 효과음 추가</b><span>콩떡이와 상황마다 다른 소리가 나요</span></li>
               <li><b>여름 메인 화면</b><span>비치볼콩떡이와 시원한 바다에서 시작해요</span></li>
             </ul>

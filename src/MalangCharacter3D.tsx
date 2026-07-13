@@ -249,6 +249,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       attachToSurface(leafAnchor, new THREE.Vector3(0, 1.18, 0.34), 0.08);
     }
 
+    let custardMouthAnchor: THREE.Group | null = null;
     let custardCream: THREE.Group | null = null;
     let custardSpray: THREE.Group | null = null;
     let custardMouthCap: THREE.Mesh | null = null;
@@ -260,8 +261,9 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     let custardFlow = 0;
     let custardFlowClock = 0;
     let custardReleaseAge = 1;
+    const custardParentWorldQuaternion = new THREE.Quaternion();
     if (speciesId === "custard") {
-      const custardMouthAnchor = new THREE.Group();
+      custardMouthAnchor = new THREE.Group();
       custardCream = new THREE.Group();
       custardSpray = new THREE.Group();
       const creamBlobGeometry = new THREE.SphereGeometry(0.19, 20, 16);
@@ -293,20 +295,29 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         emissive: "#fff0aa",
         emissiveIntensity: 0.055,
         transparent: true,
-        opacity: 1
+        opacity: 1,
+        depthTest: false,
+        depthWrite: false
       });
-      custardMouthMaterial = new THREE.MeshBasicMaterial({ color: "#4b2824" });
+      custardMouthMaterial = new THREE.MeshBasicMaterial({
+        color: "#4b2824",
+        depthTest: false,
+        depthWrite: false
+      });
       accessoryGeometries.push(creamBlobGeometry, creamFlowGeometry, vomitMouthGeometry);
       accessoryMaterials.push(custardCreamMaterial, custardMouthMaterial);
       custardFlowMesh = new THREE.Mesh(creamFlowGeometry, custardCreamMaterial);
       custardFlowMesh.position.z = -0.015;
+      custardFlowMesh.renderOrder = 21;
       custardFlowBasePositions = Float32Array.from(creamFlowGeometry.attributes.position.array as ArrayLike<number>);
       custardSpray.add(custardFlowMesh);
       custardVomitMouth = new THREE.Mesh(vomitMouthGeometry, custardMouthMaterial);
       custardVomitMouth.position.set(0, 0.01, 0.018);
       custardVomitMouth.scale.set(1.06, 1.18, 1);
       custardVomitMouth.visible = false;
+      custardVomitMouth.renderOrder = 20;
       custardMouthCap = new THREE.Mesh(creamBlobGeometry, custardCreamMaterial);
+      custardMouthCap.renderOrder = 22;
       custardSpray.visible = false;
       custardMouthCap.visible = false;
       custardCream.add(custardVomitMouth, custardSpray, custardMouthCap);
@@ -827,7 +838,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         ? activeGrabs[0].smoothedPlaneWorld.distanceTo(activeGrabs[1].smoothedPlaneWorld) / Math.max(0.001, BLOB_RADIUS * 1.32)
         : 0;
       let custardSqueezeStrength = 0;
-      if (custardCream && custardSpray && custardMouthCap && custardVomitMouth && custardFlowMesh && custardFlowBasePositions && custardCreamMaterial) {
+      if (custardMouthAnchor && custardCream && custardSpray && custardMouthCap && custardVomitMouth && custardFlowMesh && custardFlowBasePositions && custardCreamMaterial) {
         const rawPress = activeGrabs.reduce(
           (amount, grab) => Math.max(amount, clamp(-grab.smoothedSignedDistance / (BLOB_RADIUS * 0.48), 0, 1)),
           0
@@ -846,6 +857,9 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
           custardFlow = Math.max(0, custardFlow - dt / 0.32);
           custardFlowClock += dt * 1.8;
         }
+
+        mesh.getWorldQuaternion(custardParentWorldQuaternion);
+        custardMouthAnchor.quaternion.copy(custardParentWorldQuaternion).invert().multiply(camera.quaternion);
 
         const visibleFlow = clamp(custardFlow, 0, 1);
         const releaseOpacity = isCustardSqueezing ? 1 : clamp(1 - custardReleaseAge / 0.32, 0, 1);
