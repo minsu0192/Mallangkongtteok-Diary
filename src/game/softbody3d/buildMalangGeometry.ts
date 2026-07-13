@@ -242,7 +242,7 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
     const ny = (normalizedY * croissantTaper * croissantPuff + croissantLift) * chouxCrown * wobble * ySquash * cookieRelief * chouxCrack;
     const chouxBaseY = (silhouette === "choux" || silhouette === "creamPuff") && ny < -0.5 ? -0.5 + (ny + 0.5) * 0.16 : ny;
     const resolvedYBase = silhouette === "raindropCake" ? domeY * wobble * ySquash : chouxBaseY;
-    const resolvedY = silhouette === "creamPuff" && resolvedYBase > 0 ? resolvedYBase * 0.8 : resolvedYBase;
+    const resolvedY = silhouette === "creamPuff" && resolvedYBase > 0 ? resolvedYBase * 0.84 : resolvedYBase;
     const depthScale = silhouette === "soap" ? 0.68 : silhouette === "raindropCake" ? 0.92 : 1;
     const nz = (z / radius) * domeFlare * chouxCrown * creamPuffBand * creamPuffTopScale * wobble * croissantTaper * croissantPuff * cookieRelief * chouxCrack * depthScale;
     let newX = nx * radius;

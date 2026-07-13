@@ -86,7 +86,7 @@ const peach: MalangSpeciesDefinition = {
 
 const custard: MalangSpeciesDefinition = {
   id: "custard", displayName: "슈크림콩떡이", mbti: "ISTJ", profile: MALANG_3D_PROFILE_PRESETS.saltBread,
-  geometryColors: { inner: "#ffd990", mid: "#e7a24f", outer: "#b66d2f", filling: "#fff5c4" }, geometryShape: { xScale: 1.02, ySquash: 0.88, wobbleScale: 0.02, silhouette: "creamPuff", surfacePattern: "chouxCracks" },
+  geometryColors: { inner: "#ffd990", mid: "#e7a24f", outer: "#b66d2f", filling: "#fff5c4" }, geometryShape: { xScale: 1.02, ySquash: 0.98, wobbleScale: 0.02, silhouette: "creamPuff", surfacePattern: "chouxCracks" },
   interaction: { pressLimit: 0.7, pullLimit: 0.9, throwMultiplier: 0.38, collisionRestitution: 0.2, movementDrag: 0.95, returnForce: 4.5 },
   facePalette: { expression: "gentle", spotColor: "#a86a31", blushColor: "#ef9a7f", eyeColor: "#5b3b28", mouthColor: "#68432d", spots: [[0.23, 0.28, 0.012], [0.7, 0.22, 0.01], [0.78, 0.57, 0.011]] },
   speechLines: {

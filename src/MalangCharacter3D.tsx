@@ -237,28 +237,23 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       leafGeometry.center();
       leafGeometry.computeVertexNormals();
       const leafMaterial = new THREE.MeshPhysicalMaterial({ color: "#67b84f", roughness: 0.4, clearcoat: 0.42, clearcoatRoughness: 0.24 });
-      const stemGeometry = new THREE.CapsuleGeometry(0.055, 0.25, 8, 14);
-      const stemMaterial = new THREE.MeshPhysicalMaterial({ color: "#8a5834", roughness: 0.58, clearcoat: 0.12 });
-      accessoryGeometries.push(leafGeometry, stemGeometry);
-      accessoryMaterials.push(leafMaterial, stemMaterial);
+      accessoryGeometries.push(leafGeometry);
+      accessoryMaterials.push(leafMaterial);
       const leafAnchor = new THREE.Group();
-      const stem = new THREE.Mesh(stemGeometry, stemMaterial);
-      stem.position.set(0.035, 0.13, 0.015);
-      stem.rotation.z = -0.18;
+
       const leaf = new THREE.Mesh(leafGeometry, leafMaterial);
       leaf.position.set(0.3, 0.24, 0.045);
       leaf.rotation.set(0.2, -0.16, -0.76);
       leaf.scale.set(0.95, 0.95, 0.95);
-      leafAnchor.add(stem, leaf);
+      leafAnchor.add(leaf);
       attachToSurface(leafAnchor, new THREE.Vector3(0, 1.18, 0.34), 0.08);
     }
 
     type CustardDrop = { mesh: THREE.Mesh; phase: number; sway: number; size: number };
     let custardCream: THREE.Group | null = null;
-    let custardColumn: THREE.Mesh | null = null;
+    let custardSpray: THREE.Group | null = null;
     let custardMouthCap: THREE.Mesh | null = null;
     let custardCreamMaterial: THREE.MeshPhysicalMaterial | null = null;
-    let custardPuddle: THREE.Group | null = null;
     const custardDrops: CustardDrop[] = [];
     let custardFlow = 0;
     let custardFlowClock = 0;
@@ -266,8 +261,8 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     if (speciesId === "custard") {
       const custardMouthAnchor = new THREE.Group();
       custardCream = new THREE.Group();
-      const columnGeometry = new THREE.CapsuleGeometry(0.2, 0.75, 14, 24);
-      const dropGeometry = new THREE.SphereGeometry(0.2, 18, 14);
+      custardSpray = new THREE.Group();
+      const creamBlobGeometry = new THREE.SphereGeometry(0.19, 20, 16);
       custardCreamMaterial = new THREE.MeshPhysicalMaterial({
         color: "#fff3b6",
         roughness: 0.3,
@@ -278,37 +273,38 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         transparent: true,
         opacity: 1
       });
-      accessoryGeometries.push(columnGeometry, dropGeometry);
+      accessoryGeometries.push(creamBlobGeometry);
       accessoryMaterials.push(custardCreamMaterial);
-      custardColumn = new THREE.Mesh(columnGeometry, custardCreamMaterial);
-      custardMouthCap = new THREE.Mesh(dropGeometry, custardCreamMaterial);
-      custardColumn.visible = false;
-      custardMouthCap.visible = false;
-      custardPuddle = new THREE.Group();
-      custardPuddle.visible = false;
-      custardCream.add(custardColumn, custardMouthCap);
-      scene.add(custardPuddle);
-      for (let index = 0; index < 7; index += 1) {
-        const puddleBlob = new THREE.Mesh(dropGeometry, custardCreamMaterial);
-        const angle = (index / 7) * Math.PI * 2;
-        const ring = index === 0 ? 0 : 0.22 + (index % 2) * 0.07;
-        puddleBlob.position.set(Math.cos(angle) * ring, Math.sin(angle) * ring * 0.25, (index % 2) * 0.02);
-        puddleBlob.scale.set(1.08 + (index % 3) * 0.16, 0.3 + (index % 2) * 0.06, 0.9 + (index % 3) * 0.1);
-        custardPuddle.add(puddleBlob);
+      const sprayBlobs: Array<[number, number, number, number]> = [
+        [0, -0.1, 0.72, 0.72],
+        [-0.09, -0.23, 0.84, 0.82], [0.09, -0.23, 0.84, 0.82],
+        [-0.19, -0.37, 0.94, 0.86], [0, -0.4, 1.02, 0.92], [0.19, -0.37, 0.94, 0.86],
+        [-0.31, -0.53, 1.02, 0.78], [-0.11, -0.57, 1.08, 0.84],
+        [0.11, -0.57, 1.08, 0.84], [0.31, -0.53, 1.02, 0.78]
+      ];
+      for (const [x, y, sx, sy] of sprayBlobs) {
+        const blob = new THREE.Mesh(creamBlobGeometry, custardCreamMaterial);
+        blob.position.set(x, y, 0.035);
+        blob.scale.set(sx, sy, 0.9);
+        custardSpray.add(blob);
       }
-      for (let index = 0; index < 18; index += 1) {
-        const drop = new THREE.Mesh(dropGeometry, custardCreamMaterial);
+      custardMouthCap = new THREE.Mesh(creamBlobGeometry, custardCreamMaterial);
+      custardSpray.visible = false;
+      custardMouthCap.visible = false;
+      custardCream.add(custardSpray, custardMouthCap);
+      for (let index = 0; index < 14; index += 1) {
+        const drop = new THREE.Mesh(creamBlobGeometry, custardCreamMaterial);
         drop.visible = false;
         custardCream.add(drop);
         custardDrops.push({
           mesh: drop,
-          phase: index / 18,
-          sway: Math.sin(index * 2.17) * 0.12,
-          size: 0.56 + ((index * 7) % 9) / 22
+          phase: index / 14,
+          sway: Math.sin(index * 2.17) * 0.16,
+          size: 0.5 + ((index * 7) % 9) / 24
         });
       }
       custardMouthAnchor.add(custardCream);
-      attachToSurface(custardMouthAnchor, new THREE.Vector3(0, -0.1, 1.12), 0.035);
+      attachToSurface(custardMouthAnchor, new THREE.Vector3(0, -0.22, 1.12), 0.04);
     }
 
     type SoapBubble = {
@@ -820,7 +816,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         ? activeGrabs[0].smoothedPlaneWorld.distanceTo(activeGrabs[1].smoothedPlaneWorld) / Math.max(0.001, BLOB_RADIUS * 1.32)
         : 0;
       let custardSqueezeStrength = 0;
-      if (custardCream && custardColumn && custardMouthCap && custardCreamMaterial && custardPuddle) {
+      if (custardCream && custardSpray && custardMouthCap && custardCreamMaterial) {
         const rawPress = activeGrabs.reduce(
           (amount, grab) => Math.max(amount, clamp(-grab.smoothedSignedDistance / (BLOB_RADIUS * 0.48), 0, 1)),
           0
@@ -831,47 +827,42 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         custardSqueezeStrength = squeezeStrength;
         const isCustardSqueezing = squeezeStrength > 0.025;
         if (isCustardSqueezing) {
-          custardFlow += (squeezeStrength - custardFlow) * Math.min(1, dt * 10);
+          custardFlow += (squeezeStrength - custardFlow) * Math.min(1, dt * 9);
           custardReleaseAge = 0;
-          custardFlowClock += dt * (1.8 + squeezeStrength * 2.8);
+          custardFlowClock += dt * (2 + squeezeStrength * 2.6);
         } else {
           custardReleaseAge += dt;
-          custardFlow = Math.max(0, custardFlow - dt / 0.45);
-          custardFlowClock += dt * 2.2;
+          custardFlow = Math.max(0, custardFlow - dt / 0.32);
+          custardFlowClock += dt * 1.8;
         }
 
         const visibleFlow = clamp(custardFlow, 0, 1);
-        const streamLength = 0.12 + visibleFlow * 1.15;
-        const releaseFall = isCustardSqueezing ? 0 : custardReleaseAge * custardReleaseAge * 2.8;
-        const releaseOpacity = isCustardSqueezing ? 1 : clamp(1 - custardReleaseAge / 0.45, 0, 1);
+        const releaseOpacity = isCustardSqueezing ? 1 : clamp(1 - custardReleaseAge / 0.32, 0, 1);
+        const cutePulse = 1 + Math.sin(custardFlowClock * 5.4) * visibleFlow * 0.08;
         custardCream.visible = visibleFlow > 0.008 && releaseOpacity > 0.01;
-        custardCream.position.set(0, -releaseFall, 0);
+        custardCream.position.set(0, 0, 0);
         custardCreamMaterial.opacity = releaseOpacity;
-        custardColumn.visible = custardCream.visible;
+        custardSpray.visible = custardCream.visible;
         custardMouthCap.visible = custardCream.visible;
-        custardPuddle.visible = custardCream.visible && visibleFlow > 0.14;
-        const cutePulse = 1 + Math.sin(custardFlowClock * 5.5) * visibleFlow * 0.075;
-        custardColumn.position.set(0, -streamLength * 0.5, 0.035);
-        custardColumn.rotation.z = Math.sin(custardFlowClock * 4.2) * visibleFlow * 0.045;
-        custardColumn.scale.set((0.7 + visibleFlow * 0.4) * cutePulse, Math.max(0.05, streamLength / 1.15), 0.86 + visibleFlow * 0.2);
-        custardMouthCap.position.set(Math.sin(custardFlowClock * 4.2) * visibleFlow * 0.025, -0.035, 0.045);
-        custardMouthCap.scale.setScalar((0.76 + visibleFlow * 0.42) * cutePulse);
-        custardPuddle.position.set(mesh.position.x, mesh.position.y - BLOB_RADIUS * displayScale * 0.72, 0.62);
-        custardPuddle.scale.set(0.32 + visibleFlow * 0.92, 0.42 + visibleFlow * 0.28, 0.48 + visibleFlow * 0.62);
+        custardSpray.position.set(Math.sin(custardFlowClock * 4) * visibleFlow * 0.025, -0.03, 0);
+        custardSpray.scale.set((0.46 + visibleFlow * 0.76) * cutePulse, 0.42 + visibleFlow * 0.66, 0.72 + visibleFlow * 0.26);
+        custardMouthCap.position.set(0, -0.025, 0.045);
+        custardMouthCap.scale.setScalar((0.62 + visibleFlow * 0.36) * cutePulse);
 
         for (const drop of custardDrops) {
-          const travel = (custardFlowClock * (0.72 + drop.size * 0.25) + drop.phase) % 1;
-          const activeDrop = visibleFlow > 0.1 && travel < 0.92;
+          const travel = (custardFlowClock * (0.66 + drop.size * 0.22) + drop.phase) % 1;
+          const activeDrop = visibleFlow > 0.12 && travel < 0.9;
           drop.mesh.visible = custardCream.visible && activeDrop;
           if (!activeDrop) continue;
-          const spread = 0.06 + travel * 0.12;
+          const cappedTravel = Math.min(travel, 0.78);
+          const spread = 0.04 + cappedTravel * 0.42;
           drop.mesh.position.set(
-            drop.sway * spread + Math.sin((travel + drop.phase) * Math.PI * 4) * 0.045,
-            -0.12 - travel * (streamLength + 0.16),
-            0.04 + Math.cos(drop.phase * Math.PI * 2) * 0.035
+            drop.sway * (0.45 + cappedTravel * 2.4) + Math.sin((travel + drop.phase) * Math.PI * 3) * spread * 0.18,
+            -0.14 - cappedTravel * 0.78,
+            0.045 + Math.cos(drop.phase * Math.PI * 2) * 0.03
           );
-          const pulse = drop.size * (0.84 + Math.sin(travel * Math.PI) * 0.34) * (0.8 + visibleFlow * 0.38);
-          drop.mesh.scale.set(pulse, pulse * 1.12, pulse);
+          const pulse = drop.size * (0.82 + Math.sin(cappedTravel * Math.PI) * 0.34) * (0.76 + visibleFlow * 0.34);
+          drop.mesh.scale.set(pulse * (0.9 + cappedTravel * 0.28), pulse, pulse);
         }
 
         if (isCustardSqueezing && !wasCustardSqueezing) {
