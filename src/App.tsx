@@ -41,7 +41,11 @@ const RECOMMENDED_BACKGROUND: Record<MalangSpeciesId, string> = {
   potato: "potatoField",
   peach: "space",
   beachBall: "sea",
-  saltBread: "meadow"
+  saltBread: "meadow",
+  custard: "bakery",
+  soap: "sauna",
+  waterMochi: "japan",
+  cloud: "sky"
 };
 
 const backgroundOptions: BackgroundOption[] = [
@@ -49,7 +53,11 @@ const backgroundOptions: BackgroundOption[] = [
   { id: "space", name: "우주", value: "linear-gradient(180deg, #17192d 0%, #2d2a59 48%, #70517b 100%)" },
   { id: "meadow", name: "메론메론", value: "linear-gradient(180deg, #dff7ff 0%, #f8fff1 46%, #a9dc88 47%, #6fbf67 100%)" },
   { id: "sea", name: "바다", value: "linear-gradient(180deg, #dff8ff 0%, #a9e3f3 42%, #59b7db 43%, #2479b9 100%)" },
-  { id: "potatoField", name: "감자밭", value: "linear-gradient(180deg, #cfeaf5 0%, #eef2c9 42%, #c9a86a 43%, #8a6a3f 100%)" }
+  { id: "potatoField", name: "감자밭", value: "linear-gradient(180deg, #cfeaf5 0%, #eef2c9 42%, #c9a86a 43%, #8a6a3f 100%)" },
+  { id: "bakery", name: "빵집", value: "linear-gradient(180deg, #ffe8b7, #c48142)" },
+  { id: "sauna", name: "사우나", value: "linear-gradient(180deg, #e8fff9, #efc49d)" },
+  { id: "japan", name: "일본 정원", value: "linear-gradient(180deg, #dff6ff, #9cc49b)" },
+  { id: "sky", name: "하늘", value: "linear-gradient(180deg, #5da8f4, #dff5ff)" }
 ];
 
 const shopItems: ShopItem[] = [
@@ -60,14 +68,14 @@ const shopItems: ShopItem[] = [
   { mbti: "INFJ", name: "고구마콩떡이", description: "조용히 따끈한 마음을 구워요." },
   { mbti: "ESFP", name: "병아리콩떡이", description: "삐약! 햇살을 데리고 왔어요." },
   { mbti: "ESFJ", name: "단팥빵콩떡이", description: "달콤한 팥마음 한 스푼." },
-  { mbti: "ENFJ", name: "슈크림빵콩떡이", description: "포근한 크림처럼 곁에 있을게요." },
+  { mbti: "ENFJ", name: "비누콩떡이", description: "문지를수록 몽글몽글, 마음까지 보글보글.", speciesId: "soap" },
   { mbti: "ENTJ", name: "치즈콩떡이", description: "쭈욱 늘어나는 자신감!" },
   { mbti: "ISFP", name: "마시멜로우콩떡이", description: "구름 한 조각, 폭신폭신." },
-  { mbti: "ISTP", name: "물방울떡콩떡이", description: "또르르, 맑은 반짝임." },
+  { mbti: "ISTP", name: "물방울떡이", description: "투명한 반구 속에 출렁이는 일본 물방울떡.", speciesId: "waterMochi" },
   { mbti: "ESTP", name: "사과콩떡이", description: "사각! 상큼한 모험 출발." },
-  { mbti: "ISTJ", name: "배콩떡이", description: "차분하고 시원한 한입." },
+  { mbti: "ISTJ", name: "슈크림콩떡이", description: "반듯한 슈 껍질을 누르면 크림이 쭈욱.", speciesId: "custard" },
   { mbti: "ENTP", name: "토마토콩떡이", description: "토독토독, 새빨간 아이디어." },
-  { mbti: "INTJ", name: "구름콩떡이", description: "둥실둥실, 생각을 띄워요." },
+  { mbti: "INTJ", name: "구름콩떡이", description: "이어진 적운처럼 몽실한 생각 덩어리.", speciesId: "cloud" },
   { mbti: "ESTJ", name: "공책콩떡이", description: "오늘의 말랑 계획을 적어요." }
 ];
 

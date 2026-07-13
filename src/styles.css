@@ -1614,3 +1614,30 @@ body {
 .softbody-app[data-background="meadow"] .background-scene::before,
 .softbody-app[data-background="meadow"] .background-scene::after { display: none; }
 .softbody-app[data-background="meadow"] .background-scene > span { display: none !important; }
+
+
+/* Painted scenes generated for the four reference-led species. */
+.softbody-app[data-background="bakery"] .background-scene {
+  background: #d89b55 url("./assets/bakery-background-painted.png") center center / cover no-repeat;
+}
+.softbody-app[data-background="sauna"] .background-scene {
+  background: #dff6ee url("./assets/sauna-background-painted.png") center center / cover no-repeat;
+}
+.softbody-app[data-background="japan"] .background-scene {
+  background: #bfd9bf url("./assets/japan-background-painted.png") center center / cover no-repeat;
+}
+.softbody-app[data-background="sky"] .background-scene {
+  background: #79baf3 url("./assets/sky-background-painted.png") center center / cover no-repeat;
+}
+.softbody-app[data-background="bakery"] .background-scene::before,
+.softbody-app[data-background="bakery"] .background-scene::after,
+.softbody-app[data-background="sauna"] .background-scene::before,
+.softbody-app[data-background="sauna"] .background-scene::after,
+.softbody-app[data-background="japan"] .background-scene::before,
+.softbody-app[data-background="japan"] .background-scene::after,
+.softbody-app[data-background="sky"] .background-scene::before,
+.softbody-app[data-background="sky"] .background-scene::after { display: none; }
+.softbody-app[data-background="bakery"] .background-scene > span,
+.softbody-app[data-background="sauna"] .background-scene > span,
+.softbody-app[data-background="japan"] .background-scene > span,
+.softbody-app[data-background="sky"] .background-scene > span { display: none !important; }
