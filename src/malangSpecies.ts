@@ -73,7 +73,7 @@ const beachBall: MalangSpeciesDefinition = {
 
 const peach: MalangSpeciesDefinition = {
   id: "peach", displayName: "복숭아콩떡이", mbti: "INFP", profile: MALANG_3D_PROFILE_PRESETS.peach,
-  geometryColors: { inner: "#fff1dc", mid: "#ffc0b1", outer: "#ee8f91" }, geometryShape: { xScale: 1.09, ySquash: 0.96, wobbleScale: 0, silhouette: "peach" },
+  geometryColors: { inner: "#fff1dc", mid: "#ffc0b1", outer: "#ee8f91" }, geometryShape: { xScale: 1.14, ySquash: 0.96, wobbleScale: 0, silhouette: "peach" },
   interaction: { pressLimit: 0.72, pullLimit: 1.03, throwMultiplier: 0.45, collisionRestitution: 0.32, movementDrag: 0.958, returnForce: 4.6 }, accessory: "leaf",
   facePalette: { expression: "dreamy", spotColor: "#f59a9c", blushColor: "#ef8794", eyeColor: "#6b4650", mouthColor: "#754c56", spots: [[0.3, 0.28, 0.012], [0.72, 0.25, 0.01], [0.22, 0.61, 0.01]] },
   speechLines: {

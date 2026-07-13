@@ -194,8 +194,9 @@ export class MalangFaceTexture {
       else if (lightPress) softEyes();
       else dotEyes();
     } else if (expression === "gentle") {
-      // ISFJ melon bread: base → pleased → cheeky wink → playful pull → surprised pull.
-      if (strongPull) { softEyes(); }
+      // The custard puff squeezes its eyes shut while the mouth is covered by cream.
+      if (hideMouth) squeezedEyes();
+      else if (strongPull) { softEyes(); }
       else if (pulling) { pleasedEyes(); }
       else if (deepPress) { ctx.beginPath(); ctx.arc(cx - rx * 0.18, eyeY, rx * 0.045, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.ellipse(cx + rx * 0.18, eyeY, rx * 0.032, rx * 0.05, 0, 0, Math.PI * 2); ctx.fill(); }
       else if (lightPress) pleasedEyes();
