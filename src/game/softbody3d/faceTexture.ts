@@ -34,6 +34,8 @@ export interface MalangFacePalette {
   spots: readonly (readonly [number, number, number])[];
   surfacePattern?: "beachBall";
   expression?: "curious" | "gentle" | "excited" | "dreamy";
+  /** Only the melon-bread character uses the pull-to-blep mouth. */
+  tongueOnPull?: boolean;
 }
 
 function moodKey(mood: MalangMood): string {
@@ -233,16 +235,16 @@ export class MalangFaceTexture {
     } else if (expression === "dreamy" && (lightPress || deepPress)) {
       ctx.arc(cx, cy + rx * 0.062, rx * 0.052, 0.3, Math.PI - 0.3);
       ctx.stroke();
-    } else if (expression === "gentle" && (pulling || strongPull)) {
+    } else if (this.palette.tongueOnPull && expression === "gentle" && (pulling || strongPull)) {
       // The mischievous melon bread sticks its tongue out whenever it is stretched.
       ctx.fillStyle = "#f29a9b";
       ctx.beginPath();
       // The tongue itself is the whole mouth: no dark oval behind it.
-      ctx.ellipse(cx, cy + rx * 0.132, rx * 0.042, rx * (strongPull ? 0.072 : 0.06), 0, 0, Math.PI * 2);
+      ctx.ellipse(cx, cy + rx * 0.146, rx * 0.042, rx * (strongPull ? 0.072 : 0.06), 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.strokeStyle = "rgba(185, 91, 102, .46)";
       ctx.lineWidth = Math.max(2, rx * 0.009);
-      ctx.beginPath(); ctx.moveTo(cx, cy + rx * 0.118); ctx.lineTo(cx, cy + rx * (strongPull ? 0.192 : 0.172)); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(cx, cy + rx * 0.132); ctx.lineTo(cx, cy + rx * (strongPull ? 0.206 : 0.186)); ctx.stroke();
     } else if (expression === "gentle" && deepPress) {
       ctx.moveTo(cx - rx * 0.075, cy + rx * 0.065);
       ctx.quadraticCurveTo(cx, cy + rx * 0.13, cx + rx * 0.075, cy + rx * 0.065);

@@ -258,6 +258,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     let custardColumn: THREE.Mesh | null = null;
     let custardMouthCap: THREE.Mesh | null = null;
     let custardCreamMaterial: THREE.MeshPhysicalMaterial | null = null;
+    let custardPuddle: THREE.Group | null = null;
     const custardDrops: CustardDrop[] = [];
     let custardFlow = 0;
     let custardFlowClock = 0;
@@ -283,16 +284,26 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       custardMouthCap = new THREE.Mesh(dropGeometry, custardCreamMaterial);
       custardColumn.visible = false;
       custardMouthCap.visible = false;
-      custardCream.add(custardColumn, custardMouthCap);
-      for (let index = 0; index < 16; index += 1) {
+      custardPuddle = new THREE.Group();
+      custardPuddle.visible = false;
+      custardCream.add(custardColumn, custardMouthCap, custardPuddle);
+      for (let index = 0; index < 9; index += 1) {
+        const puddleBlob = new THREE.Mesh(dropGeometry, custardCreamMaterial);
+        const angle = (index / 9) * Math.PI * 2;
+        const ring = index === 0 ? 0 : 0.26 + (index % 3) * 0.09;
+        puddleBlob.position.set(Math.cos(angle) * ring, Math.sin(angle) * ring * 0.28, (index % 2) * 0.025);
+        puddleBlob.scale.set(1.35 + (index % 3) * 0.22, 0.34 + (index % 2) * 0.08, 1.05 + (index % 4) * 0.12);
+        custardPuddle.add(puddleBlob);
+      }
+      for (let index = 0; index < 28; index += 1) {
         const drop = new THREE.Mesh(dropGeometry, custardCreamMaterial);
         drop.visible = false;
         custardCream.add(drop);
         custardDrops.push({
           mesh: drop,
-          phase: index / 16,
-          sway: Math.sin(index * 2.17) * 0.13,
-          size: 0.58 + ((index * 7) % 9) / 18
+          phase: index / 28,
+          sway: Math.sin(index * 2.17) * 0.18,
+          size: 0.7 + ((index * 7) % 11) / 20
         });
       }
       custardMouthAnchor.add(custardCream);
@@ -808,16 +819,18 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         ? activeGrabs[0].smoothedPlaneWorld.distanceTo(activeGrabs[1].smoothedPlaneWorld) / Math.max(0.001, BLOB_RADIUS * 1.32)
         : 0;
       let custardSqueezeStrength = 0;
-      if (custardCream && custardColumn && custardMouthCap && custardCreamMaterial) {
+      if (custardCream && custardColumn && custardMouthCap && custardCreamMaterial && custardPuddle) {
         const rawPress = activeGrabs.reduce(
-          (amount, grab) => Math.max(amount, clamp(-grab.smoothedSignedDistance / (BLOB_RADIUS * 0.55), 0, 1)),
+          (amount, grab) => Math.max(amount, clamp(-grab.smoothedSignedDistance / (BLOB_RADIUS * 0.48), 0, 1)),
           0
         );
-        const squeezeStrength = clamp((rawPress - 0.22) / 0.78, 0, 1);
+        const contactPressure = activeGrabs.reduce((amount, grab) => Math.max(amount, grab.pressure), 0);
+        const contactStrength = activeGrabs.length > 0 ? clamp(0.62 + contactPressure * 0.32, 0.62, 1) : 0;
+        const squeezeStrength = Math.max(contactStrength, clamp(rawPress * 1.18, 0, 1));
         custardSqueezeStrength = squeezeStrength;
         const isCustardSqueezing = squeezeStrength > 0.025;
         if (isCustardSqueezing) {
-          custardFlow += (squeezeStrength - custardFlow) * Math.min(1, dt * 5.2);
+          custardFlow += (squeezeStrength - custardFlow) * Math.min(1, dt * 10);
           custardReleaseAge = 0;
           custardFlowClock += dt * (1.8 + squeezeStrength * 2.8);
         } else {
@@ -827,7 +840,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         }
 
         const visibleFlow = clamp(custardFlow, 0, 1);
-        const streamLength = 0.08 + visibleFlow * 2.35;
+        const streamLength = 0.12 + visibleFlow * 1.9;
         const releaseFall = isCustardSqueezing ? 0 : custardReleaseAge * custardReleaseAge * 2.8;
         const releaseOpacity = isCustardSqueezing ? 1 : clamp(1 - custardReleaseAge / 0.45, 0, 1);
         custardCream.visible = visibleFlow > 0.008 && releaseOpacity > 0.01;
@@ -835,24 +848,27 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         custardCreamMaterial.opacity = releaseOpacity;
         custardColumn.visible = custardCream.visible;
         custardMouthCap.visible = custardCream.visible;
+        custardPuddle.visible = custardCream.visible && visibleFlow > 0.14;
         custardColumn.position.set(0, -streamLength * 0.5, 0.035);
-        custardColumn.scale.set(0.72 + visibleFlow * 0.48, Math.max(0.04, streamLength / 1.15), 0.86 + visibleFlow * 0.18);
+        custardColumn.scale.set(0.9 + visibleFlow * 0.68, Math.max(0.05, streamLength / 1.15), 0.98 + visibleFlow * 0.3);
         custardMouthCap.position.set(0, -0.035, 0.045);
-        custardMouthCap.scale.setScalar(0.72 + visibleFlow * 0.52);
+        custardMouthCap.scale.setScalar(0.9 + visibleFlow * 0.72);
+        custardPuddle.position.set(0, -streamLength - 0.05, 0.02);
+        custardPuddle.scale.set(0.5 + visibleFlow * 1.75, 0.55 + visibleFlow * 0.42, 0.7 + visibleFlow * 0.95);
 
         for (const drop of custardDrops) {
           const travel = (custardFlowClock * (0.72 + drop.size * 0.25) + drop.phase) % 1;
           const activeDrop = visibleFlow > 0.1 && travel < 0.92;
           drop.mesh.visible = custardCream.visible && activeDrop;
           if (!activeDrop) continue;
-          const spread = 0.06 + travel * 0.16;
+          const spread = 0.1 + travel * 0.32;
           drop.mesh.position.set(
             drop.sway * spread + Math.sin((travel + drop.phase) * Math.PI * 4) * 0.045,
-            -0.12 - travel * (streamLength + 0.62),
+            -0.12 - travel * (streamLength + 0.9),
             0.04 + Math.cos(drop.phase * Math.PI * 2) * 0.035
           );
-          const pulse = drop.size * (0.82 + Math.sin(travel * Math.PI) * 0.38) * (0.72 + visibleFlow * 0.45);
-          drop.mesh.scale.set(pulse * 0.95, pulse * 1.16, pulse);
+          const pulse = drop.size * (0.9 + Math.sin(travel * Math.PI) * 0.5) * (0.82 + visibleFlow * 0.58);
+          drop.mesh.scale.set(pulse * 1.08, pulse * 1.28, pulse * 1.08);
         }
 
         if (isCustardSqueezing && !wasCustardSqueezing) {
@@ -890,7 +906,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         pressMood: clamp(maxPress - 0.45, 0, 1),
         activeStretch,
         strain: clamp(stretchPull - 0.6, 0, 1.6),
-        hideMouth: speciesId === "custard" && (custardSqueezeStrength > 0.025 || custardFlow > 0.008)
+        hideMouth: speciesId === "custard" && (activeGrabs.length > 0 || custardSqueezeStrength > 0.025 || custardFlow > 0.008)
       });
       const tongueOut = speciesId === "saltBread" && activeStretch && stretchPull > 0.62;
       if (tongueOut && !wasTongueOut) soundEngine.play("tongue", { intensity: 0.62, speciesId });

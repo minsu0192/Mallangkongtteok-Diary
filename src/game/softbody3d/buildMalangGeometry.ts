@@ -241,7 +241,8 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
     const nx = soapX * domeFlare * chouxCrown * creamPuffBand * creamPuffTopScale * wobble * xScale * (silhouette === "croissant" ? 1 + Math.abs(normalizedX) * 0.1 : 1) * cookieRelief * chouxCrack;
     const ny = (normalizedY * croissantTaper * croissantPuff + croissantLift) * chouxCrown * wobble * ySquash * cookieRelief * chouxCrack;
     const chouxBaseY = (silhouette === "choux" || silhouette === "creamPuff") && ny < -0.5 ? -0.5 + (ny + 0.5) * 0.16 : ny;
-    const resolvedY = silhouette === "raindropCake" ? domeY * wobble * ySquash : chouxBaseY;
+    const resolvedYBase = silhouette === "raindropCake" ? domeY * wobble * ySquash : chouxBaseY;
+    const resolvedY = silhouette === "creamPuff" && resolvedYBase > 0 ? resolvedYBase * 0.8 : resolvedYBase;
     const depthScale = silhouette === "soap" ? 0.68 : silhouette === "raindropCake" ? 0.92 : 1;
     const nz = (z / radius) * domeFlare * chouxCrown * creamPuffBand * creamPuffTopScale * wobble * croissantTaper * croissantPuff * cookieRelief * chouxCrack * depthScale;
     let newX = nx * radius;
@@ -254,9 +255,9 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
       const outlineRadius = silhouette === "cloud" ? cloudUnionRadius(outlineAngle) : peachOutlineRadius(outlineAngle);
       newX = Math.cos(outlineAngle) * planarRadius * outlineRadius * radius * xScale;
       newY = Math.sin(outlineAngle) * planarRadius * outlineRadius * radius * ySquash;
-      newZ = normalizedX === 0 && normalizedY === 0 && z === 0
-        ? 0
-        : (z / radius) * radius * (silhouette === "cloud" ? 0.9 + outlineRadius * 0.1 : 0.88);
+      newZ = (z / radius) * radius * (silhouette === "cloud"
+        ? 0.84 + outlineRadius * 0.06 + planarRadius * 0.05
+        : 0.88);
       if (silhouette === "peach" && newZ > 0) {
         const seam = Math.exp(-Math.pow(newX / (radius * 0.12), 2))
           * THREE.MathUtils.smoothstep(newY / radius, 0.16, 0.78)
