@@ -281,7 +281,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
 
     type SoapBubble = {
       mesh: THREE.Mesh;
-      material: THREE.MeshPhysicalMaterial;
+      material: THREE.ShaderMaterial;
       bornAt: number;
       lifeMs: number;
       riseSpeed: number;
@@ -298,21 +298,39 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       const bubbleGeometry = new THREE.SphereGeometry(0.13, 18, 12);
       accessoryGeometries.push(bubbleGeometry);
       for (let i = 0; i < 30; i += 1) {
-        const bubbleMaterial = new THREE.MeshPhysicalMaterial({
-          color: i % 3 === 0 ? "#e8fbff" : "#ffffff",
+        const bubbleMaterial = new THREE.ShaderMaterial({
+          uniforms: { uOpacity: { value: 0 } },
+          vertexShader: [
+            "varying vec3 vNormalView;",
+            "varying vec3 vViewPosition;",
+            "void main() {",
+            "  vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);",
+            "  vViewPosition = mvPosition.xyz;",
+            "  vNormalView = normalize(normalMatrix * normal);",
+            "  gl_Position = projectionMatrix * mvPosition;",
+            "}"
+          ].join("\n"),
+          fragmentShader: [
+            "uniform float uOpacity;",
+            "varying vec3 vNormalView;",
+            "varying vec3 vViewPosition;",
+            "void main() {",
+            "  vec3 normal = normalize(vNormalView);",
+            "  vec3 viewDir = normalize(-vViewPosition);",
+            "  float rim = pow(1.0 - abs(dot(normal, viewDir)), 2.15);",
+            "  float sparkle = pow(max(dot(normal, normalize(vec3(-0.42, 0.72, 0.55))), 0.0), 28.0);",
+            "  float tinyGlint = pow(max(dot(normal, normalize(vec3(0.58, 0.38, 0.72))), 0.0), 42.0);",
+            "  vec3 clearBlue = vec3(0.68, 0.94, 1.0);",
+            "  vec3 pearlPink = vec3(1.0, 0.82, 0.94);",
+            "  vec3 color = mix(clearBlue, pearlPink, rim * 0.38) + vec3(sparkle + tinyGlint) * 1.4;",
+            "  float alpha = uOpacity * (0.035 + rim * 0.9 + sparkle * 1.6 + tinyGlint * 1.25);",
+            "  gl_FragColor = vec4(color, clamp(alpha, 0.0, 0.82));",
+            "}"
+          ].join("\n"),
           transparent: true,
-          opacity: 0,
-          roughness: 0.015,
-          metalness: 0,
-          clearcoat: 1,
-          clearcoatRoughness: 0.01,
-          transmission: 0.72,
-          thickness: 0.06,
-          ior: 1.18,
-          attenuationColor: new THREE.Color("#eafcff"),
-          attenuationDistance: 0.7,
           depthWrite: false,
-          side: THREE.DoubleSide
+          side: THREE.DoubleSide,
+          blending: THREE.AdditiveBlending
         });
         const bubble = new THREE.Mesh(bubbleGeometry, bubbleMaterial);
         bubble.visible = false;
@@ -341,7 +359,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
           Math.max(0.3, worldOrigin.z + 0.08 + Math.random() * 0.08)
         );
         bubble.mesh.scale.setScalar(bubble.baseScale);
-        bubble.material.opacity = 0;
+        bubble.material.uniforms.uOpacity.value = 0;
         bubble.mesh.visible = true;
       }
     };
@@ -801,11 +819,11 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
           const age = now - bubble.bornAt;
           if (age >= bubble.lifeMs) {
             bubble.mesh.visible = false;
-            bubble.material.opacity = 0;
+            bubble.material.uniforms.uOpacity.value = 0;
             continue;
           }
           const life = clamp(age / bubble.lifeMs, 0, 1);
-          bubble.material.opacity = Math.sin(life * Math.PI) * 0.34;
+          bubble.material.uniforms.uOpacity.value = Math.sin(life * Math.PI) * 0.62;
           bubble.mesh.position.y += bubble.riseSpeed * dt;
           bubble.mesh.position.x += (bubble.drift + Math.sin(life * Math.PI * 3 + bubble.phase) * 0.035) * dt;
           bubble.mesh.scale.setScalar(bubble.baseScale * (1 + life * 0.48));

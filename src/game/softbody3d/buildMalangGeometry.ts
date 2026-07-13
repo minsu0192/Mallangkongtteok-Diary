@@ -154,9 +154,9 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
       : 0;
     const peachGroove = silhouette === "peach" ? Math.exp(-normalizedX * normalizedX * 18) * Math.max(0, normalizedY) * 0.12 : 0;
     // Keep the peach round everywhere except for the very last tip.
-    const peachBottom = silhouette === "peach" ? THREE.MathUtils.smoothstep(-normalizedY, 0.72, 0.98) : 0;
-    const peachWidth = 1 - peachBottom * 0.42;
-    const peachPoint = silhouette === "peach" ? peachBottom * peachBottom * 0.052 : 0;
+    const peachBottom = silhouette === "peach" ? THREE.MathUtils.smoothstep(-normalizedY, 0.58, 0.98) : 0;
+    const peachWidth = 1 - peachBottom * 0.12;
+    const peachPoint = silhouette === "peach" ? peachBottom * peachBottom * 0.16 : 0;
     // Shapes follow real choux buns, rounded soap bars, low raindrop-cake domes, and connected cumulus lobes.
     const chouxCrown = silhouette === "choux"
       ? 1 + (0.065 + Math.max(0, normalizedY) * 0.055) * Math.sin(theta * 7 + 0.6) + Math.max(0, normalizedY) * 0.035 * Math.sin(theta * 11 - 0.4)
@@ -164,7 +164,7 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
         ? 1 + 0.022 * Math.sin(theta * 7 + 0.6) + 0.012 * Math.sin(theta * 11 - 0.4)
         : 1;
     const creamPuffBand = silhouette === "creamPuff"
-      ? 1 + 0.12 * Math.exp(-Math.pow(Math.abs(normalizedY) / 0.2, 2)) - 0.07 * Math.exp(-Math.pow((Math.abs(normalizedY) - 0.31) / 0.1, 2))
+      ? 1 - 0.09 * Math.exp(-Math.pow(Math.abs(normalizedY) / 0.23, 2))
       : 1;
     const soapX = silhouette === "soap" ? Math.sign(normalizedX) * Math.pow(Math.abs(normalizedX), 0.56) : normalizedX;
     const soapY = silhouette === "soap" ? Math.sign(normalizedY) * Math.pow(Math.abs(normalizedY), 0.56) : normalizedY;
@@ -172,18 +172,10 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
       ? (normalizedY < -0.72 ? -0.72 + (normalizedY + 0.72) * 0.18 : normalizedY)
       : normalizedY;
     const domeFlare = silhouette === "raindropCake" ? 1 + Math.max(0, -normalizedY) * 0.075 : 1;
-    const cloudTopLobes =
-      0.1 * Math.exp(-Math.pow((normalizedX + 0.58) / 0.27, 2)) +
-      0.21 * Math.exp(-Math.pow(normalizedX / 0.34, 2)) +
-      0.1 * Math.exp(-Math.pow((normalizedX - 0.58) / 0.27, 2));
-    const cloudBottomLobes =
-      0.08 * Math.exp(-Math.pow((normalizedX + 0.64) / 0.25, 2)) +
-      0.13 * Math.exp(-Math.pow((normalizedX + 0.2) / 0.28, 2)) +
-      0.12 * Math.exp(-Math.pow((normalizedX - 0.24) / 0.28, 2)) +
-      0.075 * Math.exp(-Math.pow((normalizedX - 0.66) / 0.24, 2));
-    const cloudLobeOffset = silhouette === "cloud"
-      ? normalizedY >= 0 ? normalizedY * cloudTopLobes : -Math.abs(normalizedY) * cloudBottomLobes
-      : 0;
+    const cloudOutlineAngle = Math.atan2(normalizedY, normalizedX);
+    const cloudOutline = silhouette === "cloud"
+      ? 1 + 0.085 * Math.cos(cloudOutlineAngle * 8 + 0.12) + 0.024 * Math.cos(cloudOutlineAngle * 5 - 0.45)
+      : 1;
     const diagonalA = Math.abs(Math.sin(theta * 3.9 + phi * 3.1));
     const diagonalB = Math.abs(Math.sin(theta * 3.9 - phi * 3.1));
     const grooveDistance = Math.min(diagonalA, diagonalB);
@@ -195,12 +187,12 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
     const creamPuffTopScale = silhouette === "creamPuff" && normalizedY > 0
       ? 1 - THREE.MathUtils.smoothstep(normalizedY, 0.08, 0.9) * 0.14
       : 1;
-    const nx = soapX * peachWidth * domeFlare * chouxCrown * creamPuffBand * creamPuffTopScale * wobble * xScale * (silhouette === "croissant" ? 1 + Math.abs(normalizedX) * 0.1 : 1) * cookieRelief * chouxCrack;
-    const ny = (normalizedY * croissantTaper * croissantPuff + croissantLift - peachGroove - peachPoint + cloudLobeOffset) * chouxCrown * wobble * ySquash * cookieRelief * chouxCrack;
+    const nx = soapX * peachWidth * cloudOutline * domeFlare * chouxCrown * creamPuffBand * creamPuffTopScale * wobble * xScale * (silhouette === "croissant" ? 1 + Math.abs(normalizedX) * 0.1 : 1) * cookieRelief * chouxCrack;
+    const ny = (normalizedY * cloudOutline * croissantTaper * croissantPuff + croissantLift - peachGroove - peachPoint) * chouxCrown * wobble * ySquash * cookieRelief * chouxCrack;
     const chouxBaseY = (silhouette === "choux" || silhouette === "creamPuff") && ny < -0.5 ? -0.5 + (ny + 0.5) * 0.16 : ny;
     const resolvedY = silhouette === "raindropCake" ? domeY * wobble * ySquash : chouxBaseY;
     const depthScale = silhouette === "soap" ? 0.68 : silhouette === "raindropCake" ? 0.92 : 1;
-    const nz = (z / radius) * (silhouette === "peach" ? 1 - peachBottom * 0.12 : 1) * domeFlare * chouxCrown * creamPuffBand * creamPuffTopScale * wobble * croissantTaper * croissantPuff * cookieRelief * chouxCrack * depthScale;
+    const nz = (z / radius) * (silhouette === "peach" ? 1 - peachBottom * 0.06 : 1) * (silhouette === "cloud" ? 0.98 + (cloudOutline - 1) * 0.3 : 1) * domeFlare * chouxCrown * creamPuffBand * creamPuffTopScale * wobble * croissantTaper * croissantPuff * cookieRelief * chouxCrack * depthScale;
     const newX = nx * radius;
     const newY = resolvedY * radius;
     const newZ = nz * radius;

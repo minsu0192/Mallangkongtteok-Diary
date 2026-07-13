@@ -86,11 +86,22 @@ class SoundEngine {
       this.compressor.attack.value = 0.003;
       this.compressor.release.value = 0.18;
       this.master = this.context.createGain();
-      this.master.gain.value = 0.18;
+      this.master.gain.value = 0.32;
       this.master.connect(this.compressor);
       this.compressor.connect(this.context.destination);
     }
-    if (this.context.state === "suspended") await this.context.resume().catch(() => undefined);
+    const resumePromise = this.context.state !== "running"
+      ? this.context.resume().catch(() => undefined)
+      : Promise.resolve();
+    // A one-frame silent source is required to unlock Web Audio in several iOS/webview builds.
+    const unlockSource = this.context.createBufferSource();
+    const unlockGain = this.context.createGain();
+    unlockSource.buffer = this.context.createBuffer(1, 1, this.context.sampleRate);
+    unlockGain.gain.value = 0.0001;
+    unlockSource.connect(unlockGain);
+    unlockGain.connect(this.master!);
+    unlockSource.start();
+    await resumePromise;
   }
 
   setEnabled(enabled: boolean) {
@@ -98,7 +109,7 @@ class SoundEngine {
     if (!this.master || !this.context) return;
     const now = this.context.currentTime;
     this.master.gain.cancelScheduledValues(now);
-    this.master.gain.setTargetAtTime(enabled ? 0.18 : 0.0001, now, enabled ? 0.02 : 0.012);
+    this.master.gain.setTargetAtTime(enabled ? 0.32 : 0.0001, now, enabled ? 0.02 : 0.012);
   }
 
   play(cue: SoundCue, options: SoundOptions = {}) {
@@ -174,7 +185,7 @@ class SoundEngine {
   }
 
   private renderCue(cue: SoundCue, now: number, intensity: number, pitch: number) {
-    const volume = 0.24 + intensity * 0.42;
+    const volume = 0.3 + intensity * 0.5;
     const definitions: Record<SoundCue, { duration: number; render: (output: GainNode) => void }> = {
       touch: { duration: 0.08, render: (o) => this.tone(o, now, 220 * pitch, 320 * pitch, 0.07, volume, "sine") },
       press: { duration: 0.15, render: (o) => { this.tone(o, now, 165 * pitch, 105 * pitch, 0.14, volume * 0.75, "triangle"); this.noise(o, now, 0.1, volume * 0.22, 620 * pitch, "lowpass"); } },
