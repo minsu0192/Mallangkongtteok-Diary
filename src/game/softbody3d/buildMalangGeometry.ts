@@ -152,11 +152,18 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
     const croissantLift = silhouette === "croissant"
       ? (1 - normalizedX * normalizedX) * 0.3 - Math.abs(normalizedX) * 0.19 + Math.abs(normalizedX) ** 3 * 0.2
       : 0;
-    const peachGroove = silhouette === "peach" ? Math.exp(-normalizedX * normalizedX * 18) * Math.max(0, normalizedY) * 0.12 : 0;
-    // Keep the peach round everywhere except for the very last tip.
-    const peachBottom = silhouette === "peach" ? THREE.MathUtils.smoothstep(-normalizedY, 0.58, 0.98) : 0;
-    const peachWidth = 1 - peachBottom * 0.12;
-    const peachPoint = silhouette === "peach" ? peachBottom * peachBottom * 0.16 : 0;
+    // A plump peach has broad shoulders, a shallow crown cleft, and only the
+    // final bottom section converges into a crisp point.
+    const peachGroove = silhouette === "peach"
+      ? Math.exp(-normalizedX * normalizedX * 20) * THREE.MathUtils.smoothstep(normalizedY, 0.06, 0.96) * 0.13
+      : 0;
+    const peachLower = silhouette === "peach" ? THREE.MathUtils.smoothstep(-normalizedY, 0.18, 0.88) : 0;
+    const peachTip = silhouette === "peach" ? THREE.MathUtils.smoothstep(-normalizedY, 0.7, 0.99) : 0;
+    const peachShoulder = silhouette === "peach"
+      ? 1 + Math.exp(-Math.pow((normalizedY - 0.24) / 0.48, 2)) * 0.075
+      : 1;
+    const peachWidth = peachShoulder * (1 - peachLower * 0.16 - peachTip * 0.34);
+    const peachPoint = silhouette === "peach" ? peachTip * peachTip * 0.21 : 0;
     // Shapes follow real choux buns, rounded soap bars, low raindrop-cake domes, and connected cumulus lobes.
     const chouxCrown = silhouette === "choux"
       ? 1 + (0.065 + Math.max(0, normalizedY) * 0.055) * Math.sin(theta * 7 + 0.6) + Math.max(0, normalizedY) * 0.035 * Math.sin(theta * 11 - 0.4)
@@ -173,8 +180,11 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
       : normalizedY;
     const domeFlare = silhouette === "raindropCake" ? 1 + Math.max(0, -normalizedY) * 0.075 : 1;
     const cloudOutlineAngle = Math.atan2(normalizedY, normalizedX);
+    const cloudLobeWave = (Math.cos(cloudOutlineAngle * 8 + 0.12) + 1) * 0.5;
+    // Eight broad convex puffs rise from a round base outline. Keeping the
+    // valleys at the base radius avoids the sharp gear-like look of raw cosine.
     const cloudOutline = silhouette === "cloud"
-      ? 1 + 0.085 * Math.cos(cloudOutlineAngle * 8 + 0.12) + 0.024 * Math.cos(cloudOutlineAngle * 5 - 0.45)
+      ? 1 + 0.16 * Math.pow(cloudLobeWave, 3.2)
       : 1;
     const diagonalA = Math.abs(Math.sin(theta * 3.9 + phi * 3.1));
     const diagonalB = Math.abs(Math.sin(theta * 3.9 - phi * 3.1));
@@ -192,7 +202,7 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
     const chouxBaseY = (silhouette === "choux" || silhouette === "creamPuff") && ny < -0.5 ? -0.5 + (ny + 0.5) * 0.16 : ny;
     const resolvedY = silhouette === "raindropCake" ? domeY * wobble * ySquash : chouxBaseY;
     const depthScale = silhouette === "soap" ? 0.68 : silhouette === "raindropCake" ? 0.92 : 1;
-    const nz = (z / radius) * (silhouette === "peach" ? 1 - peachBottom * 0.06 : 1) * (silhouette === "cloud" ? 0.98 + (cloudOutline - 1) * 0.3 : 1) * domeFlare * chouxCrown * creamPuffBand * creamPuffTopScale * wobble * croissantTaper * croissantPuff * cookieRelief * chouxCrack * depthScale;
+    const nz = (z / radius) * (silhouette === "peach" ? 1 - peachTip * 0.1 : 1) * (silhouette === "cloud" ? 0.96 + (cloudOutline - 1) * 0.68 : 1) * domeFlare * chouxCrown * creamPuffBand * creamPuffTopScale * wobble * croissantTaper * croissantPuff * cookieRelief * chouxCrack * depthScale;
     const newX = nx * radius;
     const newY = resolvedY * radius;
     const newZ = nz * radius;

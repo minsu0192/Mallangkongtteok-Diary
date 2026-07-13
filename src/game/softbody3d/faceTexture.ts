@@ -6,6 +6,8 @@ export interface MalangMood {
   activeStretch: boolean;
   /** 0~1.6, 스트레치 정도. App.tsx의 strain과 동일한 의미. */
   strain: number;
+  /** Hide the mouth while an accessory effect emerges from that spot. */
+  hideMouth?: boolean;
 }
 
 const TEXTURE_SIZE = 512;
@@ -38,7 +40,7 @@ function moodKey(mood: MalangMood): string {
   // 미세한 값 변화마다 다시 그리지 않도록 적당히 양자화한다.
   const p = Math.round(mood.pressMood * 20);
   const s = Math.round(mood.strain * 20);
-  return `${mood.activeStretch ? 1 : 0}:${p}:${s}`;
+  return `${mood.activeStretch ? 1 : 0}:${p}:${s}:${mood.hideMouth ? 1 : 0}`;
 }
 
 /**
@@ -94,7 +96,7 @@ export class MalangFaceTexture {
     const cx = size / 2;
     const cy = size / 2;
     const rx = size / 2;
-    const { activeStretch, pressMood, strain } = mood;
+    const { activeStretch, pressMood, strain, hideMouth = false } = mood;
     const expression = this.palette.expression;
     ctx.clearRect(0, 0, size, size);
 
@@ -213,10 +215,11 @@ export class MalangFaceTexture {
       ctx.fill();
     }
 
-    ctx.strokeStyle = this.palette.mouthColor;
-    ctx.fillStyle = this.palette.mouthColor;
-    ctx.lineWidth = Math.max(3, rx * 0.018);
-    ctx.beginPath();
+    if (!hideMouth) {
+      ctx.strokeStyle = this.palette.mouthColor;
+      ctx.fillStyle = this.palette.mouthColor;
+      ctx.lineWidth = Math.max(3, rx * 0.018);
+      ctx.beginPath();
     if (expression === "excited" && strongPull) {
       ctx.ellipse(cx, cy + rx * 0.08, rx * 0.065, rx * 0.086, 0, 0, Math.PI * 2);
       ctx.fill();
@@ -235,11 +238,11 @@ export class MalangFaceTexture {
       ctx.fillStyle = "#f29a9b";
       ctx.beginPath();
       // The tongue itself is the whole mouth: no dark oval behind it.
-      ctx.ellipse(cx, cy + rx * 0.125, rx * 0.042, rx * (strongPull ? 0.064 : 0.052), 0, 0, Math.PI * 2);
+      ctx.ellipse(cx, cy + rx * 0.132, rx * 0.042, rx * (strongPull ? 0.072 : 0.06), 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.strokeStyle = "rgba(185, 91, 102, .46)";
       ctx.lineWidth = Math.max(2, rx * 0.009);
-      ctx.beginPath(); ctx.moveTo(cx, cy + rx * 0.115); ctx.lineTo(cx, cy + rx * (strongPull ? 0.18 : 0.16)); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(cx, cy + rx * 0.118); ctx.lineTo(cx, cy + rx * (strongPull ? 0.192 : 0.172)); ctx.stroke();
     } else if (expression === "gentle" && deepPress) {
       ctx.moveTo(cx - rx * 0.075, cy + rx * 0.065);
       ctx.quadraticCurveTo(cx, cy + rx * 0.13, cx + rx * 0.075, cy + rx * 0.065);
@@ -257,6 +260,7 @@ export class MalangFaceTexture {
     } else {
       ctx.arc(cx, cy + rx * 0.06, rx * 0.075, 0.25, Math.PI - 0.25);
       ctx.stroke();
+    }
     }
   }
 }

@@ -128,12 +128,12 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       soft: 0.34, light: 0.46, tick: 0.28, medium: 0.68,
       heavy: 0.94, warning: 0.86, rumble: 1
     };
-    const pulseHaptic = (style: HapticStyle, key: HapticKey, now: number, cooldownMs: number) => {
+    const pulseHaptic = (style: HapticStyle, key: HapticKey, now: number, cooldownMs: number, soundIntensity?: number) => {
       const last = lastHapticAt.get(key) ?? -Infinity;
       if (now - last < cooldownMs) return;
       lastHapticAt.set(key, now);
       platformBridge.haptic?.(style);
-      soundEngine.play(soundForHaptic[key], { intensity: hapticIntensity[style], speciesId });
+      soundEngine.play(soundForHaptic[key], { intensity: soundIntensity ?? hapticIntensity[style], speciesId });
     };
     const showSpeechText = (text: string, now = performance.now(), force = false) => {
       if (!force && now - lastSpeechAt < 1200) return;
@@ -220,63 +220,64 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       surfaceAttachments.push({ object, vertex: closest, lift, baseScale: object.scale.clone() });
     };
     if (species.accessory === "leaf") {
-      // A rounded, tapered volume catches the same light as the peach body.
-      const leafGeometry = new THREE.SphereGeometry(1, 28, 18);
+      // A peach leaf is a plump almond volume: rounded through the middle, with
+      // both ends converging and a softly raised center vein.
+      const leafGeometry = new THREE.SphereGeometry(1, 32, 20);
       const leafPositions = leafGeometry.attributes.position as THREE.BufferAttribute;
       for (let i = 0; i < leafPositions.count; i += 1) {
         const x = leafPositions.getX(i);
         const y = leafPositions.getY(i);
         const z = leafPositions.getZ(i);
-        const bottomTip = THREE.MathUtils.smoothstep(-y, 0.42, 0.98);
-        const roundedY = y >= 0 ? y * 0.56 : y * 0.7 - bottomTip * 0.1;
-        const width = 0.48 * (1 - bottomTip * 0.45);
-        const depth = 0.3 * (1 - bottomTip * 0.35);
-        leafPositions.setXYZ(i, x * width + (1 - y * y) * 0.035, roundedY, z * depth + x * 0.025);
+        const lowerTip = THREE.MathUtils.smoothstep(-y, 0.38, 0.98);
+        const width = 0.5 * (1 - lowerTip * 0.26);
+        const curvedDepth = z * 0.2 + (1 - y * y) * 0.075;
+        leafPositions.setXYZ(i, x * width, y * 0.64 - lowerTip * 0.055, curvedDepth);
       }
       leafGeometry.computeVertexNormals();
-      const leafMaterial = new THREE.MeshPhysicalMaterial({ color: "#79bd5d", roughness: 0.5, clearcoat: 0.34, clearcoatRoughness: 0.28 });
+      const leafMaterial = new THREE.MeshPhysicalMaterial({ color: "#70b957", roughness: 0.43, clearcoat: 0.42, clearcoatRoughness: 0.25 });
       accessoryGeometries.push(leafGeometry);
       accessoryMaterials.push(leafMaterial);
       const leaf = new THREE.Mesh(leafGeometry, leafMaterial);
-      leaf.rotation.set(0.12, -0.22, -0.52);
+      leaf.rotation.set(0.18, -0.28, -0.58);
       const leafAnchor = new THREE.Group();
       leafAnchor.add(leaf);
-      leafAnchor.scale.set(0.88, 0.92, 0.88);
-      attachToSurface(leafAnchor, new THREE.Vector3(0.02, 1.18, 0.38), 0.1);
+      leafAnchor.scale.set(0.86, 0.9, 0.86);
+      attachToSurface(leafAnchor, new THREE.Vector3(0.01, 1.17, 0.38), 0.1);
     }
 
     let custardCream: THREE.Group | null = null;
     if (speciesId === "custard") {
-      // Several rounded streams make the filling visibly overflow from the lower seam.
-      const custardSeamAnchor = new THREE.Group();
+      // The filling starts exactly at the mouth and grows downward like a thick,
+      // rounded cartoon stream instead of leaking sideways from the bread seam.
+      const custardMouthAnchor = new THREE.Group();
       custardCream = new THREE.Group();
-      const creamGeometry = new THREE.CapsuleGeometry(0.15, 0.52, 12, 22);
+      const creamGeometry = new THREE.CapsuleGeometry(0.13, 0.56, 12, 22);
       const creamMaterial = new THREE.MeshPhysicalMaterial({
         color: "#fff4bd",
-        roughness: 0.38,
-        clearcoat: 0.22,
-        clearcoatRoughness: 0.3,
+        roughness: 0.34,
+        clearcoat: 0.3,
+        clearcoatRoughness: 0.24,
         emissive: "#fff2b5",
-        emissiveIntensity: 0.04
+        emissiveIntensity: 0.045
       });
       accessoryGeometries.push(creamGeometry);
       accessoryMaterials.push(creamMaterial);
       const creamStreams: Array<[number, number, number, number, number]> = [
-        [-0.22, -0.17, 0.78, 0.82, -0.03],
-        [0, -0.3, 1.06, 1.28, 0.045],
-        [0.23, -0.2, 0.84, 0.96, 0.005]
+        [-0.11, -0.25, 0.7, 0.9, -0.025],
+        [0, -0.35, 1.0, 1.28, 0.018],
+        [0.11, -0.27, 0.74, 1.0, 0.035]
       ];
       for (const [x, y, sx, sy, rotation] of creamStreams) {
         const stream = new THREE.Mesh(creamGeometry, creamMaterial);
-        stream.position.set(x, y, 0.035);
-        stream.scale.set(sx, sy, 0.9);
+        stream.position.set(x, y, 0.04);
+        stream.scale.set(sx, sy, 0.94);
         stream.rotation.z = rotation;
         custardCream.add(stream);
       }
       custardCream.scale.set(0.01, 0.01, 0.01);
       custardCream.visible = false;
-      custardSeamAnchor.add(custardCream);
-      attachToSurface(custardSeamAnchor, new THREE.Vector3(0, -0.55, 1.06), 0.035);
+      custardMouthAnchor.add(custardCream);
+      attachToSurface(custardMouthAnchor, new THREE.Vector3(0, -0.12, 1.06), 0.045);
     }
 
     type SoapBubble = {
@@ -636,17 +637,17 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         );
         const pressAmount = clamp(-signedDistance / (BLOB_RADIUS * 0.77), 0, 1);
         if (pressAmount > 0.34) {
-          if (!wasDeepPressed) pulseHaptic("soft", "press", now, 130);
+          if (!wasDeepPressed) pulseHaptic("soft", "press", now, 130, pressAmount);
           wasDeepPressed = true;
         } else if (pressAmount < 0.22) {
           wasDeepPressed = false;
         }
         if (pressAmount > 0.86) {
-          pulseHaptic("rumble", "compressed", now, 105);
+          pulseHaptic("rumble", "compressed", now, 105, pressAmount);
         }
         if (pullAmount > 0.18) {
           const pullStyle: HapticStyle = pullAmount > 0.72 ? "medium" : pullAmount > 0.46 ? "light" : "tick";
-          pulseHaptic(pullStyle, "pull", now, 145 - pullAmount * 62);
+          pulseHaptic(pullStyle, "pull", now, 145 - pullAmount * 62, pullAmount);
         }
         if (pullAmount > 0.88) {
           if (!wasLimitPulling) pulseHaptic("warning", "limit", now, 260);
@@ -688,7 +689,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
           : stretchTargets[0].distanceTo(stretchTargets[1]) / Math.max(0.001, BLOB_RADIUS * 1.32);
         if (stretchHapticPull > 0.62) {
           const stretchStyle: HapticStyle = stretchHapticPull > 1.24 ? "medium" : "light";
-          pulseHaptic(stretchStyle, "pull", now, 135 - clamp(stretchHapticPull, 0, 1.5) * 42);
+          pulseHaptic(stretchStyle, "pull", now, 135 - clamp(stretchHapticPull, 0, 1.5) * 42, clamp(stretchHapticPull / 1.55, 0.2, 1));
         }
         if (stretchHapticPull > 1.55) {
           if (!wasLimitPulling) pulseHaptic("warning", "limit", now, 280);
@@ -743,9 +744,9 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
           angularVelocity += clamp(-linearVelocity.x * 1.1, -6, 6);
           showSpeech("bounce", now);
           if (floorImpact > BLOB_RADIUS * 0.9) {
-            pulseHaptic("rumble", "floor", now, 220);
+            pulseHaptic("rumble", "floor", now, 220, clamp(floorImpact / (BLOB_RADIUS * 4), 0.22, 1));
           } else if (wallImpact > BLOB_RADIUS * 0.9) {
-            pulseHaptic(wallImpact > BLOB_RADIUS * 3.4 ? "heavy" : "medium", "wall", now, 180);
+            pulseHaptic(wallImpact > BLOB_RADIUS * 3.4 ? "heavy" : "medium", "wall", now, 180, clamp(wallImpact / (BLOB_RADIUS * 4), 0.22, 1));
           }
         }
         if (mesh.position.lengthSq() < 0.0008 && linearVelocity.lengthSq() < 0.002) {
@@ -787,19 +788,21 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       const stretchPull = activeStretch
         ? activeGrabs[0].smoothedPlaneWorld.distanceTo(activeGrabs[1].smoothedPlaneWorld) / Math.max(0.001, BLOB_RADIUS * 1.32)
         : 0;
+      let custardSqueezeStrength = 0;
       if (custardCream) {
         const rawPress = activeGrabs.reduce(
           (amount, grab) => Math.max(amount, clamp(-grab.smoothedSignedDistance / (BLOB_RADIUS * 0.55), 0, 1)),
           0
         );
         const squeezeStrength = clamp((rawPress - 0.28) / 0.72, 0, 1);
+        custardSqueezeStrength = squeezeStrength;
         custardCream.visible = squeezeStrength > 0.015;
         const easedSqueeze = squeezeStrength * squeezeStrength * (3 - 2 * squeezeStrength);
-        custardCream.scale.set(0.68 + easedSqueeze * 0.22, 0.04 + easedSqueeze * 1.16, 0.66 + easedSqueeze * 0.2);
-        custardCream.position.y = -0.03 - easedSqueeze * 0.18;
+        custardCream.scale.set(0.7 + easedSqueeze * 0.22, 0.035 + easedSqueeze * 1.32, 0.7 + easedSqueeze * 0.18);
+        custardCream.position.y = -0.02 - easedSqueeze * 0.3;
         const isCustardSqueezing = squeezeStrength > 0.08;
         if (isCustardSqueezing && !wasCustardSqueezing) {
-          soundEngine.play("custardSqueeze", { intensity: 0.72, speciesId });
+          soundEngine.play("custardSqueeze", { intensity: Math.max(0.25, squeezeStrength), speciesId });
         } else if (!isCustardSqueezing && wasCustardSqueezing) {
           soundEngine.play("custardRetract", { intensity: 0.58, speciesId });
         }
@@ -832,7 +835,8 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       faceTexture.update({
         pressMood: clamp(maxPress - 0.45, 0, 1),
         activeStretch,
-        strain: clamp(stretchPull - 0.6, 0, 1.6)
+        strain: clamp(stretchPull - 0.6, 0, 1.6),
+        hideMouth: speciesId === "custard" && custardSqueezeStrength > 0.08
       });
       const tongueOut = speciesId === "saltBread" && activeStretch && stretchPull > 0.62;
       if (tongueOut && !wasTongueOut) soundEngine.play("tongue", { intensity: 0.62, speciesId });

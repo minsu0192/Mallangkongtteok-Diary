@@ -73,7 +73,7 @@ const beachBall: MalangSpeciesDefinition = {
 
 const peach: MalangSpeciesDefinition = {
   id: "peach", displayName: "복숭아콩떡이", mbti: "INFP", profile: MALANG_3D_PROFILE_PRESETS.peach,
-  geometryColors: { inner: "#fff1dc", mid: "#ffc0b1", outer: "#ee8f91" }, geometryShape: { xScale: 0.98, ySquash: 0.94, wobbleScale: 0.18, silhouette: "peach" },
+  geometryColors: { inner: "#fff1dc", mid: "#ffc0b1", outer: "#ee8f91" }, geometryShape: { xScale: 1.01, ySquash: 0.96, wobbleScale: 0.04, silhouette: "peach" },
   interaction: { pressLimit: 0.72, pullLimit: 1.03, throwMultiplier: 0.45, collisionRestitution: 0.32, movementDrag: 0.958, returnForce: 4.6 }, accessory: "leaf",
   facePalette: { expression: "dreamy", spotColor: "#f59a9c", blushColor: "#ef8794", eyeColor: "#6b4650", mouthColor: "#754c56", spots: [[0.3, 0.28, 0.012], [0.72, 0.25, 0.01], [0.22, 0.61, 0.01]] },
   speechLines: {
@@ -90,7 +90,7 @@ const custard: MalangSpeciesDefinition = {
   interaction: { pressLimit: 0.7, pullLimit: 0.9, throwMultiplier: 0.38, collisionRestitution: 0.2, movementDrag: 0.95, returnForce: 4.5 },
   facePalette: { expression: "gentle", spotColor: "#a86a31", blushColor: "#ef9a7f", eyeColor: "#5b3b28", mouthColor: "#68432d", spots: [[0.23, 0.28, 0.012], [0.7, 0.22, 0.01], [0.78, 0.57, 0.011]] },
   speechLines: {
-    press: ["슈슈슈 슈크림빵!", "크림 쭈우욱~", "슈우욱 꾸욱!"], pull: ["슈슈슈~ 늘어난다!", "쭈욱 늘어났슈~", "살살 잡아줘슈"],
+    press: ["웨에엑~ 크림 나온다!", "슈슈슈 슈크림빵!", "크림 쭈우욱~"], pull: ["슈슈슈~ 늘어난다!", "쭈욱 늘어났슈~", "살살 잡아줘슈"],
     spin: ["슈슈슈 슈크림빵~", "슈르르 빙글!", "크림도 빙글빙글"], bounce: ["슈콩! 착지~", "슈슈슈, 통통!", "크림은 무사해슈"],
     idle: ["슈슈슈 슈크림빵!", "달콤한 슈 한입~", "크림이 포오옥"], hold: ["슈크림 꼬옥~", "포옥 잡아줘슈", "따끈따끈하슈"],
     morning: ["슈슈슈 좋은 아침!", "슈크림도 일어났슈", "달콤하게 시작하슈~"], lunch: ["슈슈슈 냠냠!", "슈크림 한입 할래?", "배가 꼬르륵이슈"], night: ["슈슈슈 잘 자~", "슈크림 꿈 꿔슈", "내일 또 만나슈!"]
@@ -125,7 +125,7 @@ const waterMochi: MalangSpeciesDefinition = {
 
 const cloud: MalangSpeciesDefinition = {
   id: "cloud", displayName: "구름콩떡이", mbti: "INTJ", profile: MALANG_3D_PROFILE_PRESETS.character,
-  geometryColors: { inner: "#ffffff", mid: "#f5f9ff", outer: "#dce9f8" }, geometryShape: { xScale: 1.08, ySquash: 0.78, wobbleScale: 0, silhouette: "cloud" },
+  geometryColors: { inner: "#ffffff", mid: "#f5f9ff", outer: "#dce9f8" }, geometryShape: { xScale: 1.05, ySquash: 0.84, wobbleScale: 0, silhouette: "cloud" },
   interaction: { pressLimit: 0.64, pullLimit: 1.04, throwMultiplier: 0.46, collisionRestitution: 0.34, movementDrag: 0.963, returnForce: 4.05 },
   facePalette: { expression: "curious", spotColor: "#b7cae7", blushColor: "#e7a3b5", eyeColor: "#40516d", mouthColor: "#4b5d78", spots: [] },
   speechLines: {
