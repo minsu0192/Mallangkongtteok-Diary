@@ -86,14 +86,14 @@ const peach: MalangSpeciesDefinition = {
 
 const custard: MalangSpeciesDefinition = {
   id: "custard", displayName: "슈크림콩떡이", mbti: "ISTJ", profile: MALANG_3D_PROFILE_PRESETS.saltBread,
-  geometryColors: { inner: "#f2b45d", mid: "#d7832f", outer: "#914814", filling: "#fff0a4" }, geometryShape: { xScale: 1.04, ySquash: 0.9, wobbleScale: 0.08, silhouette: "creamPuff", surfacePattern: "chouxCracks" },
+  geometryColors: { inner: "#ffd990", mid: "#e7a24f", outer: "#b66d2f", filling: "#fff5c4" }, geometryShape: { xScale: 1.02, ySquash: 0.88, wobbleScale: 0.02, silhouette: "creamPuff", surfacePattern: "chouxCracks" },
   interaction: { pressLimit: 0.7, pullLimit: 0.9, throwMultiplier: 0.38, collisionRestitution: 0.2, movementDrag: 0.95, returnForce: 4.5 },
   facePalette: { expression: "gentle", spotColor: "#a86a31", blushColor: "#ef9a7f", eyeColor: "#5b3b28", mouthColor: "#68432d", spots: [[0.23, 0.28, 0.012], [0.7, 0.22, 0.01], [0.78, 0.57, 0.011]] },
   speechLines: {
-    press: ["정량만큼 쭈욱", "슈크림 나온다", "차근차근 짜는 중"], pull: ["너무 길면 흐트러져", "규칙대로 쭈욱", "제자리로 돌아갈게"],
-    spin: ["정확히 한 바퀴", "빙글, 점검 완료", "순서대로 돌아요"], bounce: ["착지 확인", "흐트러짐 없음", "제자리 완료"],
-    idle: ["오늘도 반듯하게", "빵 굽는 시간 확인", "준비는 완벽해"], hold: ["안정적으로 잡아줘", "여기서 기다릴게", "모양 유지 중"],
-    morning: ["오븐 예열 완료", "좋은 아침, 제시간이야", "오늘 일정 시작"], lunch: ["점심 시간 확인", "정해진 만큼 먹자", "크림 충전 완료"], night: ["마감 점검 완료", "내일도 제시간에", "잘 자, 정리 끝"]
+    press: ["크림 쭈우욱~", "앗, 삐져나와!", "말랑하게 꾸욱!"], pull: ["쭈욱 늘어났슈~", "살살 잡아줘~", "크림 안 놓칠래"],
+    spin: ["슈르르 빙글~", "크림도 빙글빙글", "한 바퀴 슈웅!"], bounce: ["슈콩! 착지~", "크림은 무사해!", "통통 다시 왔슈"],
+    idle: ["나랑 놀아줄래?", "크림 한입 줄까?", "오늘도 달콤해~"], hold: ["포옥 잡아줘", "손이 따끈따끈", "조금만 더 안아줘"],
+    morning: ["잘 잤슈~?", "달콤한 아침이야", "크림도 일어났어!"], lunch: ["냠냠 같이 먹자", "크림 간식 어때?", "배가 꼬르륵~"], night: ["폭신하게 잘 자", "달콤한 꿈 꿔~", "내일 또 놀자!"]
   }
 };
 
@@ -103,10 +103,10 @@ const soap: MalangSpeciesDefinition = {
   interaction: { pressLimit: 0.42, pullLimit: 0.68, throwMultiplier: 1.08, collisionRestitution: 0.52, movementDrag: 0.991, returnForce: 2.65 },
   facePalette: { expression: "dreamy", spotColor: "#e1bd35", blushColor: "#f1a19d", eyeColor: "#66531e", mouthColor: "#725d20", spots: [] },
   speechLines: {
-    press: ["보글보글 괜찮아?", "몽글몽글 씻어줄게", "거품이 피어났어"], pull: ["내가 곁에 있을게", "마음까지 쭈욱", "천천히 놓아줘"],
-    spin: ["거품 동그라미", "함께 빙글빙글", "보글보글 한 바퀴"], bounce: ["폭신하게 받았어", "괜찮아, 다시 가자", "몽글 착지"],
-    idle: ["오늘 마음은 어때?", "따뜻하게 쉬어도 돼", "내가 응원할게"], hold: ["편하게 기대", "잘하고 있어", "따뜻하게 안아줄게"],
-    morning: ["좋은 아침, 개운하게", "오늘도 함께할게", "몽글한 아침이야"], lunch: ["밥은 꼭 챙겨", "잠깐 쉬어가자", "오후도 응원해"], night: ["오늘도 수고했어", "따뜻하게 잘 자", "걱정은 씻어낼게"]
+    press: ["보글보글 간지러!", "거품 몽글몽글~", "꾸욱 씻겨줘!"], pull: ["쭈우욱 미끌~", "살살 당겨줘잉", "거품도 따라가~"],
+    spin: ["보글빙글~", "거품 춤춘다!", "뱅글뱅글 씻자"], bounce: ["뽀득콩! 착지~", "거품 폭신!", "통통 다시 왔어"],
+    idle: ["보글이랑 놀자!", "뽀득뽀득 기분 좋아", "거품 한가득~"], hold: ["포옥 안아줘", "손이 따뜻해~", "꼬옥 잡아줘!"],
+    morning: ["뽀득한 아침!", "잘 잤어 보글?", "몽글몽글 일어나~"], lunch: ["밥 먹고 뽀득!", "거품 간식 냠냠", "같이 쉬자~"], night: ["거품 이불 덮자", "뽀득하게 잘 자", "몽글한 꿈 꿔~"]
   }
 };
 
@@ -116,23 +116,23 @@ const waterMochi: MalangSpeciesDefinition = {
   interaction: { pressLimit: 0.82, pullLimit: 1.25, throwMultiplier: 0.62, collisionRestitution: 0.62, movementDrag: 0.975, returnForce: 3.8 },
   facePalette: { expression: "curious", spotColor: "#8bdce7", blushColor: "#eda7af", eyeColor: "#285e70", mouthColor: "#356a79", spots: [] },
   speechLines: {
-    press: ["출렁", "눌리면 흐르면 돼", "투명하게 쏙"], pull: ["잡히긴 하네", "한계까지 가볼까", "도구 없이도 쭈욱"],
-    spin: ["회전은 간단해", "또르르", "균형 잡는 중"], bounce: ["탄성 확인", "물처럼 착지", "다시 올라가"],
-    idle: ["필요하면 불러", "일단 관찰 중", "조용한 게 좋아"], hold: ["이 정도면 편해", "손이 따뜻하네", "잠깐 있어도 돼"],
-    morning: ["아침 공기 맑네", "오늘도 가볍게", "준비됐어"], lunch: ["간단히 먹자", "잠깐 쉬면 돼", "시원한 물 한 잔"], night: ["조용한 밤이네", "충전하러 갈게", "잘 자"]
+    press: ["출렁출렁~", "앗, 물결 간지러!", "말랑하게 콕!"], pull: ["쭈욱 물꼬리~", "살살 늘려줘", "나 길어졌어!"],
+    spin: ["또르르 빙글~", "물방울 춤춘다!", "빙글빙글 출렁"], bounce: ["퐁당콩!", "통통 물방울~", "다시 출렁 왔어"],
+    idle: ["나랑 찰랑 놀자", "투명해서 예쁘지?", "물방울 콩떡이야!"], hold: ["손이 따뜻해~", "꼬옥 잡아줘", "여기 있을래"],
+    morning: ["맑은 아침이야!", "찰랑찰랑 일어나~", "잘 잤어?"], lunch: ["시원하게 냠냠", "같이 쉬어가자", "물 한 모금 꼴깍!"], night: ["달빛이 찰랑찰랑", "포롱포롱 잘 자", "맑은 꿈 꿔~"]
   }
 };
 
 const cloud: MalangSpeciesDefinition = {
   id: "cloud", displayName: "구름콩떡이", mbti: "INTJ", profile: MALANG_3D_PROFILE_PRESETS.character,
-  geometryColors: { inner: "#ffffff", mid: "#f5f9ff", outer: "#dce9f8" }, geometryShape: { xScale: 1.12, ySquash: 0.76, wobbleScale: 0, silhouette: "cloud" },
+  geometryColors: { inner: "#ffffff", mid: "#f5f9ff", outer: "#dce9f8" }, geometryShape: { xScale: 1.08, ySquash: 0.78, wobbleScale: 0, silhouette: "cloud" },
   interaction: { pressLimit: 0.64, pullLimit: 1.04, throwMultiplier: 0.46, collisionRestitution: 0.34, movementDrag: 0.963, returnForce: 4.05 },
   facePalette: { expression: "curious", spotColor: "#b7cae7", blushColor: "#e7a3b5", eyeColor: "#40516d", mouthColor: "#4b5d78", spots: [] },
   speechLines: {
-    press: ["폭신하게 꾸욱", "앗, 납작구름!", "간질간질 몽실"], pull: ["쭈욱 늘어났어", "살살 당겨줘~", "구름꼬리 길어진다"],
-    spin: ["빙글몽글~", "하늘 한 바퀴!", "구름 춤춘다"], bounce: ["콩! 다시 몽실", "폭신 착지~", "통통 떠올라"],
-    idle: ["몽실몽실 놀자", "오늘 하늘 포근해", "옆에 둥실 있을게"], hold: ["포옥 안아줘", "손이 따뜻해", "조금만 더 같이"],
-    morning: ["좋은 아침, 몽실!", "햇살이 간질간질", "둥실 일어났어"], lunch: ["구름도 냠냠", "같이 쉬어갈래?", "배가 몽글 고파"], night: ["달빛 덮고 잘 자", "포근한 꿈 꿔", "별 옆에 둥실둥실"]
+    press: ["몽실이 꾸욱!", "폭신폭신 간지러~", "앗, 납작해졌어!"], pull: ["구름꼬리 쭈욱~", "살살 늘려줘잉", "나 길어졌몽!"],
+    spin: ["몽글빙글~", "둥실둥실 춤춰!", "하늘 한 바퀴!"], bounce: ["폭신콩!", "몽실하게 착지~", "다시 둥실!"],
+    idle: ["몽실이랑 놀자!", "구름 한입 할래?", "옆에 둥실 있을게"], hold: ["포옥 안아줘", "꼬옥 붙어있자", "손이 포근해~"],
+    morning: ["몽실한 아침!", "햇살이 간질간질~", "둥실 일어났어!"], lunch: ["구름빵 냠냠", "같이 쉬어갈래?", "배가 몽글 고파~"], night: ["달빛 이불 덮자", "포근한 꿈 꿔~", "별 옆에서 잘래"]
   }
 };
 

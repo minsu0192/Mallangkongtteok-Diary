@@ -103,7 +103,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
   const isWaterMochi = speciesId === "waterMochi";
   const isCloud = speciesId === "cloud";
   const isSoap = speciesId === "soap";
-  const displayScale = speciesId === "beachBall" ? 0.88 : isWaterMochi ? 0.94 : isCloud ? 0.94 : isSoap ? 0.82 : speciesId === "custard" ? 0.94 : 1;
+  const displayScale = speciesId === "beachBall" ? 0.88 : isWaterMochi ? 0.94 : isCloud ? 0.94 : isSoap ? 0.82 : speciesId === "custard" ? 0.84 : 1;
   const proxySphereRadius = BLOB_RADIUS * 1.06 * Math.max(species.geometryShape.xScale, 1) * displayScale;
   const interaction = species.interaction;
   const arcadeLaunch = species.arcadeLaunch;
@@ -227,37 +227,56 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         const x = leafPositions.getX(i);
         const y = leafPositions.getY(i);
         const z = leafPositions.getZ(i);
-        leafPositions.setXYZ(i, x * (0.38 + (y + 1) * 0.035), y * 0.72, z * 0.13 + x * 0.045);
+        const bottomTip = THREE.MathUtils.smoothstep(-y, 0.42, 0.98);
+        const roundedY = y >= 0 ? y * 0.56 : y * 0.7 - bottomTip * 0.1;
+        const width = 0.48 * (1 - bottomTip * 0.45);
+        const depth = 0.3 * (1 - bottomTip * 0.35);
+        leafPositions.setXYZ(i, x * width + (1 - y * y) * 0.035, roundedY, z * depth + x * 0.025);
       }
       leafGeometry.computeVertexNormals();
-      const leafMaterial = new THREE.MeshPhysicalMaterial({ color: "#74bb58", roughness: 0.44, clearcoat: 0.48, clearcoatRoughness: 0.24 });
+      const leafMaterial = new THREE.MeshPhysicalMaterial({ color: "#79bd5d", roughness: 0.5, clearcoat: 0.34, clearcoatRoughness: 0.28 });
       accessoryGeometries.push(leafGeometry);
       accessoryMaterials.push(leafMaterial);
       const leaf = new THREE.Mesh(leafGeometry, leafMaterial);
-      leaf.rotation.set(0.2, -0.28, -0.72);
+      leaf.rotation.set(0.12, -0.22, -0.52);
       const leafAnchor = new THREE.Group();
       leafAnchor.add(leaf);
-      leafAnchor.scale.set(0.82, 0.9, 0.82);
+      leafAnchor.scale.set(0.88, 0.92, 0.88);
       attachToSurface(leafAnchor, new THREE.Vector3(0.02, 1.18, 0.38), 0.1);
     }
 
     let custardCream: THREE.Group | null = null;
-    let custardCreamBody: THREE.Mesh | null = null;
     if (speciesId === "custard") {
-      // Cream is squeezed from the lower shell seam, well below the face.
+      // Several rounded streams make the filling visibly overflow from the lower seam.
       const custardSeamAnchor = new THREE.Group();
       custardCream = new THREE.Group();
-      const creamGeometry = new THREE.CapsuleGeometry(0.13, 0.48, 10, 20);
-      const creamMaterial = new THREE.MeshPhysicalMaterial({ color: "#fff2a6", roughness: 0.24, clearcoat: 0.58, clearcoatRoughness: 0.18 });
+      const creamGeometry = new THREE.CapsuleGeometry(0.15, 0.52, 12, 22);
+      const creamMaterial = new THREE.MeshPhysicalMaterial({
+        color: "#fff4bd",
+        roughness: 0.38,
+        clearcoat: 0.22,
+        clearcoatRoughness: 0.3,
+        emissive: "#fff2b5",
+        emissiveIntensity: 0.04
+      });
       accessoryGeometries.push(creamGeometry);
       accessoryMaterials.push(creamMaterial);
-      custardCreamBody = new THREE.Mesh(creamGeometry, creamMaterial);
-      custardCreamBody.position.set(0.2, -0.25, 0.035);
-      custardCream.add(custardCreamBody);
+      const creamStreams: Array<[number, number, number, number, number]> = [
+        [-0.22, -0.17, 0.78, 0.82, -0.03],
+        [0, -0.3, 1.06, 1.28, 0.045],
+        [0.23, -0.2, 0.84, 0.96, 0.005]
+      ];
+      for (const [x, y, sx, sy, rotation] of creamStreams) {
+        const stream = new THREE.Mesh(creamGeometry, creamMaterial);
+        stream.position.set(x, y, 0.035);
+        stream.scale.set(sx, sy, 0.9);
+        stream.rotation.z = rotation;
+        custardCream.add(stream);
+      }
       custardCream.scale.set(0.01, 0.01, 0.01);
       custardCream.visible = false;
       custardSeamAnchor.add(custardCream);
-      attachToSurface(custardSeamAnchor, new THREE.Vector3(0.2, -0.58, 1.05), 0.035);
+      attachToSurface(custardSeamAnchor, new THREE.Vector3(0, -0.55, 1.06), 0.035);
     }
 
     type SoapBubble = {
@@ -280,14 +299,20 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       accessoryGeometries.push(bubbleGeometry);
       for (let i = 0; i < 30; i += 1) {
         const bubbleMaterial = new THREE.MeshPhysicalMaterial({
-          color: i % 4 === 0 ? "#fff4a8" : "#ffffff",
+          color: i % 3 === 0 ? "#e8fbff" : "#ffffff",
           transparent: true,
           opacity: 0,
-          roughness: 0.08,
+          roughness: 0.015,
+          metalness: 0,
           clearcoat: 1,
-          clearcoatRoughness: 0.04,
-          transmission: 0.08,
-          depthWrite: false
+          clearcoatRoughness: 0.01,
+          transmission: 0.72,
+          thickness: 0.06,
+          ior: 1.18,
+          attenuationColor: new THREE.Color("#eafcff"),
+          attenuationDistance: 0.7,
+          depthWrite: false,
+          side: THREE.DoubleSide
         });
         const bubble = new THREE.Mesh(bubbleGeometry, bubbleMaterial);
         bubble.visible = false;
@@ -744,7 +769,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       const stretchPull = activeStretch
         ? activeGrabs[0].smoothedPlaneWorld.distanceTo(activeGrabs[1].smoothedPlaneWorld) / Math.max(0.001, BLOB_RADIUS * 1.32)
         : 0;
-      if (custardCream && custardCreamBody) {
+      if (custardCream) {
         const rawPress = activeGrabs.reduce(
           (amount, grab) => Math.max(amount, clamp(-grab.smoothedSignedDistance / (BLOB_RADIUS * 0.55), 0, 1)),
           0
@@ -752,8 +777,8 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         const squeezeStrength = clamp((rawPress - 0.28) / 0.72, 0, 1);
         custardCream.visible = squeezeStrength > 0.015;
         const easedSqueeze = squeezeStrength * squeezeStrength * (3 - 2 * squeezeStrength);
-        custardCream.scale.set(0.62 + easedSqueeze * 0.28, 0.05 + easedSqueeze * 0.95, 0.62 + easedSqueeze * 0.2);
-        custardCreamBody.position.y = -0.08 - easedSqueeze * 0.24;
+        custardCream.scale.set(0.68 + easedSqueeze * 0.22, 0.04 + easedSqueeze * 1.16, 0.66 + easedSqueeze * 0.2);
+        custardCream.position.y = -0.03 - easedSqueeze * 0.18;
         const isCustardSqueezing = squeezeStrength > 0.08;
         if (isCustardSqueezing && !wasCustardSqueezing) {
           soundEngine.play("custardSqueeze", { intensity: 0.72, speciesId });
@@ -780,7 +805,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
             continue;
           }
           const life = clamp(age / bubble.lifeMs, 0, 1);
-          bubble.material.opacity = Math.sin(life * Math.PI) * 0.68;
+          bubble.material.opacity = Math.sin(life * Math.PI) * 0.34;
           bubble.mesh.position.y += bubble.riseSpeed * dt;
           bubble.mesh.position.x += (bubble.drift + Math.sin(life * Math.PI * 3 + bubble.phase) * 0.035) * dt;
           bubble.mesh.scale.setScalar(bubble.baseScale * (1 + life * 0.48));
