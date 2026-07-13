@@ -1606,3 +1606,11 @@ body {
 .softbody-app[data-background="potatoField"] .background-scene::before,
 .softbody-app[data-background="potatoField"] .background-scene::after { display: none; }
 .softbody-app[data-background="potatoField"] .background-scene > span { display: none !important; }
+
+/* Painted melon-field asset for the meadow (메론메론) background. */
+.softbody-app[data-background="meadow"] .background-scene {
+  background: #dff0a8 url("./assets/melon-field-painted.png") center center / cover no-repeat;
+}
+.softbody-app[data-background="meadow"] .background-scene::before,
+.softbody-app[data-background="meadow"] .background-scene::after { display: none; }
+.softbody-app[data-background="meadow"] .background-scene > span { display: none !important; }

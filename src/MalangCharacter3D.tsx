@@ -50,6 +50,7 @@ type Grab = {
   velocityWorld: THREE.Vector3;
   lastEventTime: number;
   pressure: number;
+  pullDirLocal: THREE.Vector3;
 };
 
 function clamp(value: number, min: number, max: number) {
@@ -100,6 +101,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
   const displayScale = speciesId === "beachBall" ? 0.88 : 1;
   const proxySphereRadius = BLOB_RADIUS * 1.06 * Math.max(species.geometryShape.xScale, 1) * displayScale;
   const interaction = species.interaction;
+  const arcadeLaunch = species.arcadeLaunch;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -328,7 +330,8 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         normalLocal,
         velocityWorld: new THREE.Vector3(),
         lastEventTime: event.timeStamp || performance.now(),
-        pressure: event.pressure || 0.65
+        pressure: event.pressure || 0.65,
+        pullDirLocal: normalLocal.clone()
       });
       linearVelocity.multiplyScalar(0.25);
       pulseHaptic("soft", "touch", event.timeStamp || performance.now(), 90);
@@ -352,14 +355,49 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     const pointerUp = (event: PointerEvent) => {
       event.preventDefault();
       const grab = grabs.get(event.pointerId);
+      const hadTwoGrabsBeforeRelease = grabs.size === 2;
       if (grab) releasedVelocity.copy(grab.velocityWorld);
       grabs.delete(event.pointerId);
-      if (grabs.size === 0 && grab) {
+      const releaseNow = event.timeStamp || performance.now();
+      const remainingGrabCount = grabs.size;
+
+      // 두 손가락으로 쭉 늘렸다가 한쪽만 놓으면, 남은 손가락 쪽을 지나 그 반대편으로
+      // 고무줄을 쏘듯 날아간다. (비치볼 전용 기믹)
+      if (arcadeLaunch && grab && hadTwoGrabsBeforeRelease && remainingGrabCount === 1) {
+        const remainingGrab = grabs.values().next().value as Grab;
+        const slingDir = new THREE.Vector3().subVectors(remainingGrab.smoothedPlaneWorld, grab.planeWorld);
+        const slingDistance = slingDir.length();
+        const stretchAmount = clamp(slingDistance / (BLOB_RADIUS * 1.6), 0, 1.8);
+        if (stretchAmount > 0.5) {
+          slingDir.normalize();
+          const launchSpeed = clamp(stretchAmount * BLOB_RADIUS * arcadeLaunch.slingshotLaunchScale * interaction.throwMultiplier, 0, THROW_SPEED_LIMIT);
+          linearVelocity.copy(slingDir).multiplyScalar(launchSpeed);
+          angularVelocity += clamp(-slingDir.x * 3, -8, 8);
+          pulseHaptic("heavy", "release", releaseNow, 160);
+          showSpeech("bounce", releaseNow, true);
+        }
+      }
+
+      if (remainingGrabCount === 0 && grab) {
+        // 천천히 쭉 당기기만 하고 손가락은 거의 안 움직인 채 뗀 경우에도, 당겨진
+        // 거리 자체를 발사 속도에 더해 고무줄처럼 날아가게 한다. (비치볼 전용 기믹)
+        if (arcadeLaunch && grab.smoothedSignedDistance > BLOB_RADIUS * 0.15) {
+          const pullAmount = clamp(grab.smoothedSignedDistance / (BLOB_RADIUS * interaction.pullLimit), 0, 1);
+          const pullDirWorld = new THREE.Vector3(grab.pullDirLocal.x, grab.pullDirLocal.y, 0)
+            .transformDirection(mesh.matrixWorld)
+            .normalize();
+          releasedVelocity.addScaledVector(pullDirWorld, pullAmount * BLOB_RADIUS * arcadeLaunch.pullLaunchScale);
+        }
         clampVectorLength(releasedVelocity, THROW_SPEED_LIMIT);
-        if (releasedVelocity.length() > BLOB_RADIUS * 0.8) {
+        if (arcadeLaunch && Math.abs(angularVelocity) > arcadeLaunch.spinLaunchThreshold) {
+          const launchSpeed = clamp(Math.abs(angularVelocity) * arcadeLaunch.spinLaunchScale, 0, THROW_SPEED_LIMIT);
+          const spinDir = Math.sign(angularVelocity) || 1;
+          linearVelocity.set(-Math.sin(mesh.rotation.z), Math.cos(mesh.rotation.z), 0).multiplyScalar(spinDir * launchSpeed);
+          pulseHaptic("heavy", "release", releaseNow, 160);
+          showSpeech("spin", releaseNow, true);
+        } else if (releasedVelocity.length() > BLOB_RADIUS * 0.8) {
           linearVelocity.copy(releasedVelocity).multiplyScalar(interaction.throwMultiplier);
           angularVelocity += clamp(-releasedVelocity.x * 0.9, -8, 8);
-          const releaseNow = event.timeStamp || performance.now();
           pulseHaptic(releasedVelocity.length() > BLOB_RADIUS * 3.2 ? "heavy" : "medium", "release", releaseNow, 160);
           showSpeech("bounce", releaseNow, true);
         }
@@ -408,6 +446,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         } else {
           scratchGrabNormal.copy(grab.normalLocal);
         }
+        grab.pullDirLocal.copy(scratchGrabNormal);
         const basePress = -BLOB_RADIUS * 0.16 * grab.pressure;
         const targetSignedDistance = clamp(planarDragLength + basePress, -BLOB_RADIUS * interaction.pressLimit, BLOB_RADIUS * interaction.pullLimit);
         grab.smoothedSignedDistance += (targetSignedDistance - grab.smoothedSignedDistance) * grabSmooth;
@@ -488,7 +527,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         const angle = Math.atan2(dy, dx);
         if (lastTwoFingerAngle !== null) {
           const delta = shortestAngleDelta(angle, lastTwoFingerAngle);
-          angularVelocity += clamp(delta / dt, -14, 14) * 0.13;
+          angularVelocity += clamp(delta / dt, -14, 14) * 0.13 * (arcadeLaunch?.spinGain ?? 1);
           if (Math.abs(delta) > 0.045) showSpeech("spin", now);
         }
         lastTwoFingerAngle = angle;

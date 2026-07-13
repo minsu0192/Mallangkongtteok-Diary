@@ -47,7 +47,7 @@ const RECOMMENDED_BACKGROUND: Record<MalangSpeciesId, string> = {
 const backgroundOptions: BackgroundOption[] = [
   { id: "basic", name: "기본", value: "linear-gradient(135deg, #fff8f0 0%, #f4d6bf 52%, #ddeee4 100%)" },
   { id: "space", name: "우주", value: "linear-gradient(180deg, #17192d 0%, #2d2a59 48%, #70517b 100%)" },
-  { id: "meadow", name: "연두해요", value: "linear-gradient(180deg, #dff7ff 0%, #f8fff1 46%, #a9dc88 47%, #6fbf67 100%)" },
+  { id: "meadow", name: "메론메론", value: "linear-gradient(180deg, #dff7ff 0%, #f8fff1 46%, #a9dc88 47%, #6fbf67 100%)" },
   { id: "sea", name: "바다", value: "linear-gradient(180deg, #dff8ff 0%, #a9e3f3 42%, #59b7db 43%, #2479b9 100%)" },
   { id: "potatoField", name: "감자밭", value: "linear-gradient(180deg, #cfeaf5 0%, #eef2c9 42%, #c9a86a 43%, #8a6a3f 100%)" }
 ];
@@ -71,10 +71,12 @@ const shopItems: ShopItem[] = [
   { mbti: "ESTJ", name: "공책콩떡이", description: "오늘의 말랑 계획을 적어요." }
 ];
 
+const DEFAULT_BACKGROUND_ID = "potatoField";
+
 function readStoredBackground() {
-  if (typeof window === "undefined") return backgroundOptions[0].id;
+  if (typeof window === "undefined") return DEFAULT_BACKGROUND_ID;
   const stored = window.localStorage.getItem(BACKGROUND_KEY);
-  return backgroundOptions.some((option) => option.id === stored) ? stored : backgroundOptions[0].id;
+  return backgroundOptions.some((option) => option.id === stored) ? stored : DEFAULT_BACKGROUND_ID;
 }
 
 export default function App() {
@@ -87,7 +89,10 @@ export default function App() {
   const [activeSpeciesId, setActiveSpeciesId] = useState<MalangSpeciesId>(DEFAULT_SPECIES_ID);
   const [bgSuggestion, setBgSuggestion] = useState<{ speciesId: MalangSpeciesId; backgroundId: string } | null>(null);
   const [affectionIntroOpen, setAffectionIntroOpen] = useState(false);
-  const background = backgroundOptions.find((option) => option.id === backgroundId) ?? backgroundOptions[0];
+  const background =
+    backgroundOptions.find((option) => option.id === backgroundId) ??
+    backgroundOptions.find((option) => option.id === DEFAULT_BACKGROUND_ID) ??
+    backgroundOptions[0];
   const {
     ownedSpecies,
     rental,
