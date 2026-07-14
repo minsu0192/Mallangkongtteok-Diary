@@ -12,7 +12,10 @@ export type SoundCue =
   | "soapBubble"
   | "custardSqueeze"
   | "custardRetract"
-  | "tongue";
+  | "tongue"
+  | "waxCrack"
+  | "waxBreak"
+  | "stickyStretch";
 
 export type SoundOptions = {
   intensity?: number;
@@ -35,7 +38,10 @@ const CUE_COOLDOWNS: Record<SoundCue, number> = {
   soapBubble: 80,
   custardSqueeze: 180,
   custardRetract: 180,
-  tongue: 260
+  tongue: 260,
+  waxCrack: 105,
+  waxBreak: 700,
+  stickyStretch: 85
 };
 
 type SpeciesSoundProfile = {
@@ -43,6 +49,7 @@ type SpeciesSoundProfile = {
   gain: number;
   sustain: number;
   sparkle: number;
+  crunch?: "airy" | "crisp" | "dense" | "icing";
 };
 
 const DEFAULT_SOUND_PROFILE: SpeciesSoundProfile = { pitch: 1, gain: 1, sustain: 1, sparkle: 0.45 };
@@ -54,7 +61,11 @@ const SPECIES_SOUND: Record<MalangSpeciesId, SpeciesSoundProfile> = {
   custard: { pitch: 0.86, gain: 0.98, sustain: 1.2, sparkle: 0.16 },
   soap: { pitch: 1.34, gain: 0.68, sustain: 0.76, sparkle: 0.86 },
   waterMochi: { pitch: 1.2, gain: 0.76, sustain: 0.94, sparkle: 0.92 },
-  cloud: { pitch: 0.82, gain: 0.72, sustain: 1.34, sparkle: 0.12 }
+  cloud: { pitch: 0.82, gain: 0.72, sustain: 1.34, sparkle: 0.12 },
+  cottonCandy: { pitch: 1.28, gain: 0.9, sustain: 0.9, sparkle: 0.78, crunch: "airy" },
+  greenApple: { pitch: 1.12, gain: 1.02, sustain: 0.82, sparkle: 0.58, crunch: "crisp" },
+  chocolateIceCream: { pitch: 0.78, gain: 1.08, sustain: 1.15, sparkle: 0.2, crunch: "dense" },
+  donut: { pitch: 0.94, gain: 0.98, sustain: 1.04, sparkle: 0.42, crunch: "icing" }
 };
 
 function clamp(value: number, min: number, max: number) {
@@ -167,17 +178,39 @@ class SoundEngine {
     oscillator.stop(now + duration + 0.015);
   }
 
+  private noiseBurst(output: AudioNode, now: number, duration: number, gainValue: number, highpass = 700) {
+    const context = this.context!;
+    const frames = Math.max(1, Math.floor(context.sampleRate * duration));
+    const buffer = context.createBuffer(1, frames, context.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < frames; i += 1) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / frames, 2.8);
+    const source = context.createBufferSource();
+    const filter = context.createBiquadFilter();
+    const gain = context.createGain();
+    filter.type = "highpass"; filter.frequency.value = highpass; filter.Q.value = 0.7;
+    gain.gain.setValueAtTime(Math.max(0.0001, gainValue), now);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+    source.buffer = buffer; source.connect(filter); filter.connect(gain); gain.connect(output);
+    source.start(now); source.stop(now + duration);
+  }
+
   private renderCue(cue: SoundCue, now: number, intensity: number, pitch: number, profile: SpeciesSoundProfile) {
     const cueGain: Record<SoundCue, number> = {
       touch: 0.5, press: 0.68, pull: 0.62, release: 0.9,
       spin: 0.46, wall: 0.78, floor: 0.92, compressed: 0.6,
-      soapBubble: 0.44, custardSqueeze: 0.7, custardRetract: 0.4, tongue: 0.48
+      soapBubble: 0.44, custardSqueeze: 0.7, custardRetract: 0.4, tongue: 0.48,
+      waxCrack: 0.8, waxBreak: 1, stickyStretch: 0.58
     };
     // Quiet touches stay tiny while hard throws grow noticeably. Each character
     // applies its own loudness, tail length, pitch, and bright overtone mix.
     const volume = (0.035 + Math.pow(intensity, 1.55) * 0.22) * profile.gain * cueGain[cue];
     const d = profile.sustain;
     const sparkle = profile.sparkle;
+    const crunch = profile.crunch ?? "airy";
+    const crackHighpass = crunch === "airy" ? 1650 : crunch === "crisp" ? 1120 : crunch === "dense" ? 460 : 820;
+    const crackTone = crunch === "airy" ? 2250 : crunch === "crisp" ? 1680 : crunch === "dense" ? 760 : 1320;
+    const breakPieces = crunch === "airy" ? 8 : crunch === "crisp" ? 6 : crunch === "dense" ? 4 : 7;
+    const waxVolume = volume * (crunch === "airy" ? 0.68 : crunch === "crisp" ? 1.08 : crunch === "dense" ? 1.38 : 0.92);
     const definitions: Record<SoundCue, { duration: number; render: (output: GainNode) => void }> = {
       touch: { duration: 0.11 * d, render: (o) => { this.tone(o, now, 420 * pitch, 590 * pitch, 0.075 * d, volume); this.tone(o, now + 0.035, 610 * pitch, 760 * pitch, 0.055 * d, volume * sparkle * 0.42); } },
       press: { duration: 0.18 * d, render: (o) => { this.tone(o, now, 330 * pitch, 215 * pitch, 0.16 * d, volume); this.tone(o, now + 0.025, 510 * pitch, 370 * pitch, 0.11 * d, volume * sparkle * 0.32); } },
@@ -190,7 +223,10 @@ class SoundEngine {
       soapBubble: { duration: 0.21 * d, render: (o) => { this.tone(o, now, 560 * pitch, 820 * pitch, 0.085 * d, volume); this.tone(o, now + 0.06, 690 * pitch, 980 * pitch, 0.1 * d, volume * Math.max(0.5, sparkle)); } },
       custardSqueeze: { duration: 0.28 * d, render: (o) => { this.tone(o, now, 350 * pitch, 155 * pitch, 0.25 * d, volume); this.tone(o, now + 0.06, 270 * pitch, 185 * pitch, 0.16 * d, volume * 0.2); } },
       custardRetract: { duration: 0.16 * d, render: (o) => this.tone(o, now, 245 * pitch, 460 * pitch, 0.14 * d, volume) },
-      tongue: { duration: 0.15 * d, render: (o) => { this.tone(o, now, 390 * pitch, 570 * pitch, 0.085 * d, volume); this.tone(o, now + 0.05, 310 * pitch, 240 * pitch, 0.08 * d, volume * 0.22); } }
+      tongue: { duration: 0.15 * d, render: (o) => { this.tone(o, now, 390 * pitch, 570 * pitch, 0.085 * d, volume); this.tone(o, now + 0.05, 310 * pitch, 240 * pitch, 0.08 * d, volume * 0.22); } },
+      waxCrack: { duration: 0.15, render: (o) => { this.noiseBurst(o, now, crunch === "dense" ? 0.09 : 0.06, waxVolume * (crunch === "dense" ? 1.45 : 1.15), crackHighpass); this.tone(o, now, crackTone * pitch, crackTone * 0.38 * pitch, crunch === "dense" ? 0.075 : 0.045, waxVolume * 0.44, crunch === "dense" ? "sawtooth" : "square"); if (crunch === "crisp") this.tone(o, now + 0.035, 1380 * pitch, 620 * pitch, 0.04, waxVolume * 0.32, "triangle"); } },
+      waxBreak: { duration: 0.38, render: (o) => { this.noiseBurst(o, now, crunch === "dense" ? 0.3 : 0.22, waxVolume * (crunch === "dense" ? 1.7 : 1.4), Math.max(280, crackHighpass * 0.48)); for (let i = 0; i < breakPieces; i += 1) { const spacing = crunch === "icing" ? 0.035 : crunch === "crisp" ? 0.029 : 0.023; const base = crackTone * (0.72 + i * 0.08); this.tone(o, now + i * spacing, base * pitch, base * (crunch === "dense" ? 0.28 : 0.42) * pitch, crunch === "dense" ? 0.13 : 0.075, waxVolume * Math.max(0.18, 0.76 - i * 0.07), crunch === "dense" ? "sawtooth" : "triangle"); } } },
+      stickyStretch: { duration: 0.2 * d, render: (o) => { const start = crunch === "dense" ? 105 : crunch === "crisp" ? 175 : 145; this.tone(o, now, start * pitch, (start + (crunch === "airy" ? 155 : 105)) * pitch, 0.17 * d, waxVolume, "sawtooth"); this.noiseBurst(o, now, 0.13, waxVolume * (crunch === "dense" ? 0.3 : 0.18), crunch === "crisp" ? 320 : 180); } }
     };
     const definition = definitions[cue];
     this.voice(definition.duration, definition.render);

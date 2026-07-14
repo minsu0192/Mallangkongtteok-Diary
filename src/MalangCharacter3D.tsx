@@ -103,7 +103,8 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
   const isWaterMochi = speciesId === "waterMochi";
   const isCloud = speciesId === "cloud";
   const isSoap = speciesId === "soap";
-  const displayScale = speciesId === "beachBall" ? 0.88 : isWaterMochi ? 0.94 : isCloud ? 0.94 : isSoap ? 0.82 : speciesId === "custard" ? 0.84 : 1;
+  const isWax = Boolean(species.waxShell);
+  const displayScale = speciesId === "beachBall" ? 0.88 : isWaterMochi ? 0.94 : isCloud ? 0.94 : isSoap ? 0.82 : speciesId === "custard" ? 0.84 : speciesId === "chocolateIceCream" ? 0.82 : 1;
   const proxySphereRadius = BLOB_RADIUS * 1.06 * Math.max(species.geometryShape.xScale, 1) * displayScale;
   const interaction = species.interaction;
   const arcadeLaunch = species.arcadeLaunch;
@@ -174,9 +175,9 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     const faceTexture = new MalangFaceTexture(species.facePalette);
     const material = new THREE.MeshPhysicalMaterial({
       vertexColors: true,
-      roughness: isWaterMochi ? 0.08 : isCloud ? 0.68 : speciesId === "beachBall" ? 0.28 : 0.46,
+      roughness: isWax ? 0.34 : isWaterMochi ? 0.08 : isCloud ? 0.68 : speciesId === "beachBall" ? 0.28 : 0.46,
       metalness: 0,
-      clearcoat: isWaterMochi ? 1 : speciesId === "beachBall" ? 0.42 : 0.72,
+      clearcoat: isWax ? 0.92 : isWaterMochi ? 1 : speciesId === "beachBall" ? 0.42 : 0.72,
       clearcoatRoughness: isWaterMochi ? 0.04 : speciesId === "beachBall" ? 0.16 : 0.24,
       transparent: isWaterMochi,
       opacity: isWaterMochi ? 0.68 : 1,
@@ -207,6 +208,28 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     scene.add(mesh);
     const accessoryGeometries: THREE.BufferGeometry[] = [];
     const accessoryMaterials: THREE.Material[] = [];
+    type WaxFragment = { mesh: THREE.Mesh; velocity: THREE.Vector3; spin: THREE.Vector3; bornAt: number };
+    const waxCracks: THREE.Line[] = [];
+    const waxFragments: WaxFragment[] = [];
+    let waxProgress = 0; let waxHoldMs = 0; let waxCrackStage = 0; let waxBroken = false;
+    let nextStickySoundAt = 0;
+    let shellMaterial: THREE.MeshPhysicalMaterial | null = null;
+    if (species.waxShell) {
+      shellMaterial = new THREE.MeshPhysicalMaterial({ color: species.waxShell.shellColor, roughness: 0.27, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.12, transparent: true, opacity: 0.58, depthWrite: false, side: THREE.DoubleSide });
+      accessoryMaterials.push(shellMaterial);
+      const shell = new THREE.Mesh(build.geometry, shellMaterial); shell.scale.setScalar(1.014); shell.renderOrder = 4; mesh.add(shell);
+      const crackMaterial = new THREE.LineBasicMaterial({ color: "#fff7e9", transparent: true, opacity: 0.9, depthTest: false }); accessoryMaterials.push(crackMaterial);
+      for (let i = 0; i < 9; i += 1) {
+        const points: THREE.Vector3[] = []; const angle = (i / 9) * Math.PI * 2 + (i % 2) * 0.16;
+        for (let j = 0; j < 5; j += 1) { const distance = 0.1 + j * 0.16; const jitter = (j % 2 ? 0.08 : -0.04) * (i % 2 ? 1 : -1); points.push(new THREE.Vector3(Math.cos(angle + jitter) * distance, Math.sin(angle + jitter) * distance, BLOB_RADIUS * 1.025)); }
+        const crackGeometry = new THREE.BufferGeometry().setFromPoints(points); accessoryGeometries.push(crackGeometry);
+        const line = new THREE.Line(crackGeometry, crackMaterial); line.visible = false; line.renderOrder = 12; mesh.add(line); waxCracks.push(line);
+      }
+      const fragmentGeometry = new THREE.TetrahedronGeometry(0.1, 0);
+      const fragmentMaterial = new THREE.MeshPhysicalMaterial({ color: species.waxShell.shellColor, roughness: 0.3, clearcoat: 0.88, transparent: true, opacity: 0.94 });
+      accessoryGeometries.push(fragmentGeometry); accessoryMaterials.push(fragmentMaterial);
+      for (let i = 0; i < 22; i += 1) { const fragment = new THREE.Mesh(fragmentGeometry, fragmentMaterial); fragment.visible = false; fragment.scale.set(0.45 + Math.random() * 0.7, 0.25 + Math.random() * 0.45, 0.18 + Math.random() * 0.3); scene.add(fragment); waxFragments.push({ mesh: fragment, velocity: new THREE.Vector3(), spin: new THREE.Vector3(), bornAt: -Infinity }); }
+    }
     const surfaceAttachments: Array<{ object: THREE.Object3D; vertex: number; lift: number; baseScale: THREE.Vector3 }> = [];
     const attachToSurface = (object: THREE.Object3D, anchor: THREE.Vector3, lift: number) => {
       let closest = 0;
@@ -247,6 +270,13 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       leaf.scale.set(0.95, 0.95, 0.95);
       leafAnchor.add(leaf);
       attachToSurface(leafAnchor, new THREE.Vector3(0, 1.18, 0.34), 0.08);
+    }
+    if (species.accessory === "stick") {
+      const stickGeometry = new THREE.CapsuleGeometry(0.17, 0.46, 6, 14);
+      const stickMaterial = new THREE.MeshPhysicalMaterial({ color: "#c99663", roughness: 0.78, clearcoat: 0.08 });
+      accessoryGeometries.push(stickGeometry); accessoryMaterials.push(stickMaterial);
+      const stick = new THREE.Mesh(stickGeometry, stickMaterial);
+      stick.position.set(0, -1.55, -0.18); stick.scale.set(0.72, 1, 0.46); stick.renderOrder = 0; mesh.add(stick);
     }
 
     let custardMouthAnchor: THREE.Group | null = null;
@@ -498,6 +528,24 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     };
 
 
+    const shatterWax = (localOrigin: THREE.Vector3, now: number) => {
+      if (!species.waxShell || waxBroken) return;
+      waxBroken = true; waxProgress = 1; waxCracks.forEach((line) => { line.visible = false; });
+      if (shellMaterial) shellMaterial.opacity = 0.07;
+      material.emissive.set(species.waxShell.innerColor); material.emissiveIntensity = 0.09; material.roughness = 0.58; material.clearcoat = 0.28;
+      mesh.updateMatrixWorld(true); const worldOrigin = mesh.localToWorld(localOrigin.clone());
+      waxFragments.forEach((fragment, index) => {
+        const angle = (index / waxFragments.length) * Math.PI * 2 + Math.random() * 0.35;
+        const baseSpeed = speciesId === "cottonCandy" ? 0.48 : speciesId === "greenApple" ? 1.45 : speciesId === "chocolateIceCream" ? 0.62 : 0.95;
+        const speed = baseSpeed + Math.random() * (speciesId === "greenApple" ? 1.5 : speciesId === "cottonCandy" ? 0.62 : 0.9);
+        fragment.mesh.position.copy(worldOrigin).add(new THREE.Vector3((Math.random() - 0.5) * 0.35, (Math.random() - 0.5) * 0.35, 0.12 + Math.random() * 0.18));
+        fragment.velocity.set(Math.cos(angle) * speed, Math.sin(angle) * speed + (speciesId === "cottonCandy" ? 0.85 : 0.5), 0.25 + Math.random() * 0.5);
+        fragment.spin.set((Math.random() - 0.5) * 8, (Math.random() - 0.5) * 8, (Math.random() - 0.5) * 10); fragment.bornAt = now; fragment.mesh.visible = true;
+      });
+      const breakLine = speciesId === "cottonCandy" ? "파사사삭콩! 솜결이 쭈욱콩!" : speciesId === "greenApple" ? "오도독 콰삭콩! 과즙이 쭈욱콩!" : speciesId === "chocolateIceCream" ? "꾸덕 꽈아삭콩! 쪼꼬가 쭈욱콩!" : "아이싱 파사삭콩! 반죽이 쭈욱콩!";
+      platformBridge.haptic?.(speciesId === "chocolateIceCream" ? "rumble" : speciesId === "cottonCandy" ? "medium" : "heavy"); soundEngine.play("waxBreak", { intensity: 1, speciesId }); showSpeechText(breakLine, now, true);
+    };
+
     const pointerDown = (event: PointerEvent) => {
       event.preventDefault();
       void soundEngine.unlock();
@@ -559,6 +607,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         soapRecoveryUntil = (event.timeStamp || performance.now()) + 800;
       }
       grabs.delete(event.pointerId);
+      if (isWax && !waxBroken && grabs.size === 0) { waxHoldMs = 0; waxProgress = 0; waxCrackStage = 0; waxCracks.forEach((line) => { line.visible = false; }); }
       const releaseNow = event.timeStamp || performance.now();
       const remainingGrabCount = grabs.size;
 
@@ -672,8 +721,20 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
           scratchGrabNormal.copy(grab.normalLocal);
         }
         grab.pullDirLocal.copy(scratchGrabNormal);
+        if (isWax && !waxBroken) {
+          if (planarDragLength < BLOB_RADIUS * 0.07) {
+            waxHoldMs += dt * 1000; waxProgress = clamp((waxHoldMs - 400) / 1100, 0, 1);
+            const nextStage = Math.min(waxCracks.length, Math.floor(waxProgress * waxCracks.length));
+            if (nextStage > waxCrackStage) {
+              for (let stage = waxCrackStage; stage < nextStage; stage += 1) waxCracks[stage].visible = true;
+              waxCrackStage = nextStage; platformBridge.haptic?.("tick"); soundEngine.play("waxCrack", { intensity: 0.35 + waxProgress * 0.6, pitch: 1.14 - waxProgress * 0.18, speciesId });
+            }
+            if (waxHoldMs >= 1500) shatterWax(grab.anchorLocal, now);
+          } else { waxHoldMs = 0; waxProgress = 0; waxCrackStage = 0; waxCracks.forEach((line) => { line.visible = false; }); }
+        }
         const basePress = -BLOB_RADIUS * 0.16 * grab.pressure;
-        const targetSignedDistance = clamp(planarDragLength + basePress, -BLOB_RADIUS * interaction.pressLimit, BLOB_RADIUS * interaction.pullLimit);
+        const waxPullLocked = isWax && !waxBroken;
+        const targetSignedDistance = clamp(waxPullLocked ? basePress : planarDragLength + basePress, -BLOB_RADIUS * interaction.pressLimit, BLOB_RADIUS * interaction.pullLimit);
         grab.smoothedSignedDistance += (targetSignedDistance - grab.smoothedSignedDistance) * grabSmooth;
         const signedDistance = grab.smoothedSignedDistance;
         const pullAmount = clamp(signedDistance / (BLOB_RADIUS * interaction.pullLimit), 0, 1);
@@ -695,6 +756,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
           pulseHaptic("rumble", "compressed", now, 105, pressAmount);
         }
         if (pullAmount > 0.18) {
+          if (isWax && waxBroken && now >= nextStickySoundAt) { soundEngine.play("stickyStretch", { intensity: clamp(pullAmount, 0.3, 1), speciesId }); nextStickySoundAt = now + 95; }
           const pullStyle: HapticStyle = pullAmount > 0.72 ? "medium" : pullAmount > 0.46 ? "light" : "tick";
           pulseHaptic(pullStyle, "pull", now, 145 - pullAmount * 62, pullAmount);
         }
@@ -937,6 +999,16 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
           bubble.mesh.position.y += bubble.riseSpeed * dt;
           bubble.mesh.position.x += (bubble.drift + Math.sin(life * Math.PI * 3 + bubble.phase) * 0.035) * dt;
           bubble.mesh.scale.setScalar(bubble.baseScale * (1 + life * 0.48));
+        }
+      }
+      if (waxFragments.length > 0) {
+        for (const fragment of waxFragments) {
+          if (!fragment.mesh.visible) continue; const age = now - fragment.bornAt;
+          if (age > 1250) { fragment.mesh.visible = false; continue; }
+          const fragmentGravity = speciesId === "cottonCandy" ? 1.15 : speciesId === "greenApple" ? 5.8 : speciesId === "chocolateIceCream" ? 7.4 : 4.3;
+          fragment.velocity.y -= fragmentGravity * dt; fragment.mesh.position.addScaledVector(fragment.velocity, dt);
+          fragment.mesh.rotation.x += fragment.spin.x * dt; fragment.mesh.rotation.y += fragment.spin.y * dt; fragment.mesh.rotation.z += fragment.spin.z * dt;
+          const fade = clamp(1 - age / 1250, 0, 1); fragment.mesh.scale.multiplyScalar(0.994 + fade * 0.004);
         }
       }
       faceTexture.update({

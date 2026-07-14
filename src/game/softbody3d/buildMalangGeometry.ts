@@ -38,7 +38,7 @@ export interface MalangGeometryShape {
   /** 표면 wobble(감자 특유의 울퉁불퉁함) 강도 배율. 0에 가까울수록 매끈한 반죽 표면이 된다. */
   wobbleScale: number;
   /** 종 전용 실루엣. */
-  silhouette?: "round" | "croissant" | "peach" | "choux" | "creamPuff" | "soap" | "raindropCake" | "cloud";
+  silhouette?: "round" | "croissant" | "peach" | "choux" | "creamPuff" | "soap" | "raindropCake" | "cloud" | "apple";
   /** surface pattern baked into the deforming mesh. */
   surfacePattern?: "melonBread" | "chouxCracks";
 }
@@ -249,7 +249,13 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
     let newY = resolvedY * radius;
     let newZ = nz * radius;
 
-    if (silhouette === "cloud" || silhouette === "peach") {
+    if (silhouette === "apple") {
+      const appleShoulder = 1.08 - Math.max(0, normalizedY) * 0.04 - Math.max(0, -normalizedY) * 0.08;
+      const topNotch = Math.max(0, normalizedY) * Math.exp(-normalizedX * normalizedX * 34) * 0.18;
+      newX = normalizedX * radius * xScale * appleShoulder;
+      newY = (normalizedY - topNotch) * radius * ySquash;
+      newZ = (z / radius) * radius * (0.96 + (1 - Math.abs(normalizedY)) * 0.04);
+    } else if (silhouette === "cloud" || silhouette === "peach") {
       const planarRadius = Math.hypot(normalizedX, normalizedY);
       const outlineAngle = Math.atan2(normalizedY, normalizedX);
       const outlineRadius = silhouette === "cloud" ? cloudUnionRadius(outlineAngle) : peachOutlineRadius(outlineAngle);

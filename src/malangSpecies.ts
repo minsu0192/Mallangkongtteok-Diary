@@ -3,7 +3,7 @@ import { MALANG_3D_PROFILE_PRESETS } from "./game/softbody3d/malangProfilePreset
 import type { MalangFacePalette } from "./game/softbody3d/faceTexture";
 import type { MalangGeometryColors, MalangGeometryShape } from "./game/softbody3d/buildMalangGeometry";
 
-export type MalangSpeciesId = "potato" | "saltBread" | "beachBall" | "peach" | "custard" | "soap" | "waterMochi" | "cloud";
+export type MalangSpeciesId = "potato" | "saltBread" | "beachBall" | "peach" | "custard" | "soap" | "waterMochi" | "cloud" | "cottonCandy" | "greenApple" | "chocolateIceCream" | "donut";
 export type SpeechMood = "press" | "pull" | "spin" | "bounce" | "idle" | "hold" | "morning" | "lunch" | "night";
 
 export interface MalangSpeciesDefinition {
@@ -24,7 +24,8 @@ export interface MalangSpeciesDefinition {
     // 두 손가락으로 늘렸다가 한쪽만 놓으면 새총처럼 반대편으로 날아간다.
     slingshotLaunchScale: number;
   };
-  accessory?: "leaf";
+  accessory?: "leaf" | "stick";
+  waxShell?: { shellColor: string; innerColor: string };
   geometryShape: MalangGeometryShape;
   facePalette: MalangFacePalette;
   speechLines: Record<SpeechMood, readonly string[]>;
@@ -136,5 +137,42 @@ const cloud: MalangSpeciesDefinition = {
   }
 };
 
-export const MALANG_SPECIES: Record<MalangSpeciesId, MalangSpeciesDefinition> = { potato, saltBread, beachBall, peach, custard, soap, waterMochi, cloud };
+const waxSpeech = (name: string, signature: string, special: Partial<Record<SpeechMood, readonly string[]>>): Record<SpeechMood, readonly string[]> => ({
+  press: [...(special.press ?? []), "콰삭콩!", "금이 쫘악콩!", "꾸욱꾸욱 콩!", name + " 콰사삭!"],
+  pull: [...(special.pull ?? []), "쭈우욱콩~", "늘어난다콩!", "끈적말랑 콩콩", name + " 길쭉콩!"],
+  spin: [...(special.spin ?? []), "빙글빙글콩!", "뱅그르르 콩~", name + " 빙글콩!"],
+  bounce: [...(special.bounce ?? []), "통통콩!", "콩! 또 콩!", "착지했콩!", "데굴데굴 콩~"],
+  idle: [signature, signature, ...(special.idle ?? []), "왁뿌콩 왔콩!", "콰삭 해볼콩?", name + " 준비했콩!"],
+  hold: [...(special.hold ?? []), "조금만 더 콩!", "금이 간다콩!", "꾸욱 기다려콩~", "곧 콰삭콩!"],
+  morning: [...(special.morning ?? []), "좋은 아침콩!", "일어났콩~", name + " 모닝콩!"],
+  lunch: [...(special.lunch ?? []), "냠냠콩!", "간식 먹을콩?", name + " 한입콩!"],
+  night: [...(special.night ?? []), "잘 자콩~", "꿈에서 콰삭콩!", "내일 또 놀콩!"]
+});
+
+const cottonCandy: MalangSpeciesDefinition = {
+  id: "cottonCandy", displayName: "솜사탕콩떡이", mbti: "ENTP", profile: MALANG_3D_PROFILE_PRESETS.riceCake,
+  geometryColors: { inner: "#fff7ff", mid: "#f5bde4", outer: "#9fdcf2" }, geometryShape: { xScale: 1.04, ySquash: 0.9, wobbleScale: 0.18, silhouette: "cloud" },
+  interaction: { pressLimit: 0.72, pullLimit: 1.48, throwMultiplier: 0.4, collisionRestitution: 0.24, movementDrag: 0.958, returnForce: 4 }, waxShell: { shellColor: "#f3c6e8", innerColor: "#fff3fb" },
+  facePalette: { expression: "curious", spotColor: "#94cfe8", blushColor: "#ef91b8", eyeColor: "#563f62", mouthColor: "#62466d", spots: [] }, speechLines: waxSpeech("솜사탕", "근본은 솜사탕이지!", { press: ["솜솜 콰삭콩!", "사르르 금 갔콩!"], pull: ["구름꼬리 쭈욱콩~", "솜결이 늘어난다콩!"], spin: ["솜구름 빙글콩!"], bounce: ["둥실콩!"], idle: ["솜솜한 게 최고콩!", "달콤구름 잡아볼콩?"], hold: ["솜결 속까지 꾸욱콩!"], morning: ["솜구름 모닝콩!"], lunch: ["달콤 한입콩!"], night: ["구름 이불 덮을콩~"] })
+};
+const greenApple: MalangSpeciesDefinition = {
+  id: "greenApple", displayName: "청사과콩떡이", mbti: "ESTP", profile: MALANG_3D_PROFILE_PRESETS.standard,
+  geometryColors: { inner: "#f4ffd8", mid: "#aee153", outer: "#63a82d" }, geometryShape: { xScale: 1.04, ySquash: 0.96, wobbleScale: 0.04, silhouette: "apple" }, accessory: "leaf",
+  interaction: { pressLimit: 0.7, pullLimit: 1.42, throwMultiplier: 0.54, collisionRestitution: 0.4, movementDrag: 0.968, returnForce: 4.25 }, waxShell: { shellColor: "#9bd944", innerColor: "#eaffba" },
+  facePalette: { expression: "excited", spotColor: "#80b93d", blushColor: "#f19487", eyeColor: "#354722", mouthColor: "#405329", spots: [[0.27, 0.27, 0.01], [0.74, 0.61, 0.012]] }, speechLines: waxSpeech("청사과", "사과가 좋아~", { press: ["아삭 말고 콰삭콩!", "새콤 껍질 쫘악콩!"], pull: ["과즙처럼 쭈욱콩!", "새콤길쭉 콩~"], spin: ["초록 데굴콩!"], bounce: ["사과콩 통통!"], idle: ["새콤한 게 좋다콩!", "초록초록 예쁘콩!"], hold: ["꼭지까지 꾸욱콩!"], morning: ["상큼 모닝콩!"], lunch: ["사과 간식 좋다콩!"], night: ["사과 꿈 꿀콩~"] })
+};
+const chocolateIceCream: MalangSpeciesDefinition = {
+  id: "chocolateIceCream", displayName: "초코아이스크림콩떡이", mbti: "ESFP", profile: MALANG_3D_PROFILE_PRESETS.riceCake,
+  geometryColors: { inner: "#f5d4b2", mid: "#8b5238", outer: "#4b291f" }, geometryShape: { xScale: 0.78, ySquash: 1.08, wobbleScale: 0.015, silhouette: "soap" }, accessory: "stick",
+  interaction: { pressLimit: 0.75, pullLimit: 1.55, throwMultiplier: 0.38, collisionRestitution: 0.2, movementDrag: 0.955, returnForce: 3.8 }, waxShell: { shellColor: "#613421", innerColor: "#c98256" },
+  facePalette: { expression: "excited", spotColor: "#3b211c", blushColor: "#ef8f92", eyeColor: "#fff3df", mouthColor: "#fff0d8", spots: [[0.25, 0.25, 0.012], [0.72, 0.3, 0.014]] }, speechLines: waxSpeech("초코아이스크림", "쪼꼬쪼꼬~", { press: ["쪼꼬 콰삭콩!", "초코껍질 깨졌콩!"], pull: ["녹아서 쭈욱콩~", "달달말랑 늘어난다콩!"], spin: ["쪼꼬빙글 콩콩!"], bounce: ["아이스 통콩!"], idle: ["쪼꼬쪼꼬 콩콩!", "달달한 내가 왔콩!"], hold: ["녹기 전에 꾸욱콩!"], morning: ["쪼꼬 모닝콩!"], lunch: ["디저트는 나다콩!"], night: ["달달한 꿈 꿔콩~"] })
+};
+const donut: MalangSpeciesDefinition = {
+  id: "donut", displayName: "도넛콩떡이", mbti: "ESFJ", profile: MALANG_3D_PROFILE_PRESETS.saltBread,
+  geometryColors: { inner: "#fff0d0", mid: "#df9a5e", outer: "#a75f35" }, geometryShape: { xScale: 1.12, ySquash: 0.8, wobbleScale: 0.02 },
+  interaction: { pressLimit: 0.68, pullLimit: 1.4, throwMultiplier: 0.42, collisionRestitution: 0.28, movementDrag: 0.96, returnForce: 4.1 }, waxShell: { shellColor: "#f3a8c5", innerColor: "#f7c98e" },
+  facePalette: { expression: "gentle", spotColor: "#ffffff", blushColor: "#ef879f", eyeColor: "#5b382c", mouthColor: "#684033", spots: [[0.22, 0.25, 0.014], [0.68, 0.23, 0.012], [0.77, 0.58, 0.013]] }, speechLines: waxSpeech("도넛", "내가 우리 중 에이스라구!", { press: ["아이싱 콰삭콩!", "에이스도 눌린다콩!"], pull: ["도넛반죽 쭈욱콩!", "에이스 길쭉콩~"], spin: ["동그랗게 빙글콩!"], bounce: ["에이스 착지콩!"], idle: ["에이스 등장했다콩!", "내가 제일 달콤콩!"], hold: ["에이스 파워로 꾸욱콩!"], morning: ["에이스 출근콩!"], lunch: ["도넛 타임이다콩!"], night: ["에이스도 잘 자콩~"] })
+};
+
+export const MALANG_SPECIES: Record<MalangSpeciesId, MalangSpeciesDefinition> = { potato, saltBread, beachBall, peach, custard, soap, waterMochi, cloud, cottonCandy, greenApple, chocolateIceCream, donut };
 export const DEFAULT_SPECIES_ID: MalangSpeciesId = "beachBall";

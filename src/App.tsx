@@ -47,7 +47,11 @@ const RECOMMENDED_BACKGROUND: Record<MalangSpeciesId, string> = {
   custard: "bakery",
   soap: "sauna",
   waterMochi: "japan",
-  cloud: "sky"
+  cloud: "sky",
+  cottonCandy: "sky",
+  greenApple: "meadow",
+  chocolateIceCream: "bakery",
+  donut: "bakery"
 };
 
 const backgroundOptions: BackgroundOption[] = [
@@ -68,15 +72,15 @@ const shopItems: ShopItem[] = [
   { mbti: "ENFP", name: "비치볼콩떡이", description: "새 친구만 보면 통통 튀며 파티를 시작해요!", speciesId: "beachBall" },
   { mbti: "INFP", name: "복숭아콩떡이", description: "작은 마음도 소중히 품는 말랑한 감성 콩떡이에요.", speciesId: "peach" },
   { mbti: "INFJ", name: "고구마콩떡이", description: "말하지 않아도 마음을 알아채고 따뜻하게 안아줘요." },
-  { mbti: "ESFP", name: "병아리콩떡이", description: "재미있는 일이면 삐약! 제일 먼저 달려가요." },
-  { mbti: "ESFJ", name: "단팥빵콩떡이", description: "모두가 포근하도록 달콤한 마음을 먼저 챙겨요." },
+  { mbti: "ESFP", name: "초코아이스크림콩떡이", description: "달콤한 일이면 누구보다 먼저 파티를 시작해요!", speciesId: "chocolateIceCream" },
+  { mbti: "ESFJ", name: "도넛콩떡이", description: "포근한 달콤함을 동그랗게 모두에게 나눠줘요.", speciesId: "donut" },
   { mbti: "ENFJ", name: "비누콩떡이", description: "기분까지 뽀득하게 씻어주는 다정한 응원단장이에요.", speciesId: "soap" },
   { mbti: "ENTJ", name: "치즈콩떡이", description: "목표를 정하면 자신감도 치즈처럼 쭈욱 늘어나요." },
   { mbti: "ISFP", name: "마시멜로우콩떡이", description: "마음 가는 대로 포근한 순간을 예쁘게 담아내요." },
   { mbti: "ISTP", name: "물방울떡이", description: "말은 짧아도 손끝으로 척척 해결하는 자유로운 떡이에요.", speciesId: "waterMochi" },
-  { mbti: "ESTP", name: "사과콩떡이", description: "고민보다 모험 먼저! 상큼하게 통통 뛰어들어요." },
+  { mbti: "ESTP", name: "청사과콩떡이", description: "고민보다 모험 먼저! 상큼하게 바사삭 뛰어들어요.", speciesId: "greenApple" },
   { mbti: "ISTJ", name: "슈크림콩떡이", description: "약속과 순서는 반듯하게, 슈크림 양도 꼼꼼히 지켜요.", speciesId: "custard" },
-  { mbti: "ENTP", name: "토마토콩떡이", description: "톡톡 튀는 아이디어로 새로운 장난을 발명해요." },
+  { mbti: "ENTP", name: "솜사탕콩떡이", description: "달콤한 구름 속에서 바사삭 새 장난을 발명해요.", speciesId: "cottonCandy" },
   { mbti: "INTJ", name: "구름콩떡이", description: "구름 위에서 다음 수를 그리는 몽글한 전략가예요.", speciesId: "cloud" },
   { mbti: "ESTJ", name: "공책콩떡이", description: "오늘 할 일을 반듯하게 정리하고 모두를 이끌어요." }
 ];
