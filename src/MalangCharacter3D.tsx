@@ -275,6 +275,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     let fortuneHoldMs = 0;
     let lastFortune = "";
     let rocketFlameUntil = 0;
+    let clockDial: THREE.Group | null = null;
     const rabbitParticles: Array<{ sprite: THREE.Sprite; born: number; velocity: THREE.Vector3 }> = [];
     let rabbitCursor = 0;
     let nextRabbitAt = 0;
@@ -314,14 +315,13 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       const handM = new THREE.MeshBasicMaterial({ color: "#4f3b2b", depthTest: false }); const tickM = new THREE.MeshBasicMaterial({ color: "#8f6b43", depthTest: false });
       const handG = new THREE.BoxGeometry(0.08, 0.74, 0.05); const tickG = new THREE.BoxGeometry(0.045, 0.17, 0.035);
       accessoryMaterials.push(handM, tickM); accessoryGeometries.push(handG, tickG);
-      const dial = new THREE.Group(); dial.position.z = 1.22; dial.renderOrder = 25;
+      const dial = new THREE.Group(); clockDial = dial; dial.position.z = 1.22; dial.renderOrder = 25;
       const hour = new THREE.Mesh(handG, handM); hour.scale.y = 0.72; hour.position.y = 0.26; hour.rotation.z = -0.65;
       const minute = new THREE.Mesh(handG, handM); minute.position.y = 0.35; dial.add(hour, minute);
       for (let i = 0; i < 12; i += 1) {
         const mark = new THREE.Mesh(tickG, tickM); const a = i / 12 * Math.PI * 2;
         mark.position.set(Math.sin(a) * 1.02, Math.cos(a) * 1.02, 0); mark.rotation.z = -a; dial.add(mark);
       }
-      mesh.add(dial);
     }
     const surfaceAttachments: Array<{ object: THREE.Object3D; vertex: number; lift: number; baseScale: THREE.Vector3 }> = [];
     const attachToSurface = (object: THREE.Object3D, anchor: THREE.Vector3, lift: number) => {
@@ -335,6 +335,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       mesh.add(object);
       surfaceAttachments.push({ object, vertex: closest, lift, baseScale: object.scale.clone() });
     };
+    if (clockDial) attachToSurface(clockDial, new THREE.Vector3(0, 0, 1.1), 0.08);
     if (species.accessory === "leaf") {
       // Rebuild the peach topper from dedicated beveled shapes instead of a
       // stretched sphere, matching the reference icon silhouette.
@@ -779,7 +780,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       if (speciesId === "rocket" && remainingGrabCount === 0 && grab) {
         const pull = clamp(grab.smoothedSignedDistance / (BLOB_RADIUS * interaction.pullLimit), 0, 1);
         if (pull > 0.12) {
-          const launchDir = new THREE.Vector3(grab.pullDirLocal.x, grab.pullDirLocal.y, 0).transformDirection(mesh.matrixWorld).normalize();
+          const launchDir = new THREE.Vector3(-grab.pullDirLocal.x, -grab.pullDirLocal.y, 0).transformDirection(mesh.matrixWorld).normalize();
           linearVelocity.copy(launchDir).multiplyScalar(BLOB_RADIUS * (3.2 + pull * 5.4));
           rocketFlameUntil = releaseNow + 620;
           angularVelocity += clamp(-launchDir.x * 2.2, -8, 8);
