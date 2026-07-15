@@ -1850,3 +1850,14 @@ body {
 .softbody-app:is([data-background="moonNight"], [data-background="clockWorkshop"]) .background-scene > span { display: none !important; }
 .background-option[data-background-preview="moonNight"] { background-image: url("./assets/moon-night-background-painted.png"); }
 .background-option[data-background-preview="clockWorkshop"] { background-image: url("./assets/clock-workshop-background-painted.png"); }
+
+/* Rebuilt character-matched scenes. */
+.softbody-app[data-background="donutShop"] .background-scene { background: #f1c2a8 url("./assets/donut-shop-background-v2.png") center / cover no-repeat; }
+.softbody-app[data-background="launchPad"] .background-scene { background: #315fb3 url("./assets/launch-pad-background-v2.png") center / cover no-repeat; }
+.softbody-app[data-background="crystalSanctum"] .background-scene { background: #efd1a5 url("./assets/toast-kitchen-background-painted.png") center / cover no-repeat; }
+.softbody-app:is([data-background="donutShop"], [data-background="launchPad"], [data-background="crystalSanctum"]) .background-scene::before,
+.softbody-app:is([data-background="donutShop"], [data-background="launchPad"], [data-background="crystalSanctum"]) .background-scene::after { display: none; }
+.softbody-app:is([data-background="donutShop"], [data-background="launchPad"], [data-background="crystalSanctum"]) .background-scene > span { display: none !important; }
+.background-option[data-background-preview="donutShop"] { background-image: url("./assets/donut-shop-background-v2.png"); }
+.background-option[data-background-preview="launchPad"] { background-image: url("./assets/launch-pad-background-v2.png"); }
+.background-option[data-background-preview="crystalSanctum"] { background-image: url("./assets/toast-kitchen-background-painted.png"); }

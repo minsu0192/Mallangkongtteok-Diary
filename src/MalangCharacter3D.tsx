@@ -182,10 +182,10 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       metalness: 0,
       clearcoat: isWax ? 0.92 : isWaterMochi ? 1 : speciesId === "beachBall" ? 0.42 : 0.72,
       clearcoatRoughness: isWaterMochi ? 0.04 : speciesId === "beachBall" ? 0.16 : 0.24,
-      transparent: isWaterMochi || speciesId === "crystalBall",
-      opacity: isWaterMochi ? 0.68 : speciesId === "crystalBall" ? 0.76 : 1,
-      transmission: isWaterMochi ? 0.22 : speciesId === "crystalBall" ? 0.32 : 0,
-      thickness: isWaterMochi || speciesId === "crystalBall" ? 0.7 : 0,
+      transparent: isWaterMochi,
+      opacity: isWaterMochi ? 0.68 : 1,
+      transmission: isWaterMochi ? 0.22 : 0,
+      thickness: isWaterMochi ? 0.7 : 0,
       emissive: speciesId === "beachBall" ? "#dffaff" : speciesId === "fullMoon" ? "#ffe9a0" : "#000000",
       emissiveIntensity: speciesId === "beachBall" ? 0.18 : speciesId === "fullMoon" ? 0.2 : 0,
       map: faceTexture.texture,
@@ -221,6 +221,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     let shellMesh: THREE.Mesh | null = null;
     let shellGeometry: THREE.BufferGeometry | null = null;
     let shellBaseIndex: Uint32Array | null = null;
+    let shellRestPositions: Float32Array | null = null;
     const waxDamageNormals: THREE.Vector3[] = [];
     if (species.waxShell) {
     if (speciesId === "donut") {
@@ -242,9 +243,23 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       accessoryMaterials.push(shellMaterial);
       // Keep an independent index buffer so wax damage removes real shell
       // triangles instead of drawing transparent spots on an intact surface.
-      shellGeometry = build.geometry.clone();
+      shellGeometry = speciesId === "cottonCandy" ? new THREE.SphereGeometry(BLOB_RADIUS * 0.98, 56, 36) : build.geometry.clone();
       const sourceIndex = build.geometry.index?.array;
       shellBaseIndex = sourceIndex ? Uint32Array.from(sourceIndex) : null;
+      if (speciesId === "cottonCandy") {
+        shellBaseIndex = shellGeometry.index ? Uint32Array.from(shellGeometry.index.array) : null;
+        shellRestPositions = Float32Array.from(shellGeometry.attributes.position.array as Float32Array);
+      } else if (speciesId === "donut" && shellBaseIndex) {
+        const p = shellGeometry.attributes.position; const icing: number[] = [];
+        for (let i = 0; i < shellBaseIndex.length; i += 3) {
+          const a = shellBaseIndex[i]; const b = shellBaseIndex[i + 1]; const c = shellBaseIndex[i + 2];
+          const z = (p.getZ(a) + p.getZ(b) + p.getZ(c)) / 3;
+          const x = (p.getX(a) + p.getX(b) + p.getX(c)) / 3;
+          const y = (p.getY(a) + p.getY(b) + p.getY(c)) / 3;
+          if (z > 0.02 + Math.sin(x * 8.2 + y * 3.1) * 0.055) icing.push(a, b, c);
+        }
+        shellBaseIndex = Uint32Array.from(icing); shellGeometry.setIndex(icing);
+      }
       accessoryGeometries.push(shellGeometry);
       shellMesh = new THREE.Mesh(shellGeometry, shellMaterial); shellMesh.scale.setScalar(1.014); shellMesh.renderOrder = 4; mesh.add(shellMesh);
       const crackMaterial = new THREE.MeshPhysicalMaterial({ color: species.waxShell.innerColor, roughness: 0.82, clearcoat: 0.08 }); accessoryMaterials.push(crackMaterial);
@@ -268,12 +283,15 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     }
     let rocketFlame: THREE.Mesh | null = null;
     let fortuneHoldMs = 0;
-    let lastFortune = "";
     let rocketFlameUntil = 0;
     let clockDial: THREE.Group | null = null;
+    let toastInset: THREE.Group | null = null;
     const rabbitParticles: Array<{ sprite: THREE.Sprite; born: number; velocity: THREE.Vector3 }> = [];
+    const heartParticles: Array<{ sprite: THREE.Sprite; born: number; velocity: THREE.Vector3 }> = [];
     let rabbitCursor = 0;
     let nextRabbitAt = 0;
+    let heartCursor = 0;
+    let nextHeartAt = 0;
     if (speciesId === "fullMoon") {
       const rabbitCanvas = document.createElement("canvas"); rabbitCanvas.width = 128; rabbitCanvas.height = 128;
       const rabbitContext = rabbitCanvas.getContext("2d");
@@ -291,21 +309,53 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         ellipse(50, 68, 3.2, 4.4, "#5a4a52"); ellipse(78, 68, 3.2, 4.4, "#5a4a52");
         ellipse(45, 78, 6, 3.5, "rgba(247,169,181,.65)"); ellipse(83, 78, 6, 3.5, "rgba(247,169,181,.65)");
         ellipse(64, 76, 3, 2.2, "#e9a9b4");
+        ellipse(52, 91, 9, 6, "#fffdf7", 0.18); ellipse(76, 91, 9, 6, "#fffdf7", -0.18);
         rabbitContext.beginPath(); rabbitContext.arc(60.5, 79, 4, 0.15, 1.25); rabbitContext.arc(67.5, 79, 4, Math.PI - 1.25, Math.PI - 0.15);
         rabbitContext.strokeStyle = "#8a6570"; rabbitContext.lineWidth = 2; rabbitContext.lineCap = "round"; rabbitContext.stroke();
       }
       const rabbitTexture = new THREE.CanvasTexture(rabbitCanvas);
       const rabbitMaterial = new THREE.SpriteMaterial({ map: rabbitTexture, transparent: true, depthTest: false });
       accessoryMaterials.push(rabbitMaterial);
-      for (let i = 0; i < 18; i += 1) {
-        const sprite = new THREE.Sprite(rabbitMaterial); sprite.visible = false; sprite.scale.setScalar(0.34); scene.add(sprite);
+      for (let i = 0; i < 12; i += 1) {
+        const sprite = new THREE.Sprite(rabbitMaterial); sprite.visible = false; sprite.scale.setScalar(0.4); scene.add(sprite);
         rabbitParticles.push({ sprite, born: -Infinity, velocity: new THREE.Vector3() });
       }
     }
+    if (speciesId === "peach") {
+      const heartCanvas = document.createElement("canvas"); heartCanvas.width = 96; heartCanvas.height = 96;
+      const ctx = heartCanvas.getContext("2d");
+      if (ctx) {
+        ctx.translate(48, 49); ctx.beginPath(); ctx.moveTo(0, 29);
+        ctx.bezierCurveTo(-7, 18, -31, 5, -29, -12); ctx.bezierCurveTo(-27, -30, -7, -34, 0, -19);
+        ctx.bezierCurveTo(7, -34, 27, -30, 29, -12); ctx.bezierCurveTo(31, 5, 7, 18, 0, 29);
+        const gradient = ctx.createLinearGradient(-20, -25, 22, 26); gradient.addColorStop(0, "#fff2f5"); gradient.addColorStop(0.38, "#ffabc0"); gradient.addColorStop(1, "#ef668e");
+        ctx.fillStyle = gradient; ctx.shadowColor = "rgba(255,120,160,.55)"; ctx.shadowBlur = 10; ctx.fill();
+      }
+      const heartTexture = new THREE.CanvasTexture(heartCanvas);
+      const heartMaterial = new THREE.SpriteMaterial({ map: heartTexture, transparent: true, depthTest: false });
+      accessoryMaterials.push(heartMaterial);
+      for (let i = 0; i < 16; i += 1) {
+        const sprite = new THREE.Sprite(heartMaterial); sprite.visible = false; scene.add(sprite);
+        heartParticles.push({ sprite, born: -Infinity, velocity: new THREE.Vector3() });
+      }
+    }
     if (speciesId === "crystalBall") {
-      const g = new THREE.SphereGeometry(0.78, 24, 18); const m = new THREE.MeshBasicMaterial({ color: "#d9c5ff", transparent: true, opacity: 0.2, depthWrite: false });
-      accessoryGeometries.push(g); accessoryMaterials.push(m);
-      const fog = new THREE.Mesh(g, m); fog.scale.set(1.18, 0.52, 0.72); fog.position.z = -0.12; mesh.add(fog);
+      const crumbShape = new THREE.Shape();
+      crumbShape.moveTo(-0.68, -0.72); crumbShape.lineTo(0.68, -0.72); crumbShape.lineTo(0.72, 0.4);
+      crumbShape.bezierCurveTo(0.72, 0.78, 0.42, 0.9, 0.16, 0.78);
+      crumbShape.bezierCurveTo(0.05, 0.72, -0.05, 0.72, -0.16, 0.78);
+      crumbShape.bezierCurveTo(-0.42, 0.9, -0.72, 0.78, -0.72, 0.4); crumbShape.closePath();
+      const crumbG = new THREE.ExtrudeGeometry(crumbShape, { depth: 0.075, bevelEnabled: true, bevelSize: 0.055, bevelThickness: 0.035, bevelSegments: 3 });
+      const crumbM = new THREE.MeshPhysicalMaterial({ color: "#fff3ce", roughness: 0.8, clearcoat: 0.08 });
+      const faceM = new THREE.MeshBasicMaterial({ color: "#5b3b2a", depthTest: false });
+      const eyeG = new THREE.SphereGeometry(0.055, 12, 8); const mouthG = new THREE.TorusGeometry(0.075, 0.014, 6, 16, Math.PI);
+      accessoryGeometries.push(crumbG, eyeG, mouthG); accessoryMaterials.push(crumbM, faceM);
+      toastInset = new THREE.Group();
+      const crumb = new THREE.Mesh(crumbG, crumbM); crumb.position.z = 0.02; toastInset.add(crumb);
+      const leftEye = new THREE.Mesh(eyeG, faceM); leftEye.position.set(-0.22, -0.08, 0.14);
+      const rightEye = leftEye.clone(); rightEye.position.x = 0.22;
+      const mouth = new THREE.Mesh(mouthG, faceM); mouth.position.set(0, -0.23, 0.14); mouth.rotation.z = Math.PI;
+      toastInset.add(leftEye, rightEye, mouth); toastInset.scale.setScalar(0.92);
     }
     if (speciesId === "rocket") {
       const metal = new THREE.MeshPhysicalMaterial({ color: "#e9f3ff", roughness: 0.25, metalness: 0.28 });
@@ -347,6 +397,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       surfaceAttachments.push({ object, vertex: closest, lift, baseScale: object.scale.clone() });
     };
     if (clockDial) attachToSurface(clockDial, new THREE.Vector3(0, 0, 1.1), 0.08);
+    if (toastInset) attachToSurface(toastInset, new THREE.Vector3(0, 0, 1.0), 0.055);
     if (species.accessory === "leaf") {
       // Rebuild the peach topper from dedicated beveled shapes instead of a
       // stretched sphere, matching the reference icon silhouette.
@@ -477,6 +528,8 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     const soapRecoveryOrigins: THREE.Vector3[] = [];
     let soapSqueezeStartDistance: number | null = null;
     let soapSqueezeLatched = false;
+    let cuteSqueezeStartDistance: number | null = null;
+    let cuteSqueezeLatched = false;
     let soapWholeBodyBursts = 0;
     if (isSoap) {
       const bubbleGeometry = new THREE.SphereGeometry(0.13, 18, 12);
@@ -957,11 +1010,9 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         if (speciesId === "crystalBall") {
           const still = planarDragLength < BLOB_RADIUS * 0.08;
           fortuneHoldMs = still ? fortuneHoldMs + dt * 1000 : 0;
-          if (fortuneHoldMs >= 1200 && now - lastSpeechAt > 1800) {
-            const fortunes = ["당신은 생각보다 훨씬 잘하고 있어요 ✨", "좋은 인연과 기회가 천천히 다가와요 ✨", "오늘의 작은 용기가 멋진 변화를 만들어요 ✨", "당신의 속도도 충분히 아름다워요 ✨"];
-            const choices = fortunes.filter((line) => line !== lastFortune);
-            lastFortune = choices[Math.floor(Math.random() * choices.length)] ?? fortunes[0];
-            showSpeechText(lastFortune, now, true);
+          material.emissive.set("#ffd98b"); material.emissiveIntensity = clamp(fortuneHoldMs / 1100, 0, 1) * 0.14;
+          if (fortuneHoldMs >= 1100 && now - lastSpeechAt > 1800) {
+            showSpeechText("속까지 따뜻해졌콩~", now, true);
             soundEngine.play("spin", { intensity: 0.72, speciesId });
             fortuneHoldMs = 0;
           }
@@ -1113,9 +1164,24 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
           if (!rabbit.sprite.visible) continue;
           const age = now - rabbit.born; rabbit.sprite.position.addScaledVector(rabbit.velocity, dt); rabbit.velocity.y -= dt * 0.7;
           const pop = clamp(age / 110, 0, 1); const fade = clamp(1 - age / 900, 0, 1);
-          rabbit.sprite.scale.set(0.34 * (0.72 + pop * 0.28), 0.34 * (1.18 - pop * 0.18), 1);
+          rabbit.sprite.scale.set(0.4 * (0.72 + pop * 0.28), 0.4 * (1.18 - pop * 0.18), 1);
           rabbit.sprite.material.opacity = fade;
           if (age >= 900) { rabbit.sprite.visible = false; rabbit.sprite.material.opacity = 1; }
+        }
+      }
+      if (speciesId === "peach" && heartParticles.length > 0) {
+        if (activeGrabs.length > 0 && now >= nextHeartAt) {
+          const heart = heartParticles[heartCursor % heartParticles.length]; heartCursor += 1; heart.born = now; heart.sprite.visible = true;
+          heart.sprite.position.set(mesh.position.x + (Math.random() - 0.5) * 0.72, mesh.position.y + BLOB_RADIUS * (0.25 + Math.random() * 0.25), 0.5);
+          const size = 0.17 + Math.random() * 0.1; heart.sprite.scale.setScalar(size);
+          heart.velocity.set((Math.random() - 0.5) * 0.22, 0.48 + Math.random() * 0.28, 0);
+          nextHeartAt = now + 150;
+        }
+        for (const heart of heartParticles) {
+          if (!heart.sprite.visible) continue;
+          const age = now - heart.born; heart.sprite.position.addScaledVector(heart.velocity, dt);
+          heart.sprite.material.opacity = clamp(1 - age / 1050, 0, 1);
+          if (age >= 1050) { heart.sprite.visible = false; heart.sprite.material.opacity = 1; }
         }
       }
       const physicsStart = performance.now();
@@ -1124,7 +1190,11 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       if (dirty) {
         build.geometry.attributes.position.needsUpdate = true;
         if (shellGeometry) {
-          (shellGeometry.attributes.position.array as Float32Array).set(build.geometry.attributes.position.array as Float32Array);
+          const shellPositions = shellGeometry.attributes.position.array as Float32Array;
+          const bodyPositions = build.geometry.attributes.position.array as Float32Array;
+          if (speciesId === "cottonCandy" && shellRestPositions && shellPositions.length === bodyPositions.length) {
+            for (let i = 0; i < shellPositions.length; i += 1) shellPositions[i] = shellRestPositions[i] + (bodyPositions[i] - build.restPositions[i]) * 0.32;
+          } else shellPositions.set(bodyPositions);
           shellGeometry.attributes.position.needsUpdate = true;
         }
         deformationVisualFrame += 1;
@@ -1249,6 +1319,33 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       } else {
         soapSqueezeStartDistance = null;
         soapSqueezeLatched = false;
+      }
+      if ((speciesId === "fullMoon" || speciesId === "peach") && activeGrabs.length === 2) {
+        const currentDistance = activeGrabs[0].smoothedPlaneWorld.distanceTo(activeGrabs[1].smoothedPlaneWorld);
+        if (cuteSqueezeStartDistance === null) cuteSqueezeStartDistance = currentDistance;
+        const squeezeRatio = currentDistance / Math.max(BLOB_RADIUS * 0.35, cuteSqueezeStartDistance);
+        if (squeezeRatio <= 0.7 && !cuteSqueezeLatched) {
+          cuteSqueezeLatched = true; platformBridge.haptic?.("heavy");
+          soundEngine.play("release", { intensity: 1, pitch: 1.22, speciesId });
+          const pool = speciesId === "fullMoon" ? rabbitParticles : heartParticles;
+          pool.forEach((particle, index) => {
+            const angle = index / Math.max(1, pool.length) * Math.PI * 2 + Math.random() * 0.3;
+            particle.born = now; particle.sprite.visible = true;
+            particle.sprite.position.set(mesh.position.x, mesh.position.y + 0.12, 0.52);
+            const size = speciesId === "fullMoon" ? 0.36 + Math.random() * 0.1 : 0.2 + Math.random() * 0.12;
+            particle.sprite.scale.setScalar(size);
+            particle.velocity.set(Math.cos(angle) * (0.65 + Math.random() * 0.55), Math.sin(angle) * 0.55 + 0.75, 0);
+          });
+        } else if (squeezeRatio > 0.84) cuteSqueezeLatched = false;
+      } else {
+        cuteSqueezeStartDistance = null; cuteSqueezeLatched = false;
+      }
+      if (shellMesh && shellMaterial && !waxBroken) {
+        const pressurePulse = Math.sin(now * 0.045) * waxProgress * 0.0025;
+        shellMesh.scale.setScalar(1.014 - waxProgress * 0.012 + pressurePulse);
+        shellMaterial.emissive.set(species.waxShell?.innerColor ?? "#ffffff");
+        shellMaterial.emissiveIntensity = waxProgress * 0.12;
+        shellMaterial.roughness = 0.27 + waxProgress * 0.18;
       }
       if (soapWholeBodyBursts > 0 && now >= nextSoapBubbleAt) {
         emitSoapBubblesAcrossBody(now, 7);
