@@ -461,8 +461,10 @@ export default function App() {
                     <article className={status === "rented" ? "shop-preview-card rented" : "shop-preview-card owned"} key={item.name}>
                       <div className="shop-preview-copy">
                         <div className="shop-preview-meta">
-                          <span>{item.mbti}</span>
-                          <span className="touch-trait">{item.trait}</span>
+                          <div className="shop-preview-tags">
+                            <span className="mbti-tag">{item.mbti}</span>
+                            <span className="touch-trait">{item.trait}</span>
+                          </div>
                           <em>{label}</em>
                         </div>
                         <strong>{item.name}</strong>
@@ -541,8 +543,10 @@ export default function App() {
                     <article className={cardClassName} key={item.name}>
                       <div className="shop-preview-copy">
                         <div className="shop-preview-meta">
-                          <span>{item.mbti}</span>
-                          <span className="touch-trait">{item.trait}</span>
+                          <div className="shop-preview-tags">
+                            <span className="mbti-tag">{item.mbti}</span>
+                            <span className="touch-trait">{item.trait}</span>
+                          </div>
                           <em>{label}</em>
                         </div>
                         <strong>{item.name}</strong>

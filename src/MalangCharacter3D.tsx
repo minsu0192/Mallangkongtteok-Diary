@@ -18,6 +18,8 @@ const GRAB_SMOOTHING_HZ = 18;
 const PERF_SAMPLE_INTERVAL_MS = 250;
 const DEFORMATION_VISUAL_UPDATE_INTERVAL = 2;
 const HOLD_SPEECH_DELAY_MS = 1500;
+const WAX_BREAK_TARGET = 4;
+const WAX_CHARGE_MS = 900;
 const IDLE_SPEECH_MIN_INTERVAL_MS = 18000;
 const IDLE_SPEECH_MAX_INTERVAL_MS = 32000;
 
@@ -105,7 +107,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
   const isCloud = speciesId === "cloud";
   const isSoap = speciesId === "soap";
   const isWax = Boolean(species.waxShell);
-  const displayScale = speciesId === "beachBall" ? 0.88 : isWaterMochi ? 0.94 : isCloud ? 0.94 : isSoap ? 0.82 : speciesId === "custard" ? 0.84 : speciesId === "chocolateIceCream" ? 0.82 : 1;
+  const displayScale = speciesId === "beachBall" ? 0.88 : isWaterMochi ? 0.94 : isCloud ? 0.94 : isSoap ? 0.82 : speciesId === "custard" ? 0.84 : speciesId === "chocolateIceCream" ? 0.94 : 1;
   const proxySphereRadius = BLOB_RADIUS * 1.06 * Math.max(species.geometryShape.xScale, 1) * displayScale;
   const interaction = species.interaction;
   const arcadeLaunch = species.arcadeLaunch;
@@ -216,10 +218,11 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     let waxProgress = 0; let waxHoldMs = 0; let waxBreakCount = 0; let waxChargeComplete = false; let waxBroken = false;
     let lastWaxUiAt = 0; let nextStickySoundAt = 0;
     let shellMaterial: THREE.MeshPhysicalMaterial | null = null;
+    let shellMesh: THREE.Mesh | null = null;
     if (species.waxShell) {
       shellMaterial = new THREE.MeshPhysicalMaterial({ color: species.waxShell.shellColor, roughness: 0.27, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.12, transparent: true, opacity: 0.58, depthWrite: false, side: THREE.DoubleSide });
       accessoryMaterials.push(shellMaterial);
-      const shell = new THREE.Mesh(build.geometry, shellMaterial); shell.scale.setScalar(1.014); shell.renderOrder = 4; mesh.add(shell);
+      shellMesh = new THREE.Mesh(build.geometry, shellMaterial); shellMesh.scale.setScalar(1.014); shellMesh.renderOrder = 4; mesh.add(shellMesh);
       const crackMaterial = new THREE.LineBasicMaterial({ color: "#fff7e9", transparent: true, opacity: 0.9, depthTest: false }); accessoryMaterials.push(crackMaterial);
       for (let i = 0; i < 9; i += 1) {
         const points: THREE.Vector3[] = []; const angle = (i / 9) * Math.PI * 2 + (i % 2) * 0.16;
@@ -227,10 +230,10 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         const crackGeometry = new THREE.BufferGeometry().setFromPoints(points); accessoryGeometries.push(crackGeometry);
         const line = new THREE.Line(crackGeometry, crackMaterial); line.visible = false; line.renderOrder = 12; mesh.add(line); waxCracks.push(line);
       }
-      const chipGeometry = new THREE.CircleGeometry(0.16, 7);
+      const chipGeometry = new THREE.CircleGeometry(0.235, 7);
       const chipMaterial = new THREE.MeshBasicMaterial({ color: species.waxShell.innerColor, depthTest: false, side: THREE.DoubleSide });
       accessoryGeometries.push(chipGeometry); accessoryMaterials.push(chipMaterial);
-      for (let i = 0; i < 5; i += 1) {
+      for (let i = 0; i < WAX_BREAK_TARGET; i += 1) {
         const chip = new THREE.Mesh(chipGeometry, chipMaterial);
         chip.visible = false;
         chip.renderOrder = 11;
@@ -240,7 +243,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       const fragmentGeometry = new THREE.TetrahedronGeometry(0.1, 0);
       const fragmentMaterial = new THREE.MeshPhysicalMaterial({ color: species.waxShell.shellColor, roughness: 0.3, clearcoat: 0.88, transparent: true, opacity: 0.94 });
       accessoryGeometries.push(fragmentGeometry); accessoryMaterials.push(fragmentMaterial);
-      for (let i = 0; i < 22; i += 1) { const fragment = new THREE.Mesh(fragmentGeometry, fragmentMaterial); fragment.visible = false; fragment.scale.set(0.45 + Math.random() * 0.7, 0.25 + Math.random() * 0.45, 0.18 + Math.random() * 0.3); scene.add(fragment); waxFragments.push({ mesh: fragment, velocity: new THREE.Vector3(), spin: new THREE.Vector3(), bornAt: -Infinity }); }
+      for (let i = 0; i < 38; i += 1) { const fragment = new THREE.Mesh(fragmentGeometry, fragmentMaterial); fragment.visible = false; fragment.scale.set(0.38 + Math.random() * 0.72, 0.2 + Math.random() * 0.5, 0.14 + Math.random() * 0.34); scene.add(fragment); waxFragments.push({ mesh: fragment, velocity: new THREE.Vector3(), spin: new THREE.Vector3(), bornAt: -Infinity }); }
     }
     const surfaceAttachments: Array<{ object: THREE.Object3D; vertex: number; lift: number; baseScale: THREE.Vector3 }> = [];
     const attachToSurface = (object: THREE.Object3D, anchor: THREE.Vector3, lift: number) => {
@@ -288,7 +291,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       const stickMaterial = new THREE.MeshPhysicalMaterial({ color: "#c99663", roughness: 0.78, clearcoat: 0.08 });
       accessoryGeometries.push(stickGeometry); accessoryMaterials.push(stickMaterial);
       const stick = new THREE.Mesh(stickGeometry, stickMaterial);
-      stick.position.set(0, -1.55, -0.18); stick.scale.set(0.72, 1, 0.46); stick.renderOrder = 0; mesh.add(stick);
+      stick.position.set(0, -1.38, -0.18); stick.scale.set(0.78, 1.12, 0.5); stick.renderOrder = 0; mesh.add(stick);
     }
 
     let custardMouthAnchor: THREE.Group | null = null;
@@ -382,10 +385,13 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     let nextSoapBubbleAt = 0;
     let soapRecoveryUntil = 0;
     const soapRecoveryOrigins: THREE.Vector3[] = [];
+    let soapSqueezeStartDistance: number | null = null;
+    let soapSqueezeLatched = false;
+    let soapWholeBodyBursts = 0;
     if (isSoap) {
       const bubbleGeometry = new THREE.SphereGeometry(0.13, 18, 12);
       accessoryGeometries.push(bubbleGeometry);
-      for (let i = 0; i < 30; i += 1) {
+      for (let i = 0; i < 54; i += 1) {
         const bubbleMaterial = new THREE.ShaderMaterial({
           uniforms: { uOpacity: { value: 0 } },
           vertexShader: [
@@ -424,7 +430,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         bubble.visible = false;
         scene.add(bubble);
         accessoryMaterials.push(bubbleMaterial);
-        soapBubbles.push({ mesh: bubble, material: bubbleMaterial, bornAt: -Infinity, lifeMs: 1400, riseSpeed: 0.25, drift: 0, phase: 0, baseScale: 1 });
+        soapBubbles.push({ mesh: bubble, material: bubbleMaterial, bornAt: -Infinity, lifeMs: 3200, riseSpeed: 0.62, drift: 0, phase: 0, baseScale: 1 });
       }
     }
     const emitSoapBubbles = (localOrigin: THREE.Vector3, now: number, count = 4) => {
@@ -436,8 +442,8 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         const bubble = soapBubbles[soapBubbleCursor % soapBubbles.length];
         soapBubbleCursor += 1;
         bubble.bornAt = now;
-        bubble.lifeMs = 1150 + Math.random() * 650;
-        bubble.riseSpeed = 0.22 + Math.random() * 0.2;
+        bubble.lifeMs = 2800 + Math.random() * 1200;
+        bubble.riseSpeed = 0.48 + Math.random() * 0.34;
         bubble.drift = (Math.random() - 0.5) * 0.16;
         bubble.phase = Math.random() * Math.PI * 2;
         bubble.baseScale = 0.72 + Math.random() * 0.78;
@@ -449,6 +455,16 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         bubble.mesh.scale.setScalar(bubble.baseScale);
         bubble.material.uniforms.uOpacity.value = 0;
         bubble.mesh.visible = true;
+      }
+    };
+    const emitSoapBubblesAcrossBody = (now: number, count = 10) => {
+      for (let i = 0; i < count; i += 1) {
+        const angle = Math.random() * Math.PI * 2;
+        const radial = Math.sqrt(Math.random()) * BLOB_RADIUS * 0.72;
+        emitSoapBubbles(new THREE.Vector3(
+          Math.cos(angle) * radial, Math.sin(angle) * radial * 0.82,
+          BLOB_RADIUS * (0.48 + Math.random() * 0.32)
+        ), now, 1);
       }
     };
     const attachmentNormal = new THREE.Vector3();
@@ -465,7 +481,13 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     };
 
 
-    const physics = new MalangSoftBody3D(build, species.profile, BLOB_RADIUS);
+    const rigidWaxProfile = isWax ? {
+      ...species.profile,
+      stiffness: 230, damping: 20, pressStrength: 18, restoreSpeed: 4.2,
+      jiggleStrength: 0.02, surfaceSoftness: 0.02, volumePreservation: 0.99,
+      maxDeformationRatio: 0.025
+    } : species.profile;
+    const physics = new MalangSoftBody3D(build, rigidWaxProfile, BLOB_RADIUS);
     updateSurfaceAttachments();
 
     const grabs = new Map<number, Grab>();
@@ -549,11 +571,11 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         chip.position.copy(surfacePoint);
         chip.quaternion.copy(orientation);
         chip.rotation.z += breakIndex * 0.71;
-        chip.scale.setScalar(0.82 + breakIndex * 0.09);
+        chip.scale.set(0.9 + breakIndex * 0.1, 0.72 + breakIndex * 0.08, 1);
         chip.visible = true;
       }
-      const start = breakIndex === 0 ? 0 : Math.ceil((breakIndex / 5) * waxCracks.length);
-      const end = Math.min(waxCracks.length, Math.ceil(((breakIndex + 1) / 5) * waxCracks.length));
+      const start = breakIndex === 0 ? 0 : Math.ceil((breakIndex / WAX_BREAK_TARGET) * waxCracks.length);
+      const end = Math.min(waxCracks.length, Math.ceil(((breakIndex + 1) / WAX_BREAK_TARGET) * waxCracks.length));
       for (let index = start; index < end; index += 1) {
         const line = waxCracks[index];
         line.position.copy(surfacePoint).addScaledVector(surfaceNormal, 0.012);
@@ -584,8 +606,12 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
 
     const shatterWax = (localOrigin: THREE.Vector3, now: number) => {
       if (!species.waxShell || waxBroken) return;
-      waxBroken = true; waxProgress = 1; waxCracks.forEach((line) => { line.visible = false; }); setWaxStatus({ breaks: 5, progress: 1, broken: true });
-      if (shellMaterial) shellMaterial.opacity = 0.04;
+      waxBroken = true; waxProgress = 1;
+      waxCracks.forEach((line) => { line.visible = false; });
+      waxChips.forEach((chip) => { chip.visible = false; });
+      if (shellMesh) shellMesh.visible = false;
+      physics.setProfile(species.profile);
+      setWaxStatus({ breaks: WAX_BREAK_TARGET, progress: 1, broken: true });
       material.emissive.set(species.waxShell.innerColor);
       if (speciesId === "cottonCandy") { material.emissiveIntensity = 0.14; material.roughness = 0.92; material.clearcoat = 0.03; }
       else if (speciesId === "greenApple") { material.emissiveIntensity = 0.08; material.roughness = 0.16; material.clearcoat = 1; material.clearcoatRoughness = 0.06; }
@@ -599,13 +625,14 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     const pointerDown = (event: PointerEvent) => {
       event.preventDefault();
       void soundEngine.unlock();
-      canvas.setPointerCapture(event.pointerId);
       const world = new THREE.Vector3();
       const planeWorld = new THREE.Vector3();
       resolveWorldPosition(event, world, planeWorld);
       mesh.updateMatrixWorld(true);
       const anchorLocal = worldToMeshLocal(world);
       const startPlaneLocal = worldToMeshLocal(planeWorld);
+      if (speciesId === "donut" && Math.hypot(anchorLocal.x, anchorLocal.y) < BLOB_RADIUS * 0.34) return;
+      canvas.setPointerCapture(event.pointerId);
       const normalLocal = makeGrabNormal(anchorLocal);
       grabs.set(event.pointerId, {
         pointerId: event.pointerId,
@@ -773,17 +800,16 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         grab.pullDirLocal.copy(scratchGrabNormal);
         if (isWax && !waxBroken) {
           if (planarDragLength < BLOB_RADIUS * 0.07 && !waxChargeComplete) {
-            waxHoldMs += dt * 1000; waxProgress = clamp(waxHoldMs / 900, 0, 1);
+            waxHoldMs += dt * 1000; waxProgress = clamp(waxHoldMs / WAX_CHARGE_MS, 0, 1);
             if (now - lastWaxUiAt >= 45) { setWaxStatus({ breaks: waxBreakCount, progress: waxProgress, broken: false }); lastWaxUiAt = now; }
             if (waxProgress >= 1) {
-              waxChargeComplete = true; waxBreakCount = Math.min(5, waxBreakCount + 1);
+              waxChargeComplete = true; waxBreakCount = Math.min(WAX_BREAK_TARGET, waxBreakCount + 1);
               placeWaxDamage(grab.anchorLocal, waxBreakCount - 1);
-              if (shellMaterial) shellMaterial.opacity = Math.max(0.16, 0.58 - waxBreakCount * 0.075);
-              setWaxStatus({ breaks: waxBreakCount, progress: 0, broken: waxBreakCount >= 5 });
-              if (waxBreakCount >= 5) { shatterWax(grab.anchorLocal, now); }
+              setWaxStatus({ breaks: waxBreakCount, progress: 0, broken: waxBreakCount >= WAX_BREAK_TARGET });
+              if (waxBreakCount >= WAX_BREAK_TARGET) { shatterWax(grab.anchorLocal, now); }
               else {
-                emitWaxFragments(grab.anchorLocal, now, 3, 0.58 + waxBreakCount * 0.06);
-                const remaining = 5 - waxBreakCount;
+                emitWaxFragments(grab.anchorLocal, now, 7, 0.72 + waxBreakCount * 0.09);
+                const remaining = WAX_BREAK_TARGET - waxBreakCount;
                 platformBridge.haptic?.(speciesId === "cottonCandy" ? "soft" : "medium");
                 soundEngine.play("waxCrack", { intensity: 0.42 + waxBreakCount * 0.1, pitch: 1.12 - waxBreakCount * 0.035, speciesId });
                 showSpeechText(waxBreakCount + "콰삭콩! " + remaining + "번 남았콩!", now, true);
@@ -793,7 +819,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
             waxHoldMs = 0; waxProgress = 0; setWaxStatus({ breaks: waxBreakCount, progress: 0, broken: false });
           }
         }
-        const basePress = -BLOB_RADIUS * 0.16 * grab.pressure;
+        const basePress = -BLOB_RADIUS * (isWax && !waxBroken ? 0.035 : 0.16) * grab.pressure;
         const waxPullLocked = isWax && !waxBroken;
         const targetSignedDistance = clamp(waxPullLocked ? basePress : planarDragLength + basePress, -BLOB_RADIUS * interaction.pressLimit, BLOB_RADIUS * interaction.pullLimit);
         grab.smoothedSignedDistance += (targetSignedDistance - grab.smoothedSignedDistance) * grabSmooth;
@@ -838,12 +864,12 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
 
       let localStretchTargets: THREE.Vector3[] | null = null;
       let localMultiStretchTargets: THREE.Vector3[] | null = null;
-      if (activeGrabs.length >= 3) {
+      if (activeGrabs.length >= 3 && (!isWax || waxBroken)) {
         worldToMeshLocal(activeGrabs[0].smoothedPlaneWorld, multiStretchTargets[0]);
         worldToMeshLocal(activeGrabs[1].smoothedPlaneWorld, multiStretchTargets[1]);
         worldToMeshLocal(activeGrabs[2].smoothedPlaneWorld, multiStretchTargets[2]);
         localMultiStretchTargets = multiStretchTargets;
-      } else if (activeGrabs.length >= 2) {
+      } else if (activeGrabs.length >= 2 && (!isWax || waxBroken)) {
         worldToMeshLocal(activeGrabs[0].smoothedPlaneWorld, stretchTargets[0]);
         worldToMeshLocal(activeGrabs[1].smoothedPlaneWorld, stretchTargets[1]);
         localStretchTargets = stretchTargets;
@@ -1038,6 +1064,28 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         }
         wasCustardSqueezing = isCustardSqueezing;
       }
+      if (isSoap && activeGrabs.length === 2) {
+        const currentDistance = activeGrabs[0].smoothedPlaneWorld.distanceTo(activeGrabs[1].smoothedPlaneWorld);
+        if (soapSqueezeStartDistance === null) soapSqueezeStartDistance = currentDistance;
+        const squeezeRatio = currentDistance / Math.max(BLOB_RADIUS * 0.35, soapSqueezeStartDistance);
+        if (squeezeRatio <= 0.7 && !soapSqueezeLatched) {
+          soapSqueezeLatched = true;
+          soapWholeBodyBursts = 3;
+          platformBridge.haptic?.("medium");
+          emitSoapBubblesAcrossBody(now, 12);
+          nextSoapBubbleAt = now + 90;
+        } else if (squeezeRatio > 0.82) {
+          soapSqueezeLatched = false;
+        }
+      } else {
+        soapSqueezeStartDistance = null;
+        soapSqueezeLatched = false;
+      }
+      if (soapWholeBodyBursts > 0 && now >= nextSoapBubbleAt) {
+        emitSoapBubblesAcrossBody(now, 7);
+        soapWholeBodyBursts -= 1;
+        nextSoapBubbleAt = now + 95;
+      }
       if (soapBubbles.length > 0) {
         if (activeGrabs.length > 0 && now >= nextSoapBubbleAt) {
           for (const grab of activeGrabs) emitSoapBubbles(grab.anchorLocal, now, 3 + Math.floor(Math.random() * 3));
@@ -1065,11 +1113,11 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       if (waxFragments.length > 0) {
         for (const fragment of waxFragments) {
           if (!fragment.mesh.visible) continue; const age = now - fragment.bornAt;
-          if (age > 1250) { fragment.mesh.visible = false; continue; }
+          if (age > 900) { fragment.mesh.visible = false; continue; }
           const fragmentGravity = speciesId === "cottonCandy" ? 1.15 : speciesId === "greenApple" ? 5.8 : speciesId === "chocolateIceCream" ? 7.4 : 4.3;
           fragment.velocity.y -= fragmentGravity * dt; fragment.mesh.position.addScaledVector(fragment.velocity, dt);
           fragment.mesh.rotation.x += fragment.spin.x * dt; fragment.mesh.rotation.y += fragment.spin.y * dt; fragment.mesh.rotation.z += fragment.spin.z * dt;
-          const fade = clamp(1 - age / 1250, 0, 1); fragment.mesh.scale.multiplyScalar(0.994 + fade * 0.004);
+          const fade = clamp(1 - age / 900, 0, 1); fragment.mesh.scale.multiplyScalar(0.985 + fade * 0.012);
         }
       }
       faceTexture.update({
@@ -1148,10 +1196,10 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     <>
       <div className="softbody-contact-shadow" aria-hidden="true" />
       {isWax && !waxStatus.broken && (
-        <div className="wax-break-meter" role="progressbar" aria-label="왁뿌 껍질 깨기" aria-valuemin={0} aria-valuemax={5} aria-valuenow={waxStatus.breaks + waxStatus.progress}>
-          <span>꾸욱해서 콰삭! <b>{waxStatus.breaks}</b>/5</span>
+        <div className="wax-break-meter" role="progressbar" aria-label="왁뿌 껍질 깨기" aria-valuemin={0} aria-valuemax={WAX_BREAK_TARGET} aria-valuenow={waxStatus.breaks + waxStatus.progress}>
+          <span>꾸욱해서 콰삭! <b>{waxStatus.breaks}</b>/{WAX_BREAK_TARGET}</span>
           <div className="wax-break-segments">
-            {Array.from({ length: 5 }, (_, index) => (
+            {Array.from({ length: WAX_BREAK_TARGET }, (_, index) => (
               <i key={index} className={index < waxStatus.breaks ? "done" : index === waxStatus.breaks ? "charging" : ""} style={{ "--wax-charge": index === waxStatus.breaks ? waxStatus.progress : 0 } as CSSProperties} />
             ))}
           </div>

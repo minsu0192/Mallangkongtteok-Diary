@@ -38,7 +38,7 @@ export interface MalangGeometryShape {
   /** 표면 wobble(감자 특유의 울퉁불퉁함) 강도 배율. 0에 가까울수록 매끈한 반죽 표면이 된다. */
   wobbleScale: number;
   /** 종 전용 실루엣. */
-  silhouette?: "round" | "croissant" | "peach" | "choux" | "creamPuff" | "soap" | "raindropCake" | "cloud" | "apple";
+  silhouette?: "round" | "croissant" | "peach" | "choux" | "creamPuff" | "soap" | "raindropCake" | "cloud" | "apple" | "cottonCandy" | "donut";
   /** surface pattern baked into the deforming mesh. */
   surfacePattern?: "melonBread" | "chouxCracks";
 }
@@ -176,7 +176,11 @@ function peachOutlineRadius(angle: number) {
  * 물리 루프와는 무관하므로 성능에 영향이 없다.
  */
 export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangGeometryColors, shape?: MalangGeometryShape): MalangGeometryBuild {
-  const geometry = new THREE.SphereGeometry(radius, SPHERE_WIDTH_SEGMENTS, SPHERE_HEIGHT_SEGMENTS);
+  const silhouette = shape?.silhouette ?? "round";
+  // A real torus keeps the donut hole open under deformation.
+  const geometry: THREE.BufferGeometry = silhouette === "donut"
+    ? new THREE.TorusGeometry(radius * 0.76, radius * 0.43, 28, 64)
+    : new THREE.SphereGeometry(radius, SPHERE_WIDTH_SEGMENTS, SPHERE_HEIGHT_SEGMENTS);
   const position = geometry.attributes.position;
   const vertexCount = position.count;
   const resolvedColors = {
@@ -206,7 +210,6 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
 
     const normalizedX = x / radius;
     const normalizedY = y / radius;
-    const silhouette = shape?.silhouette ?? "round";
     const croissantTaper = silhouette === "croissant" ? 0.5 + 0.5 * Math.pow(1 - Math.min(1, Math.abs(normalizedX)), 0.48) : 1;
     const croissantPuff = silhouette === "croissant" ? 1 + 0.12 * Math.cos(normalizedX * Math.PI * 2.6) : 1;
     const croissantLift = silhouette === "croissant"
@@ -255,6 +258,13 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
       newX = normalizedX * radius * xScale * appleShoulder;
       newY = (normalizedY - topNotch) * radius * ySquash;
       newZ = (z / radius) * radius * (0.96 + (1 - Math.abs(normalizedY)) * 0.04);
+    } else if (silhouette === "cottonCandy") {
+      const height = normalizedY;
+      const taper = 0.82 + (1 - Math.abs(height)) * 0.2 - Math.max(0, height) * 0.08;
+      const spunRidge = 1 + Math.sin(theta * 7 + phi * 5.5) * 0.035 + Math.sin(theta * 13 - phi * 3) * 0.018;
+      newX = normalizedX * radius * xScale * taper * spunRidge;
+      newY = normalizedY * radius * ySquash * 1.08;
+      newZ = (z / radius) * radius * 0.8 * spunRidge;
     } else if (silhouette === "cloud" || silhouette === "peach") {
       const planarRadius = Math.hypot(normalizedX, normalizedY);
       const outlineAngle = Math.atan2(normalizedY, normalizedX);

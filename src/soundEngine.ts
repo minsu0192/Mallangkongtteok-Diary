@@ -209,7 +209,7 @@ class SoundEngine {
     const crunch = profile.crunch ?? "airy";
     const crackHighpass = crunch === "airy" ? 1650 : crunch === "crisp" ? 1120 : crunch === "dense" ? 460 : 820;
     const crackTone = crunch === "airy" ? 2250 : crunch === "crisp" ? 1680 : crunch === "dense" ? 760 : 1320;
-    const breakPieces = crunch === "airy" ? 8 : crunch === "crisp" ? 6 : crunch === "dense" ? 4 : 7;
+    const breakPieces = crunch === "airy" ? 10 : crunch === "crisp" ? 7 : crunch === "dense" ? 6 : 9;
     const waxVolume = volume * (crunch === "airy" ? 0.68 : crunch === "crisp" ? 1.08 : crunch === "dense" ? 1.38 : 0.92);
     const definitions: Record<SoundCue, { duration: number; render: (output: GainNode) => void }> = {
       touch: { duration: 0.11 * d, render: (o) => { this.tone(o, now, 420 * pitch, 590 * pitch, 0.075 * d, volume); this.tone(o, now + 0.035, 610 * pitch, 760 * pitch, 0.055 * d, volume * sparkle * 0.42); } },
@@ -225,7 +225,7 @@ class SoundEngine {
       custardRetract: { duration: 0.16 * d, render: (o) => this.tone(o, now, 245 * pitch, 460 * pitch, 0.14 * d, volume) },
       tongue: { duration: 0.15 * d, render: (o) => { this.tone(o, now, 390 * pitch, 570 * pitch, 0.085 * d, volume); this.tone(o, now + 0.05, 310 * pitch, 240 * pitch, 0.08 * d, volume * 0.22); } },
       waxCrack: { duration: 0.15, render: (o) => { this.noiseBurst(o, now, crunch === "dense" ? 0.09 : 0.06, waxVolume * (crunch === "dense" ? 1.45 : 1.15), crackHighpass); this.tone(o, now, crackTone * pitch, crackTone * 0.38 * pitch, crunch === "dense" ? 0.075 : 0.045, waxVolume * 0.44, crunch === "dense" ? "sawtooth" : "square"); if (crunch === "crisp") this.tone(o, now + 0.035, 1380 * pitch, 620 * pitch, 0.04, waxVolume * 0.32, "triangle"); } },
-      waxBreak: { duration: 0.38, render: (o) => { this.noiseBurst(o, now, crunch === "dense" ? 0.3 : 0.22, waxVolume * (crunch === "dense" ? 1.7 : 1.4), Math.max(280, crackHighpass * 0.48)); for (let i = 0; i < breakPieces; i += 1) { const spacing = crunch === "icing" ? 0.035 : crunch === "crisp" ? 0.029 : 0.023; const base = crackTone * (0.72 + i * 0.08); this.tone(o, now + i * spacing, base * pitch, base * (crunch === "dense" ? 0.28 : 0.42) * pitch, crunch === "dense" ? 0.13 : 0.075, waxVolume * Math.max(0.18, 0.76 - i * 0.07), crunch === "dense" ? "sawtooth" : "triangle"); } } },
+      waxBreak: { duration: 0.46, render: (o) => { this.noiseBurst(o, now, crunch === "dense" ? 0.34 : 0.25, waxVolume * (crunch === "dense" ? 1.8 : 1.5), Math.max(280, crackHighpass * 0.48)); this.noiseBurst(o, now + 0.075, 0.18, waxVolume * (crunch === "airy" ? 0.58 : 0.82), crunch === "icing" ? 980 : Math.max(360, crackHighpass * 0.72)); for (let i = 0; i < breakPieces; i += 1) { const spacing = crunch === "icing" ? 0.035 : crunch === "crisp" ? 0.029 : 0.023; const base = crackTone * (0.72 + i * 0.08); this.tone(o, now + i * spacing, base * pitch, base * (crunch === "dense" ? 0.28 : 0.42) * pitch, crunch === "dense" ? 0.13 : 0.075, waxVolume * Math.max(0.18, 0.76 - i * 0.055), crunch === "dense" ? "sawtooth" : "triangle"); } } },
       stickyStretch: { duration: 0.2 * d, render: (o) => { const start = crunch === "dense" ? 105 : crunch === "crisp" ? 175 : 145; this.tone(o, now, start * pitch, (start + (crunch === "airy" ? 155 : 105)) * pitch, 0.17 * d, waxVolume, "sawtooth"); this.noiseBurst(o, now, 0.13, waxVolume * (crunch === "dense" ? 0.3 : 0.18), crunch === "crisp" ? 320 : 180); } }
     };
     const definition = definitions[cue];
