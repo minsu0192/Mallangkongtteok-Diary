@@ -107,7 +107,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
   const isCloud = speciesId === "cloud";
   const isSoap = speciesId === "soap";
   const isWax = Boolean(species.waxShell);
-  const displayScale = speciesId === "beachBall" ? 0.88 : isWaterMochi ? 0.94 : isCloud ? 0.94 : isSoap ? 0.82 : speciesId === "custard" ? 0.84 : speciesId === "chocolateIceCream" ? 0.94 : 1;
+  const displayScale = speciesId === "beachBall" ? 0.88 : isWaterMochi ? 0.94 : isCloud ? 0.94 : isSoap ? 0.82 : speciesId === "custard" ? 0.84 : speciesId === "chocolateIceCream" ? 0.94 : speciesId === "rocket" ? 0.72 : 1;
   const proxySphereRadius = BLOB_RADIUS * 1.06 * Math.max(species.geometryShape.xScale, 1) * displayScale;
   const interaction = species.interaction;
   const arcadeLaunch = species.arcadeLaunch;
@@ -154,7 +154,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     window.setTimeout(() => showSpeech(timeGreetingMood(), performance.now(), true), 420);
 
     const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: "low-power" });
-    renderer.setPixelRatio(Math.min(1.5, window.devicePixelRatio || 1));
+    renderer.setPixelRatio(Math.min(1.25, window.devicePixelRatio || 1));
 
     const scene = new THREE.Scene();
     const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
@@ -238,15 +238,15 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       donutFace.traverse((part) => { part.renderOrder = 30; });
       mesh.add(donutFace);
     }
+      shellMaterial = new THREE.MeshPhysicalMaterial({ color: species.waxShell.shellColor, roughness: 0.27, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.12, transparent: true, opacity: 0.58, depthWrite: false, side: THREE.DoubleSide });
       waxMaskCanvas = document.createElement("canvas"); waxMaskCanvas.width = 256; waxMaskCanvas.height = 256;
       waxMaskContext = waxMaskCanvas.getContext("2d");
       if (waxMaskContext) { waxMaskContext.fillStyle = "#fff"; waxMaskContext.fillRect(0, 0, 256, 256); }
       waxMaskTexture = new THREE.CanvasTexture(waxMaskCanvas);
       waxMaskTexture.wrapS = THREE.RepeatWrapping;
-      shellMaterial!.alphaMap = waxMaskTexture;
-      shellMaterial!.alphaTest = 0.08;
-      shellMaterial!.needsUpdate = true;
-      shellMaterial = new THREE.MeshPhysicalMaterial({ color: species.waxShell.shellColor, roughness: 0.27, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.12, transparent: true, opacity: 0.58, depthWrite: false, side: THREE.DoubleSide });
+      shellMaterial.alphaMap = waxMaskTexture;
+      shellMaterial.alphaTest = 0.08;
+      shellMaterial.needsUpdate = true;
       accessoryMaterials.push(shellMaterial);
       shellMesh = new THREE.Mesh(build.geometry, shellMaterial); shellMesh.scale.setScalar(1.014); shellMesh.renderOrder = 4; mesh.add(shellMesh);
       const crackMaterial = new THREE.LineBasicMaterial({ color: "#fff7e9", transparent: true, opacity: 0.9, depthTest: false }); accessoryMaterials.push(crackMaterial);
@@ -271,6 +271,25 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       accessoryGeometries.push(fragmentGeometry); accessoryMaterials.push(fragmentMaterial);
       for (let i = 0; i < 38; i += 1) { const fragment = new THREE.Mesh(fragmentGeometry, fragmentMaterial); fragment.visible = false; fragment.scale.set(0.38 + Math.random() * 0.72, 0.2 + Math.random() * 0.5, 0.14 + Math.random() * 0.34); scene.add(fragment); waxFragments.push({ mesh: fragment, velocity: new THREE.Vector3(), spin: new THREE.Vector3(), bornAt: -Infinity }); }
     }
+    let rocketFlame: THREE.Mesh | null = null;
+    let fortuneHoldMs = 0;
+    let lastFortune = "";
+    let rocketFlameUntil = 0;
+    const rabbitParticles: Array<{ sprite: THREE.Sprite; born: number; velocity: THREE.Vector3 }> = [];
+    let rabbitCursor = 0;
+    let nextRabbitAt = 0;
+    if (speciesId === "fullMoon") {
+      const rabbitCanvas = document.createElement("canvas"); rabbitCanvas.width = 96; rabbitCanvas.height = 96;
+      const rabbitContext = rabbitCanvas.getContext("2d");
+      if (rabbitContext) { rabbitContext.font = "72px serif"; rabbitContext.textAlign = "center"; rabbitContext.textBaseline = "middle"; rabbitContext.fillText("🐰", 48, 52); }
+      const rabbitTexture = new THREE.CanvasTexture(rabbitCanvas);
+      const rabbitMaterial = new THREE.SpriteMaterial({ map: rabbitTexture, transparent: true, depthTest: false });
+      accessoryMaterials.push(rabbitMaterial);
+      for (let i = 0; i < 18; i += 1) {
+        const sprite = new THREE.Sprite(rabbitMaterial); sprite.visible = false; sprite.scale.setScalar(0.34); scene.add(sprite);
+        rabbitParticles.push({ sprite, born: -Infinity, velocity: new THREE.Vector3() });
+      }
+    }
     if (speciesId === "crystalBall") {
       const g = new THREE.SphereGeometry(0.78, 24, 18); const m = new THREE.MeshBasicMaterial({ color: "#d9c5ff", transparent: true, opacity: 0.2, depthWrite: false });
       accessoryGeometries.push(g); accessoryMaterials.push(m);
@@ -285,6 +304,11 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       const engine = new THREE.Mesh(engineG, metal); engine.position.y = -1.42; mesh.add(engine);
       const left = new THREE.Mesh(finG, red); left.position.set(-0.72, -0.94, 0); left.rotation.z = -0.18; mesh.add(left);
       const right = left.clone(); right.position.x = 0.72; right.rotation.z = 0.18; mesh.add(right);
+      const flameG = new THREE.ConeGeometry(0.24, 0.62, 16);
+      const flameM = new THREE.MeshBasicMaterial({ color: "#ff8b42", transparent: true, opacity: 0.92 });
+      accessoryGeometries.push(flameG); accessoryMaterials.push(flameM);
+      rocketFlame = new THREE.Mesh(flameG, flameM); rocketFlame.position.set(0, -1.72, 0.02); rocketFlame.rotation.z = Math.PI; mesh.add(rocketFlame);
+      rocketFlame.scale.set(0.75, 0.75, 0.75);
     }
     if (speciesId === "clock") {
       const handM = new THREE.MeshBasicMaterial({ color: "#4f3b2b", depthTest: false }); const tickM = new THREE.MeshBasicMaterial({ color: "#8f6b43", depthTest: false });
@@ -752,6 +776,18 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       if (isWax && !waxBroken && grabs.size === 0) { waxHoldMs = 0; waxProgress = 0; waxChargeComplete = false; setWaxStatus({ breaks: waxBreakCount, progress: 0, broken: false }); }
       const releaseNow = event.timeStamp || performance.now();
       const remainingGrabCount = grabs.size;
+      if (speciesId === "rocket" && remainingGrabCount === 0 && grab) {
+        const pull = clamp(grab.smoothedSignedDistance / (BLOB_RADIUS * interaction.pullLimit), 0, 1);
+        if (pull > 0.12) {
+          const launchDir = new THREE.Vector3(grab.pullDirLocal.x, grab.pullDirLocal.y, 0).transformDirection(mesh.matrixWorld).normalize();
+          linearVelocity.copy(launchDir).multiplyScalar(BLOB_RADIUS * (3.2 + pull * 5.4));
+          rocketFlameUntil = releaseNow + 620;
+          angularVelocity += clamp(-launchDir.x * 2.2, -8, 8);
+          soundEngine.play("release", { intensity: 1, speciesId });
+          platformBridge.haptic?.("heavy");
+          showSpeechText("화성 갈 끄니까! 🚀", releaseNow, true);
+        }
+      }
 
       // 두 손가락으로 쭉 늘렸다가 한쪽만 놓으면, 남은 손가락 쪽을 지나 그 반대편으로
       // 고무줄을 쏘듯 날아간다. (비치볼 전용 기믹)
@@ -1022,6 +1058,10 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       angularVelocity *= Math.pow(isCloud ? 0.993 : 0.972, dt * 60);
       if (Math.abs(angularVelocity) < 0.002) angularVelocity = 0;
 
+      if (rocketFlame) {
+        rocketFlame.visible = speciesId === "rocket" && (activeGrabs.length > 0 || now < rocketFlameUntil);
+        if (rocketFlame.visible) rocketFlame.scale.set(0.72 + Math.sin(now * 0.045) * 0.1, 0.68 + Math.random() * 0.28, 0.72 + Math.sin(now * 0.04) * 0.1);
+      }
       const physicsStart = performance.now();
       const dirty = physics.step(dt);
       const physicsMs = performance.now() - physicsStart;
@@ -1186,7 +1226,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         }
       }
       faceTexture.update({
-        pressMood: clamp(maxPress - 0.45, 0, 1),
+        pressMood: speciesId === "fullMoon" ? 0.2 + (Math.sin(now / 900) + 1) * 0.32 : clamp(maxPress - 0.45, 0, 1),
         activeStretch,
         strain: clamp(stretchPull - 0.6, 0, 1.6),
         hideMouth: speciesId === "custard" && (activeGrabs.length > 0 || custardSqueezeStrength > 0.025 || custardFlow > 0.008)
