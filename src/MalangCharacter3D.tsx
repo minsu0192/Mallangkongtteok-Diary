@@ -1062,6 +1062,20 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         rocketFlame.visible = speciesId === "rocket" && (activeGrabs.length > 0 || now < rocketFlameUntil);
         if (rocketFlame.visible) rocketFlame.scale.set(0.72 + Math.sin(now * 0.045) * 0.1, 0.68 + Math.random() * 0.28, 0.72 + Math.sin(now * 0.04) * 0.1);
       }
+      if (speciesId === "fullMoon" && rabbitParticles.length > 0) {
+        if ((linearVelocity.length() > BLOB_RADIUS * 0.24 || activeGrabs.length > 0) && now >= nextRabbitAt) {
+          const rabbit = rabbitParticles[rabbitCursor % rabbitParticles.length]; rabbitCursor += 1; rabbit.born = now; rabbit.sprite.visible = true;
+          rabbit.sprite.position.set(mesh.position.x + (Math.random() - 0.5) * 0.5, mesh.position.y - BLOB_RADIUS * 0.68, 0.42);
+          rabbit.velocity.set((Math.random() - 0.5) * 0.8, 0.9 + Math.random() * 0.55, 0);
+          nextRabbitAt = now + 140;
+        }
+        for (const rabbit of rabbitParticles) {
+          if (!rabbit.sprite.visible) continue;
+          const age = now - rabbit.born; rabbit.sprite.position.addScaledVector(rabbit.velocity, dt); rabbit.velocity.y -= dt * 0.7;
+          rabbit.sprite.material.opacity = clamp(1 - age / 900, 0, 1);
+          if (age >= 900) { rabbit.sprite.visible = false; rabbit.sprite.material.opacity = 1; }
+        }
+      }
       const physicsStart = performance.now();
       const dirty = physics.step(dt);
       const physicsMs = performance.now() - physicsStart;
