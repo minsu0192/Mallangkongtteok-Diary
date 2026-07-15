@@ -212,16 +212,16 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     const accessoryGeometries: THREE.BufferGeometry[] = [];
     const accessoryMaterials: THREE.Material[] = [];
     type WaxFragment = { mesh: THREE.Mesh; velocity: THREE.Vector3; spin: THREE.Vector3; bornAt: number };
-    const waxCracks: THREE.Line[] = [];
-    const waxChips: THREE.Mesh[] = [];
+    const waxCracks: THREE.Mesh[] = [];
+    const waxRims: THREE.Mesh[] = [];
     const waxFragments: WaxFragment[] = [];
-    let waxProgress = 0; let waxHoldMs = 0; let waxBreakCount = 0; let waxChargeComplete = false; let waxBroken = false;
+    let waxProgress = 0; let waxHoldMs = 0; let waxBreakCount = 0; let waxStrainStage = 0; let waxChargeComplete = false; let waxBroken = false;
     let lastWaxUiAt = 0; let nextStickySoundAt = 0;
     let shellMaterial: THREE.MeshPhysicalMaterial | null = null;
     let shellMesh: THREE.Mesh | null = null;
-    let waxMaskContext: CanvasRenderingContext2D | null = null;
-    let waxMaskTexture: THREE.CanvasTexture | null = null;
-    let waxMaskCanvas: HTMLCanvasElement | null = null;
+    let shellGeometry: THREE.BufferGeometry | null = null;
+    let shellBaseIndex: Uint32Array | null = null;
+    const waxDamageNormals: THREE.Vector3[] = [];
     if (species.waxShell) {
     if (speciesId === "donut") {
       const facePartMaterial = new THREE.MeshBasicMaterial({ color: "#54352d", depthTest: false, depthWrite: false });
@@ -239,32 +239,27 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       mesh.add(donutFace);
     }
       shellMaterial = new THREE.MeshPhysicalMaterial({ color: species.waxShell.shellColor, roughness: 0.27, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.12, transparent: true, opacity: 0.58, depthWrite: false, side: THREE.DoubleSide });
-      waxMaskCanvas = document.createElement("canvas"); waxMaskCanvas.width = 256; waxMaskCanvas.height = 256;
-      waxMaskContext = waxMaskCanvas.getContext("2d");
-      if (waxMaskContext) { waxMaskContext.fillStyle = "#fff"; waxMaskContext.fillRect(0, 0, 256, 256); }
-      waxMaskTexture = new THREE.CanvasTexture(waxMaskCanvas);
-      waxMaskTexture.wrapS = THREE.RepeatWrapping;
-      shellMaterial.alphaMap = waxMaskTexture;
-      shellMaterial.alphaTest = 0.08;
-      shellMaterial.needsUpdate = true;
       accessoryMaterials.push(shellMaterial);
-      shellMesh = new THREE.Mesh(build.geometry, shellMaterial); shellMesh.scale.setScalar(1.014); shellMesh.renderOrder = 4; mesh.add(shellMesh);
-      const crackMaterial = new THREE.LineBasicMaterial({ color: "#fff7e9", transparent: true, opacity: 0.9, depthTest: false }); accessoryMaterials.push(crackMaterial);
+      // Keep an independent index buffer so wax damage removes real shell
+      // triangles instead of drawing transparent spots on an intact surface.
+      shellGeometry = build.geometry.clone();
+      const sourceIndex = build.geometry.index?.array;
+      shellBaseIndex = sourceIndex ? Uint32Array.from(sourceIndex) : null;
+      accessoryGeometries.push(shellGeometry);
+      shellMesh = new THREE.Mesh(shellGeometry, shellMaterial); shellMesh.scale.setScalar(1.014); shellMesh.renderOrder = 4; mesh.add(shellMesh);
+      const crackMaterial = new THREE.MeshPhysicalMaterial({ color: species.waxShell.innerColor, roughness: 0.82, clearcoat: 0.08 }); accessoryMaterials.push(crackMaterial);
       for (let i = 0; i < 9; i += 1) {
         const points: THREE.Vector3[] = []; const angle = (i / 9) * Math.PI * 2 + (i % 2) * 0.16;
         for (let j = 0; j < 5; j += 1) { const distance = 0.04 + j * 0.075; const jitter = (j % 2 ? 0.13 : -0.08) * (i % 2 ? 1 : -1); points.push(new THREE.Vector3(Math.cos(angle + jitter) * distance, Math.sin(angle + jitter) * distance, 0)); }
-        const crackGeometry = new THREE.BufferGeometry().setFromPoints(points); accessoryGeometries.push(crackGeometry);
-        const line = new THREE.Line(crackGeometry, crackMaterial); line.visible = false; line.renderOrder = 12; mesh.add(line); waxCracks.push(line);
+        const crackGeometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 12, 0.012, 5, false); accessoryGeometries.push(crackGeometry);
+        const crack = new THREE.Mesh(crackGeometry, crackMaterial); crack.visible = false; crack.renderOrder = 12; mesh.add(crack); waxCracks.push(crack);
       }
-      const chipGeometry = new THREE.CircleGeometry(0.235, 7);
-      const chipMaterial = new THREE.MeshBasicMaterial({ color: species.waxShell.innerColor, depthTest: false, side: THREE.DoubleSide });
-      accessoryGeometries.push(chipGeometry); accessoryMaterials.push(chipMaterial);
+      const rimGeometry = new THREE.TorusGeometry(0.225, 0.026, 5, 9);
+      const rimMaterial = new THREE.MeshPhysicalMaterial({ color: species.waxShell.shellColor, roughness: 0.42, clearcoat: 0.56 });
+      accessoryGeometries.push(rimGeometry); accessoryMaterials.push(rimMaterial);
       for (let i = 0; i < WAX_BREAK_TARGET; i += 1) {
-        const chip = new THREE.Mesh(chipGeometry, chipMaterial);
-        chip.visible = false;
-        chip.renderOrder = 11;
-        mesh.add(chip);
-        waxChips.push(chip);
+        const rim = new THREE.Mesh(rimGeometry, rimMaterial);
+        rim.visible = false; rim.renderOrder = 11; mesh.add(rim); waxRims.push(rim);
       }
       const fragmentGeometry = new THREE.TetrahedronGeometry(0.1, 0);
       const fragmentMaterial = new THREE.MeshPhysicalMaterial({ color: species.waxShell.shellColor, roughness: 0.3, clearcoat: 0.88, transparent: true, opacity: 0.94 });
@@ -280,9 +275,25 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     let rabbitCursor = 0;
     let nextRabbitAt = 0;
     if (speciesId === "fullMoon") {
-      const rabbitCanvas = document.createElement("canvas"); rabbitCanvas.width = 96; rabbitCanvas.height = 96;
+      const rabbitCanvas = document.createElement("canvas"); rabbitCanvas.width = 128; rabbitCanvas.height = 128;
       const rabbitContext = rabbitCanvas.getContext("2d");
-      if (rabbitContext) { rabbitContext.font = "72px serif"; rabbitContext.textAlign = "center"; rabbitContext.textBaseline = "middle"; rabbitContext.fillText("🐰", 48, 52); }
+      if (rabbitContext) {
+        const ellipse = (x: number, y: number, rx: number, ry: number, color: string, rotation = 0) => {
+          rabbitContext.beginPath(); rabbitContext.ellipse(x, y, rx, ry, rotation, 0, Math.PI * 2); rabbitContext.fillStyle = color; rabbitContext.fill();
+        };
+        const glow = rabbitContext.createRadialGradient(64, 68, 18, 64, 68, 58);
+        glow.addColorStop(0, "rgba(255,255,244,.7)"); glow.addColorStop(1, "rgba(255,255,244,0)");
+        ellipse(64, 68, 58, 58, glow as unknown as string);
+        ellipse(46, 34, 12, 31, "#fffdf5", -0.18); ellipse(80, 32, 12, 32, "#fffdf5", 0.18);
+        ellipse(47, 35, 5, 21, "#f7c7ce", -0.18); ellipse(79, 33, 5, 22, "#f7c7ce", 0.18);
+        ellipse(64, 83, 31, 29, "#fffdf7"); ellipse(64, 62, 29, 27, "#fffffb");
+        ellipse(39, 84, 10, 15, "#fffdf7", 0.5); ellipse(89, 84, 10, 15, "#fffdf7", -0.5);
+        ellipse(50, 68, 3.2, 4.4, "#5a4a52"); ellipse(78, 68, 3.2, 4.4, "#5a4a52");
+        ellipse(45, 78, 6, 3.5, "rgba(247,169,181,.65)"); ellipse(83, 78, 6, 3.5, "rgba(247,169,181,.65)");
+        ellipse(64, 76, 3, 2.2, "#e9a9b4");
+        rabbitContext.beginPath(); rabbitContext.arc(60.5, 79, 4, 0.15, 1.25); rabbitContext.arc(67.5, 79, 4, Math.PI - 1.25, Math.PI - 0.15);
+        rabbitContext.strokeStyle = "#8a6570"; rabbitContext.lineWidth = 2; rabbitContext.lineCap = "round"; rabbitContext.stroke();
+      }
       const rabbitTexture = new THREE.CanvasTexture(rabbitCanvas);
       const rabbitMaterial = new THREE.SpriteMaterial({ map: rabbitTexture, transparent: true, depthTest: false });
       accessoryMaterials.push(rabbitMaterial);
@@ -643,26 +654,35 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     const placeWaxDamage = (localOrigin: THREE.Vector3, breakIndex: number) => {
       const surfaceNormal = localOrigin.clone().normalize();
       if (surfaceNormal.lengthSq() < 0.5) surfaceNormal.set(0, 0, 1);
+      waxDamageNormals.push(surfaceNormal.clone());
       const surfacePoint = surfaceNormal.clone().multiplyScalar(BLOB_RADIUS * 1.035);
       const orientation = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), surfaceNormal);
-      const chip = waxChips[breakIndex];
-      if (chip) {
-        chip.position.copy(surfacePoint);
-        chip.quaternion.copy(orientation);
-        chip.rotation.z += breakIndex * 0.71;
-        chip.scale.set(0.9 + breakIndex * 0.1, 0.72 + breakIndex * 0.08, 1);
-        chip.visible = false;
+      const rim = waxRims[breakIndex];
+      if (rim) {
+        rim.position.copy(surfacePoint).addScaledVector(surfaceNormal, 0.01);
+        rim.quaternion.copy(orientation);
+        rim.rotation.z += breakIndex * 0.71;
+        rim.scale.set(0.9 + breakIndex * 0.08, 0.76 + breakIndex * 0.06, 0.72);
+        rim.visible = true;
       }
-      if (waxMaskContext && waxMaskTexture) {
-        const u = (Math.atan2(surfaceNormal.z, surfaceNormal.x) / (Math.PI * 2) + 0.5) * 256;
-        const v = Math.acos(clamp(surfaceNormal.y, -1, 1)) / Math.PI * 256;
-        waxMaskContext.fillStyle = "#000";
-        for (const offset of [-256, 0, 256]) {
-          waxMaskContext.beginPath();
-          waxMaskContext.arc(u + offset, v, 22 + breakIndex * 3, 0, Math.PI * 2);
-          waxMaskContext.fill();
+      if (shellGeometry && shellBaseIndex) {
+        const positions = shellGeometry.attributes.position;
+        const kept: number[] = [];
+        const holeCosine = Math.cos(0.17 + breakIndex * 0.018);
+        const centroid = new THREE.Vector3();
+        for (let offset = 0; offset < shellBaseIndex.length; offset += 3) {
+          const a = shellBaseIndex[offset]; const b = shellBaseIndex[offset + 1]; const c = shellBaseIndex[offset + 2];
+          centroid.set(
+            positions.getX(a) + positions.getX(b) + positions.getX(c),
+            positions.getY(a) + positions.getY(b) + positions.getY(c),
+            positions.getZ(a) + positions.getZ(b) + positions.getZ(c)
+          ).normalize();
+          if (!waxDamageNormals.some((normal) => centroid.dot(normal) > holeCosine)) kept.push(a, b, c);
         }
-        waxMaskTexture.needsUpdate = true;
+        shellGeometry.setIndex(kept);
+        shellGeometry.index!.needsUpdate = true;
+        shellGeometry.computeVertexNormals();
+        shellGeometry.computeBoundingSphere();
       }
       const start = breakIndex === 0 ? 0 : Math.ceil((breakIndex / WAX_BREAK_TARGET) * waxCracks.length);
       const end = Math.min(waxCracks.length, Math.ceil(((breakIndex + 1) / WAX_BREAK_TARGET) * waxCracks.length));
@@ -698,7 +718,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       if (!species.waxShell || waxBroken) return;
       waxBroken = true; waxProgress = 1;
       waxCracks.forEach((line) => { line.visible = false; });
-      waxChips.forEach((chip) => { chip.visible = false; });
+      waxRims.forEach((rim) => { rim.visible = false; });
       if (shellMesh) shellMesh.visible = false;
       physics.setProfile(species.profile);
       setWaxStatus({ breaks: WAX_BREAK_TARGET, progress: 1, broken: true });
@@ -774,7 +794,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         soapRecoveryUntil = (event.timeStamp || performance.now()) + 800;
       }
       grabs.delete(event.pointerId);
-      if (isWax && !waxBroken && grabs.size === 0) { waxHoldMs = 0; waxProgress = 0; waxChargeComplete = false; setWaxStatus({ breaks: waxBreakCount, progress: 0, broken: false }); }
+      if (isWax && !waxBroken && grabs.size === 0) { waxHoldMs = 0; waxProgress = 0; waxStrainStage = 0; waxChargeComplete = false; setWaxStatus({ breaks: waxBreakCount, progress: 0, broken: false }); }
       const releaseNow = event.timeStamp || performance.now();
       const remainingGrabCount = grabs.size;
       if (speciesId === "rocket" && remainingGrabCount === 0 && grab) {
@@ -903,6 +923,12 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         if (isWax && !waxBroken) {
           if (planarDragLength < BLOB_RADIUS * 0.07 && !waxChargeComplete) {
             waxHoldMs += dt * 1000; waxProgress = clamp(waxHoldMs / WAX_CHARGE_MS, 0, 1);
+            const nextStrainStage = Math.min(3, Math.floor(waxProgress * 4));
+            if (nextStrainStage > waxStrainStage && nextStrainStage < 4) {
+              waxStrainStage = nextStrainStage;
+              platformBridge.haptic?.(nextStrainStage >= 3 ? "medium" : "tick");
+              soundEngine.play("waxStrain", { intensity: 0.28 + nextStrainStage * 0.16, pitch: 1.16 - nextStrainStage * 0.1, speciesId });
+            }
             if (now - lastWaxUiAt >= 45) { setWaxStatus({ breaks: waxBreakCount, progress: waxProgress, broken: false }); lastWaxUiAt = now; }
             if (waxProgress >= 1) {
               waxChargeComplete = true; waxBreakCount = Math.min(WAX_BREAK_TARGET, waxBreakCount + 1);
@@ -918,10 +944,11 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
               }
             }
           } else if (planarDragLength >= BLOB_RADIUS * 0.07 && !waxChargeComplete) {
-            waxHoldMs = 0; waxProgress = 0; setWaxStatus({ breaks: waxBreakCount, progress: 0, broken: false });
+            waxHoldMs = 0; waxProgress = 0; waxStrainStage = 0; setWaxStatus({ breaks: waxBreakCount, progress: 0, broken: false });
           }
         }
-        const basePress = -BLOB_RADIUS * (isWax && !waxBroken ? 0.035 : 0.16) * grab.pressure;
+        const waxPressDepth = 0.055 + waxProgress * 0.13;
+        const basePress = -BLOB_RADIUS * (isWax && !waxBroken ? waxPressDepth : 0.16) * grab.pressure;
         const waxPullLocked = isWax && !waxBroken;
         const targetSignedDistance = clamp(waxPullLocked ? basePress : planarDragLength + basePress, -BLOB_RADIUS * interaction.pressLimit, BLOB_RADIUS * interaction.pullLimit);
         grab.smoothedSignedDistance += (targetSignedDistance - grab.smoothedSignedDistance) * grabSmooth;
@@ -1085,7 +1112,9 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         for (const rabbit of rabbitParticles) {
           if (!rabbit.sprite.visible) continue;
           const age = now - rabbit.born; rabbit.sprite.position.addScaledVector(rabbit.velocity, dt); rabbit.velocity.y -= dt * 0.7;
-          rabbit.sprite.material.opacity = clamp(1 - age / 900, 0, 1);
+          const pop = clamp(age / 110, 0, 1); const fade = clamp(1 - age / 900, 0, 1);
+          rabbit.sprite.scale.set(0.34 * (0.72 + pop * 0.28), 0.34 * (1.18 - pop * 0.18), 1);
+          rabbit.sprite.material.opacity = fade;
           if (age >= 900) { rabbit.sprite.visible = false; rabbit.sprite.material.opacity = 1; }
         }
       }
@@ -1094,11 +1123,19 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       const physicsMs = performance.now() - physicsStart;
       if (dirty) {
         build.geometry.attributes.position.needsUpdate = true;
+        if (shellGeometry) {
+          (shellGeometry.attributes.position.array as Float32Array).set(build.geometry.attributes.position.array as Float32Array);
+          shellGeometry.attributes.position.needsUpdate = true;
+        }
         deformationVisualFrame += 1;
         updateSurfaceAttachments();
         if (deformationVisualFrame >= DEFORMATION_VISUAL_UPDATE_INTERVAL) {
           deformationVisualFrame = 0;
           build.geometry.computeVertexNormals();
+          if (shellGeometry) {
+            (shellGeometry.attributes.normal.array as Float32Array).set(build.geometry.attributes.normal.array as Float32Array);
+            shellGeometry.attributes.normal.needsUpdate = true;
+          }
           normalUpdateCount += 1;
 
           const colorAttr = build.geometry.attributes.color.array as Float32Array;
@@ -1321,7 +1358,6 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       accessoryGeometries.forEach((geometry) => geometry.dispose());
       accessoryMaterials.forEach((accessoryMaterial) => accessoryMaterial.dispose());
       renderer.dispose();
-      waxMaskTexture?.dispose();
     };
   }, []);
 

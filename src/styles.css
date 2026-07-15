@@ -1159,6 +1159,41 @@ body {
   font-weight: 900;
 }
 
+.item-sort {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 2px 0;
+}
+
+.item-sort > span {
+  flex: 0 0 auto;
+  color: #8c624e;
+  font-size: 11px;
+  font-weight: 900;
+}
+
+.item-sort button {
+  flex: 0 0 auto;
+  min-height: 30px;
+  padding: 0 11px;
+  border: 1px solid rgba(96, 69, 61, 0.14);
+  border-radius: 999px;
+  background: rgba(255,255,255,.52);
+  color: #76564a;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 900;
+}
+
+.item-sort button.selected {
+  border-color: rgba(95,141,120,.5);
+  background: #5f8d78;
+  color: #fff;
+  box-shadow: 0 4px 12px rgba(72,112,92,.18);
+}
+
 .shop-preview-list {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1802,3 +1837,16 @@ body {
 .softbody-app[data-background="clockWorkshop"] .background-scene { background: radial-gradient(circle at 18% 22%, #ffe5a9 0 4%, transparent 4.5%), linear-gradient(135deg, #3e2d29 0 46%, #ad744f 47% 70%, #f3d39b 71%); }
 .softbody-app[data-background="clockWorkshop"] .background-scene::before { content: "◷   ◴   ◷"; position: absolute; top: 15%; right: 8%; color: rgba(255,235,179,.82); font-size: clamp(34px, 8vw, 72px); letter-spacing: 18px; animation: clock-tick 6s linear infinite; }
 @keyframes bakery-sway { 0%,100% { transform: rotate(-1deg) translateY(0); } 50% { transform: rotate(1deg) translateY(-5px); } } @keyframes star-drift { 0%,100% { transform: translate(0,0); opacity:.55; } 50% { transform: translate(18px,10px); opacity:1; } } @keyframes bunny-hop { 0%,100% { transform: translateY(0); } 45% { transform: translateY(-12px); } } @keyframes clock-tick { to { transform: rotate(360deg); } }
+
+/* Rebuilt signature scenes: character remains the clear focal point. */
+.softbody-app[data-background="moonNight"] .background-scene {
+  background: #899fe4 url("./assets/moon-night-background-painted.png") center center / cover no-repeat;
+}
+.softbody-app[data-background="clockWorkshop"] .background-scene {
+  background: #a66d3d url("./assets/clock-workshop-background-painted.png") center center / cover no-repeat;
+}
+.softbody-app:is([data-background="moonNight"], [data-background="clockWorkshop"]) .background-scene::before,
+.softbody-app:is([data-background="moonNight"], [data-background="clockWorkshop"]) .background-scene::after { display: none; }
+.softbody-app:is([data-background="moonNight"], [data-background="clockWorkshop"]) .background-scene > span { display: none !important; }
+.background-option[data-background-preview="moonNight"] { background-image: url("./assets/moon-night-background-painted.png"); }
+.background-option[data-background-preview="clockWorkshop"] { background-image: url("./assets/clock-workshop-background-painted.png"); }

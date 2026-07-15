@@ -8,6 +8,7 @@ import { adsBridge } from "./adsBridge";
 import { getSoundEnabled, setSoundEnabled, soundEngine } from "./soundEngine";
 
 type MenuSection = "collection" | "shop" | "settings";
+type ItemSort = "mbti" | "name";
 
 type MenuItem = {
   id: MenuSection;
@@ -99,6 +100,15 @@ const shopItems: ShopItem[] = [
 ];
 
 const DEFAULT_BACKGROUND_ID = "sea";
+const MBTI_GROUP_ORDER = ["IN", "EN", "IS", "ES"];
+
+function sortShopItems(items: ShopItem[], sort: ItemSort) {
+  return [...items].sort((a, b) => {
+    if (sort === "name") return a.name.localeCompare(b.name, "ko");
+    const groupDifference = MBTI_GROUP_ORDER.indexOf(a.mbti.slice(0, 2)) - MBTI_GROUP_ORDER.indexOf(b.mbti.slice(0, 2));
+    return groupDifference || a.mbti.localeCompare(b.mbti) || a.name.localeCompare(b.name, "ko");
+  });
+}
 
 function readStoredBackground() {
   if (typeof window === "undefined") return DEFAULT_BACKGROUND_ID;
@@ -116,6 +126,7 @@ export default function App() {
     typeof window !== "undefined" && window.localStorage.getItem(UPDATE_NOTICE_DISMISSED_KEY) !== "true"
   );
   const [previewItem, setPreviewItem] = useState<ShopItem | null>(null);
+  const [itemSort, setItemSort] = useState<ItemSort>("mbti");
   const [backgroundId, setBackgroundId] = useState(readStoredBackground);
   const [activeSpeciesId, setActiveSpeciesId] = useState<MalangSpeciesId>(DEFAULT_SPECIES_ID);
   const [bgSuggestion, setBgSuggestion] = useState<{ speciesId: MalangSpeciesId; backgroundId: string } | null>(null);
@@ -205,6 +216,8 @@ export default function App() {
   };
 
   const collectionItems = shopItems.filter((item) => item.speciesId && getItemStatus(item) !== "locked");
+  const sortedCollectionItems = sortShopItems(collectionItems, itemSort);
+  const sortedShopItems = sortShopItems(shopItems, itemSort);
 
   const handleWatchAd = (item: ShopItem) => {
     playSoftTap();
@@ -461,8 +474,13 @@ export default function App() {
 
           {activeSection === "collection" && (
             <section className="menu-section" aria-label="보관함">
+              <div className="item-sort" role="group" aria-label="보관함 정렬">
+                <span>정렬</span>
+                <button type="button" className={itemSort === "mbti" ? "selected" : ""} aria-pressed={itemSort === "mbti"} onClick={() => { playSoftTap(); setItemSort("mbti"); }}>IN · EN · IS · ES</button>
+                <button type="button" className={itemSort === "name" ? "selected" : ""} aria-pressed={itemSort === "name"} onClick={() => { playSoftTap(); setItemSort("name"); }}>가나다순</button>
+              </div>
               <div className="shop-preview-list collection-list">
-                {collectionItems.map((item) => {
+                {sortedCollectionItems.map((item) => {
                   const status = getItemStatus(item);
                   const label = item.speciesId === activeSpeciesId ? "만지는 중" : status === "rented" ? "대여중" : "보유중";
                   return (
@@ -541,8 +559,13 @@ export default function App() {
                 <strong>콩떡이 상점</strong>
                 <span>가오픈 · {ownedSpecies.length}종 보유중 · 새 콩떡이를 준비하고 있어요</span>
               </div>
+              <div className="item-sort" role="group" aria-label="상점 정렬">
+                <span>정렬</span>
+                <button type="button" className={itemSort === "mbti" ? "selected" : ""} aria-pressed={itemSort === "mbti"} onClick={() => { playSoftTap(); setItemSort("mbti"); }}>IN · EN · IS · ES</button>
+                <button type="button" className={itemSort === "name" ? "selected" : ""} aria-pressed={itemSort === "name"} onClick={() => { playSoftTap(); setItemSort("name"); }}>가나다순</button>
+              </div>
               <div className="shop-preview-list">
-                {shopItems.map((item) => {
+                {sortedShopItems.map((item) => {
                   const status = getItemStatus(item);
                   const label = status === "owned" ? "보유중" : status === "rented" ? "대여중" : "입양 준비중";
                   const cardClassName =
