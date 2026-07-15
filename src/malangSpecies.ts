@@ -138,11 +138,11 @@ const cloud: MalangSpeciesDefinition = {
 };
 
 const waxSpeech = (name: string, signature: string, special: Partial<Record<SpeechMood, readonly string[]>>): Record<SpeechMood, readonly string[]> => ({
-  press: [...(special.press ?? []), "콰삭콩!", "금이 쫘악콩!", "꾸욱꾸욱 콩!", name + " 콰사삭!"],
+  press: [...(special.press ?? []), "야르, 콰삭콩!", "금이 쫘악콩!", "꾸욱꾸욱 콩!", name + " 콰사삭!"],
   pull: [...(special.pull ?? []), "쭈우욱콩~", "늘어난다콩!", "끈적말랑 콩콩", name + " 길쭉콩!"],
-  spin: [...(special.spin ?? []), "빙글빙글콩!", "뱅그르르 콩~", name + " 빙글콩!"],
+  spin: [...(special.spin ?? []), "야르르 빙글콩!", "뱅그르르 콩~", name + " 빙글콩!"],
   bounce: [...(special.bounce ?? []), "통통콩!", "콩! 또 콩!", "착지했콩!", "데굴데굴 콩~"],
-  idle: [signature, signature, ...(special.idle ?? []), "왁뿌콩 왔콩!", "콰삭 해볼콩?", name + " 준비했콩!"],
+  idle: [signature, signature, ...(special.idle ?? []), "야르~ 왁뿌콩 왔콩!", "콰삭 해볼콩?", name + " 준비했콩!"],
   hold: [...(special.hold ?? []), "조금만 더 콩!", "금이 간다콩!", "꾸욱 기다려콩~", "곧 콰삭콩!"],
   morning: [...(special.morning ?? []), "좋은 아침콩!", "일어났콩~", name + " 모닝콩!"],
   lunch: [...(special.lunch ?? []), "냠냠콩!", "간식 먹을콩?", name + " 한입콩!"],
