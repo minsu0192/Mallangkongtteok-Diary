@@ -87,6 +87,16 @@ function buildEdgeData(geometry: THREE.BufferGeometry, restPositions: Float32Arr
       addEdge(i + 1, i + 2);
       addEdge(i + 2, i);
     }
+  // Tie UV-seam duplicates together so the donut cannot split open.
+  const coincident = new Map<string, number>();
+  for (let i = 0; i < position.count; i += 1) {
+    const o = i * 3;
+    const key = Math.round(restPositions[o] * 10000) + ":" + Math.round(restPositions[o + 1] * 10000) + ":" + Math.round(restPositions[o + 2] * 10000);
+    const previous = coincident.get(key);
+    if (previous === undefined) coincident.set(key, i);
+    else addEdge(previous, i);
+  }
+
   }
 
   const edgeIndices = new Uint32Array(edgePairs);

@@ -19,8 +19,8 @@ const AFFECTION_KEY = "mallangkong:affection";
 const AFFECTION_INTRO_SEEN_KEY = "mallangkong:affection-intro-seen";
 const RENTAL_KEY = "mallangkong:rental";
 const RENTAL_DURATION_MS = 5 * 60_000;
-// 수익화 보류 기간 동안은 이미 출시된 12종을 전부 기본 보유로 제공한다.
-const DEFAULT_OWNED_SPECIES: MalangSpeciesId[] = ["potato", "saltBread", "beachBall", "peach", "custard", "soap", "waterMochi", "cloud", "cottonCandy", "greenApple", "chocolateIceCream", "donut"];
+// 수익화 보류 기간 동안은 완성된 16종을 전부 기본 보유로 제공한다.
+const DEFAULT_OWNED_SPECIES: MalangSpeciesId[] = ["potato", "saltBread", "beachBall", "peach", "custard", "soap", "waterMochi", "cloud", "cottonCandy", "greenApple", "chocolateIceCream", "donut", "crystalBall", "rocket", "fullMoon", "clock"];
 
 function readJson<T>(key: string): T | null {
   if (typeof window === "undefined") return null;

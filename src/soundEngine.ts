@@ -65,9 +65,13 @@ const SPECIES_SOUND: Record<MalangSpeciesId, SpeciesSoundProfile> = {
   cottonCandy: { pitch: 1.28, gain: 0.9, sustain: 0.9, sparkle: 0.78, crunch: "airy" },
   greenApple: { pitch: 1.12, gain: 1.02, sustain: 0.82, sparkle: 0.58, crunch: "crisp" },
   chocolateIceCream: { pitch: 0.78, gain: 1.08, sustain: 1.15, sparkle: 0.2, crunch: "dense" },
-  donut: { pitch: 0.94, gain: 0.98, sustain: 1.04, sparkle: 0.42, crunch: "icing" }
-};
+  donut: { pitch: 0.94, gain: 0.98, sustain: 1.04, sparkle: 0.42, crunch: "icing" },
 
+  crystalBall: { pitch: 1.32, gain: 0.74, sustain: 1.3, sparkle: 1 },
+  rocket: { pitch: 0.72, gain: 1.08, sustain: 0.82, sparkle: 0.3 },
+  fullMoon: { pitch: 1.18, gain: 0.72, sustain: 1.18, sparkle: 0.88 },
+  clock: { pitch: 1.42, gain: 0.82, sustain: 0.68, sparkle: 0.64 }
+};
 function clamp(value: number, min: number, max: number) {
   return Math.max(min, Math.min(max, value));
 }

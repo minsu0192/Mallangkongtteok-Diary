@@ -182,12 +182,12 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       metalness: 0,
       clearcoat: isWax ? 0.92 : isWaterMochi ? 1 : speciesId === "beachBall" ? 0.42 : 0.72,
       clearcoatRoughness: isWaterMochi ? 0.04 : speciesId === "beachBall" ? 0.16 : 0.24,
-      transparent: isWaterMochi,
-      opacity: isWaterMochi ? 0.68 : 1,
-      transmission: isWaterMochi ? 0.22 : 0,
-      thickness: isWaterMochi ? 0.7 : 0,
-      emissive: speciesId === "beachBall" ? "#dffaff" : "#000000",
-      emissiveIntensity: speciesId === "beachBall" ? 0.18 : 0,
+      transparent: isWaterMochi || speciesId === "crystalBall",
+      opacity: isWaterMochi ? 0.68 : speciesId === "crystalBall" ? 0.76 : 1,
+      transmission: isWaterMochi ? 0.22 : speciesId === "crystalBall" ? 0.32 : 0,
+      thickness: isWaterMochi || speciesId === "crystalBall" ? 0.7 : 0,
+      emissive: speciesId === "beachBall" ? "#dffaff" : speciesId === "fullMoon" ? "#ffe9a0" : "#000000",
+      emissiveIntensity: speciesId === "beachBall" ? 0.18 : speciesId === "fullMoon" ? 0.2 : 0,
       map: faceTexture.texture,
       side: THREE.DoubleSide
     });
@@ -219,7 +219,33 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     let lastWaxUiAt = 0; let nextStickySoundAt = 0;
     let shellMaterial: THREE.MeshPhysicalMaterial | null = null;
     let shellMesh: THREE.Mesh | null = null;
+    let waxMaskContext: CanvasRenderingContext2D | null = null;
+    let waxMaskTexture: THREE.CanvasTexture | null = null;
+    let waxMaskCanvas: HTMLCanvasElement | null = null;
     if (species.waxShell) {
+    if (speciesId === "donut") {
+      const facePartMaterial = new THREE.MeshBasicMaterial({ color: "#54352d", depthTest: false, depthWrite: false });
+      const eyeGeometry = new THREE.SphereGeometry(0.105, 16, 12);
+      const noseGeometry = new THREE.SphereGeometry(0.055, 12, 8);
+      const mouthGeometry = new THREE.TorusGeometry(0.105, 0.025, 8, 20, Math.PI);
+      accessoryMaterials.push(facePartMaterial); accessoryGeometries.push(eyeGeometry, noseGeometry, mouthGeometry);
+      const donutFace = new THREE.Group();
+      const leftEye = new THREE.Mesh(eyeGeometry, facePartMaterial); leftEye.position.set(-0.28, -0.42, 0.59);
+      const rightEye = new THREE.Mesh(eyeGeometry, facePartMaterial); rightEye.position.set(0.28, -0.42, 0.59);
+      const nose = new THREE.Mesh(noseGeometry, facePartMaterial); nose.position.set(0, -0.58, 0.63);
+      const mouth = new THREE.Mesh(mouthGeometry, facePartMaterial); mouth.position.set(0, -0.69, 0.61); mouth.rotation.z = Math.PI;
+      donutFace.add(leftEye, rightEye, nose, mouth);
+      donutFace.traverse((part) => { part.renderOrder = 30; });
+      mesh.add(donutFace);
+    }
+      waxMaskCanvas = document.createElement("canvas"); waxMaskCanvas.width = 256; waxMaskCanvas.height = 256;
+      waxMaskContext = waxMaskCanvas.getContext("2d");
+      if (waxMaskContext) { waxMaskContext.fillStyle = "#fff"; waxMaskContext.fillRect(0, 0, 256, 256); }
+      waxMaskTexture = new THREE.CanvasTexture(waxMaskCanvas);
+      waxMaskTexture.wrapS = THREE.RepeatWrapping;
+      shellMaterial!.alphaMap = waxMaskTexture;
+      shellMaterial!.alphaTest = 0.08;
+      shellMaterial!.needsUpdate = true;
       shellMaterial = new THREE.MeshPhysicalMaterial({ color: species.waxShell.shellColor, roughness: 0.27, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.12, transparent: true, opacity: 0.58, depthWrite: false, side: THREE.DoubleSide });
       accessoryMaterials.push(shellMaterial);
       shellMesh = new THREE.Mesh(build.geometry, shellMaterial); shellMesh.scale.setScalar(1.014); shellMesh.renderOrder = 4; mesh.add(shellMesh);
@@ -244,6 +270,34 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       const fragmentMaterial = new THREE.MeshPhysicalMaterial({ color: species.waxShell.shellColor, roughness: 0.3, clearcoat: 0.88, transparent: true, opacity: 0.94 });
       accessoryGeometries.push(fragmentGeometry); accessoryMaterials.push(fragmentMaterial);
       for (let i = 0; i < 38; i += 1) { const fragment = new THREE.Mesh(fragmentGeometry, fragmentMaterial); fragment.visible = false; fragment.scale.set(0.38 + Math.random() * 0.72, 0.2 + Math.random() * 0.5, 0.14 + Math.random() * 0.34); scene.add(fragment); waxFragments.push({ mesh: fragment, velocity: new THREE.Vector3(), spin: new THREE.Vector3(), bornAt: -Infinity }); }
+    }
+    if (speciesId === "crystalBall") {
+      const g = new THREE.SphereGeometry(0.78, 24, 18); const m = new THREE.MeshBasicMaterial({ color: "#d9c5ff", transparent: true, opacity: 0.2, depthWrite: false });
+      accessoryGeometries.push(g); accessoryMaterials.push(m);
+      const fog = new THREE.Mesh(g, m); fog.scale.set(1.18, 0.52, 0.72); fog.position.z = -0.12; mesh.add(fog);
+    }
+    if (speciesId === "rocket") {
+      const metal = new THREE.MeshPhysicalMaterial({ color: "#e9f3ff", roughness: 0.25, metalness: 0.28 });
+      const red = new THREE.MeshPhysicalMaterial({ color: "#ef674f", roughness: 0.42 });
+      const noseG = new THREE.ConeGeometry(0.63, 0.72, 24); const finG = new THREE.ConeGeometry(0.34, 0.74, 3); const engineG = new THREE.CylinderGeometry(0.38, 0.47, 0.38, 20);
+      accessoryMaterials.push(metal, red); accessoryGeometries.push(noseG, finG, engineG);
+      const nose = new THREE.Mesh(noseG, metal); nose.position.y = 1.46; mesh.add(nose);
+      const engine = new THREE.Mesh(engineG, metal); engine.position.y = -1.42; mesh.add(engine);
+      const left = new THREE.Mesh(finG, red); left.position.set(-0.72, -0.94, 0); left.rotation.z = -0.18; mesh.add(left);
+      const right = left.clone(); right.position.x = 0.72; right.rotation.z = 0.18; mesh.add(right);
+    }
+    if (speciesId === "clock") {
+      const handM = new THREE.MeshBasicMaterial({ color: "#4f3b2b", depthTest: false }); const tickM = new THREE.MeshBasicMaterial({ color: "#8f6b43", depthTest: false });
+      const handG = new THREE.BoxGeometry(0.08, 0.74, 0.05); const tickG = new THREE.BoxGeometry(0.045, 0.17, 0.035);
+      accessoryMaterials.push(handM, tickM); accessoryGeometries.push(handG, tickG);
+      const dial = new THREE.Group(); dial.position.z = 1.22; dial.renderOrder = 25;
+      const hour = new THREE.Mesh(handG, handM); hour.scale.y = 0.72; hour.position.y = 0.26; hour.rotation.z = -0.65;
+      const minute = new THREE.Mesh(handG, handM); minute.position.y = 0.35; dial.add(hour, minute);
+      for (let i = 0; i < 12; i += 1) {
+        const mark = new THREE.Mesh(tickG, tickM); const a = i / 12 * Math.PI * 2;
+        mark.position.set(Math.sin(a) * 1.02, Math.cos(a) * 1.02, 0); mark.rotation.z = -a; dial.add(mark);
+      }
+      mesh.add(dial);
     }
     const surfaceAttachments: Array<{ object: THREE.Object3D; vertex: number; lift: number; baseScale: THREE.Vector3 }> = [];
     const attachToSurface = (object: THREE.Object3D, anchor: THREE.Vector3, lift: number) => {
@@ -572,7 +626,18 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         chip.quaternion.copy(orientation);
         chip.rotation.z += breakIndex * 0.71;
         chip.scale.set(0.9 + breakIndex * 0.1, 0.72 + breakIndex * 0.08, 1);
-        chip.visible = true;
+        chip.visible = false;
+      }
+      if (waxMaskContext && waxMaskTexture) {
+        const u = (Math.atan2(surfaceNormal.z, surfaceNormal.x) / (Math.PI * 2) + 0.5) * 256;
+        const v = Math.acos(clamp(surfaceNormal.y, -1, 1)) / Math.PI * 256;
+        waxMaskContext.fillStyle = "#000";
+        for (const offset of [-256, 0, 256]) {
+          waxMaskContext.beginPath();
+          waxMaskContext.arc(u + offset, v, 22 + breakIndex * 3, 0, Math.PI * 2);
+          waxMaskContext.fill();
+        }
+        waxMaskTexture.needsUpdate = true;
       }
       const start = breakIndex === 0 ? 0 : Math.ceil((breakIndex / WAX_BREAK_TARGET) * waxCracks.length);
       const end = Math.min(waxCracks.length, Math.ceil(((breakIndex + 1) / WAX_BREAK_TARGET) * waxCracks.length));
@@ -1189,6 +1254,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       accessoryGeometries.forEach((geometry) => geometry.dispose());
       accessoryMaterials.forEach((accessoryMaterial) => accessoryMaterial.dispose());
       renderer.dispose();
+      waxMaskTexture?.dispose();
     };
   }, []);
 
