@@ -926,6 +926,18 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         grab.smoothedSignedDistance += (targetSignedDistance - grab.smoothedSignedDistance) * grabSmooth;
         const signedDistance = grab.smoothedSignedDistance;
         const pullAmount = clamp(signedDistance / (BLOB_RADIUS * interaction.pullLimit), 0, 1);
+        if (speciesId === "crystalBall") {
+          const still = planarDragLength < BLOB_RADIUS * 0.08;
+          fortuneHoldMs = still ? fortuneHoldMs + dt * 1000 : 0;
+          if (fortuneHoldMs >= 1200 && now - lastSpeechAt > 1800) {
+            const fortunes = ["당신은 생각보다 훨씬 잘하고 있어요 ✨", "좋은 인연과 기회가 천천히 다가와요 ✨", "오늘의 작은 용기가 멋진 변화를 만들어요 ✨", "당신의 속도도 충분히 아름다워요 ✨"];
+            const choices = fortunes.filter((line) => line !== lastFortune);
+            lastFortune = choices[Math.floor(Math.random() * choices.length)] ?? fortunes[0];
+            showSpeechText(lastFortune, now, true);
+            soundEngine.play("spin", { intensity: 0.72, speciesId });
+            fortuneHoldMs = 0;
+          }
+        }
         physics.applySurfaceGrab(
           scratchGrabAnchor,
           scratchGrabNormal,
