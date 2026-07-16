@@ -16,7 +16,8 @@ export type SoundCue =
   | "waxStrain"
   | "waxCrack"
   | "waxBreak"
-  | "stickyStretch";
+  | "stickyStretch"
+  | "rocketLaunch";
 
 export type SoundOptions = {
   intensity?: number;
@@ -43,7 +44,8 @@ const CUE_COOLDOWNS: Record<SoundCue, number> = {
   waxStrain: 120,
   waxCrack: 105,
   waxBreak: 700,
-  stickyStretch: 85
+  stickyStretch: 85,
+  rocketLaunch: 800
 };
 
 type SpeciesSoundProfile = {
@@ -206,7 +208,7 @@ class SoundEngine {
       touch: 0.5, press: 0.68, pull: 0.62, release: 0.9,
       spin: 0.46, wall: 0.78, floor: 0.92, compressed: 0.6,
       soapBubble: 0.44, custardSqueeze: 0.7, custardRetract: 0.4, tongue: 0.48,
-      waxStrain: 0.56, waxCrack: 0.8, waxBreak: 1, stickyStretch: 0.58
+      waxStrain: 0.56, waxCrack: 0.8, waxBreak: 1, stickyStretch: 0.58, rocketLaunch: 1
     };
     // Quiet touches stay tiny while hard throws grow noticeably. Each character
     // applies its own loudness, tail length, pitch, and bright overtone mix.
@@ -261,24 +263,35 @@ class SoundEngine {
           this.tone(o, now + i * 0.1 + Math.random() * 0.02, base * pitch, base * 0.3 * pitch, 0.06, waxVolume * 0.3, crunch === "dense" ? "sawtooth" : "triangle");
         }
       } },
-      stickyStretch: { duration: 0.2 * d, render: (o) => { const start = crunch === "dense" ? 105 : crunch === "crisp" ? 175 : 145; this.tone(o, now, start * pitch, (start + (crunch === "airy" ? 155 : 105)) * pitch, 0.17 * d, waxVolume, "sawtooth"); this.noiseBurst(o, now, 0.13, waxVolume * (crunch === "dense" ? 0.3 : 0.18), crunch === "crisp" ? 320 : 180); } }
+      stickyStretch: { duration: 0.2 * d, render: (o) => { const start = crunch === "dense" ? 105 : crunch === "crisp" ? 175 : 145; this.tone(o, now, start * pitch, (start + (crunch === "airy" ? 155 : 105)) * pitch, 0.17 * d, waxVolume, "sawtooth"); this.noiseBurst(o, now, 0.13, waxVolume * (crunch === "dense" ? 0.3 : 0.18), crunch === "crisp" ? 320 : 180); } },
+      rocketLaunch: { duration: 0.55 * d, render: (o) => {
+        // Rising ignition tone (pitch builds as thrust ramps up) layered with
+        // a sustained filtered-noise thruster hiss — not the generic
+        // descending "release" sweep, which read as a missile-launch "pew".
+        this.tone(o, now, 90 * pitch, 260 * pitch, 0.42 * d, volume * 1.1, "sawtooth");
+        this.tone(o, now + 0.03, 130 * pitch, 300 * pitch, 0.34 * d, volume * 0.35, "square");
+        this.noiseBurst(o, now, 0.5 * d, volume * 0.85, 500);
+        this.noiseBurst(o, now + 0.05, 0.4 * d, volume * 0.5, 1600);
+      } }
     };
     if (profile.material === "elasticBall") {
-      // A beach ball should answer with a dry, springy membrane pop. Keep the
-      // tail short and avoid the rising paired tones that read as bubbles.
-      const membrane = (o: GainNode, start: number, end: number, duration: number, amount = 1) => {
-        this.tone(o, now, start, end, duration, volume * amount, "triangle");
-        this.tone(o, now + 0.006, start * 1.92, end * 1.45, duration * 0.48, volume * amount * 0.24, "sine");
-        this.noiseBurst(o, now, 0.018, volume * amount * 0.2, 1450);
+      // A beach ball should answer with a rubbery, hollow bounce-thump, not a
+      // wide descending pitch sweep — a steep sweep (e.g. 620Hz down to
+      // 205Hz) reads as a laser/missile blip. Keep the pitch dip narrow and
+      // lean on a short low-passed noise transient for the "boink" impact.
+      const rubberThump = (o: GainNode, start: number, duration: number, amount = 1) => {
+        this.tone(o, now, start, start * 0.8, duration, volume * amount, "sine");
+        this.noiseBurst(o, now, 0.022, volume * amount * 0.55, 220);
+        this.tone(o, now + 0.006, start * 1.55, start * 1.42, duration * 0.4, volume * amount * 0.16, "sine");
       };
-      definitions.touch = { duration: 0.075, render: (o) => membrane(o, 390, 245, 0.065, 0.72) };
-      definitions.press = { duration: 0.11, render: (o) => membrane(o, 310, 175, 0.1, 0.9) };
-      definitions.pull = { duration: 0.12, render: (o) => this.tone(o, now, 235, 390 + intensity * 70, 0.11, volume * 0.72, "triangle") };
-      definitions.release = { duration: 0.14, render: (o) => membrane(o, 620 + intensity * 90, 205, 0.13, 1.18) };
-      definitions.wall = { duration: 0.12, render: (o) => membrane(o, 500, 185, 0.11, 1.05) };
-      definitions.floor = { duration: 0.14, render: (o) => membrane(o, 430, 145, 0.13, 1.12) };
-      definitions.compressed = { duration: 0.09, render: (o) => membrane(o, 285, 165, 0.08, 0.84) };
-      definitions.spin = { duration: 0.1, render: (o) => { this.noiseBurst(o, now, 0.07, volume * 0.24, 1900); this.tone(o, now, 320, 410, 0.085, volume * 0.32, "triangle"); } };
+      definitions.touch = { duration: 0.07, render: (o) => rubberThump(o, 300, 0.06, 0.6) };
+      definitions.press = { duration: 0.1, render: (o) => rubberThump(o, 235, 0.09, 0.85) };
+      definitions.pull = { duration: 0.12, render: (o) => this.tone(o, now, 205, 250 + intensity * 20, 0.11, volume * 0.6, "sine") };
+      definitions.release = { duration: 0.15, render: (o) => rubberThump(o, 260, 0.13, 1.05) };
+      definitions.wall = { duration: 0.12, render: (o) => rubberThump(o, 210, 0.1, 1.0) };
+      definitions.floor = { duration: 0.15, render: (o) => rubberThump(o, 175, 0.13, 1.08) };
+      definitions.compressed = { duration: 0.09, render: (o) => rubberThump(o, 165, 0.08, 0.8) };
+      definitions.spin = { duration: 0.1, render: (o) => { this.noiseBurst(o, now, 0.06, volume * 0.22, 1600); this.tone(o, now, 300, 340, 0.08, volume * 0.28, "sine"); } };
     }
     const definition = definitions[cue];
     this.voice(definition.duration, definition.render);

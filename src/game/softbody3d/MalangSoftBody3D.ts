@@ -120,6 +120,30 @@ export class MalangSoftBody3D {
   }
 
   /**
+   * localPoint 주변의 rest shape을 영구히 안쪽으로 눌러 넣는다(반경 radius, 깊이
+   * depthRatio * blobRadius). step()의 스프링 복원력은 매 프레임 restPositions를
+   * 타깃으로 삼으므로, 이후 그 지점을 놓아도 원래 둥근 모양으로 되돌아가지 않고
+   * 눌린 채로 자리잡는다 — 왁뿌가 깨질 때 몸통이 실제로 찌그러져 들어가는 느낌을
+   * 만드는 데 쓰인다.
+   */
+  deformRestAt(localPoint: THREE.Vector3, radius: number, depthRatio: number) {
+    const { restPositions, restNormals, vertexCount, blobRadius } = this;
+    const depth = depthRatio * blobRadius;
+    for (let i = 0; i < vertexCount; i += 1) {
+      const i3 = i * 3;
+      const ox = restPositions[i3];
+      const oy = restPositions[i3 + 1];
+      const oz = restPositions[i3 + 2];
+      const dist = Math.hypot(ox - localPoint.x, oy - localPoint.y, oz - localPoint.z);
+      if (dist >= radius) continue;
+      const falloff = softDentFalloff(dist / radius);
+      restPositions[i3] -= restNormals[i3] * depth * falloff;
+      restPositions[i3 + 1] -= restNormals[i3 + 1] * depth * falloff;
+      restPositions[i3 + 2] -= restNormals[i3 + 2] * depth * falloff;
+    }
+  }
+
+  /**
    * 월드 좌표의 한 지점을 이번 프레임 동안 누른다. 지속적으로 누르려면(드래그 중)
    * 매 프레임 다시 호출해야 한다 — step() 끝에서 activePresses가 비워진다.
    */
