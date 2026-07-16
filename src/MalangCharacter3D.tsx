@@ -103,7 +103,6 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
   const isWaterMochi = speciesId === "waterMochi";
   const isCloud = speciesId === "cloud";
   const isSoap = speciesId === "soap";
-  const isWax = Boolean(species.waxShell);
   const displayScale = speciesId === "beachBall" ? 0.88 : isWaterMochi ? 0.94 : isCloud ? 0.94 : isSoap ? 0.82 : speciesId === "custard" ? 0.84 : speciesId === "chocolateIceCream" ? 0.94 : speciesId === "rocket" ? 0.58 : 1;
   const proxySphereRadius = BLOB_RADIUS * 1.06 * Math.max(species.geometryShape.xScale, 1) * displayScale;
   const interaction = species.interaction;
@@ -175,9 +174,9 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     const faceTexture = new MalangFaceTexture(species.facePalette);
     const material = new THREE.MeshPhysicalMaterial({
       vertexColors: true,
-      roughness: isWax ? 0.34 : isWaterMochi ? 0.08 : isCloud ? 0.68 : speciesId === "beachBall" ? 0.28 : 0.46,
+      roughness: isWaterMochi ? 0.08 : isCloud ? 0.68 : speciesId === "beachBall" ? 0.28 : 0.46,
       metalness: 0,
-      clearcoat: isWax ? 0.92 : isWaterMochi ? 1 : speciesId === "beachBall" ? 0.42 : 0.72,
+      clearcoat: isWaterMochi ? 1 : speciesId === "beachBall" ? 0.42 : 0.72,
       clearcoatRoughness: isWaterMochi ? 0.04 : speciesId === "beachBall" ? 0.16 : 0.24,
       transparent: isWaterMochi,
       opacity: isWaterMochi ? 0.68 : 1,
@@ -208,13 +207,6 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     scene.add(mesh);
     const accessoryGeometries: THREE.BufferGeometry[] = [];
     const accessoryMaterials: THREE.Material[] = [];
-    // Wax species are now just a firm, moldable "wax ball": no shell layer,
-    // no discrete break-stage counter, no shatter/reveal event. Squeezing
-    // hard enough periodically leaves a small permanent dent (see the
-    // molding logic further down), so the body itself gradually crumples
-    // the more it's handled — no separate geometry/gimmick needed for that.
-    let waxMoldMs = 0; let lastWaxMoldAt = 0; let waxWear = 0;
-    let nextStickySoundAt = 0;
     const donutFaceAnchors: Array<{ object: THREE.Object3D; anchor: THREE.Vector3; lift: number }> = [];
     if (speciesId === "donut") {
       const facePartMaterial = new THREE.MeshBasicMaterial({ color: "#54352d", depthTest: false, depthWrite: false });
@@ -732,12 +724,6 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     };
 
 
-    // Wax species use their own normal (already firm) species.profile from
-    // the start — no separate rigid/soft profile switching. The "wax"
-    // character comes from a firmer preset plus the permanent-dent molding
-    // below, not from artificially locking the body until some counter is
-    // reached.
-    const waxDentRadius = species.profile.pressRadiusRatio * BLOB_RADIUS * 1.2;
     const physics = new MalangSoftBody3D(build, species.profile, BLOB_RADIUS);
     updateSurfaceAttachments();
 
@@ -875,7 +861,6 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         soapRecoveryUntil = (event.timeStamp || performance.now()) + 800;
       }
       grabs.delete(event.pointerId);
-      if (grabs.size === 0) waxMoldMs = 0;
       const releaseNow = event.timeStamp || performance.now();
       const remainingGrabCount = grabs.size;
       if (speciesId === "rocket" && remainingGrabCount === 0 && grab) {
@@ -1033,32 +1018,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         if (pressAmount > 0.86) {
           pulseHaptic("rumble", "compressed", now, 105, pressAmount);
         }
-        if (species.waxShell) {
-          // No break counter, no shatter event — just squeeze the wax ball
-          // hard enough and it permanently crumples a little more at that
-          // spot, with diminishing depth per hit so it wears in rather than
-          // collapsing. Sound/haptic land on the same cadence as the visible
-          // dent, so squeezing reads as a satisfying repeated crunch.
-          if (pressAmount > 0.5) {
-            waxMoldMs += dt * 1000;
-            if (waxMoldMs - lastWaxMoldAt >= 220 && waxWear < 1) {
-              lastWaxMoldAt = waxMoldMs;
-              const depth = 0.024 * (1 - waxWear);
-              physics.deformRestAt(grab.anchorLocal, waxDentRadius, depth);
-              waxWear = clamp(waxWear + 0.045, 0, 1);
-              material.emissive.set(species.waxShell.innerColor);
-              material.emissiveIntensity = waxWear * 0.1;
-              platformBridge.haptic?.(waxWear > 0.6 ? "medium" : "tick");
-              soundEngine.play("waxCrack", { intensity: 0.35 + waxWear * 0.35, pitch: 1.15 - waxWear * 0.14, speciesId });
-              const crunchLine = speciesId === "cottonCandy" ? "말랑 아그작콩!" : speciesId === "greenApple" ? "오도독콩!" : speciesId === "chocolateIceCream" ? "꾸덕 아그작콩!" : "바삭 아그작콩!";
-              showSpeechText(crunchLine, now);
-            }
-          } else {
-            waxMoldMs = 0;
-          }
-        }
         if (pullAmount > 0.18) {
-          if (isWax && now >= nextStickySoundAt) { soundEngine.play("stickyStretch", { intensity: clamp(pullAmount, 0.3, 1), speciesId }); nextStickySoundAt = now + 95; }
           const pullStyle: HapticStyle = pullAmount > 0.72 ? "medium" : pullAmount > 0.46 ? "light" : "tick";
           pulseHaptic(pullStyle, "pull", now, 145 - pullAmount * 62, pullAmount);
         }
