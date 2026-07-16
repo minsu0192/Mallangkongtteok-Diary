@@ -99,7 +99,7 @@ const shopItems: ShopItem[] = [
   { mbti: "ENTP", trait: "콰삭", name: "솜사탕콩떡이", description: "달콤한 구름 속에서 바사삭 새 장난을 발명해요.", speciesId: "cottonCandy" },
   { mbti: "INTJ", trait: "빙글", name: "구름콩떡이", description: "구름 위에서 다음 수를 그리는 몽글한 전략가예요.", speciesId: "cloud" },
   { mbti: "ESTJ", trait: "정시", name: "시계콩떡이", description: "시간을 착착 맞추고 정시 모드로 일정을 이끌어요.", speciesId: "clock" },
-  { mbti: "ESFP", trait: "구린", name: "응가콩떡이", description: "파리가 꼬이고 모락모락 김이 나도, 미워하지 마 스페셜 친구예요!", speciesId: "poop" }
+  { mbti: "ESFP", trait: "구린", name: "응가콩떡이", description: "작고 씩씩한 동화 속 응가 친구예요. 햇살 아래 꽃을 피울 날을 꿈꿔요!", speciesId: "poop" }
 ];
 
 const DEFAULT_BACKGROUND_ID = "sea";
