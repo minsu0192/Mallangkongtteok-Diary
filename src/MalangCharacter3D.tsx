@@ -208,7 +208,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     const accessoryGeometries: THREE.BufferGeometry[] = [];
     const accessoryMaterials: THREE.Material[] = [];
     const donutFaceAnchors: Array<{ object: THREE.Object3D; anchor: THREE.Vector3; lift: number }> = [];
-    if (speciesId === "donut") {
+    if (speciesId === "donut" && species.geometryShape.silhouette === "donut") {
       const facePartMaterial = new THREE.MeshBasicMaterial({ color: "#54352d", depthTest: false, depthWrite: false });
       const eyeGeometry = new THREE.SphereGeometry(0.105, 16, 12);
       const noseGeometry = new THREE.SphereGeometry(0.055, 12, 8);
@@ -299,10 +299,10 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         };
         const leftEar = buildEar(-1);
         const rightEar = buildEar(1);
-        const leftEye = new THREE.Mesh(eyeG, dark); leftEye.position.set(-0.17, 0.24, 0.46);
+        const leftEye = new THREE.Mesh(eyeG, dark); leftEye.position.set(-0.17, 0.24, 0.57);
         const rightEye = leftEye.clone(); rightEye.position.x = 0.15;
-        const leftSparkle = new THREE.Mesh(sparkleG, fur); leftSparkle.position.set(-0.2, 0.28, 0.52);
-        const rightSparkle = new THREE.Mesh(sparkleG, fur); rightSparkle.position.set(0.13, 0.28, 0.52);
+        const leftSparkle = new THREE.Mesh(sparkleG, fur); leftSparkle.position.set(-0.2, 0.28, 0.65);
+        const rightSparkle = new THREE.Mesh(sparkleG, fur); rightSparkle.position.set(0.13, 0.28, 0.65);
         const leftCheek = new THREE.Mesh(cheekG, blush); leftCheek.position.set(-0.29, 0.1, 0.42); leftCheek.scale.set(1, 0.72, 0.4); leftCheek.renderOrder = 5;
         const rightCheek = leftCheek.clone(); rightCheek.position.x = 0.25;
         const nose = new THREE.Mesh(noseG, pink); nose.scale.set(0.75, 0.55, 0.65); nose.position.set(0, 0.13, 0.52);
@@ -385,9 +385,11 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       accessoryMaterials.push(handM, tickM, numeralM, metalM, bellM);
       accessoryGeometries.push(handG, tickG, numeralG, rimG, footG, bellG, knobG, legG);
 
-      const rim = new THREE.Mesh(rimG, metalM); rim.position.z = 1.16; rim.renderOrder = 24; mesh.add(rim);
-
       const dial = new THREE.Group(); clockDial = dial; dial.position.z = 1.22; dial.renderOrder = 25;
+      // Keep the bezel and dial in one attachment group. Previously the rim
+      // was a fixed child of the body while the dial followed a deforming
+      // surface vertex, so pressing the clock visibly pulled them apart.
+      const rim = new THREE.Mesh(rimG, metalM); rim.position.z = -0.02; rim.renderOrder = 24; dial.add(rim);
       const hour = new THREE.Mesh(handG, handM); hour.scale.y = 0.72; hour.position.y = 0.26; hour.rotation.z = -0.65;
       const minute = new THREE.Mesh(handG, handM); minute.position.y = 0.35; dial.add(hour, minute);
       for (let i = 0; i < 12; i += 1) {
@@ -497,10 +499,44 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     if (rocketRightFin) attachToSurface(rocketRightFin, new THREE.Vector3(0.64, -0.9, 0), 0.08);
     if (rocketFlame) attachToSurface(rocketFlame, new THREE.Vector3(0, -1.3, 0), 0.42);
     donutFaceAnchors.forEach(({ object, anchor, lift }) => attachToSurface(object, anchor, lift));
-    if (speciesId === "greenApple") { const m = new THREE.MeshPhysicalMaterial({ color: "#ffe47c", roughness: 0.7 }); const g = new THREE.CapsuleGeometry(0.095, 0.2, 5, 10); accessoryMaterials.push(m); accessoryGeometries.push(g); const worm = new THREE.Mesh(g, m); worm.rotation.z = -0.55; attachToSurface(worm, new THREE.Vector3(0.78, 0.38, 0.75), 0.07); }
-    if (speciesId === "cottonCandy") { const g = new THREE.SphereGeometry(0.2, 12, 9); accessoryGeometries.push(g); const group = new THREE.Group(); ["#fff8ff", "#ffcce8", "#ccecff", "#e2d3ff"].forEach((color, i) => { const m = new THREE.MeshPhysicalMaterial({ color, roughness: 0.92 }); accessoryMaterials.push(m); const t = new THREE.Mesh(g, m); const a = i * 1.5708; t.position.set(Math.cos(a) * 0.32, Math.sin(a) * 0.18, 0); t.scale.set(1.3, 0.85, 0.7); group.add(t); }); attachToSurface(group, new THREE.Vector3(0, 1.05, 0.55), 0.08); }
-    if (speciesId === "chocolateIceCream") { const cm = new THREE.MeshPhysicalMaterial({ color: "#fff0ce", roughness: 0.55 }); const cg = new THREE.SphereGeometry(0.25, 14, 10); accessoryMaterials.push(cm); accessoryGeometries.push(cg); const cream = new THREE.Mesh(cg, cm); cream.scale.set(1.5, 0.62, 0.8); attachToSurface(cream, new THREE.Vector3(0, 1.2, 0.34), 0.08); }
-    if (speciesId === "donut") { const g = new THREE.CapsuleGeometry(0.025, 0.09, 3, 6); accessoryGeometries.push(g); const group = new THREE.Group(); ["#ff7194", "#65cde1", "#ffe36c", "#9b7be5", "#72bd78", "#ffffff"].forEach((color, i) => { const m = new THREE.MeshBasicMaterial({ color }); accessoryMaterials.push(m); const s = new THREE.Mesh(g, m); const a = i * 1.0472; s.position.set(Math.cos(a) * 0.78, Math.sin(a) * 0.48, 0); s.rotation.z = -a + i * 0.42; group.add(s); }); attachToSurface(group, new THREE.Vector3(0, 0.08, 1.02), 0.035); }
+    // The four legacy food IDs are intentionally retained for saved-game
+    // compatibility, but their models are now distinct animal characters.
+    if (speciesId === "cottonCandy") {
+      const limbM = new THREE.MeshPhysicalMaterial({ color: "#48abd2", roughness: 0.62, clearcoat: 0.22 });
+      const limbG = new THREE.CapsuleGeometry(0.13, 0.34, 5, 10);
+      accessoryMaterials.push(limbM); accessoryGeometries.push(limbG);
+      [[-0.9,0.45,-0.75],[0.9,0.45,0.75],[-0.82,-0.55,-1.0],[0.82,-0.55,1.0]].forEach(([x,y,r]) => {
+        const flipper = new THREE.Mesh(limbG, limbM); flipper.rotation.z = r;
+        attachToSurface(flipper, new THREE.Vector3(x, y, 0.38), 0.09);
+      });
+      const shellM = new THREE.MeshPhysicalMaterial({ color: "#176d98", roughness: 0.48, clearcoat: 0.34 });
+      const shellG = new THREE.TorusGeometry(0.82, 0.055, 8, 28); accessoryMaterials.push(shellM); accessoryGeometries.push(shellG);
+      const shellRim = new THREE.Mesh(shellG, shellM); shellRim.scale.y = 0.72; attachToSurface(shellRim, new THREE.Vector3(0, 0, -1.05), 0.02);
+    }
+    if (speciesId === "greenApple") {
+      const furM = new THREE.MeshPhysicalMaterial({ color: "#fffdf8", roughness: 0.9 });
+      const earG = new THREE.CapsuleGeometry(0.19, 0.44, 6, 12); const tailG = new THREE.TorusGeometry(0.25, 0.075, 8, 20, Math.PI * 1.45);
+      accessoryMaterials.push(furM); accessoryGeometries.push(earG, tailG);
+      [-1,1].forEach((side) => { const ear = new THREE.Mesh(earG, furM); ear.rotation.z = side * 0.34; attachToSurface(ear, new THREE.Vector3(side * 0.52, 0.9, 0.38), 0.12); });
+      const tail = new THREE.Mesh(tailG, furM); tail.rotation.z = -0.8; attachToSurface(tail, new THREE.Vector3(0.82, -0.34, -0.52), 0.12);
+    }
+    if (speciesId === "chocolateIceCream") {
+      const wingM = new THREE.MeshPhysicalMaterial({ color: "#17232e", roughness: 0.72 });
+      const footM = new THREE.MeshPhysicalMaterial({ color: "#f6a82f", roughness: 0.58 });
+      const wingG = new THREE.CapsuleGeometry(0.15, 0.52, 5, 10); const footG = new THREE.SphereGeometry(0.2, 12, 8);
+      accessoryMaterials.push(wingM, footM); accessoryGeometries.push(wingG, footG);
+      [-1,1].forEach((side) => { const wing = new THREE.Mesh(wingG, wingM); wing.rotation.z = side * 0.5; attachToSurface(wing, new THREE.Vector3(side * 0.72, 0.05, 0.28), 0.1); });
+      [-1,1].forEach((side) => { const foot = new THREE.Mesh(footG, footM); foot.scale.set(1.45,0.48,0.82); attachToSurface(foot, new THREE.Vector3(side * 0.34, -1.02, 0.3), 0.08); });
+    }
+    if (speciesId === "donut") {
+      const whiteM = new THREE.MeshPhysicalMaterial({ color: "#f7f6f2", roughness: 0.82 });
+      const blackM = new THREE.MeshPhysicalMaterial({ color: "#1c1d21", roughness: 0.76 });
+      const earG = new THREE.ConeGeometry(0.3, 0.58, 3); const tailG = new THREE.TorusGeometry(0.34, 0.09, 8, 22, Math.PI * 1.55);
+      accessoryMaterials.push(whiteM, blackM); accessoryGeometries.push(earG, tailG);
+      const leftEar = new THREE.Mesh(earG, blackM); leftEar.rotation.z = 0.08; attachToSurface(leftEar, new THREE.Vector3(-0.48, 0.96, 0.28), 0.12);
+      const rightEar = new THREE.Mesh(earG, whiteM); rightEar.rotation.z = -0.08; attachToSurface(rightEar, new THREE.Vector3(0.48, 0.96, 0.28), 0.12);
+      const tail = new THREE.Mesh(tailG, blackM); tail.rotation.z = -0.65; attachToSurface(tail, new THREE.Vector3(0.84, -0.38, -0.45), 0.14);
+    }
     if (species.accessory === "leaf") {
       // Rebuild the peach topper from dedicated beveled shapes instead of a
       // stretched sphere, matching the reference icon silhouette.
