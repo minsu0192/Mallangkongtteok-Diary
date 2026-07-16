@@ -372,37 +372,14 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       // bezel ring, twin bells on top with a striker between them, and two
       // little feet at the base. Add those around the existing dial instead
       // of just the hands/ticks.
-      const handM = new THREE.MeshBasicMaterial({ color: "#4f3b2b", depthTest: false });
-      const tickM = new THREE.MeshBasicMaterial({ color: "#8f6b43", depthTest: false });
-      const numeralM = new THREE.MeshBasicMaterial({ color: "#5c4530", depthTest: false });
       const metalM = new THREE.MeshPhysicalMaterial({ color: "#d8c8a0", roughness: 0.3, metalness: 0.55, clearcoat: 0.4 });
       const bellM = new THREE.MeshPhysicalMaterial({ color: "#c9a86a", roughness: 0.26, metalness: 0.62, clearcoat: 0.5 });
-      const handG = new THREE.BoxGeometry(0.08, 0.74, 0.05);
-      const tickG = new THREE.BoxGeometry(0.045, 0.17, 0.035);
-      const numeralG = new THREE.BoxGeometry(0.07, 0.24, 0.035);
-      const rimG = new THREE.TorusGeometry(1.16, 0.1, 10, 32);
       const footG = new THREE.ConeGeometry(0.13, 0.32, 10);
       const bellG = new THREE.SphereGeometry(0.34, 14, 10);
       const knobG = new THREE.SphereGeometry(0.1, 10, 8);
       const legG = new THREE.CylinderGeometry(0.045, 0.045, 0.2, 8);
-      accessoryMaterials.push(handM, tickM, numeralM, metalM, bellM);
-      accessoryGeometries.push(handG, tickG, numeralG, rimG, footG, bellG, knobG, legG);
-
-      const dial = new THREE.Group(); clockDial = dial; dial.position.z = 1.22; dial.renderOrder = 25;
-      // Keep the bezel and dial in one attachment group. Previously the rim
-      // was a fixed child of the body while the dial followed a deforming
-      // surface vertex, so pressing the clock visibly pulled them apart.
-      const rim = new THREE.Mesh(rimG, metalM); rim.position.z = -0.02; rim.renderOrder = 24; dial.add(rim);
-      const hour = new THREE.Mesh(handG, handM); hour.scale.y = 0.72; hour.position.y = 0.26; hour.rotation.z = -0.65;
-      const minute = new THREE.Mesh(handG, handM); minute.position.y = 0.35; dial.add(hour, minute);
-      for (let i = 0; i < 12; i += 1) {
-        const isCardinal = i % 3 === 0;
-        const mark = new THREE.Mesh(isCardinal ? numeralG : tickG, isCardinal ? numeralM : tickM);
-        const a = i / 12 * Math.PI * 2;
-        mark.position.set(Math.sin(a) * 1.02, Math.cos(a) * 1.02, 0); mark.rotation.z = -a; dial.add(mark);
-      }
-      const centerG = new THREE.CircleGeometry(0.055, 16); accessoryGeometries.push(centerG);
-      const centerKnob = new THREE.Mesh(centerG, handM); centerKnob.position.z = 0.012; dial.add(centerKnob);
+      accessoryMaterials.push(metalM, bellM);
+      accessoryGeometries.push(footG, bellG, knobG, legG);
 
       const buildBell = (side: number) => {
         const bell = new THREE.Group();
@@ -528,8 +505,11 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         attachToSurface(flipper, new THREE.Vector3(x, y, 0.38), 0.09);
       });
       const shellM = new THREE.MeshPhysicalMaterial({ color: "#176d98", roughness: 0.48, clearcoat: 0.34 });
-      const shellG = new THREE.TorusGeometry(0.82, 0.055, 8, 28); accessoryMaterials.push(shellM); accessoryGeometries.push(shellG);
+      const bellyM = new THREE.MeshPhysicalMaterial({ color: "#f5e3ad", roughness: 0.72 });
+      const shellG = new THREE.TorusGeometry(0.82, 0.055, 8, 28); const bellyG = new THREE.SphereGeometry(0.46, 18, 14);
+      accessoryMaterials.push(shellM, bellyM); accessoryGeometries.push(shellG, bellyG);
       const shellRim = new THREE.Mesh(shellG, shellM); shellRim.scale.y = 0.72; attachToSurface(shellRim, new THREE.Vector3(0, 0, -1.05), 0.02);
+      const belly = new THREE.Mesh(bellyG, bellyM); belly.scale.set(1.18, 0.82, 0.22); attachToSurface(belly, new THREE.Vector3(0, -0.45, 0.94), 0.025);
       const earG = new THREE.CapsuleGeometry(0.12, 0.38, 5, 10); const tailG = new THREE.TorusGeometry(0.28, 0.085, 8, 20, Math.PI * 1.65);
       accessoryGeometries.push(earG, tailG);
       [-1,1].forEach((side) => { const ear = new THREE.Mesh(earG, limbM); ear.rotation.z = side * 0.3; attachToSurface(ear, new THREE.Vector3(side * 0.48, 0.86, 0.34), 0.13); });
@@ -543,14 +523,18 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       const tail = new THREE.Mesh(tailG, furM); tail.rotation.z = -0.8; attachToSurface(tail, new THREE.Vector3(0.82, -0.34, -0.52), 0.12);
       const puffG = new THREE.SphereGeometry(0.22, 12, 9); accessoryGeometries.push(puffG);
       [-0.58,-0.29,0,0.29,0.58].forEach((x, i) => { const puff = new THREE.Mesh(puffG, furM); puff.scale.set(1.15, i === 2 ? 1.2 : 0.95, 0.72); attachToSurface(puff, new THREE.Vector3(x, 0.72 + (i % 2) * 0.12, 0.62), 0.055); });
+      const noseM = new THREE.MeshBasicMaterial({ color: "#242126", depthTest: false }); const noseG = new THREE.SphereGeometry(0.085, 10, 8);
+      accessoryMaterials.push(noseM); accessoryGeometries.push(noseG); const dogNose = new THREE.Mesh(noseG, noseM); dogNose.scale.set(1, 0.72, 0.62); attachToSurface(dogNose, new THREE.Vector3(0, 0.02, 1.08), 0.04);
     }
     if (speciesId === "chocolateIceCream") {
       const wingM = new THREE.MeshPhysicalMaterial({ color: "#17232e", roughness: 0.72 });
       const footM = new THREE.MeshPhysicalMaterial({ color: "#f6a82f", roughness: 0.58 });
-      const wingG = new THREE.CapsuleGeometry(0.15, 0.52, 5, 10); const footG = new THREE.SphereGeometry(0.2, 12, 8);
-      accessoryMaterials.push(wingM, footM); accessoryGeometries.push(wingG, footG);
+      const bellyM = new THREE.MeshPhysicalMaterial({ color: "#f5f4eb", roughness: 0.78 });
+      const wingG = new THREE.CapsuleGeometry(0.15, 0.52, 5, 10); const footG = new THREE.SphereGeometry(0.2, 12, 8); const bellyG = new THREE.SphereGeometry(0.48, 18, 14);
+      accessoryMaterials.push(wingM, footM, bellyM); accessoryGeometries.push(wingG, footG, bellyG);
       [-1,1].forEach((side) => { const wing = new THREE.Mesh(wingG, wingM); wing.rotation.z = side * 0.5; attachToSurface(wing, new THREE.Vector3(side * 0.72, 0.05, 0.28), 0.1); });
       [-1,1].forEach((side) => { const foot = new THREE.Mesh(footG, footM); foot.scale.set(1.45,0.48,0.82); attachToSurface(foot, new THREE.Vector3(side * 0.34, -1.02, 0.3), 0.08); });
+      const penguinBelly = new THREE.Mesh(bellyG, bellyM); penguinBelly.scale.set(1.05, 1.18, 0.2); attachToSurface(penguinBelly, new THREE.Vector3(0, -0.42, 0.95), 0.025);
       const beakG = new THREE.ConeGeometry(0.13, 0.28, 4); accessoryGeometries.push(beakG);
       const beak = new THREE.Mesh(beakG, footM); beak.rotation.x = Math.PI / 2; attachToSurface(beak, new THREE.Vector3(0, 0.02, 1.06), 0.08);
     }

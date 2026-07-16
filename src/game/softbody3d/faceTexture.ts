@@ -33,7 +33,7 @@ export interface MalangFacePalette {
   mouthColor: string;
   spots: readonly (readonly [number, number, number])[];
   spotOpacity?: number;
-  surfacePattern?: "beachBall";
+  surfacePattern?: "beachBall" | "clock";
   expression?: "curious" | "gentle" | "excited" | "dreamy";
   /** Only the melon-bread character uses the pull-to-blep mouth. */
   tongueOnPull?: boolean;
@@ -132,6 +132,27 @@ export class MalangFaceTexture {
       ctx.beginPath();
       ctx.ellipse(cx - rx * 0.24, cy - rx * 0.4, rx * 0.26, rx * 0.075, -0.45, 0, Math.PI * 2);
       ctx.fill();
+      ctx.restore();
+    }
+    if (this.palette.surfacePattern === "clock") {
+      ctx.save();
+      ctx.strokeStyle = "#9a784d";
+      ctx.lineCap = "round";
+      ctx.lineWidth = rx * 0.045;
+      ctx.beginPath(); ctx.arc(cx, cy, rx * 0.89, 0, Math.PI * 2); ctx.stroke();
+      ctx.lineWidth = rx * 0.018;
+      for (let i = 0; i < 12; i += 1) {
+        const a = i / 12 * Math.PI * 2 - Math.PI / 2;
+        const inner = i % 3 === 0 ? 0.69 : 0.74;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(a) * rx * inner, cy + Math.sin(a) * rx * inner);
+        ctx.lineTo(cx + Math.cos(a) * rx * 0.82, cy + Math.sin(a) * rx * 0.82);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = "#493a2d"; ctx.lineWidth = rx * 0.026;
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx - rx * 0.3, cy - rx * 0.22); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + rx * 0.04, cy - rx * 0.46); ctx.stroke();
+      ctx.fillStyle = "#493a2d"; ctx.beginPath(); ctx.arc(cx, cy, rx * 0.035, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
     }
 
