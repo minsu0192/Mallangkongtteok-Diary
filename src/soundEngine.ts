@@ -75,7 +75,8 @@ const SPECIES_SOUND: Record<MalangSpeciesId, SpeciesSoundProfile> = {
   crystalBall: { pitch: 1.32, gain: 0.74, sustain: 1.3, sparkle: 1 },
   rocket: { pitch: 0.72, gain: 1.08, sustain: 0.82, sparkle: 0.3 },
   fullMoon: { pitch: 1.18, gain: 0.72, sustain: 1.18, sparkle: 0.88 },
-  clock: { pitch: 1.42, gain: 0.82, sustain: 0.68, sparkle: 0.64 }
+  clock: { pitch: 1.42, gain: 0.82, sustain: 0.68, sparkle: 0.64 },
+  poop: { pitch: 0.82, gain: 1, sustain: 1.1, sparkle: 0.2 }
 };
 function clamp(value: number, min: number, max: number) {
   return Math.max(min, Math.min(max, value));

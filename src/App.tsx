@@ -58,6 +58,7 @@ const RECOMMENDED_BACKGROUND: Record<MalangSpeciesId, string> = {
   rocket: "launchPad",
   fullMoon: "moonNight",
   clock: "clockWorkshop",
+  poop: "restroom",
 };
 
 const backgroundOptions: BackgroundOption[] = [
@@ -78,6 +79,7 @@ const backgroundOptions: BackgroundOption[] = [
   { id: "launchPad", name: "발사대", value: "linear-gradient(180deg, #152748 0%, #5688ae 58%, #344356 59%, #151b25 100%)" },
   { id: "moonNight", name: "달밤", value: "radial-gradient(circle at 70% 18%, #fff4bf 0 7%, #40558b 8%, #172444 58%, #0c132b 100%)" },
   { id: "clockWorkshop", name: "시계 공방", value: "linear-gradient(135deg, #f7e5bd 0%, #b98c5c 52%, #574332 100%)" },
+  { id: "restroom", name: "화장실", value: "linear-gradient(180deg, #eafff2 0%, #eafff2 58%, #bfe8cf 59%, #8fbfa2 100%)" },
 ];
 
 const shopItems: ShopItem[] = [
@@ -96,7 +98,8 @@ const shopItems: ShopItem[] = [
   { mbti: "ISTJ", trait: "쭈욱", name: "슈크림콩떡이", description: "약속과 순서는 반듯하게, 슈크림 양도 꼼꼼히 지켜요.", speciesId: "custard" },
   { mbti: "ENTP", trait: "콰삭", name: "솜사탕콩떡이", description: "달콤한 구름 속에서 바사삭 새 장난을 발명해요.", speciesId: "cottonCandy" },
   { mbti: "INTJ", trait: "빙글", name: "구름콩떡이", description: "구름 위에서 다음 수를 그리는 몽글한 전략가예요.", speciesId: "cloud" },
-  { mbti: "ESTJ", trait: "정시", name: "시계콩떡이", description: "시간을 착착 맞추고 정시 모드로 일정을 이끌어요.", speciesId: "clock" }
+  { mbti: "ESTJ", trait: "정시", name: "시계콩떡이", description: "시간을 착착 맞추고 정시 모드로 일정을 이끌어요.", speciesId: "clock" },
+  { mbti: "ESFP", trait: "구린", name: "응가콩떡이", description: "파리가 꼬이고 모락모락 김이 나도, 미워하지 마 스페셜 친구예요!", speciesId: "poop" }
 ];
 
 const DEFAULT_BACKGROUND_ID = "sea";
