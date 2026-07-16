@@ -223,6 +223,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     let shellBaseIndex: Uint32Array | null = null;
     let shellRestPositions: Float32Array | null = null;
     const waxDamageNormals: THREE.Vector3[] = [];
+    const donutFaceAnchors: Array<{ object: THREE.Object3D; anchor: THREE.Vector3; lift: number }> = [];
     if (species.waxShell) {
     if (speciesId === "donut") {
       const facePartMaterial = new THREE.MeshBasicMaterial({ color: "#54352d", depthTest: false, depthWrite: false });
@@ -230,14 +231,21 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       const noseGeometry = new THREE.SphereGeometry(0.055, 12, 8);
       const mouthGeometry = new THREE.TorusGeometry(0.105, 0.025, 8, 20, Math.PI);
       accessoryMaterials.push(facePartMaterial); accessoryGeometries.push(eyeGeometry, noseGeometry, mouthGeometry);
-      const donutFace = new THREE.Group();
-      const leftEye = new THREE.Mesh(eyeGeometry, facePartMaterial); leftEye.position.set(-0.28, -0.42, 0.59);
-      const rightEye = new THREE.Mesh(eyeGeometry, facePartMaterial); rightEye.position.set(0.28, -0.42, 0.59);
-      const nose = new THREE.Mesh(noseGeometry, facePartMaterial); nose.position.set(0, -0.58, 0.63);
-      const mouth = new THREE.Mesh(mouthGeometry, facePartMaterial); mouth.position.set(0, -0.69, 0.61); mouth.rotation.z = Math.PI;
-      donutFace.add(leftEye, rightEye, nose, mouth);
-      donutFace.traverse((part) => { part.renderOrder = 30; });
-      mesh.add(donutFace);
+      const leftEye = new THREE.Mesh(eyeGeometry, facePartMaterial);
+      const rightEye = new THREE.Mesh(eyeGeometry, facePartMaterial);
+      const nose = new THREE.Mesh(noseGeometry, facePartMaterial);
+      const mouth = new THREE.Mesh(mouthGeometry, facePartMaterial); mouth.rotation.z = Math.PI;
+      [leftEye, rightEye, nose, mouth].forEach((part) => { part.renderOrder = 30; });
+      // Face parts must track the deforming shell surface each frame (see
+      // attachToSurface below) instead of sitting at a fixed local offset —
+      // a fixed offset is what made the eyes/nose/mouth appear to float
+      // above the body whenever the wax shell dented or jiggled.
+      donutFaceAnchors.push(
+        { object: leftEye, anchor: new THREE.Vector3(-0.28, -0.42, 0.59), lift: 0.045 },
+        { object: rightEye, anchor: new THREE.Vector3(0.28, -0.42, 0.59), lift: 0.045 },
+        { object: nose, anchor: new THREE.Vector3(0, -0.58, 0.63), lift: 0.045 },
+        { object: mouth, anchor: new THREE.Vector3(0, -0.69, 0.61), lift: 0.03 }
+      );
     }
       shellMaterial = new THREE.MeshPhysicalMaterial({ color: species.waxShell.shellColor, roughness: speciesId === "donut" ? 0.68 : 0.27, metalness: 0, clearcoat: speciesId === "donut" ? 0.08 : 1, clearcoatRoughness: speciesId === "donut" ? 0.82 : 0.12, transparent: true, opacity: speciesId === "donut" ? 0.94 : 0.58, depthWrite: false, side: THREE.DoubleSide });
       accessoryMaterials.push(shellMaterial);
@@ -406,6 +414,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     if (rocketLeftFin) attachToSurface(rocketLeftFin, new THREE.Vector3(-0.64, -0.9, 0), 0.08);
     if (rocketRightFin) attachToSurface(rocketRightFin, new THREE.Vector3(0.64, -0.9, 0), 0.08);
     if (rocketFlame) attachToSurface(rocketFlame, new THREE.Vector3(0, -1.3, 0), 0.42);
+    donutFaceAnchors.forEach(({ object, anchor, lift }) => attachToSurface(object, anchor, lift));
     if (species.accessory === "leaf") {
       // Rebuild the peach topper from dedicated beveled shapes instead of a
       // stretched sphere, matching the reference icon silhouette.
@@ -777,6 +786,35 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       }
     };
 
+    // The final break should read as the whole shell crumbling apart, not a
+    // single chip popping off one spot — spawn debris spread evenly across
+    // the shell surface (via a fibonacci sphere) instead of one local origin,
+    // and bias motion downward/draggy so pieces tumble and settle instead of
+    // firing outward like a fountain.
+    const shatterFragmentsAcrossShell = (now: number, strength: number) => {
+      mesh.updateMatrixWorld(true);
+      const count = waxFragments.length;
+      const golden = Math.PI * (3 - Math.sqrt(5));
+      for (let index = 0; index < count; index += 1) {
+        const fragment = waxFragments[index];
+        const y = count <= 1 ? 0 : 1 - (index / (count - 1)) * 2;
+        const radiusAtY = Math.sqrt(Math.max(0, 1 - y * y));
+        const theta = golden * index;
+        const localNormal = new THREE.Vector3(Math.cos(theta) * radiusAtY, y, Math.sin(theta) * radiusAtY).normalize();
+        const worldPoint = mesh.localToWorld(localNormal.clone().multiplyScalar(BLOB_RADIUS * 1.01));
+        const worldNormal = localNormal.clone().transformDirection(mesh.matrixWorld).normalize();
+        fragment.mesh.position.copy(worldPoint);
+        fragment.mesh.scale.set(0.3 + Math.random() * 0.6, 0.16 + Math.random() * 0.42, 0.12 + Math.random() * 0.3);
+        fragment.velocity.copy(worldNormal).multiplyScalar((0.32 + Math.random() * 0.36) * strength);
+        fragment.velocity.y -= 0.18 + Math.random() * 0.28;
+        fragment.velocity.x += (Math.random() - 0.5) * 0.25;
+        fragment.velocity.z += (Math.random() - 0.5) * 0.25;
+        fragment.spin.set((Math.random() - 0.5) * 9, (Math.random() - 0.5) * 9, (Math.random() - 0.5) * 11);
+        fragment.bornAt = now;
+        fragment.mesh.visible = true;
+      }
+    };
+
     const shatterWax = (localOrigin: THREE.Vector3, now: number) => {
       if (!species.waxShell || waxBroken) return;
       waxBroken = true; waxProgress = 1;
@@ -790,7 +828,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       else if (speciesId === "greenApple") { material.emissiveIntensity = 0.08; material.roughness = 0.16; material.clearcoat = 1; material.clearcoatRoughness = 0.06; }
       else if (speciesId === "chocolateIceCream") { material.emissiveIntensity = 0.1; material.roughness = 0.5; material.clearcoat = 0.18; }
       else { material.emissiveIntensity = 0.08; material.roughness = 0.72; material.clearcoat = 0.1; }
-      emitWaxFragments(localOrigin, now, waxFragments.length, 1.25);
+      shatterFragmentsAcrossShell(now, 1.1);
       const breakLine = speciesId === "cottonCandy" ? "파사사삭콩! 솜결이 쭈욱콩!" : speciesId === "greenApple" ? "오도독 콰삭콩! 과즙이 쭈욱콩!" : speciesId === "chocolateIceCream" ? "꾸덕 꽈아삭콩! 쪼꼬가 쭈욱콩!" : "아이싱 파사삭콩! 반죽이 쭈욱콩!";
       platformBridge.haptic?.(speciesId === "chocolateIceCream" ? "rumble" : speciesId === "cottonCandy" ? "medium" : "heavy"); soundEngine.play("waxBreak", { intensity: 1, speciesId }); showSpeechText(breakLine, now, true);
     };
@@ -1395,13 +1433,18 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         }
       }
       if (waxFragments.length > 0) {
+        const fragmentLifeMs = 1300;
         for (const fragment of waxFragments) {
           if (!fragment.mesh.visible) continue; const age = now - fragment.bornAt;
-          if (age > 900) { fragment.mesh.visible = false; continue; }
-          const fragmentGravity = speciesId === "cottonCandy" ? 1.15 : speciesId === "greenApple" ? 5.8 : speciesId === "chocolateIceCream" ? 7.4 : 4.3;
-          fragment.velocity.y -= fragmentGravity * dt; fragment.mesh.position.addScaledVector(fragment.velocity, dt);
-          fragment.mesh.rotation.x += fragment.spin.x * dt; fragment.mesh.rotation.y += fragment.spin.y * dt; fragment.mesh.rotation.z += fragment.spin.z * dt;
-          const fade = clamp(1 - age / 900, 0, 1); fragment.mesh.scale.multiplyScalar(0.985 + fade * 0.012);
+          if (age > fragmentLifeMs) { fragment.mesh.visible = false; continue; }
+          const fragmentGravity = speciesId === "cottonCandy" ? 1.4 : speciesId === "greenApple" ? 6.2 : speciesId === "chocolateIceCream" ? 7.6 : 6;
+          fragment.velocity.y -= fragmentGravity * dt;
+          fragment.velocity.multiplyScalar(Math.max(0, 1 - dt * 1.15));
+          fragment.mesh.position.addScaledVector(fragment.velocity, dt);
+          const life = age / fragmentLifeMs;
+          const spinDamp = 1 - Math.min(0.7, life * 0.8);
+          fragment.mesh.rotation.x += fragment.spin.x * dt * spinDamp; fragment.mesh.rotation.y += fragment.spin.y * dt * spinDamp; fragment.mesh.rotation.z += fragment.spin.z * dt * spinDamp;
+          fragment.mesh.scale.multiplyScalar(life > 0.65 ? 0.955 : 0.998);
         }
       }
       faceTexture.update({

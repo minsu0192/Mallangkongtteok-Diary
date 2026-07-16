@@ -237,7 +237,30 @@ class SoundEngine {
         this.noiseBurst(o, now + 0.012, crunch === "dense" ? 0.075 : 0.035, waxVolume * (crunch === "crisp" ? 0.46 : 0.26), crackHighpass);
       } },
       waxCrack: { duration: 0.15, render: (o) => { this.noiseBurst(o, now, crunch === "dense" ? 0.09 : 0.06, waxVolume * (crunch === "dense" ? 1.45 : 1.15), crackHighpass); this.tone(o, now, crackTone * pitch, crackTone * 0.38 * pitch, crunch === "dense" ? 0.075 : 0.045, waxVolume * 0.44, crunch === "dense" ? "sawtooth" : "square"); if (crunch === "crisp") this.tone(o, now + 0.035, 1380 * pitch, 620 * pitch, 0.04, waxVolume * 0.32, "triangle"); } },
-      waxBreak: { duration: 0.46, render: (o) => { this.noiseBurst(o, now, crunch === "dense" ? 0.34 : 0.25, waxVolume * (crunch === "dense" ? 1.8 : 1.5), Math.max(280, crackHighpass * 0.48)); this.noiseBurst(o, now + 0.075, 0.18, waxVolume * (crunch === "airy" ? 0.58 : 0.82), crunch === "icing" ? 980 : Math.max(360, crackHighpass * 0.72)); for (let i = 0; i < breakPieces; i += 1) { const spacing = crunch === "icing" ? 0.035 : crunch === "crisp" ? 0.029 : 0.023; const base = crackTone * (0.72 + i * 0.08); this.tone(o, now + i * spacing, base * pitch, base * (crunch === "dense" ? 0.28 : 0.42) * pitch, crunch === "dense" ? 0.13 : 0.075, waxVolume * Math.max(0.18, 0.76 - i * 0.055), crunch === "dense" ? "sawtooth" : "triangle"); } } },
+      waxBreak: { duration: 0.85, render: (o) => {
+        // Big impact crack first.
+        this.noiseBurst(o, now, crunch === "dense" ? 0.34 : 0.25, waxVolume * (crunch === "dense" ? 1.8 : 1.5), Math.max(280, crackHighpass * 0.48));
+        this.noiseBurst(o, now + 0.075, 0.18, waxVolume * (crunch === "airy" ? 0.58 : 0.82), crunch === "icing" ? 980 : Math.max(360, crackHighpass * 0.72));
+        // The actual crumble reads as real shell debris (grainy filtered noise
+        // with jittered timing/frequency) rather than a clean sweeping-tone
+        // arpeggio, which is what made it sound synthetic instead of crunchy.
+        const crumbleCount = breakPieces * 3;
+        for (let i = 0; i < crumbleCount; i += 1) {
+          const spread = i / crumbleCount;
+          const t = now + 0.05 + spread * 0.62 + (Math.random() - 0.5) * 0.018;
+          const burstDuration = 0.018 + Math.random() * (crunch === "dense" ? 0.05 : 0.032);
+          const freq = crackHighpass * (0.55 + Math.random() * 1.3);
+          const decay = Math.max(0.15, 1 - spread * 0.85);
+          this.noiseBurst(o, t, burstDuration, waxVolume * decay * (crunch === "dense" ? 0.95 : 0.72), freq);
+        }
+        // A handful of low tonal knocks give the crumble body/weight so it
+        // doesn't sit as pure hiss.
+        const knocks = Math.min(4, breakPieces);
+        for (let i = 0; i < knocks; i += 1) {
+          const base = crackTone * (0.42 + Math.random() * 0.22);
+          this.tone(o, now + i * 0.1 + Math.random() * 0.02, base * pitch, base * 0.3 * pitch, 0.06, waxVolume * 0.3, crunch === "dense" ? "sawtooth" : "triangle");
+        }
+      } },
       stickyStretch: { duration: 0.2 * d, render: (o) => { const start = crunch === "dense" ? 105 : crunch === "crisp" ? 175 : 145; this.tone(o, now, start * pitch, (start + (crunch === "airy" ? 155 : 105)) * pitch, 0.17 * d, waxVolume, "sawtooth"); this.noiseBurst(o, now, 0.13, waxVolume * (crunch === "dense" ? 0.3 : 0.18), crunch === "crisp" ? 320 : 180); } }
     };
     if (profile.material === "elasticBall") {
