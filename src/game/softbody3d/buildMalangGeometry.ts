@@ -284,9 +284,11 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
     } else if (silhouette === "toast") {
       const tx = Math.sign(normalizedX) * Math.pow(Math.abs(normalizedX), 0.64);
       const ty = Math.sign(normalizedY) * Math.pow(Math.abs(normalizedY), 0.72);
-      const shoulder = Math.max(0, ty) * (0.13 - Math.exp(-tx * tx * 22) * 0.1);
-      newX = tx * radius * xScale * (0.88 + Math.max(0, ty) * 0.08);
-      newY = (ty + shoulder) * radius * ySquash;
+      const domeBand = THREE.MathUtils.smoothstep(ty, 0.18, 0.92);
+      const domeWave = (0.08 + 0.045 * Math.cos(tx * Math.PI * 3)) * domeBand;
+      const shoulder = Math.max(0, ty) * (0.09 - Math.exp(-tx * tx * 24) * 0.045);
+      newX = tx * radius * xScale * (0.92 + Math.max(0, ty) * 0.06);
+      newY = (ty + shoulder + domeWave) * radius * ySquash;
       if (newY < -radius * 0.68) newY = -radius * 0.68 + (newY + radius * 0.68) * 0.18;
       newZ = (z / radius) * radius * 0.58;
     } else if (silhouette === "cloud" || silhouette === "peach") {

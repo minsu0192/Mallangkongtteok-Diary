@@ -32,6 +32,7 @@ export interface MalangFacePalette {
   eyeColor: string;
   mouthColor: string;
   spots: readonly (readonly [number, number, number])[];
+  spotOpacity?: number;
   surfacePattern?: "beachBall";
   expression?: "curious" | "gentle" | "excited" | "dreamy";
   /** Only the melon-bread character uses the pull-to-blep mouth. */
@@ -136,7 +137,7 @@ export class MalangFaceTexture {
 
     ctx.save();
     for (const [px, py, pr] of this.palette.spots) {
-      ctx.globalAlpha = 0.16;
+      ctx.globalAlpha = this.palette.spotOpacity ?? 0.16;
       ctx.fillStyle = this.palette.spotColor;
       ctx.beginPath();
       ctx.ellipse(size * px, size * py, size * pr, size * pr * 0.72, 0.35, 0, Math.PI * 2);

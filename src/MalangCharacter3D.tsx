@@ -258,6 +258,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     let nextHeartAt = 0;
     let poopSwirlMid: THREE.Mesh | null = null;
     let poopSwirlTip: THREE.Mesh | null = null;
+    let poopDetails: THREE.Group | null = null;
     const flyParticles: Array<{ object: THREE.Group; phase: number; radius: number; speed: number; heightPhase: number }> = [];
     const stinkParticles: Array<{ sprite: THREE.Sprite; born: number; sway: number }> = [];
     let nextStinkAt = 0;
@@ -268,32 +269,34 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       // rabbit-ear silhouette. Bigger eyes plus a tiny white sparkle and soft
       // cheek blush are what actually sell "cute" — flat small dot-eyes with
       // no highlight read as lifeless/beady.
-      const fur = new THREE.MeshPhysicalMaterial({ color: "#fffdf7", roughness: 0.78, clearcoat: 0.14 });
-      const pink = new THREE.MeshPhysicalMaterial({ color: "#f6b9c8", roughness: 0.68 });
-      const dark = new THREE.MeshBasicMaterial({ color: "#3d3339" });
+      const fur = new THREE.MeshPhysicalMaterial({ color: "#aeb4c0", roughness: 0.82, clearcoat: 0.08 });
+      const pink = new THREE.MeshPhysicalMaterial({ color: "#e9a9bd", roughness: 0.72 });
+      const dark = new THREE.MeshBasicMaterial({ color: "#674b86" });
+      const uniform = new THREE.MeshPhysicalMaterial({ color: "#476f99", roughness: 0.58 });
       const blush = new THREE.MeshBasicMaterial({ color: "#ffb0c4", transparent: true, opacity: 0.55, depthTest: false, depthWrite: false });
       const bodyG = new THREE.SphereGeometry(0.32, 20, 16);
       const headG = new THREE.SphereGeometry(0.5, 24, 18);
-      const earConeG = new THREE.CapsuleGeometry(0.105, 0.25, 6, 12);
-      const innerEarG = new THREE.CapsuleGeometry(0.052, 0.17, 5, 10);
-      const eyeG = new THREE.SphereGeometry(0.082, 12, 10);
+      const earConeG = new THREE.CapsuleGeometry(0.105, 0.43, 6, 12);
+      const innerEarG = new THREE.CapsuleGeometry(0.052, 0.33, 5, 10);
+      const eyeG = new THREE.SphereGeometry(0.098, 14, 12);
       const sparkleG = new THREE.SphereGeometry(0.022, 6, 6);
       const cheekG = new THREE.SphereGeometry(0.09, 8, 6);
       const tailG = new THREE.SphereGeometry(0.17, 10, 8);
       const noseG = new THREE.SphereGeometry(0.05, 8, 6);
-      accessoryMaterials.push(fur, pink, dark, blush);
+      accessoryMaterials.push(fur, pink, dark, blush, uniform);
       accessoryGeometries.push(bodyG, headG, earConeG, innerEarG, eyeG, sparkleG, cheekG, tailG, noseG);
       for (let i = 0; i < 12; i += 1) {
         const bunny = new THREE.Group();
         const body = new THREE.Mesh(bodyG, fur); body.scale.set(1.05, 0.92, 0.92); body.position.y = -0.31;
+        const vest = new THREE.Mesh(bodyG, uniform); vest.scale.set(0.82, 0.58, 0.9); vest.position.set(0, -0.34, 0.11);
         const head = new THREE.Mesh(headG, fur); head.position.set(0, 0.2, 0.08);
         const buildEar = (side: number) => {
           const ear = new THREE.Group();
           const outer = new THREE.Mesh(earConeG, fur); outer.position.y = 0.16;
           const inner = new THREE.Mesh(innerEarG, pink); inner.position.set(0, 0.16, 0.09); inner.scale.set(0.72, 0.86, 0.45);
           ear.add(outer, inner);
-          ear.position.set(side * 0.18, 0.48, -0.01);
-          ear.rotation.z = side * -0.18;
+          ear.position.set(side * 0.18, 0.55, -0.01);
+          ear.rotation.z = side * -0.11;
           ear.rotation.x = -0.08;
           return ear;
         };
@@ -307,7 +310,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         const rightCheek = leftCheek.clone(); rightCheek.position.x = 0.25;
         const nose = new THREE.Mesh(noseG, pink); nose.scale.set(0.75, 0.55, 0.65); nose.position.set(0, 0.13, 0.52);
         const tail = new THREE.Mesh(tailG, fur); tail.position.set(0.34, -0.3, -0.1);
-        bunny.add(body, head, leftEar, rightEar, leftEye, rightEye, leftSparkle, rightSparkle, leftCheek, rightCheek, nose, tail);
+        bunny.add(body, vest, head, leftEar, rightEar, leftEye, rightEye, leftSparkle, rightSparkle, leftCheek, rightCheek, nose, tail);
         bunny.visible = false; bunny.scale.setScalar(0.36); scene.add(bunny);
         rabbitParticles.push({ object: bunny, born: -Infinity, velocity: new THREE.Vector3() });
       }
@@ -426,6 +429,20 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       accessoryGeometries.push(swirlMidG, swirlTipG);
       poopSwirlMid = new THREE.Mesh(swirlMidG, swirlMidM); poopSwirlMid.scale.set(0.92, 0.7, 0.92);
       poopSwirlTip = new THREE.Mesh(swirlTipG, swirlTipM); poopSwirlTip.scale.set(0.85, 0.66, 0.85);
+      poopDetails = new THREE.Group();
+      const clayM = new THREE.MeshPhysicalMaterial({ color: "#95623f", roughness: 0.94, clearcoat: 0 });
+      const limbG = new THREE.CapsuleGeometry(0.07, 0.18, 5, 8);
+      const stemM = new THREE.MeshBasicMaterial({ color: "#5f8d42" });
+      const flowerM = new THREE.MeshBasicMaterial({ color: "#f5cf42" });
+      const stemG = new THREE.CylinderGeometry(0.025, 0.03, 0.52, 8);
+      const petalG = new THREE.SphereGeometry(0.07, 8, 6);
+      accessoryMaterials.push(clayM, stemM, flowerM); accessoryGeometries.push(limbG, stemG, petalG);
+      [-1, 1].forEach((side) => {
+        const arm = new THREE.Mesh(limbG, clayM); arm.position.set(side * 0.72, -0.02, 0); arm.rotation.z = side * -0.72; poopDetails!.add(arm);
+        const foot = new THREE.Mesh(limbG, clayM); foot.position.set(side * 0.32, -0.78, 0); foot.rotation.z = side * 0.35; poopDetails!.add(foot);
+      });
+      const stem = new THREE.Mesh(stemG, stemM); stem.position.set(0.72, 0.72, 0); stem.rotation.z = -0.15; poopDetails.add(stem);
+      for (let p = 0; p < 8; p += 1) { const petal = new THREE.Mesh(petalG, flowerM); const a = p / 8 * Math.PI * 2; petal.position.set(0.72 + Math.cos(a) * 0.12, 0.98 + Math.sin(a) * 0.12, 0); petal.scale.set(1.4, 0.55, 0.5); petal.rotation.z = a; poopDetails.add(petal); }
 
       // A little swarm of flies that endlessly loops around the head — pure
       // ambient decoration, not tied to touch at all.
@@ -484,7 +501,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       mesh.add(object);
       surfaceAttachments.push({ object, vertex: closest, lift, baseScale: object.scale.clone(), orientationOffset });
     };
-    if (clockDial) attachToSurface(clockDial, new THREE.Vector3(0, 0, 1.1), 0.025);
+    if (clockDial) mesh.add(clockDial);
     if (clockLeftBell) attachToSurface(clockLeftBell, new THREE.Vector3(-0.56, 1.0, 0.48), 0.24);
     if (clockRightBell) attachToSurface(clockRightBell, new THREE.Vector3(0.56, 1.0, 0.48), 0.24);
     if (clockHammer) attachToSurface(clockHammer, new THREE.Vector3(0, 0.84, 0.66), 0.1);
@@ -492,6 +509,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     if (clockRightFoot) attachToSurface(clockRightFoot, new THREE.Vector3(0.46, -1.06, 0.34), 0.08);
     if (poopSwirlMid) attachToSurface(poopSwirlMid, new THREE.Vector3(0, 0.6, 0.4), 0.2);
     if (poopSwirlTip) attachToSurface(poopSwirlTip, new THREE.Vector3(0, 1.15, 0.18), 0.12);
+    if (poopDetails) attachToSurface(poopDetails, new THREE.Vector3(0, 0, 1.0), 0.08);
     if (toastInset) attachToSurface(toastInset, new THREE.Vector3(0, 0, 1.0), 0.055);
     if (rocketNose) attachToSurface(rocketNose, new THREE.Vector3(0, 1.32, 0), 0.28);
     if (rocketEngine) attachToSurface(rocketEngine, new THREE.Vector3(0, -1.28, 0), 0.08);
@@ -512,6 +530,10 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       const shellM = new THREE.MeshPhysicalMaterial({ color: "#176d98", roughness: 0.48, clearcoat: 0.34 });
       const shellG = new THREE.TorusGeometry(0.82, 0.055, 8, 28); accessoryMaterials.push(shellM); accessoryGeometries.push(shellG);
       const shellRim = new THREE.Mesh(shellG, shellM); shellRim.scale.y = 0.72; attachToSurface(shellRim, new THREE.Vector3(0, 0, -1.05), 0.02);
+      const earG = new THREE.CapsuleGeometry(0.12, 0.38, 5, 10); const tailG = new THREE.TorusGeometry(0.28, 0.085, 8, 20, Math.PI * 1.65);
+      accessoryGeometries.push(earG, tailG);
+      [-1,1].forEach((side) => { const ear = new THREE.Mesh(earG, limbM); ear.rotation.z = side * 0.3; attachToSurface(ear, new THREE.Vector3(side * 0.48, 0.86, 0.34), 0.13); });
+      const curledTail = new THREE.Mesh(tailG, limbM); curledTail.rotation.z = -0.65; attachToSurface(curledTail, new THREE.Vector3(0.82, -0.38, -0.46), 0.14);
     }
     if (speciesId === "greenApple") {
       const furM = new THREE.MeshPhysicalMaterial({ color: "#fffdf8", roughness: 0.9 });
@@ -519,6 +541,8 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       accessoryMaterials.push(furM); accessoryGeometries.push(earG, tailG);
       [-1,1].forEach((side) => { const ear = new THREE.Mesh(earG, furM); ear.rotation.z = side * 0.34; attachToSurface(ear, new THREE.Vector3(side * 0.52, 0.9, 0.38), 0.12); });
       const tail = new THREE.Mesh(tailG, furM); tail.rotation.z = -0.8; attachToSurface(tail, new THREE.Vector3(0.82, -0.34, -0.52), 0.12);
+      const puffG = new THREE.SphereGeometry(0.22, 12, 9); accessoryGeometries.push(puffG);
+      [-0.58,-0.29,0,0.29,0.58].forEach((x, i) => { const puff = new THREE.Mesh(puffG, furM); puff.scale.set(1.15, i === 2 ? 1.2 : 0.95, 0.72); attachToSurface(puff, new THREE.Vector3(x, 0.72 + (i % 2) * 0.12, 0.62), 0.055); });
     }
     if (speciesId === "chocolateIceCream") {
       const wingM = new THREE.MeshPhysicalMaterial({ color: "#17232e", roughness: 0.72 });
@@ -527,6 +551,8 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       accessoryMaterials.push(wingM, footM); accessoryGeometries.push(wingG, footG);
       [-1,1].forEach((side) => { const wing = new THREE.Mesh(wingG, wingM); wing.rotation.z = side * 0.5; attachToSurface(wing, new THREE.Vector3(side * 0.72, 0.05, 0.28), 0.1); });
       [-1,1].forEach((side) => { const foot = new THREE.Mesh(footG, footM); foot.scale.set(1.45,0.48,0.82); attachToSurface(foot, new THREE.Vector3(side * 0.34, -1.02, 0.3), 0.08); });
+      const beakG = new THREE.ConeGeometry(0.13, 0.28, 4); accessoryGeometries.push(beakG);
+      const beak = new THREE.Mesh(beakG, footM); beak.rotation.x = Math.PI / 2; attachToSurface(beak, new THREE.Vector3(0, 0.02, 1.06), 0.08);
     }
     if (speciesId === "donut") {
       const whiteM = new THREE.MeshPhysicalMaterial({ color: "#f7f6f2", roughness: 0.82 });
