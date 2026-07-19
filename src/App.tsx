@@ -87,7 +87,7 @@ const shopItems: ShopItem[] = [
   { mbti: "ENFP", trait: "통통", name: "비치볼콩떡이", description: "새 친구만 보면 통통 튀며 파티를 시작해요!", speciesId: "beachBall" },
   { mbti: "INFP", trait: "몽글", name: "복숭아콩떡이", description: "작은 마음도 소중히 품는 말랑한 감성 콩떡이에요.", speciesId: "peach" },
   { mbti: "INFJ", trait: "따뜻", name: "계란후라이콩떡이", description: "조용히 노른자 온기를 품고 친구의 마음을 따뜻하게 데워줘요.", speciesId: "crystalBall" },
-  { mbti: "ESFP", trait: "신나", name: "펭귄콩떡이", description: "즐거운 일이면 누구보다 먼저 뛰어들어 모두를 웃게 해요!", speciesId: "chocolateIceCream" },
+  { mbti: "ESFP", trait: "신나", name: "강아지콩떡이", description: "부르면 바로 달려오는 장난꾸러기! 즐거운 일이면 누구보다 먼저 뛰어들어요.", speciesId: "chocolateIceCream" },
   { mbti: "ESFJ", trait: "다정", name: "얼룩고양이콩떡이", description: "친구들의 기분을 살피고 포근하게 모두를 챙겨줘요.", speciesId: "donut" },
   { mbti: "ENFJ", trait: "미끌", name: "비누콩떡이", description: "기분까지 뽀득하게 씻어주는 다정한 응원단장이에요.", speciesId: "soap" },
   { mbti: "ENTJ", trait: "발사", name: "로켓콩떡이", description: "목표를 정하고 추진력을 모아 정확히 날아가요.", speciesId: "rocket" },

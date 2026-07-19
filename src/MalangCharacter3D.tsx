@@ -385,16 +385,55 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     if (rocketRightFin) attachToSurface(rocketRightFin, new THREE.Vector3(0.64, -0.9, 0), 0.08);
     if (rocketFlame) attachToSurface(rocketFlame, new THREE.Vector3(0, -1.3, 0), 0.42);
     if (speciesId === "chocolateIceCream") {
-      const wingM = new THREE.MeshPhysicalMaterial({ color: "#20272c", roughness: 0.78 });
-      const footM = new THREE.MeshPhysicalMaterial({ color: "#f6a82f", roughness: 0.58 });
-      const bellyM = new THREE.MeshPhysicalMaterial({ color: "#fffefa", roughness: 0.82 });
-      const wingG = new THREE.CapsuleGeometry(0.11, 0.36, 5, 10); const footG = new THREE.SphereGeometry(0.17, 12, 8); const bellyG = new THREE.SphereGeometry(0.5, 18, 14);
-      accessoryMaterials.push(wingM, footM, bellyM); accessoryGeometries.push(wingG, footG, bellyG);
-      [-1,1].forEach((side) => { const wing = new THREE.Mesh(wingG, wingM); wing.rotation.z = side * 0.48; attachToSurface(wing, new THREE.Vector3(side * 0.58, -0.08, 0.32), -0.1); });
-      [-1,1].forEach((side) => { const foot = new THREE.Mesh(footG, footM); foot.scale.set(1.15,0.34,0.64); attachToSurface(foot, new THREE.Vector3(side * 0.27, -0.93, 0.3), -0.13); });
-      const penguinBelly = new THREE.Mesh(bellyG, bellyM); penguinBelly.scale.set(0.92, 1.08, 0.1); attachToSurface(penguinBelly, new THREE.Vector3(0, -0.3, 0.78), -0.13);
-      const beakG = new THREE.ConeGeometry(0.1, 0.2, 4); accessoryGeometries.push(beakG);
-      const beak = new THREE.Mesh(beakG, footM); beak.rotation.x = Math.PI / 2; attachToSurface(beak, new THREE.Vector3(0, 0.02, 0.96), -0.025);
+      const earM = new THREE.MeshPhysicalMaterial({ color: "#b76f3d", roughness: 0.84 });
+      const innerEarM = new THREE.MeshPhysicalMaterial({ color: "#e8a57e", roughness: 0.88 });
+      const earG = new THREE.CapsuleGeometry(0.2, 0.42, 8, 14);
+      const innerEarG = new THREE.CapsuleGeometry(0.11, 0.3, 6, 12);
+      accessoryMaterials.push(earM, innerEarM);
+      accessoryGeometries.push(earG, innerEarG);
+      [-1, 1].forEach((side) => {
+        const ear = new THREE.Group();
+        const outer = new THREE.Mesh(earG, earM);
+        const inner = new THREE.Mesh(innerEarG, innerEarM);
+        inner.position.z = 0.17;
+        inner.scale.set(0.78, 0.82, 0.4);
+        ear.add(outer, inner);
+        ear.rotation.z = side * 0.52;
+        ear.scale.set(0.9, 1.08, 0.72);
+        attachToSurface(ear, new THREE.Vector3(side * 0.57, 0.5, 0.38), -0.05);
+      });
+    }
+    if (speciesId === "greenApple") {
+      const pastryM = new THREE.MeshPhysicalMaterial({ color: "#d88d38", roughness: 0.82, vertexColors: false });
+      const pastryEdgeM = new THREE.MeshPhysicalMaterial({ color: "#9a5427", roughness: 0.86, vertexColors: false });
+      const tailShape = new THREE.Shape();
+      tailShape.moveTo(0.16, 0);
+      tailShape.bezierCurveTo(-0.05, 0.12, -0.34, 0.5, -0.58, 0.58);
+      tailShape.quadraticCurveTo(-0.7, 0.12, -0.58, 0);
+      tailShape.quadraticCurveTo(-0.7, -0.12, -0.58, -0.58);
+      tailShape.bezierCurveTo(-0.34, -0.5, -0.05, -0.12, 0.16, 0);
+      const finShape = new THREE.Shape();
+      finShape.moveTo(-0.46, 0);
+      finShape.bezierCurveTo(-0.3, 0.28, 0.12, 0.42, 0.46, 0);
+      finShape.quadraticCurveTo(0, -0.08, -0.46, 0);
+      const partOptions = { depth: 0.2, bevelEnabled: true, bevelSize: 0.055, bevelThickness: 0.05, bevelSegments: 4 };
+      const tailG = new THREE.ExtrudeGeometry(tailShape, partOptions);
+      const finG = new THREE.ExtrudeGeometry(finShape, { ...partOptions, depth: 0.14, bevelSize: 0.035 });
+      tailG.center();
+      finG.center();
+      accessoryMaterials.push(pastryM, pastryEdgeM);
+      accessoryGeometries.push(tailG, finG);
+      const tail = new THREE.Mesh(tailG, pastryM);
+      tail.position.set(-1.08, 0, -0.02);
+      tail.scale.set(1.04, 1, 0.9);
+      const topFin = new THREE.Mesh(finG, pastryEdgeM);
+      topFin.position.set(-0.14, 0.85, -0.04);
+      topFin.scale.set(0.78, 0.72, 0.72);
+      const sideFin = new THREE.Mesh(finG, pastryEdgeM);
+      sideFin.position.set(-0.08, -0.08, 0.71);
+      sideFin.rotation.z = -0.68;
+      sideFin.scale.set(0.58, 0.5, 0.58);
+      mesh.add(tail, topFin, sideFin);
     }
     if (speciesId === "donut") {
       const whiteM = new THREE.MeshPhysicalMaterial({ color: "#fffaf2", roughness: 0.86 });
@@ -408,11 +447,11 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       earG.center();
       accessoryMaterials.push(whiteM, orangeM); accessoryGeometries.push(earG);
       const leftEar = new THREE.Mesh(earG, whiteM);
-      leftEar.scale.set(0.92, 0.9, 0.72);
+      leftEar.scale.set(1.02, 0.82, 0.72);
       leftEar.rotation.z = 0.16;
       attachToSurface(leftEar, new THREE.Vector3(-0.46, 0.78, 0.34), 0.08);
       const rightEar = new THREE.Mesh(earG, orangeM);
-      rightEar.scale.set(0.92, 0.9, 0.72);
+      rightEar.scale.set(1.02, 0.82, 0.72);
       rightEar.rotation.z = -0.16;
       attachToSurface(rightEar, new THREE.Vector3(0.46, 0.78, 0.34), 0.08);
     }
