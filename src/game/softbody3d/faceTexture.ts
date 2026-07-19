@@ -249,8 +249,17 @@ export class MalangFaceTexture {
 
     if (this.palette.surfacePattern === "cat") {
       ctx.save();
+      ctx.fillStyle = "#29252a";
+      ctx.globalAlpha = 0.72;
+      ctx.beginPath();
+      ctx.ellipse(cx - rx * 0.3, cy - rx * 0.34, rx * 0.16, rx * 0.19, -0.35, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#d67c43";
+      ctx.beginPath();
+      ctx.ellipse(cx + rx * 0.31, cy - rx * 0.33, rx * 0.15, rx * 0.18, 0.35, 0, Math.PI * 2);
+      ctx.fill();
       ctx.strokeStyle = this.palette.mouthColor;
-      ctx.globalAlpha = 0.74;
+      ctx.globalAlpha = 0.8;
       ctx.lineWidth = rx * 0.014;
       ctx.lineCap = "round";
       for (const side of [-1, 1]) {
@@ -278,15 +287,15 @@ export class MalangFaceTexture {
 
     if (this.palette.surfacePattern === "dog") {
       ctx.save();
-      ctx.fillStyle = "#f7f3ec";
-      ctx.globalAlpha = 0.96;
+      ctx.fillStyle = "#f1ece5";
+      ctx.globalAlpha = 1;
       ctx.beginPath();
-      ctx.ellipse(cx - rx * 0.085, cy + rx * 0.105, rx * 0.15, rx * 0.12, -0.08, 0, Math.PI * 2);
-      ctx.ellipse(cx + rx * 0.085, cy + rx * 0.105, rx * 0.15, rx * 0.12, 0.08, 0, Math.PI * 2);
+      ctx.ellipse(cx - rx * 0.075, cy + rx * 0.1, rx * 0.14, rx * 0.115, -0.06, 0, Math.PI * 2);
+      ctx.ellipse(cx + rx * 0.075, cy + rx * 0.1, rx * 0.14, rx * 0.115, 0.06, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = "#3f3633";
+      ctx.fillStyle = "#302b2a";
       ctx.beginPath();
-      ctx.ellipse(cx, cy + rx * 0.055, rx * 0.065, rx * 0.047, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx, cy + rx * 0.05, rx * 0.06, rx * 0.044, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }

@@ -197,7 +197,7 @@ const donut: MalangSpeciesDefinition = {
   id: "donut", displayName: "얼룩고양이콩떡이", mbti: "ESFJ", profile: MALANG_3D_PROFILE_PRESETS.saltBread,
   geometryColors: { inner: "#fffdf8", mid: "#f7f3ea", outer: "#e7dfd2" }, geometryShape: { xScale: 0.96, ySquash: 1, wobbleScale: 0, silhouette: "cat" },
   interaction: { pressLimit: 0.68, pullLimit: 1.4, throwMultiplier: 0.42, collisionRestitution: 0.28, movementDrag: 0.96, returnForce: 4.1 },
-  facePalette: { expression: "gentle", surfacePattern: "cat", spotColor: "#242126", spotOpacity: 0.72, blushColor: "#ef879f", eyeColor: "#242126", mouthColor: "#4e4045", spots: [[0.17,0.13,0.12,"#242126"],[0.8,0.17,0.115,"#d16f36"]] }, speechLines: malangSpeech("얼룩고양이", "다 챙겼는지 확인할게냥!", { press: ["포근하게 눌렸냥!"], pull: ["도와주러 쭈욱냥!"], spin: ["빙글빙글 돌아간다냥!"], bounce: ["사뿐 착지냥!"], idle: ["오늘 기분은 어때냥?", "내가 옆에 있어줄게냥!"], hold: ["꼬옥 챙겨줄게냥!"], morning: ["모두 좋은 아침냥!"], lunch: ["간식 나눠먹자냥!"], night: ["이불 덮어줄게냥~"] })
+  facePalette: { expression: "gentle", surfacePattern: "cat", spotColor: "#242126", blushColor: "#ef879f", eyeColor: "#242126", mouthColor: "#4e4045", spots: [] }, speechLines: malangSpeech("얼룩고양이", "다 챙겼는지 확인할게냥!", { press: ["포근하게 눌렸냥!"], pull: ["도와주러 쭈욱냥!"], spin: ["빙글빙글 돌아간다냥!"], bounce: ["사뿐 착지냥!"], idle: ["오늘 기분은 어때냥?", "내가 옆에 있어줄게냥!"], hold: ["꼬옥 챙겨줄게냥!"], morning: ["모두 좋은 아침냥!"], lunch: ["간식 나눠먹자냥!"], night: ["이불 덮어줄게냥~"] })
 };
 
 const applySpeechStyles = () => {

@@ -289,16 +289,17 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
       newY = normalizedY * radius * ySquash * cheek * tailNeck * belly;
       newZ = (z / radius) * radius * (0.66 + cheek * 0.06);
     } else if (silhouette === "dog") {
-      const cheek = 1 + 0.065 * Math.exp(-Math.pow((normalizedY + 0.13) / 0.34, 2));
-      const crown = 0.96 + 0.04 * (1 - Math.abs(normalizedX));
-      newX = normalizedX * radius * xScale * cheek * crown;
-      newY = normalizedY * radius * ySquash;
-      newZ = (z / radius) * radius * (0.9 + cheek * 0.03);
+      const muzzleCheek = 1 + 0.08 * Math.exp(-Math.pow((normalizedY + 0.18) / 0.3, 2));
+      const softCrown = 1 - 0.035 * Math.max(0, normalizedY);
+      newX = normalizedX * radius * xScale * muzzleCheek * softCrown;
+      newY = normalizedY * radius * ySquash * (0.98 + 0.02 * (1 - Math.abs(normalizedX)));
+      newZ = (z / radius) * radius * 0.96;
     } else if (silhouette === "cat") {
-      const cheek = 1 + 0.12 * Math.exp(-Math.pow((normalizedY + 0.08) / 0.43, 2));
-      newX = normalizedX * radius * xScale * cheek;
-      newY = normalizedY * radius * ySquash;
-      newZ = (z / radius) * radius * 0.94;
+      const roundCheek = 1 + 0.085 * Math.exp(-Math.pow((normalizedY + 0.16) / 0.32, 2));
+      const compactCrown = 1 - 0.045 * Math.max(0, normalizedY);
+      newX = normalizedX * radius * xScale * roundCheek * compactCrown;
+      newY = normalizedY * radius * ySquash * (0.98 + 0.02 * (1 - Math.abs(normalizedX)));
+      newZ = (z / radius) * radius * 0.96;
     } else if (silhouette === "friedEgg") {
       const planarRadius = Math.hypot(normalizedX, normalizedY);
       const yolkDome = Math.exp(-Math.pow(planarRadius / 0.46, 4));
