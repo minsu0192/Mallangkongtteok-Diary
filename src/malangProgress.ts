@@ -1,6 +1,6 @@
-import type { MalangSpeciesId } from "./malangSpecies";
+import { MALANG_SPECIES, type MalangSpeciesId } from "./malangSpecies";
 
-// 사업자 등록/수익화를 보류하는 동안에는 해금 대상이 없다 — 출시된 12종을 전부 기본 보유로 제공한다.
+// 사업자 등록/수익화를 보류하는 동안에는 해금 대상이 없다 — 출시된 16종을 전부 기본 보유로 제공한다.
 // 나중에 새 말랑이를 추가할 때 이 배열에 순서대로 넣으면 친밀도 해금이 다시 켜진다.
 export const UNLOCK_ORDER: MalangSpeciesId[] = [];
 const TIER_DURATIONS_MS: number[] = [];
@@ -19,8 +19,12 @@ const AFFECTION_KEY = "mallangkong:affection";
 const AFFECTION_INTRO_SEEN_KEY = "mallangkong:affection-intro-seen";
 const RENTAL_KEY = "mallangkong:rental";
 const RENTAL_DURATION_MS = 5 * 60_000;
-// 수익화 보류 기간 동안은 완성된 17종을 전부 기본 보유로 제공한다.
-const DEFAULT_OWNED_SPECIES: MalangSpeciesId[] = ["potato", "saltBread", "beachBall", "peach", "custard", "soap", "waterMochi", "cloud", "cottonCandy", "greenApple", "chocolateIceCream", "donut", "crystalBall", "rocket", "fullMoon", "clock", "poop"];
+// 수익화 보류 기간 동안은 완성된 16종을 전부 기본 보유로 제공한다.
+const DEFAULT_OWNED_SPECIES: MalangSpeciesId[] = ["potato", "saltBread", "beachBall", "peach", "custard", "soap", "waterMochi", "cloud", "cottonCandy", "greenApple", "chocolateIceCream", "donut", "crystalBall", "rocket", "fullMoon", "clock"];
+
+function isMalangSpeciesId(value: unknown): value is MalangSpeciesId {
+  return typeof value === "string" && Object.prototype.hasOwnProperty.call(MALANG_SPECIES, value);
+}
 
 function readJson<T>(key: string): T | null {
   if (typeof window === "undefined") return null;
@@ -41,7 +45,7 @@ function writeJson(key: string, value: unknown) {
 export function loadOwnedSpecies(): MalangSpeciesId[] {
   const stored = readJson<MalangSpeciesId[]>(OWNED_KEY);
   if (!stored || !Array.isArray(stored) || stored.length === 0) return [...DEFAULT_OWNED_SPECIES];
-  return [...new Set([...stored, ...DEFAULT_OWNED_SPECIES])];
+  return [...new Set([...stored.filter(isMalangSpeciesId), ...DEFAULT_OWNED_SPECIES])];
 }
 
 export function saveOwnedSpecies(list: MalangSpeciesId[]): void {
@@ -90,7 +94,12 @@ export function markAffectionIntroSeen(): void {
 }
 
 export function loadRental(): RentalState {
-  return readJson<RentalState>(RENTAL_KEY) ?? null;
+  const stored = readJson<{ speciesId?: unknown; expiresAt?: unknown }>(RENTAL_KEY);
+  if (!stored || !isMalangSpeciesId(stored.speciesId) || typeof stored.expiresAt !== "number") {
+    if (stored) saveRental(null);
+    return null;
+  }
+  return { speciesId: stored.speciesId, expiresAt: stored.expiresAt };
 }
 
 export function saveRental(state: RentalState): void {

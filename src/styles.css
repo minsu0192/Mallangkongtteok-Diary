@@ -1808,13 +1808,13 @@ body {
 
 
 /* Painted signature backgrounds for the four wax-shell characters. */
-.softbody-app[data-background="appleOrchard"] .background-scene { background: #a9dc70 url("./assets/apple-orchard-background-painted.png") center center / cover no-repeat; }
+.softbody-app[data-background="fishBreadStall"] .background-scene { background: #7894b2 url("./assets/fish-bread-stall-background-painted.png") center center / cover no-repeat; }
 .softbody-app[data-background="donutShop"] .background-scene { background: #efb08c url("./assets/donut-shop-background-painted.png") center center / cover no-repeat; }
 .softbody-app[data-background="outdoorPool"] .background-scene { background: #7adff0 url("./assets/outdoor-pool-background-painted.png") center center / cover no-repeat; }
 .softbody-app[data-background="amusementPark"] .background-scene { background: #efc8ee url("./assets/amusement-park-background-painted.png") center center / cover no-repeat; }
-.softbody-app:is([data-background="appleOrchard"], [data-background="donutShop"], [data-background="outdoorPool"], [data-background="amusementPark"]) .background-scene::before,
-.softbody-app:is([data-background="appleOrchard"], [data-background="donutShop"], [data-background="outdoorPool"], [data-background="amusementPark"]) .background-scene::after { display: none; }
-.softbody-app:is([data-background="appleOrchard"], [data-background="donutShop"], [data-background="outdoorPool"], [data-background="amusementPark"]) .background-scene > span { display: none !important; }
+.softbody-app:is([data-background="fishBreadStall"], [data-background="donutShop"], [data-background="outdoorPool"], [data-background="amusementPark"]) .background-scene::before,
+.softbody-app:is([data-background="fishBreadStall"], [data-background="donutShop"], [data-background="outdoorPool"], [data-background="amusementPark"]) .background-scene::after { display: none; }
+.softbody-app:is([data-background="fishBreadStall"], [data-background="donutShop"], [data-background="outdoorPool"], [data-background="amusementPark"]) .background-scene > span { display: none !important; }
 
 
 .shop-preview-meta .touch-trait { color: #b04e77; background: #fff0f6; border-color: rgba(220,103,151,.3); }

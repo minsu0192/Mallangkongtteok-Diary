@@ -5,7 +5,7 @@ import { MalangSoftBody3D } from "./game/softbody3d/MalangSoftBody3D";
 import { pointerToWorldRay, raycastProxySphere, intersectPlaneZ, type Ray } from "./game/softbody3d/proxyRaycast";
 import { MalangFaceTexture } from "./game/softbody3d/faceTexture";
 import { platformBridge, type HapticStyle } from "./platformBridge";
-import { MALANG_SPECIES, DEFAULT_SPECIES_ID, type MalangSpeciesId, type SpeechMood } from "./malangSpecies";
+import { MALANG_SPECIES, DEFAULT_SPECIES_ID, type MalangSpeciesId, type SpeechMood, REPEAT_REACTIONS } from "./malangSpecies";
 import { soundEngine, type SoundCue } from "./soundEngine";
 
 const BLOB_RADIUS = 1.4;
@@ -115,6 +115,9 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     let speechTimer: number | null = null;
     let speechId = 0;
     let lastSpeechAt = 0;
+    let lastSpeechText = "";
+    let lastSpeechMood: SpeechMood | null = null;
+    let repeatedSpeechMoodCount = 0;
     const lastHapticAt = new Map<HapticKey, number>();
     let wasLimitPulling = false;
     let wasDeepPressed = false;
@@ -144,7 +147,17 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       speechTimer = window.setTimeout(() => setSpeech(null), 1450);
     };
     const showSpeech = (mood: SpeechMood, now = performance.now(), force = false) => {
-      showSpeechText(randomLine(species.speechLines, mood), now, force);
+      repeatedSpeechMoodCount = lastSpeechMood === mood ? repeatedSpeechMoodCount + 1 : 1;
+      lastSpeechMood = mood;
+      const repeatLines = REPEAT_REACTIONS[speciesId];
+      let text = repeatedSpeechMoodCount >= 3 ? repeatLines[Math.floor(Math.random() * repeatLines.length)] : randomLine(species.speechLines, mood);
+      if (text === lastSpeechText) {
+        const alternatives = species.speechLines[mood].filter((line) => line !== lastSpeechText);
+        if (alternatives.length) text = alternatives[Math.floor(Math.random() * alternatives.length)];
+      }
+      lastSpeechText = text;
+      if (repeatedSpeechMoodCount >= 3) repeatedSpeechMoodCount = 0;
+      showSpeechText(text, now, force);
     };
 
     window.setTimeout(() => showSpeech(timeGreetingMood(), performance.now(), true), 420);
@@ -207,35 +220,11 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     scene.add(mesh);
     const accessoryGeometries: THREE.BufferGeometry[] = [];
     const accessoryMaterials: THREE.Material[] = [];
-    const donutFaceAnchors: Array<{ object: THREE.Object3D; anchor: THREE.Vector3; lift: number }> = [];
-    if (speciesId === "donut" && species.geometryShape.silhouette === "donut") {
-      const facePartMaterial = new THREE.MeshBasicMaterial({ color: "#54352d", depthTest: false, depthWrite: false });
-      const eyeGeometry = new THREE.SphereGeometry(0.105, 16, 12);
-      const noseGeometry = new THREE.SphereGeometry(0.055, 12, 8);
-      const mouthGeometry = new THREE.TorusGeometry(0.105, 0.025, 8, 20, Math.PI);
-      accessoryMaterials.push(facePartMaterial); accessoryGeometries.push(eyeGeometry, noseGeometry, mouthGeometry);
-      const leftEye = new THREE.Mesh(eyeGeometry, facePartMaterial);
-      const rightEye = new THREE.Mesh(eyeGeometry, facePartMaterial);
-      const nose = new THREE.Mesh(noseGeometry, facePartMaterial);
-      const mouth = new THREE.Mesh(mouthGeometry, facePartMaterial); mouth.rotation.z = Math.PI;
-      [leftEye, rightEye, nose, mouth].forEach((part) => { part.renderOrder = 30; });
-      // Face parts must track the deforming body surface each frame (see
-      // attachToSurface below) instead of sitting at a fixed local offset —
-      // a fixed offset is what made the eyes/nose/mouth appear to float
-      // above the body whenever it dented or jiggled.
-      donutFaceAnchors.push(
-        { object: leftEye, anchor: new THREE.Vector3(-0.28, -0.42, 0.59), lift: 0.045 },
-        { object: rightEye, anchor: new THREE.Vector3(0.28, -0.42, 0.59), lift: 0.045 },
-        { object: nose, anchor: new THREE.Vector3(0, -0.58, 0.63), lift: 0.045 },
-        { object: mouth, anchor: new THREE.Vector3(0, -0.69, 0.61), lift: 0.03 }
-      );
-    }
     let rocketFlame: THREE.Mesh | null = null;
     let rocketNose: THREE.Mesh | null = null;
     let rocketEngine: THREE.Mesh | null = null;
     let rocketLeftFin: THREE.Mesh | null = null;
     let rocketRightFin: THREE.Mesh | null = null;
-    let fortuneHoldMs = 0;
     let rocketFlameUntil = 0;
     let clockDial: THREE.Group | null = null;
     let clockLeftBell: THREE.Group | null = null;
@@ -243,7 +232,6 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     let clockHammer: THREE.Mesh | null = null;
     let clockLeftFoot: THREE.Mesh | null = null;
     let clockRightFoot: THREE.Mesh | null = null;
-    let toastInset: THREE.Group | null = null;
     const rabbitParticles: Array<{ object: THREE.Group; born: number; velocity: THREE.Vector3 }> = [];
     const heartParticles: Array<{ sprite: THREE.Sprite; born: number; velocity: THREE.Vector3 }> = [];
     let rabbitCursor = 0;
@@ -256,12 +244,6 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     const RABBIT_FRONT_Z = 0.6;
     let heartCursor = 0;
     let nextHeartAt = 0;
-    let poopSwirlMid: THREE.Mesh | null = null;
-    let poopSwirlTip: THREE.Mesh | null = null;
-    let poopDetails: THREE.Group | null = null;
-    const flyParticles: Array<{ object: THREE.Group; phase: number; radius: number; speed: number; heightPhase: number }> = [];
-    const stinkParticles: Array<{ sprite: THREE.Sprite; born: number; sway: number }> = [];
-    let nextStinkAt = 0;
     if (speciesId === "fullMoon") {
       // Chibi proportions (oversized head, small body) read as cuter than the
       // previous near-1:1 head/body ratio, and tapered cone ears (instead of
@@ -333,24 +315,6 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         heartParticles.push({ sprite, born: -Infinity, velocity: new THREE.Vector3() });
       }
     }
-    if (speciesId === "crystalBall") {
-      const crumbShape = new THREE.Shape();
-      crumbShape.moveTo(-0.68, -0.72); crumbShape.lineTo(0.68, -0.72); crumbShape.lineTo(0.72, 0.4);
-      crumbShape.bezierCurveTo(0.72, 0.78, 0.42, 0.9, 0.16, 0.78);
-      crumbShape.bezierCurveTo(0.05, 0.72, -0.05, 0.72, -0.16, 0.78);
-      crumbShape.bezierCurveTo(-0.42, 0.9, -0.72, 0.78, -0.72, 0.4); crumbShape.closePath();
-      const crumbG = new THREE.ExtrudeGeometry(crumbShape, { depth: 0.075, bevelEnabled: true, bevelSize: 0.055, bevelThickness: 0.035, bevelSegments: 3 });
-      const crumbM = new THREE.MeshPhysicalMaterial({ color: "#fff3ce", roughness: 0.8, clearcoat: 0.08 });
-      const faceM = new THREE.MeshBasicMaterial({ color: "#5b3b2a", depthTest: false });
-      const eyeG = new THREE.SphereGeometry(0.055, 12, 8); const mouthG = new THREE.TorusGeometry(0.075, 0.014, 6, 16, Math.PI);
-      accessoryGeometries.push(crumbG, eyeG, mouthG); accessoryMaterials.push(crumbM, faceM);
-      toastInset = new THREE.Group();
-      const crumb = new THREE.Mesh(crumbG, crumbM); crumb.position.z = 0.02; toastInset.add(crumb);
-      const leftEye = new THREE.Mesh(eyeG, faceM); leftEye.position.set(-0.22, -0.08, 0.14);
-      const rightEye = leftEye.clone(); rightEye.position.x = 0.22;
-      const mouth = new THREE.Mesh(mouthG, faceM); mouth.position.set(0, -0.23, 0.14); mouth.rotation.z = Math.PI;
-      toastInset.add(leftEye, rightEye, mouth); toastInset.scale.setScalar(0.92);
-    }
     if (speciesId === "rocket") {
       const metal = new THREE.MeshPhysicalMaterial({ color: "#e9f3ff", roughness: 0.25, metalness: 0.28 });
       const red = new THREE.MeshPhysicalMaterial({ color: "#ef674f", roughness: 0.42 });
@@ -394,75 +358,6 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       clockLeftFoot = new THREE.Mesh(footG, metalM);
       clockRightFoot = new THREE.Mesh(footG, metalM);
     }
-    if (speciesId === "poop") {
-      // Stacked, shrinking swirl tiers toward the raindrop taper's point are
-      // what actually reads as "poop emoji" rather than a single smooth
-      // teardrop blob.
-      const swirlMidM = new THREE.MeshPhysicalMaterial({ color: species.geometryColors.mid, roughness: 0.5, clearcoat: 0.3 });
-      const swirlTipM = new THREE.MeshPhysicalMaterial({ color: species.geometryColors.inner, roughness: 0.42, clearcoat: 0.34 });
-      const swirlMidG = new THREE.SphereGeometry(0.6, 16, 12);
-      const swirlTipG = new THREE.SphereGeometry(0.32, 14, 10);
-      accessoryMaterials.push(swirlMidM, swirlTipM);
-      accessoryGeometries.push(swirlMidG, swirlTipG);
-      poopSwirlMid = new THREE.Mesh(swirlMidG, swirlMidM); poopSwirlMid.scale.set(0.92, 0.7, 0.92);
-      poopSwirlTip = new THREE.Mesh(swirlTipG, swirlTipM); poopSwirlTip.scale.set(0.85, 0.66, 0.85);
-      poopDetails = new THREE.Group();
-      const clayM = new THREE.MeshPhysicalMaterial({ color: "#95623f", roughness: 0.94, clearcoat: 0 });
-      const limbG = new THREE.CapsuleGeometry(0.07, 0.18, 5, 8);
-      const stemM = new THREE.MeshBasicMaterial({ color: "#5f8d42" });
-      const flowerM = new THREE.MeshBasicMaterial({ color: "#f5cf42" });
-      const stemG = new THREE.CylinderGeometry(0.025, 0.03, 0.52, 8);
-      const petalG = new THREE.SphereGeometry(0.07, 8, 6);
-      accessoryMaterials.push(clayM, stemM, flowerM); accessoryGeometries.push(limbG, stemG, petalG);
-      [-1, 1].forEach((side) => {
-        const arm = new THREE.Mesh(limbG, clayM); arm.position.set(side * 0.72, -0.02, 0); arm.rotation.z = side * -0.72; poopDetails!.add(arm);
-        const foot = new THREE.Mesh(limbG, clayM); foot.position.set(side * 0.32, -0.78, 0); foot.rotation.z = side * 0.35; poopDetails!.add(foot);
-      });
-      const stem = new THREE.Mesh(stemG, stemM); stem.position.set(0.72, 0.72, 0); stem.rotation.z = -0.15; poopDetails.add(stem);
-      for (let p = 0; p < 8; p += 1) { const petal = new THREE.Mesh(petalG, flowerM); const a = p / 8 * Math.PI * 2; petal.position.set(0.72 + Math.cos(a) * 0.12, 0.98 + Math.sin(a) * 0.12, 0); petal.scale.set(1.4, 0.55, 0.5); petal.rotation.z = a; poopDetails.add(petal); }
-
-      // A little swarm of flies that endlessly loops around the head — pure
-      // ambient decoration, not tied to touch at all.
-      const flyBodyM = new THREE.MeshBasicMaterial({ color: "#26241f" });
-      const flyWingM = new THREE.MeshBasicMaterial({ color: "#dfe6ea", transparent: true, opacity: 0.55, side: THREE.DoubleSide });
-      const flyBodyG = new THREE.SphereGeometry(0.045, 8, 6);
-      const flyWingG = new THREE.CircleGeometry(0.05, 8);
-      accessoryMaterials.push(flyBodyM, flyWingM);
-      accessoryGeometries.push(flyBodyG, flyWingG);
-      for (let i = 0; i < 1; i += 1) {
-        const fly = new THREE.Group();
-        const body = new THREE.Mesh(flyBodyG, flyBodyM);
-        const leftWing = new THREE.Mesh(flyWingG, flyWingM); leftWing.position.set(-0.045, 0.01, 0); leftWing.rotation.y = 0.5;
-        const rightWing = new THREE.Mesh(flyWingG, flyWingM); rightWing.position.set(0.045, 0.01, 0); rightWing.rotation.y = -0.5;
-        fly.add(body, leftWing, rightWing);
-        scene.add(fly);
-        flyParticles.push({ object: fly, phase: (i / 3) * Math.PI * 2, radius: 0.85 + Math.random() * 0.35, speed: 1.3 + Math.random() * 0.6, heightPhase: Math.random() * Math.PI * 2 });
-      }
-
-      // Wavy "stink line" sprite, canvas-drawn the same way the peach heart
-      // sprite is built above, that drifts upward and fades — continuously
-      // looping while idle, same spirit as soap bubbles but ambient rather
-      // than touch-triggered.
-      const stinkCanvas = document.createElement("canvas"); stinkCanvas.width = 64; stinkCanvas.height = 96;
-      const stinkCtx = stinkCanvas.getContext("2d");
-      if (stinkCtx) {
-        stinkCtx.strokeStyle = "#e8c997"; stinkCtx.lineWidth = 6; stinkCtx.lineCap = "round"; stinkCtx.globalAlpha = 0.4;
-        for (let i = 0; i < 2; i += 1) {
-          const ox = 18 + i * 28;
-          stinkCtx.beginPath(); stinkCtx.moveTo(ox, 90);
-          stinkCtx.bezierCurveTo(ox - 16, 66, ox + 16, 46, ox, 24);
-          stinkCtx.bezierCurveTo(ox - 12, 10, ox + 4, 4, ox, -6);
-          stinkCtx.stroke();
-        }
-      }
-      const stinkTexture = new THREE.CanvasTexture(stinkCanvas);
-      for (let i = 0; i < 3; i += 1) {
-        const stinkMaterial = new THREE.SpriteMaterial({ map: stinkTexture, transparent: true, depthTest: false, opacity: 0 });
-        accessoryMaterials.push(stinkMaterial);
-        const sprite = new THREE.Sprite(stinkMaterial); sprite.visible = false; sprite.scale.setScalar(0.45); scene.add(sprite);
-        stinkParticles.push({ sprite, born: -Infinity, sway: Math.random() * Math.PI * 2 });
-      }
-    }
     const surfaceAttachments: Array<{ object: THREE.Object3D; vertex: number; lift: number; baseScale: THREE.Vector3; orientationOffset: THREE.Quaternion }> = [];
     const attachToSurface = (object: THREE.Object3D, anchor: THREE.Vector3, lift: number) => {
       let closest = 0;
@@ -484,68 +379,36 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     if (clockHammer) attachToSurface(clockHammer, new THREE.Vector3(0, 0.84, 0.66), 0.1);
     if (clockLeftFoot) attachToSurface(clockLeftFoot, new THREE.Vector3(-0.46, -1.06, 0.34), 0.08);
     if (clockRightFoot) attachToSurface(clockRightFoot, new THREE.Vector3(0.46, -1.06, 0.34), 0.08);
-    if (poopSwirlMid) attachToSurface(poopSwirlMid, new THREE.Vector3(0, 0.6, 0.4), 0.2);
-    if (poopSwirlTip) attachToSurface(poopSwirlTip, new THREE.Vector3(0, 1.15, 0.18), 0.12);
-    if (poopDetails) attachToSurface(poopDetails, new THREE.Vector3(0, 0, 1.0), 0.08);
-    if (toastInset) attachToSurface(toastInset, new THREE.Vector3(0, 0, 1.0), 0.055);
     if (rocketNose) attachToSurface(rocketNose, new THREE.Vector3(0, 1.32, 0), 0.28);
     if (rocketEngine) attachToSurface(rocketEngine, new THREE.Vector3(0, -1.28, 0), 0.08);
     if (rocketLeftFin) attachToSurface(rocketLeftFin, new THREE.Vector3(-0.64, -0.9, 0), 0.08);
     if (rocketRightFin) attachToSurface(rocketRightFin, new THREE.Vector3(0.64, -0.9, 0), 0.08);
     if (rocketFlame) attachToSurface(rocketFlame, new THREE.Vector3(0, -1.3, 0), 0.42);
-    donutFaceAnchors.forEach(({ object, anchor, lift }) => attachToSurface(object, anchor, lift));
-    // The four legacy food IDs are intentionally retained for saved-game
-    // compatibility, but their models are now distinct animal characters.
-    if (speciesId === "cottonCandy") {
-      const limbM = new THREE.MeshPhysicalMaterial({ color: "#48abd2", roughness: 0.62, clearcoat: 0.22 });
-      const limbG = new THREE.CapsuleGeometry(0.13, 0.34, 5, 10);
-      accessoryMaterials.push(limbM); accessoryGeometries.push(limbG);
-      [[-0.9,0.45,-0.75],[0.9,0.45,0.75],[-0.82,-0.55,-1.0],[0.82,-0.55,1.0]].forEach(([x,y,r]) => {
-        const flipper = new THREE.Mesh(limbG, limbM); flipper.rotation.z = r;
-        attachToSurface(flipper, new THREE.Vector3(x, y, 0.38), 0.09);
-      });
-      const shellM = new THREE.MeshPhysicalMaterial({ color: "#176d98", roughness: 0.48, clearcoat: 0.34 });
-      const bellyM = new THREE.MeshPhysicalMaterial({ color: "#f5e3ad", roughness: 0.72 });
-      const shellG = new THREE.TorusGeometry(0.82, 0.055, 8, 28); const bellyG = new THREE.SphereGeometry(0.46, 18, 14);
-      accessoryMaterials.push(shellM, bellyM); accessoryGeometries.push(shellG, bellyG);
-      const shellRim = new THREE.Mesh(shellG, shellM); shellRim.scale.y = 0.72; attachToSurface(shellRim, new THREE.Vector3(0, 0, -1.05), 0.02);
-      const belly = new THREE.Mesh(bellyG, bellyM); belly.scale.set(1.18, 0.82, 0.22); attachToSurface(belly, new THREE.Vector3(0, -0.45, 0.94), 0.025);
-      const earG = new THREE.CapsuleGeometry(0.12, 0.38, 5, 10); const tailG = new THREE.TorusGeometry(0.28, 0.085, 8, 20, Math.PI * 1.65);
-      accessoryGeometries.push(earG, tailG);
-      [-1,1].forEach((side) => { const ear = new THREE.Mesh(earG, limbM); ear.rotation.z = side * 0.3; attachToSurface(ear, new THREE.Vector3(side * 0.48, 0.86, 0.34), 0.13); });
-      const curledTail = new THREE.Mesh(tailG, limbM); curledTail.rotation.z = -0.65; attachToSurface(curledTail, new THREE.Vector3(0.82, -0.38, -0.46), 0.14);
-    }
-    if (speciesId === "greenApple") {
-      const furM = new THREE.MeshPhysicalMaterial({ color: "#fffdf8", roughness: 0.9 });
-      const earG = new THREE.CapsuleGeometry(0.19, 0.44, 6, 12); const tailG = new THREE.TorusGeometry(0.25, 0.075, 8, 20, Math.PI * 1.45);
-      accessoryMaterials.push(furM); accessoryGeometries.push(earG, tailG);
-      [-1,1].forEach((side) => { const ear = new THREE.Mesh(earG, furM); ear.rotation.z = side * 0.34; attachToSurface(ear, new THREE.Vector3(side * 0.52, 0.9, 0.38), 0.12); });
-      const tail = new THREE.Mesh(tailG, furM); tail.rotation.z = -0.8; attachToSurface(tail, new THREE.Vector3(0.82, -0.34, -0.52), 0.12);
-      const puffG = new THREE.SphereGeometry(0.22, 12, 9); accessoryGeometries.push(puffG);
-      [-0.58,-0.29,0,0.29,0.58].forEach((x, i) => { const puff = new THREE.Mesh(puffG, furM); puff.scale.set(1.15, i === 2 ? 1.2 : 0.95, 0.72); attachToSurface(puff, new THREE.Vector3(x, 0.72 + (i % 2) * 0.12, 0.62), 0.055); });
-      const noseM = new THREE.MeshBasicMaterial({ color: "#242126", depthTest: false }); const noseG = new THREE.SphereGeometry(0.085, 10, 8);
-      accessoryMaterials.push(noseM); accessoryGeometries.push(noseG); const dogNose = new THREE.Mesh(noseG, noseM); dogNose.scale.set(1, 0.72, 0.62); attachToSurface(dogNose, new THREE.Vector3(0, 0.02, 1.08), 0.04);
-    }
     if (speciesId === "chocolateIceCream") {
       const wingM = new THREE.MeshPhysicalMaterial({ color: "#17232e", roughness: 0.72 });
       const footM = new THREE.MeshPhysicalMaterial({ color: "#f6a82f", roughness: 0.58 });
       const bellyM = new THREE.MeshPhysicalMaterial({ color: "#f5f4eb", roughness: 0.78 });
-      const wingG = new THREE.CapsuleGeometry(0.15, 0.52, 5, 10); const footG = new THREE.SphereGeometry(0.2, 12, 8); const bellyG = new THREE.SphereGeometry(0.48, 18, 14);
+      const wingG = new THREE.CapsuleGeometry(0.14, 0.46, 5, 10); const footG = new THREE.SphereGeometry(0.2, 12, 8); const bellyG = new THREE.SphereGeometry(0.48, 18, 14);
       accessoryMaterials.push(wingM, footM, bellyM); accessoryGeometries.push(wingG, footG, bellyG);
-      [-1,1].forEach((side) => { const wing = new THREE.Mesh(wingG, wingM); wing.rotation.z = side * 0.5; attachToSurface(wing, new THREE.Vector3(side * 0.72, 0.05, 0.28), 0.1); });
-      [-1,1].forEach((side) => { const foot = new THREE.Mesh(footG, footM); foot.scale.set(1.45,0.48,0.82); attachToSurface(foot, new THREE.Vector3(side * 0.34, -1.02, 0.3), 0.08); });
-      const penguinBelly = new THREE.Mesh(bellyG, bellyM); penguinBelly.scale.set(1.05, 1.18, 0.2); attachToSurface(penguinBelly, new THREE.Vector3(0, -0.42, 0.95), 0.025);
+      [-1,1].forEach((side) => { const wing = new THREE.Mesh(wingG, wingM); wing.rotation.z = side * 0.5; attachToSurface(wing, new THREE.Vector3(side * 0.58, 0.02, 0.42), -0.08); });
+      [-1,1].forEach((side) => { const foot = new THREE.Mesh(footG, footM); foot.scale.set(1.3,0.42,0.72); attachToSurface(foot, new THREE.Vector3(side * 0.3, -0.88, 0.38), -0.1); });
+      const penguinBelly = new THREE.Mesh(bellyG, bellyM); penguinBelly.scale.set(0.98, 1.12, 0.16); attachToSurface(penguinBelly, new THREE.Vector3(0, -0.38, 0.86), -0.16);
       const beakG = new THREE.ConeGeometry(0.13, 0.28, 4); accessoryGeometries.push(beakG);
-      const beak = new THREE.Mesh(beakG, footM); beak.rotation.x = Math.PI / 2; attachToSurface(beak, new THREE.Vector3(0, 0.02, 1.06), 0.08);
+      const beak = new THREE.Mesh(beakG, footM); beak.rotation.x = Math.PI / 2; attachToSurface(beak, new THREE.Vector3(0, 0.02, 0.96), -0.025);
     }
     if (speciesId === "donut") {
-      const whiteM = new THREE.MeshPhysicalMaterial({ color: "#f7f6f2", roughness: 0.82 });
-      const blackM = new THREE.MeshPhysicalMaterial({ color: "#1c1d21", roughness: 0.76 });
-      const earG = new THREE.ConeGeometry(0.3, 0.58, 3); const tailG = new THREE.TorusGeometry(0.34, 0.09, 8, 22, Math.PI * 1.55);
-      accessoryMaterials.push(whiteM, blackM); accessoryGeometries.push(earG, tailG);
-      const leftEar = new THREE.Mesh(earG, blackM); leftEar.rotation.z = 0.08; attachToSurface(leftEar, new THREE.Vector3(-0.48, 0.96, 0.28), 0.12);
-      const rightEar = new THREE.Mesh(earG, whiteM); rightEar.rotation.z = -0.08; attachToSurface(rightEar, new THREE.Vector3(0.48, 0.96, 0.28), 0.12);
-      const tail = new THREE.Mesh(tailG, blackM); tail.rotation.z = -0.65; attachToSurface(tail, new THREE.Vector3(0.84, -0.38, -0.45), 0.14);
+      const whiteM = new THREE.MeshPhysicalMaterial({ color: "#fffaf2", roughness: 0.86 });
+      const orangeM = new THREE.MeshPhysicalMaterial({ color: "#d98443", roughness: 0.8 });
+      const earG = new THREE.SphereGeometry(0.22, 18, 14);
+      accessoryMaterials.push(whiteM, orangeM); accessoryGeometries.push(earG);
+      const leftEar = new THREE.Mesh(earG, whiteM);
+      leftEar.scale.set(0.76, 1, 0.54);
+      leftEar.rotation.z = 0.16;
+      attachToSurface(leftEar, new THREE.Vector3(-0.38, 0.82, 0.42), -0.11);
+      const rightEar = new THREE.Mesh(earG, orangeM);
+      rightEar.scale.set(0.76, 1, 0.54);
+      rightEar.rotation.z = -0.16;
+      attachToSurface(rightEar, new THREE.Vector3(0.38, 0.82, 0.42), -0.11);
     }
     if (species.accessory === "leaf") {
       // Rebuild the peach topper from dedicated beveled shapes instead of a
@@ -859,7 +722,6 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       mesh.updateMatrixWorld(true);
       const anchorLocal = worldToMeshLocal(world);
       const startPlaneLocal = worldToMeshLocal(planeWorld);
-      if (speciesId === "donut" && Math.hypot(anchorLocal.x, anchorLocal.y) < BLOB_RADIUS * 0.34) return;
       canvas.setPointerCapture(event.pointerId);
       const normalLocal = makeGrabNormal(anchorLocal);
       grabs.set(event.pointerId, {
@@ -1042,16 +904,6 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         grab.smoothedSignedDistance += (targetSignedDistance - grab.smoothedSignedDistance) * grabSmooth;
         const signedDistance = grab.smoothedSignedDistance;
         const pullAmount = clamp(signedDistance / (BLOB_RADIUS * interaction.pullLimit), 0, 1);
-        if (speciesId === "crystalBall") {
-          const still = planarDragLength < BLOB_RADIUS * 0.08;
-          fortuneHoldMs = still ? fortuneHoldMs + dt * 1000 : 0;
-          material.emissive.set("#ffd98b"); material.emissiveIntensity = clamp(fortuneHoldMs / 1100, 0, 1) * 0.14;
-          if (fortuneHoldMs >= 1100 && now - lastSpeechAt > 1800) {
-            showSpeechText("속까지 따뜻해졌콩~", now, true);
-            soundEngine.play("spin", { intensity: 0.72, speciesId });
-            fortuneHoldMs = 0;
-          }
-        }
         physics.applySurfaceGrab(
           scratchGrabAnchor,
           scratchGrabNormal,
@@ -1236,40 +1088,6 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
           const age = now - heart.born; heart.sprite.position.addScaledVector(heart.velocity, dt);
           heart.sprite.material.opacity = clamp(1 - age / 1050, 0, 1);
           if (age >= 1050) { heart.sprite.visible = false; heart.sprite.material.opacity = 1; }
-        }
-      }
-      if (speciesId === "poop") {
-        // Flies orbit continuously regardless of touch — pure idle ambience.
-        for (const fly of flyParticles) {
-          const angle = now * 0.0016 * fly.speed + fly.phase;
-          const bob = Math.sin(now * 0.0032 * fly.speed + fly.heightPhase);
-          fly.object.position.set(
-            mesh.position.x + Math.cos(angle) * fly.radius,
-            mesh.position.y + 0.55 + bob * 0.22,
-            mesh.position.z + Math.sin(angle) * fly.radius * 0.6 + 0.3
-          );
-          fly.object.rotation.y = -angle;
-          const flap = Math.sin(now * 0.045) * 0.5;
-          fly.object.children[1].rotation.z = flap;
-          fly.object.children[2].rotation.z = -flap;
-        }
-        // Stink squiggles rise and fade on a steady loop, no interaction needed.
-        if (now >= nextStinkAt) {
-          const stink = stinkParticles[Math.floor(Math.random() * stinkParticles.length)];
-          if (!stink.sprite.visible) {
-            stink.born = now; stink.sprite.visible = true;
-            stink.sprite.position.set(mesh.position.x + (Math.random() - 0.5) * 0.3, mesh.position.y + 0.95, mesh.position.z + 0.5);
-          }
-          nextStinkAt = now + 650;
-        }
-        for (const stink of stinkParticles) {
-          if (!stink.sprite.visible) continue;
-          const age = now - stink.born;
-          const life = clamp(age / 1800, 0, 1);
-          if (life >= 1) { stink.sprite.visible = false; stink.sprite.material.opacity = 0; continue; }
-          stink.sprite.position.y += dt * 0.42;
-          stink.sprite.position.x += Math.sin(now * 0.004 + stink.sway) * dt * 0.18;
-          stink.sprite.material.opacity = Math.sin(life * Math.PI) * 0.7;
         }
       }
       const physicsStart = performance.now();

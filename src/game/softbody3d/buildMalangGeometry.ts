@@ -39,7 +39,7 @@ export interface MalangGeometryShape {
   /** 표면 wobble(감자 특유의 울퉁불퉁함) 강도 배율. 0에 가까울수록 매끈한 반죽 표면이 된다. */
   wobbleScale: number;
   /** 종 전용 실루엣. */
-  silhouette?: "round" | "croissant" | "peach" | "choux" | "creamPuff" | "soap" | "raindropCake" | "cloud" | "apple" | "cottonCandy" | "donut" | "toast" | "turtle" | "maltese" | "penguin" | "cat" | "doggyPoo";
+  silhouette?: "round" | "croissant" | "peach" | "choux" | "creamPuff" | "soap" | "raindropCake" | "cloud" | "apple" | "cottonCandy" | "donut" | "penguin" | "cat" | "fishBread";
   /** surface pattern baked into the deforming mesh. */
   surfacePattern?: "melonBread" | "chouxCracks";
 }
@@ -281,43 +281,22 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
       newX = normalizedX * radius * xScale * taper * spunRidge;
       newY = normalizedY * radius * ySquash * 1.08;
       newZ = (z / radius) * radius * 0.8 * spunRidge;
-    } else if (silhouette === "turtle") {
-      const shellBulge = 1 + 0.1 * (1 - Math.abs(normalizedY));
-      newX = normalizedX * radius * xScale * shellBulge;
-      newY = normalizedY * radius * ySquash * (0.94 + Math.max(0, normalizedY) * 0.08);
-      newZ = (z / radius) * radius * 0.72;
-    } else if (silhouette === "maltese") {
-      const fluff = 1 + 0.055 * Math.sin(theta * 9 + phi * 4) + 0.025 * Math.sin(theta * 15 - phi * 6);
-      const roundHead = 1 + Math.max(0, normalizedY) * 0.08;
-      newX = normalizedX * radius * xScale * fluff * roundHead;
-      newY = normalizedY * radius * ySquash * fluff;
-      newZ = (z / radius) * radius * 0.9 * fluff;
+    } else if (silhouette === "fishBread") {
+      const tailFlare = 1 + 0.72 * Math.exp(-Math.pow((normalizedX + 0.72) / 0.22, 2));
+      const bodyRound = 0.9 + 0.1 * (1 - Math.abs(normalizedX));
+      newX = normalizedX * radius * xScale;
+      newY = normalizedY * radius * ySquash * tailFlare * bodyRound;
+      newZ = (z / radius) * radius * 0.72 * (0.9 + 0.1 * bodyRound);
     } else if (silhouette === "penguin") {
       const pear = 0.82 + (1 - normalizedY) * 0.16;
       newX = normalizedX * radius * xScale * pear;
       newY = normalizedY * radius * ySquash;
       newZ = (z / radius) * radius * (0.78 + (1 - normalizedY) * 0.08);
     } else if (silhouette === "cat") {
-      const cheek = 1 + 0.1 * Math.exp(-Math.pow((normalizedY + 0.05) / 0.42, 2));
+      const cheek = 1 + 0.045 * Math.exp(-Math.pow((normalizedY + 0.05) / 0.42, 2));
       newX = normalizedX * radius * xScale * cheek;
       newY = normalizedY * radius * ySquash;
-      newZ = (z / radius) * radius * 0.86;
-    } else if (silhouette === "doggyPoo") {
-      const tier = 1 + 0.08 * Math.sin((normalizedY + 1) * Math.PI * 3) * (1 - Math.abs(normalizedY));
-      const taper = 0.72 + (1 - normalizedY) * 0.2;
-      newX = normalizedX * radius * xScale * tier * taper;
-      newY = normalizedY * radius * ySquash;
-      newZ = (z / radius) * radius * 0.84 * tier * taper;
-    } else if (silhouette === "toast") {
-      const tx = Math.sign(normalizedX) * Math.pow(Math.abs(normalizedX), 0.64);
-      const ty = Math.sign(normalizedY) * Math.pow(Math.abs(normalizedY), 0.72);
-      const domeBand = THREE.MathUtils.smoothstep(ty, 0.18, 0.92);
-      const domeWave = (0.08 + 0.045 * Math.cos(tx * Math.PI * 3)) * domeBand;
-      const shoulder = Math.max(0, ty) * (0.09 - Math.exp(-tx * tx * 24) * 0.045);
-      newX = tx * radius * xScale * (0.92 + Math.max(0, ty) * 0.06);
-      newY = (ty + shoulder + domeWave) * radius * ySquash;
-      if (newY < -radius * 0.68) newY = -radius * 0.68 + (newY + radius * 0.68) * 0.18;
-      newZ = (z / radius) * radius * 0.58;
+      newZ = (z / radius) * radius * 0.94;
     } else if (silhouette === "cloud" || silhouette === "peach") {
       const planarRadius = Math.hypot(normalizedX, normalizedY);
       const outlineAngle = Math.atan2(normalizedY, normalizedX);

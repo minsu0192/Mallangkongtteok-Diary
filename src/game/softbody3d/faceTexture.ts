@@ -31,9 +31,9 @@ export interface MalangFacePalette {
   blushColor: string;
   eyeColor: string;
   mouthColor: string;
-  spots: readonly (readonly [number, number, number])[];
+  spots: readonly (readonly [number, number, number, string?])[];
   spotOpacity?: number;
-  surfacePattern?: "beachBall" | "clock";
+  surfacePattern?: "beachBall" | "clock" | "hotteok" | "friedEgg" | "fishBread";
   expression?: "curious" | "gentle" | "excited" | "dreamy";
   /** Only the melon-bread character uses the pull-to-blep mouth. */
   tongueOnPull?: boolean;
@@ -134,6 +134,94 @@ export class MalangFaceTexture {
       ctx.fill();
       ctx.restore();
     }
+    if (this.palette.surfacePattern === "hotteok") {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, rx * 1.02, 0, Math.PI * 2);
+      ctx.clip();
+      const crust = ctx.createRadialGradient(cx - rx * 0.18, cy - rx * 0.22, rx * 0.08, cx, cy, rx);
+      crust.addColorStop(0, "#f6c766");
+      crust.addColorStop(0.48, "#d88b32");
+      crust.addColorStop(0.82, "#ad5d24");
+      crust.addColorStop(1, "#713719");
+      ctx.fillStyle = crust;
+      ctx.fillRect(0, 0, size, size);
+
+      const toastedMarks = [
+        [0.23, 0.22, 0.14, 0.07, -0.35], [0.72, 0.2, 0.13, 0.055, 0.22],
+        [0.18, 0.63, 0.12, 0.06, 0.48], [0.78, 0.68, 0.15, 0.065, -0.28],
+        [0.5, 0.83, 0.16, 0.055, 0.08], [0.48, 0.12, 0.09, 0.04, -0.2]
+      ] as const;
+      ctx.fillStyle = "#7c3f1d";
+      for (const [x, y, w, h, rotation] of toastedMarks) {
+        ctx.globalAlpha = 0.26;
+        ctx.beginPath();
+        ctx.ellipse(size * x, size * y, size * w, size * h, rotation, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.globalAlpha = 0.38;
+      ctx.strokeStyle = "#ffe59a";
+      ctx.lineWidth = rx * 0.035;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.arc(cx, cy + rx * 0.02, rx * 0.67, 0.18, Math.PI * 1.04);
+      ctx.stroke();
+      ctx.globalAlpha = 0.22;
+      ctx.fillStyle = "#fff3bd";
+      ctx.beginPath();
+      ctx.ellipse(cx - rx * 0.24, cy - rx * 0.32, rx * 0.2, rx * 0.07, -0.42, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    if (this.palette.surfacePattern === "friedEgg") {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, rx * 1.02, 0, Math.PI * 2);
+      ctx.clip();
+      const white = ctx.createRadialGradient(cx - rx * 0.2, cy - rx * 0.25, rx * 0.08, cx, cy, rx);
+      white.addColorStop(0, "#ffffff");
+      white.addColorStop(0.68, "#fffdf5");
+      white.addColorStop(1, "#e6ddd0");
+      ctx.fillStyle = white;
+      ctx.fillRect(0, 0, size, size);
+      const yolk = ctx.createRadialGradient(cx - rx * 0.12, cy - rx * 0.16, rx * 0.03, cx, cy, rx * 0.48);
+      yolk.addColorStop(0, "#fff2a0");
+      yolk.addColorStop(0.42, "#ffc928");
+      yolk.addColorStop(0.78, "#ee9f13");
+      yolk.addColorStop(1, "#c9780c");
+      ctx.fillStyle = yolk;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy + rx * 0.015, rx * 0.47, rx * 0.43, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 0.42;
+      ctx.fillStyle = "#fff9ce";
+      ctx.beginPath();
+      ctx.ellipse(cx - rx * 0.14, cy - rx * 0.17, rx * 0.12, rx * 0.055, -0.42, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    if (this.palette.surfacePattern === "fishBread") {
+      ctx.save();
+      ctx.strokeStyle = "rgba(112, 57, 24, 0.34)";
+      ctx.fillStyle = "rgba(255, 218, 139, 0.18)";
+      ctx.lineWidth = rx * 0.018;
+      for (let row = 0; row < 4; row += 1) {
+        for (let col = 0; col < 5; col += 1) {
+          const x = cx + (col - 2) * rx * 0.19 + (row % 2) * rx * 0.09;
+          const y = cy + (row - 1.35) * rx * 0.16;
+          ctx.beginPath();
+          ctx.arc(x, y, rx * 0.105, 0.12, Math.PI - 0.12);
+          ctx.stroke();
+        }
+      }
+      ctx.globalAlpha = 0.28;
+      ctx.fillStyle = "#fff0b1";
+      ctx.beginPath();
+      ctx.ellipse(cx - rx * 0.25, cy - rx * 0.34, rx * 0.22, rx * 0.065, -0.35, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
     if (this.palette.surfacePattern === "clock") {
       ctx.save();
       ctx.strokeStyle = "#9a784d";
@@ -157,9 +245,9 @@ export class MalangFaceTexture {
     }
 
     ctx.save();
-    for (const [px, py, pr] of this.palette.spots) {
+    for (const [px, py, pr, color] of this.palette.spots) {
       ctx.globalAlpha = this.palette.spotOpacity ?? 0.16;
-      ctx.fillStyle = this.palette.spotColor;
+      ctx.fillStyle = color ?? this.palette.spotColor;
       ctx.beginPath();
       ctx.ellipse(size * px, size * py, size * pr, size * pr * 0.72, 0.35, 0, Math.PI * 2);
       ctx.fill();
