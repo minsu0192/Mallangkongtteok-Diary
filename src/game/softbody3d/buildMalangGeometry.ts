@@ -39,7 +39,7 @@ export interface MalangGeometryShape {
   /** 표면 wobble(감자 특유의 울퉁불퉁함) 강도 배율. 0에 가까울수록 매끈한 반죽 표면이 된다. */
   wobbleScale: number;
   /** 종 전용 실루엣. */
-  silhouette?: "round" | "croissant" | "peach" | "choux" | "creamPuff" | "soap" | "raindropCake" | "cloud" | "apple" | "cottonCandy" | "donut" | "penguin" | "cat" | "fishBread";
+  silhouette?: "round" | "croissant" | "peach" | "choux" | "creamPuff" | "soap" | "raindropCake" | "cloud" | "apple" | "cottonCandy" | "donut" | "penguin" | "cat" | "fishBread" | "friedEgg" | "hotteok";
   /** surface pattern baked into the deforming mesh. */
   surfacePattern?: "melonBread" | "chouxCracks";
 }
@@ -288,15 +288,27 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
       newY = normalizedY * radius * ySquash * tailFlare * bodyRound;
       newZ = (z / radius) * radius * 0.72 * (0.9 + 0.1 * bodyRound);
     } else if (silhouette === "penguin") {
-      const pear = 0.82 + (1 - normalizedY) * 0.16;
+      const pear = 0.9 + (1 - normalizedY) * 0.12;
       newX = normalizedX * radius * xScale * pear;
       newY = normalizedY * radius * ySquash;
-      newZ = (z / radius) * radius * (0.78 + (1 - normalizedY) * 0.08);
+      newZ = (z / radius) * radius * (0.76 + (1 - normalizedY) * 0.06);
     } else if (silhouette === "cat") {
       const cheek = 1 + 0.045 * Math.exp(-Math.pow((normalizedY + 0.05) / 0.42, 2));
       newX = normalizedX * radius * xScale * cheek;
       newY = normalizedY * radius * ySquash;
       newZ = (z / radius) * radius * 0.94;
+    } else if (silhouette === "friedEgg") {
+      const planarRadius = Math.hypot(normalizedX, normalizedY);
+      const yolkDome = Math.exp(-Math.pow(planarRadius / 0.5, 4));
+      newX = normalizedX * radius * xScale * (1 + Math.sin(theta * 5) * 0.035);
+      newY = normalizedY * radius * ySquash * (1 + Math.cos(theta * 6) * 0.03);
+      newZ = (z / radius) * radius * 0.5 + Math.max(0, z / radius) * radius * 0.52 * yolkDome;
+    } else if (silhouette === "hotteok") {
+      const planarRadius = Math.hypot(normalizedX, normalizedY);
+      const puffyCenter = 0.43 + 0.13 * Math.exp(-Math.pow(planarRadius / 0.72, 2));
+      newX = normalizedX * radius * xScale * (1 + Math.sin(theta * 7) * 0.018);
+      newY = normalizedY * radius * ySquash * (1 + Math.cos(theta * 6) * 0.016);
+      newZ = (z / radius) * radius * puffyCenter;
     } else if (silhouette === "cloud" || silhouette === "peach") {
       const planarRadius = Math.hypot(normalizedX, normalizedY);
       const outlineAngle = Math.atan2(normalizedY, normalizedX);

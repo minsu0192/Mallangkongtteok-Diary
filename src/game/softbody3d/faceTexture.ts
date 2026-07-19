@@ -181,8 +181,8 @@ export class MalangFaceTexture {
       ctx.clip();
       const white = ctx.createRadialGradient(cx - rx * 0.2, cy - rx * 0.25, rx * 0.08, cx, cy, rx);
       white.addColorStop(0, "#ffffff");
-      white.addColorStop(0.68, "#fffdf5");
-      white.addColorStop(1, "#e6ddd0");
+      white.addColorStop(0.68, "#fffef9");
+      white.addColorStop(1, "#fff8e9");
       ctx.fillStyle = white;
       ctx.fillRect(0, 0, size, size);
       const yolk = ctx.createRadialGradient(cx - rx * 0.12, cy - rx * 0.16, rx * 0.03, cx, cy, rx * 0.48);
