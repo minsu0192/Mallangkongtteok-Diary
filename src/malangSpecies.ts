@@ -151,7 +151,7 @@ const malangSpeech = (name: string, signature: string, special: Partial<Record<S
 const crystalBall: MalangSpeciesDefinition = {
   // Reuse the former milk-toast ID and collection slot.
   id: "crystalBall", displayName: "계란후라이콩떡이", mbti: "INFJ", profile: MALANG_3D_PROFILE_PRESETS.riceCake,
-  geometryColors: { inner: "#ffffff", mid: "#fffef8", outer: "#fff8e9" }, geometryShape: { xScale: 1.16, ySquash: 0.9, wobbleScale: 0.12, silhouette: "friedEgg" },
+  geometryColors: { inner: "#ffffff", mid: "#fffefb", outer: "#fff9ed" }, geometryShape: { xScale: 1.18, ySquash: 0.88, wobbleScale: 0, silhouette: "friedEgg" },
   interaction: { pressLimit: 0.68, pullLimit: 1.18, throwMultiplier: 0.4, collisionRestitution: 0.26, movementDrag: 0.958, returnForce: 4 },
   facePalette: { expression: "gentle", surfacePattern: "friedEgg", spotColor: "#f0b52d", blushColor: "#ee927f", eyeColor: "#5b3b24", mouthColor: "#6b3d29", spots: [] },
   speechLines: malangSpeech("계란후라이", "따뜻한 마음을 노른자처럼 품고 있다콩!", {
@@ -164,7 +164,7 @@ const crystalBall: MalangSpeciesDefinition = {
 const cottonCandy: MalangSpeciesDefinition = {
   // Keep the former turtle storage ID so it returns in the same collection slot.
   id: "cottonCandy", displayName: "꿀호떡콩떡이", mbti: "ISFJ", profile: MALANG_3D_PROFILE_PRESETS.riceCake,
-  geometryColors: { inner: "#f8c96b", mid: "#d98b32", outer: "#8f4b20" }, geometryShape: { xScale: 1.04, ySquash: 1.02, wobbleScale: 0.03, silhouette: "hotteok" },
+  geometryColors: { inner: "#ffd77e", mid: "#df963c", outer: "#9a5426" }, geometryShape: { xScale: 1.06, ySquash: 1, wobbleScale: 0, silhouette: "hotteok" },
   interaction: { pressLimit: 0.62, pullLimit: 1.12, throwMultiplier: 0.42, collisionRestitution: 0.28, movementDrag: 0.96, returnForce: 4.2 },
   facePalette: { expression: "gentle", surfacePattern: "hotteok", spotColor: "#8d4c22", blushColor: "#ec866f", eyeColor: "#4a291c", mouthColor: "#5a3020", spots: [] },
   speechLines: malangSpeech("꿀호떡", "속에 달콤한 꿀이 가득 찼다콩!", {
@@ -177,7 +177,7 @@ const cottonCandy: MalangSpeciesDefinition = {
 const greenApple: MalangSpeciesDefinition = {
   // Reuse the former dog storage ID for the remaining ESTP slot.
   id: "greenApple", displayName: "붕어빵콩떡이", mbti: "ESTP", profile: MALANG_3D_PROFILE_PRESETS.standard,
-  geometryColors: { inner: "#ffd98c", mid: "#d98b38", outer: "#8f4d22" }, geometryShape: { xScale: 1.12, ySquash: 0.82, wobbleScale: 0.08, silhouette: "fishBread" },
+  geometryColors: { inner: "#ffe3a1", mid: "#dfa04a", outer: "#985225" }, geometryShape: { xScale: 1.3, ySquash: 0.78, wobbleScale: 0, silhouette: "fishBread" },
   interaction: { pressLimit: 0.64, pullLimit: 1.16, throwMultiplier: 0.54, collisionRestitution: 0.42, movementDrag: 0.968, returnForce: 4.2 },
   facePalette: { expression: "excited", surfacePattern: "fishBread", spotColor: "#8a4821", blushColor: "#eb8b72", eyeColor: "#4f2b1c", mouthColor: "#603522", spots: [] },
   speechLines: malangSpeech("붕어빵", "따끈할 때 바로 출발한다빵!", {
@@ -189,7 +189,7 @@ const greenApple: MalangSpeciesDefinition = {
 
 const chocolateIceCream: MalangSpeciesDefinition = {
   id: "chocolateIceCream", displayName: "펭귄콩떡이", mbti: "ESFP", profile: MALANG_3D_PROFILE_PRESETS.riceCake,
-  geometryColors: { inner: "#87939c", mid: "#505c65", outer: "#30383e" }, geometryShape: { xScale: 1.02, ySquash: 0.96, wobbleScale: 0, silhouette: "penguin" },
+  geometryColors: { inner: "#66727a", mid: "#39444b", outer: "#20282d" }, geometryShape: { xScale: 0.94, ySquash: 1.06, wobbleScale: 0, silhouette: "penguin" },
   interaction: { pressLimit: 0.75, pullLimit: 1.55, throwMultiplier: 0.38, collisionRestitution: 0.2, movementDrag: 0.955, returnForce: 3.8 },
   facePalette: { expression: "excited", spotColor: "#ffffff", blushColor: "#ef8f92", eyeColor: "#20252a", mouthColor: "#d98220", spots: [] }, speechLines: malangSpeech("펭귄", "오늘도 신나게 놀자펭!", { press: ["배가 포옥 눌렸펭!"], pull: ["미끄럼처럼 쭈욱펭!"], spin: ["빙판 위 빙글펭!"], bounce: ["통통 착지펭!"], idle: ["내가 분위기 띄울게펭!", "춤출 사람 모여라펭!"], hold: ["같이 놀면 더 좋다펭!"], morning: ["파티 시작펭!"], lunch: ["다 같이 간식펭!"], night: ["꿈에서도 춤출펭~"] })
 };

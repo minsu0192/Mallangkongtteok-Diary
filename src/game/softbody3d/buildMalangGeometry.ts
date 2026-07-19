@@ -282,11 +282,14 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
       newY = normalizedY * radius * ySquash * 1.08;
       newZ = (z / radius) * radius * 0.8 * spunRidge;
     } else if (silhouette === "fishBread") {
-      const tailFlare = 1 + 0.72 * Math.exp(-Math.pow((normalizedX + 0.72) / 0.22, 2));
-      const bodyRound = 0.9 + 0.1 * (1 - Math.abs(normalizedX));
-      newX = normalizedX * radius * xScale;
-      newY = normalizedY * radius * ySquash * tailFlare * bodyRound;
-      newZ = (z / radius) * radius * 0.72 * (0.9 + 0.1 * bodyRound);
+      const body = Math.exp(-Math.pow((normalizedX - 0.12) / 0.78, 4));
+      const tail = Math.exp(-Math.pow((normalizedX + 0.82) / 0.16, 2));
+      const waist = Math.exp(-Math.pow((normalizedX + 0.58) / 0.16, 2));
+      const verticalScale = 0.76 + body * 0.28 + tail * 0.26 - waist * 0.17;
+      const noseRound = 1 + 0.035 * Math.exp(-Math.pow((normalizedX - 0.72) / 0.24, 2));
+      newX = normalizedX * radius * xScale * noseRound;
+      newY = normalizedY * radius * ySquash * verticalScale;
+      newZ = (z / radius) * radius * (0.61 + body * 0.13 + tail * 0.03);
     } else if (silhouette === "penguin") {
       const pear = 0.9 + (1 - normalizedY) * 0.12;
       newX = normalizedX * radius * xScale * pear;
@@ -299,15 +302,15 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
       newZ = (z / radius) * radius * 0.94;
     } else if (silhouette === "friedEgg") {
       const planarRadius = Math.hypot(normalizedX, normalizedY);
-      const yolkDome = Math.exp(-Math.pow(planarRadius / 0.5, 4));
-      newX = normalizedX * radius * xScale * (1 + Math.sin(theta * 5) * 0.035);
-      newY = normalizedY * radius * ySquash * (1 + Math.cos(theta * 6) * 0.03);
-      newZ = (z / radius) * radius * 0.5 + Math.max(0, z / radius) * radius * 0.52 * yolkDome;
+      const yolkDome = Math.exp(-Math.pow(planarRadius / 0.48, 4));
+      newX = normalizedX * radius * xScale;
+      newY = normalizedY * radius * ySquash;
+      newZ = (z / radius) * radius * 0.42 + Math.max(0, z / radius) * radius * 0.58 * yolkDome;
     } else if (silhouette === "hotteok") {
       const planarRadius = Math.hypot(normalizedX, normalizedY);
-      const puffyCenter = 0.43 + 0.13 * Math.exp(-Math.pow(planarRadius / 0.72, 2));
-      newX = normalizedX * radius * xScale * (1 + Math.sin(theta * 7) * 0.018);
-      newY = normalizedY * radius * ySquash * (1 + Math.cos(theta * 6) * 0.016);
+      const puffyCenter = 0.36 + 0.12 * Math.exp(-Math.pow(planarRadius / 0.7, 2));
+      newX = normalizedX * radius * xScale;
+      newY = normalizedY * radius * ySquash;
       newZ = (z / radius) * radius * puffyCenter;
     } else if (silhouette === "cloud" || silhouette === "peach") {
       const planarRadius = Math.hypot(normalizedX, normalizedY);
