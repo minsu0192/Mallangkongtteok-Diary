@@ -148,19 +148,18 @@ export class MalangFaceTexture {
       ctx.fillRect(0, 0, size, size);
 
       const toastedMarks = [
-        [0.23, 0.22, 0.14, 0.07, -0.35], [0.72, 0.2, 0.13, 0.055, 0.22],
-        [0.18, 0.63, 0.12, 0.06, 0.48], [0.78, 0.68, 0.15, 0.065, -0.28],
-        [0.5, 0.83, 0.16, 0.055, 0.08], [0.48, 0.12, 0.09, 0.04, -0.2]
+        [0.24, 0.3, 0.1, 0.045, -0.35], [0.75, 0.28, 0.09, 0.04, 0.22],
+        [0.24, 0.72, 0.085, 0.04, 0.35], [0.76, 0.7, 0.1, 0.042, -0.28]
       ] as const;
       ctx.fillStyle = "#7c3f1d";
       for (const [x, y, w, h, rotation] of toastedMarks) {
-        ctx.globalAlpha = 0.26;
+        ctx.globalAlpha = 0.16;
         ctx.beginPath();
         ctx.ellipse(size * x, size * y, size * w, size * h, rotation, 0, Math.PI * 2);
         ctx.fill();
       }
 
-      ctx.globalAlpha = 0.38;
+      ctx.globalAlpha = 0.3;
       ctx.strokeStyle = "#ffe59a";
       ctx.lineWidth = rx * 0.035;
       ctx.lineCap = "round";
@@ -203,19 +202,18 @@ export class MalangFaceTexture {
     }
     if (this.palette.surfacePattern === "fishBread") {
       ctx.save();
-      ctx.strokeStyle = "rgba(112, 57, 24, 0.34)";
-      ctx.fillStyle = "rgba(255, 218, 139, 0.18)";
-      ctx.lineWidth = rx * 0.018;
-      for (let row = 0; row < 4; row += 1) {
-        for (let col = 0; col < 5; col += 1) {
-          const x = cx + (col - 2) * rx * 0.19 + (row % 2) * rx * 0.09;
-          const y = cy + (row - 1.35) * rx * 0.16;
-          ctx.beginPath();
-          ctx.arc(x, y, rx * 0.105, 0.12, Math.PI - 0.12);
-          ctx.stroke();
-        }
+      ctx.strokeStyle = "rgba(112, 57, 24, 0.24)";
+      ctx.lineWidth = rx * 0.021;
+      const scales = [
+        [-0.42, -0.12], [-0.2, -0.18], [0.02, -0.12],
+        [-0.32, 0.08], [-0.1, 0.03]
+      ] as const;
+      for (const [x, y] of scales) {
+        ctx.beginPath();
+        ctx.arc(cx + x * rx, cy + y * rx, rx * 0.11, 0.12, Math.PI - 0.12);
+        ctx.stroke();
       }
-      ctx.globalAlpha = 0.28;
+      ctx.globalAlpha = 0.24;
       ctx.fillStyle = "#fff0b1";
       ctx.beginPath();
       ctx.ellipse(cx - rx * 0.25, cy - rx * 0.34, rx * 0.22, rx * 0.065, -0.35, 0, Math.PI * 2);
