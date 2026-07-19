@@ -140,14 +140,14 @@ export class MalangFaceTexture {
       ctx.arc(cx, cy, rx * 1.02, 0, Math.PI * 2);
       ctx.clip();
       const crust = ctx.createRadialGradient(cx - rx * 0.14, cy - rx * 0.18, rx * 0.04, cx, cy, rx);
-      crust.addColorStop(0, "#ffd982");
-      crust.addColorStop(0.56, "#e6a044");
-      crust.addColorStop(0.86, "#c27631");
-      crust.addColorStop(1, "#a45c29");
+      crust.addColorStop(0, "#ffe6a2");
+      crust.addColorStop(0.56, "#f2bd68");
+      crust.addColorStop(0.88, "#d99648");
+      crust.addColorStop(1, "#c77c37");
       ctx.fillStyle = crust;
       ctx.fillRect(0, 0, size, size);
 
-      ctx.strokeStyle = "rgba(142, 75, 30, 0.2)";
+      ctx.strokeStyle = "rgba(156, 91, 38, 0.13)";
       ctx.lineWidth = rx * 0.024;
       ctx.beginPath();
       ctx.arc(cx, cy + rx * 0.015, rx * 0.55, 0, Math.PI * 2);
@@ -158,9 +158,9 @@ export class MalangFaceTexture {
         [0.72, 0.38, 0.065, 0.025, 0.24],
         [0.35, 0.73, 0.07, 0.026, 0.2]
       ] as const;
-      ctx.fillStyle = "#8f4d24";
+      ctx.fillStyle = "#a76431";
       for (const [x, y, w, h, rotation] of toastedMarks) {
-        ctx.globalAlpha = 0.2;
+        ctx.globalAlpha = 0.12;
         ctx.beginPath();
         ctx.ellipse(size * x, size * y, size * w, size * h, rotation, 0, Math.PI * 2);
         ctx.fill();
@@ -178,22 +178,13 @@ export class MalangFaceTexture {
       ctx.beginPath();
       ctx.arc(cx, cy, rx * 1.02, 0, Math.PI * 2);
       ctx.clip();
-      const white = ctx.createRadialGradient(cx - rx * 0.2, cy - rx * 0.25, rx * 0.08, cx, cy, rx);
-      white.addColorStop(0, "#ffffff");
-      white.addColorStop(0.76, "#ffffff");
-      white.addColorStop(1, "#fffdf8");
-      ctx.fillStyle = white;
+      ctx.fillStyle = "#ffffff";
       ctx.fillRect(0, 0, size, size);
-      const yolk = ctx.createRadialGradient(cx - rx * 0.12, cy - rx * 0.16, rx * 0.03, cx, cy, rx * 0.48);
-      yolk.addColorStop(0, "#fff2a0");
-      yolk.addColorStop(0.42, "#ffc928");
-      yolk.addColorStop(0.78, "#ee9f13");
-      yolk.addColorStop(1, "#c9780c");
-      ctx.fillStyle = yolk;
+      ctx.fillStyle = "#ffc928";
       ctx.beginPath();
       ctx.ellipse(cx, cy + rx * 0.015, rx * 0.47, rx * 0.43, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.globalAlpha = 0.42;
+      ctx.globalAlpha = 0.3;
       ctx.fillStyle = "#fff9ce";
       ctx.beginPath();
       ctx.ellipse(cx - rx * 0.14, cy - rx * 0.17, rx * 0.12, rx * 0.055, -0.42, 0, Math.PI * 2);

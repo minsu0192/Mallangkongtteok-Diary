@@ -387,8 +387,8 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     if (speciesId === "chocolateIceCream") {
       const earM = new THREE.MeshPhysicalMaterial({ color: "#b76f3d", roughness: 0.84 });
       const innerEarM = new THREE.MeshPhysicalMaterial({ color: "#e8a57e", roughness: 0.88 });
-      const earG = new THREE.CapsuleGeometry(0.2, 0.42, 8, 14);
-      const innerEarG = new THREE.CapsuleGeometry(0.11, 0.3, 6, 12);
+      const earG = new THREE.CapsuleGeometry(0.25, 0.58, 8, 16);
+      const innerEarG = new THREE.CapsuleGeometry(0.14, 0.42, 6, 14);
       accessoryMaterials.push(earM, innerEarM);
       accessoryGeometries.push(earG, innerEarG);
       [-1, 1].forEach((side) => {
@@ -398,9 +398,9 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         inner.position.z = 0.17;
         inner.scale.set(0.78, 0.82, 0.4);
         ear.add(outer, inner);
-        ear.rotation.z = side * 0.52;
-        ear.scale.set(0.9, 1.08, 0.72);
-        attachToSurface(ear, new THREE.Vector3(side * 0.57, 0.5, 0.38), -0.05);
+        ear.rotation.z = side * 0.64;
+        ear.scale.set(0.96, 1.08, 0.72);
+        attachToSurface(ear, new THREE.Vector3(side * 0.55, 0.42, 0.34), -0.04);
       });
     }
     if (speciesId === "greenApple") {

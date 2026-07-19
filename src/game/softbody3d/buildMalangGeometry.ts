@@ -289,7 +289,7 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
       newY = normalizedY * radius * ySquash * cheek * tailNeck * belly;
       newZ = (z / radius) * radius * (0.66 + cheek * 0.06);
     } else if (silhouette === "dog") {
-      const cheek = 1 + 0.1 * Math.exp(-Math.pow((normalizedY + 0.13) / 0.34, 2));
+      const cheek = 1 + 0.065 * Math.exp(-Math.pow((normalizedY + 0.13) / 0.34, 2));
       const crown = 0.96 + 0.04 * (1 - Math.abs(normalizedX));
       newX = normalizedX * radius * xScale * cheek * crown;
       newY = normalizedY * radius * ySquash;
@@ -301,10 +301,10 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
       newZ = (z / radius) * radius * 0.94;
     } else if (silhouette === "friedEgg") {
       const planarRadius = Math.hypot(normalizedX, normalizedY);
-      const yolkDome = Math.exp(-Math.pow(planarRadius / 0.48, 4));
+      const yolkDome = Math.exp(-Math.pow(planarRadius / 0.46, 4));
       newX = normalizedX * radius * xScale;
       newY = normalizedY * radius * ySquash;
-      newZ = (z / radius) * radius * 0.42 + Math.max(0, z / radius) * radius * 0.58 * yolkDome;
+      newZ = (z / radius) * radius * 0.34 + Math.max(0, z / radius) * radius * 0.78 * yolkDome;
     } else if (silhouette === "hotteok") {
       const planarRadius = Math.hypot(normalizedX, normalizedY);
       const edge = THREE.MathUtils.smoothstep(planarRadius, 0.7, 1);
