@@ -1853,3 +1853,17 @@ body {
 .background-option[data-background-preview="donutShop"] { background-image: url("./assets/donut-shop-background-v2.png"); }
 .background-option[data-background-preview="launchPad"] { background-image: url("./assets/launch-pad-background-v2.png"); }
 .background-option[data-background-preview="crystalSanctum"] { background-image: url("./assets/toast-kitchen-background-painted.png"); }
+
+/* Shared cooking scene for the hotteok and fried-egg characters. */
+.softbody-app[data-background="fryingPanKitchen"] .background-scene {
+  background: #8f623d url("./assets/frying-pan-kitchen-background-v1.png") center 58% / cover no-repeat;
+}
+.softbody-app[data-background="fryingPanKitchen"] .background-scene::before,
+.softbody-app[data-background="fryingPanKitchen"] .background-scene::after { display: none; }
+.softbody-app[data-background="fryingPanKitchen"] .background-scene > span { display: none !important; }
+.background-option[data-background-preview="fryingPanKitchen"] {
+  background-image: url("./assets/frying-pan-kitchen-background-v1.png");
+  background-position: center 58%;
+  background-size: cover;
+}
+

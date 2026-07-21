@@ -150,7 +150,7 @@ export class MalangFaceTexture {
       ctx.strokeStyle = "rgba(156, 91, 38, 0.13)";
       ctx.lineWidth = rx * 0.024;
       ctx.beginPath();
-      ctx.arc(cx, cy + rx * 0.015, rx * 0.55, 0, Math.PI * 2);
+      ctx.arc(cx, cy + rx * 0.015, rx * 0.68, 0, Math.PI * 2);
       ctx.stroke();
 
       const toastedMarks = [
@@ -246,6 +246,10 @@ export class MalangFaceTexture {
       ctx.fill();
     }
     ctx.restore();
+
+    // Keep the fish embossing on the left while its face occupies the clear right half.
+    ctx.save();
+    if (this.palette.surfacePattern === "fishBread") ctx.translate(rx * 0.15, 0);
 
     if (this.palette.surfacePattern === "cat") {
       ctx.save();
@@ -421,5 +425,6 @@ export class MalangFaceTexture {
       ctx.stroke();
     }
     }
+    ctx.restore();
   }
 }

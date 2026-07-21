@@ -104,7 +104,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
   const isWaterMochi = speciesId === "waterMochi";
   const isCloud = speciesId === "cloud";
   const isSoap = speciesId === "soap";
-  const displayScale = speciesId === "beachBall" ? 0.88 : isWaterMochi ? 0.94 : isCloud ? 0.94 : isSoap ? 0.82 : speciesId === "custard" ? 0.84 : speciesId === "chocolateIceCream" ? 0.94 : speciesId === "rocket" ? 0.58 : 1;
+  const displayScale = speciesId === "beachBall" ? 0.88 : isWaterMochi ? 0.94 : isCloud ? 0.94 : isSoap ? 0.82 : speciesId === "custard" ? 0.84 : speciesId === "chocolateIceCream" ? 0.94 : speciesId === "rocket" ? 0.5 : 1;
   const proxySphereRadius = BLOB_RADIUS * 1.06 * Math.max(species.geometryShape.xScale, 1) * displayScale;
   const interaction = species.interaction;
   const arcadeLaunch = species.arcadeLaunch;
@@ -388,15 +388,15 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     if (speciesId === "chocolateIceCream") {
       const earMaterial = new THREE.MeshPhysicalMaterial({ color: "#fffdf9", roughness: 0.9 });
       const earShape = new THREE.Shape();
-      earShape.moveTo(-0.28, 0.42);
-      earShape.bezierCurveTo(-0.42, 0.12, -0.38, -0.42, -0.08, -0.58);
-      earShape.bezierCurveTo(0.22, -0.54, 0.34, -0.12, 0.26, 0.42);
-      earShape.quadraticCurveTo(0, 0.28, -0.28, 0.42);
+      earShape.moveTo(-0.29, 0.29);
+      earShape.bezierCurveTo(-0.43, 0.08, -0.38, -0.36, -0.08, -0.5);
+      earShape.bezierCurveTo(0.22, -0.47, 0.36, -0.08, 0.27, 0.28);
+      earShape.bezierCurveTo(0.16, 0.47, -0.16, 0.48, -0.29, 0.29);
       const buildDogEar = (side: number) => {
         const geometry = new THREE.ExtrudeGeometry(earShape, { depth: 0.22, bevelEnabled: true, bevelSize: 0.08, bevelThickness: 0.07, bevelSegments: 5 });
         geometry.center();
         geometry.applyMatrix4(new THREE.Matrix4().makeRotationZ(side * -0.2));
-        geometry.applyMatrix4(new THREE.Matrix4().makeTranslation(side * 0.76, 0.28, 0.08));
+        geometry.applyMatrix4(new THREE.Matrix4().makeTranslation(side * 0.68, 0.25, 0.18));
         return geometry;
       };
       const dogEars = mergeGeometries([buildDogEar(-1), buildDogEar(1)]);
@@ -428,13 +428,13 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       accessoryMaterials.push(pastryM, pastryEdgeM);
       accessoryGeometries.push(tailG, finG);
       const tail = new THREE.Mesh(tailG, pastryM);
-      tail.position.set(-1.08, 0, -0.02);
+      tail.position.set(-1.02, 0, 0.24);
       tail.scale.set(1.04, 1, 0.9);
       const topFin = new THREE.Mesh(finG, pastryEdgeM);
-      topFin.position.set(-0.14, 0.85, -0.04);
+      topFin.position.set(-0.14, 0.8, 0.2);
       topFin.scale.set(0.78, 0.72, 0.72);
       const sideFin = new THREE.Mesh(finG, pastryEdgeM);
-      sideFin.position.set(-0.08, -0.08, 0.71);
+      sideFin.position.set(-0.08, -0.08, 0.86);
       sideFin.rotation.z = -0.68;
       sideFin.scale.set(0.58, 0.5, 0.58);
       mesh.add(tail, topFin, sideFin);
@@ -442,15 +442,15 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     if (speciesId === "donut") {
       const earMaterial = new THREE.MeshPhysicalMaterial({ color: "#fffaf3", roughness: 0.88 });
       const earShape = new THREE.Shape();
-      earShape.moveTo(-0.34, -0.3);
-      earShape.bezierCurveTo(-0.24, 0.02, -0.1, 0.34, 0, 0.48);
-      earShape.bezierCurveTo(0.1, 0.34, 0.25, 0.02, 0.34, -0.3);
-      earShape.quadraticCurveTo(0, -0.4, -0.34, -0.3);
+      earShape.moveTo(-0.36, -0.28);
+      earShape.bezierCurveTo(-0.34, 0.08, -0.2, 0.34, 0, 0.38);
+      earShape.bezierCurveTo(0.2, 0.34, 0.34, 0.08, 0.36, -0.28);
+      earShape.quadraticCurveTo(0, -0.39, -0.36, -0.28);
       const buildCatEar = (side: number) => {
         const geometry = new THREE.ExtrudeGeometry(earShape, { depth: 0.2, bevelEnabled: true, bevelSize: 0.075, bevelThickness: 0.065, bevelSegments: 5 });
         geometry.center();
         geometry.applyMatrix4(new THREE.Matrix4().makeRotationZ(side * -0.08));
-        geometry.applyMatrix4(new THREE.Matrix4().makeTranslation(side * 0.53, 0.83, 0.02));
+        geometry.applyMatrix4(new THREE.Matrix4().makeTranslation(side * 0.5, 0.67, 0.16));
         return geometry;
       };
       const catEars = mergeGeometries([buildCatEar(-1), buildCatEar(1)]);
