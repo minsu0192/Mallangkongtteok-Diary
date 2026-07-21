@@ -203,8 +203,8 @@ export class MalangFaceTexture {
       ctx.arc(cx - rx * 0.29, cy + rx * 0.015, rx * 0.2, -1.05, 1.05);
       ctx.stroke();
       const scales = [
-        [-0.48, -0.13], [-0.28, -0.18],
-        [-0.42, 0.08], [-0.22, 0.04]
+        [-0.55, -0.14], [-0.38, -0.19],
+        [-0.5, 0.08], [-0.34, 0.03]
       ] as const;
       for (const [x, y] of scales) {
         ctx.beginPath();
@@ -252,10 +252,11 @@ export class MalangFaceTexture {
 
     // Keep the fish embossing on the left while its face occupies the clear right half.
     ctx.save();
-    if (this.palette.surfacePattern === "fishBread") ctx.translate(rx * 0.1, rx * 0.015);
+    if (this.palette.surfacePattern === "fishBread") ctx.translate(rx * 0.13, rx * 0.015);
     if (this.palette.surfacePattern === "cat" || this.palette.surfacePattern === "dog") {
       ctx.translate(cx, cy);
-      ctx.scale(1.18, 1.18);
+      if (this.palette.surfacePattern === "cat") ctx.scale(1.06, 1.18);
+      else ctx.scale(1.1, 1.18);
       ctx.translate(-cx, -cy);
     }
 
