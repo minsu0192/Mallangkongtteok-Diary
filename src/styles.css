@@ -1880,11 +1880,11 @@ body {
 /* Character-specific scenes for gyoza, bear, and kitty. */
 .softbody-app[data-background="gyozaKitchen"] .background-scene { background: #b8733f url("./assets/gyoza-kitchen-background-v1.png") center / cover no-repeat; }
 .softbody-app[data-background="bearAurora"] .background-scene { background: #8ea9eb url("./assets/bear-aurora-background-v1.png") center / cover no-repeat; }
-.softbody-app[data-background="kittyRoom"] .background-scene { background: #f4cc9e url("./assets/kitty-room-background-v1.png") center / cover no-repeat; }
+.softbody-app[data-background="kittyRoom"] .background-scene { background: #f4cc9e url("./assets/kitty-cat-tower-background-v2.png") center / cover no-repeat; }
 .softbody-app:is([data-background="gyozaKitchen"], [data-background="bearAurora"], [data-background="kittyRoom"]) .background-scene::before,
 .softbody-app:is([data-background="gyozaKitchen"], [data-background="bearAurora"], [data-background="kittyRoom"]) .background-scene::after { display: none; }
 .softbody-app:is([data-background="gyozaKitchen"], [data-background="bearAurora"], [data-background="kittyRoom"]) .background-scene > span { display: none !important; }
 .background-option[data-background-preview="gyozaKitchen"] { background-image: url("./assets/gyoza-kitchen-background-v1.png"); background-size: cover; }
 .background-option[data-background-preview="bearAurora"] { background-image: url("./assets/bear-aurora-background-v1.png"); background-size: cover; }
-.background-option[data-background-preview="kittyRoom"] { background-image: url("./assets/kitty-room-background-v1.png"); background-size: cover; }
+.background-option[data-background-preview="kittyRoom"] { background-image: url("./assets/kitty-cat-tower-background-v2.png"); background-size: cover; }
 

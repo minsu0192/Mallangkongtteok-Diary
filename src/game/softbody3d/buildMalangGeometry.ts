@@ -282,13 +282,18 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
       newY = normalizedY * radius * ySquash * 1.08;
       newZ = (z / radius) * radius * 0.8 * spunRidge;
     } else if (silhouette === "gyoza") {
-      const topAmount = THREE.MathUtils.smoothstep(normalizedY, 0.12, 0.88);
-      const bottomY = normalizedY < -0.5 ? -0.5 + (normalizedY + 0.5) * 0.12 : normalizedY;
-      const edgeTaper = 0.72 + 0.28 * Math.pow(Math.max(0, 1 - Math.abs(normalizedX)), 0.42);
-      const pleatedCrown = 1 + topAmount * (0.035 * Math.cos(normalizedX * Math.PI * 7) + 0.018 * Math.cos(normalizedX * Math.PI * 11));
-      newX = normalizedX * radius * xScale;
-      newY = bottomY * radius * ySquash * edgeTaper * pleatedCrown + topAmount * radius * 0.06;
-      newZ = (z / radius) * radius * (0.58 + topAmount * 0.08) * edgeTaper;
+      const horizontal = THREE.MathUtils.clamp(normalizedX, -1, 1);
+      const verticalT = THREE.MathUtils.clamp((normalizedY + 1) * 0.5, 0, 1);
+      const centerWidth = Math.sqrt(Math.max(0, 1 - horizontal * horizontal));
+      const sealedBottom = -0.48 + (1 - horizontal * horizontal) * 0.055;
+      const archedTop = 0.18 + centerWidth * 0.72;
+      const ridgeMask = THREE.MathUtils.smoothstep(verticalT, 0.67, 0.94) * centerWidth;
+      const pleatFold = Math.cos(horizontal * Math.PI * 8) * ridgeMask * 0.055;
+      const fillingBulge = Math.pow(Math.sin(verticalT * Math.PI), 0.72) * centerWidth;
+      const endPinch = 0.46 + centerWidth * 0.54;
+      newX = horizontal * radius * xScale;
+      newY = THREE.MathUtils.lerp(sealedBottom, archedTop, verticalT) * radius * ySquash + pleatFold * radius;
+      newZ = (z / radius) * radius * (0.28 + fillingBulge * 0.48 + ridgeMask * 0.09) * endPinch;
     } else if (silhouette === "dog" || silhouette === "cat") {
       const earSide = Math.sign(normalizedX || 1);
       const earCenterX = silhouette === "dog" ? 0.62 : 0.6;
@@ -299,9 +304,12 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
         -Math.pow((Math.abs(normalizedX) - earCenterX) / earWidth, 2)
         -Math.pow((normalizedY - earCenterY) / earHeight, 2)
       ) * THREE.MathUtils.smoothstep(normalizedY, 0.12, 0.48);
-      const cheek = 1 + (silhouette === "dog" ? 0.055 : 0.07) * Math.exp(-Math.pow((normalizedY + 0.18) / 0.34, 2));
-      newX = normalizedX * radius * xScale * cheek + earSide * earInfluence * radius * (silhouette === "dog" ? 0.12 : 0.11);
-      newY = normalizedY * radius * ySquash + earInfluence * radius * (silhouette === "dog" ? 0.34 : 0.34);
+      const catTipInfluence = silhouette === "cat"
+        ? Math.exp(-Math.pow((Math.abs(normalizedX) - 0.61) / 0.14, 2) - Math.pow((normalizedY - 0.78) / 0.18, 2))
+        : 0;
+      const cheek = 1 + (silhouette === "dog" ? 0.055 : 0.025) * Math.exp(-Math.pow((normalizedY + 0.18) / 0.34, 2));
+      newX = normalizedX * radius * xScale * cheek + earSide * radius * (earInfluence * (silhouette === "dog" ? 0.12 : 0.12) + catTipInfluence * 0.025);
+      newY = normalizedY * radius * ySquash + earInfluence * radius * (silhouette === "dog" ? 0.34 : 0.42) + catTipInfluence * radius * 0.15;
       newZ = (z / radius) * radius * ((silhouette === "dog" ? 0.84 : 0.95) - earInfluence * 0.06);
     } else if (silhouette === "friedEgg") {
       const planarRadius = Math.hypot(normalizedX, normalizedY);

@@ -205,15 +205,6 @@ export class MalangFaceTexture {
       wrapper.addColorStop(1, "#b9682f");
       ctx.fillStyle = wrapper;
       ctx.fillRect(0, 0, size, size);
-      ctx.strokeStyle = "rgba(118, 61, 26, 0.34)";
-      ctx.lineWidth = rx * 0.022;
-      ctx.lineCap = "round";
-      for (const x of [-0.55, -0.39, -0.23, -0.07, 0.09]) {
-        ctx.beginPath();
-        ctx.moveTo(cx + x * rx, cy - rx * 0.5);
-        ctx.quadraticCurveTo(cx + (x + 0.08) * rx, cy - rx * 0.34, cx + (x + 0.14) * rx, cy - rx * 0.2);
-        ctx.stroke();
-      }
       ctx.globalAlpha = 0.22;
       ctx.fillStyle = "#fff1bd";
       ctx.beginPath();
@@ -392,6 +383,8 @@ export class MalangFaceTexture {
       ctx.fill();
     }
 
+    ctx.save();
+    if (this.palette.surfacePattern === "cat" || this.palette.surfacePattern === "dog") ctx.translate(0, rx * 0.075);
     if (!hideMouth) {
       ctx.strokeStyle = this.palette.mouthColor;
       ctx.fillStyle = this.palette.mouthColor;
@@ -439,6 +432,7 @@ export class MalangFaceTexture {
       ctx.stroke();
     }
     }
+    ctx.restore();
     ctx.restore();
   }
 }
