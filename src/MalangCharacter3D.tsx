@@ -104,7 +104,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
   const isWaterMochi = speciesId === "waterMochi";
   const isCloud = speciesId === "cloud";
   const isSoap = speciesId === "soap";
-  const displayScale = speciesId === "beachBall" ? 0.88 : isWaterMochi ? 0.94 : isCloud ? 0.94 : isSoap ? 0.82 : speciesId === "custard" ? 0.84 : speciesId === "chocolateIceCream" ? 0.94 : speciesId === "rocket" ? 0.5 : 1;
+  const displayScale = speciesId === "beachBall" ? 0.88 : isWaterMochi ? 0.94 : isCloud ? 0.94 : isSoap ? 0.82 : speciesId === "custard" ? 0.84 : speciesId === "chocolateIceCream" ? 1.08 : speciesId === "rocket" ? 0.5 : 1;
   const proxySphereRadius = BLOB_RADIUS * 1.06 * Math.max(species.geometryShape.xScale, 1) * displayScale;
   const interaction = species.interaction;
   const arcadeLaunch = species.arcadeLaunch;
@@ -227,7 +227,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     let rocketLeftFin: THREE.Mesh | null = null;
     let rocketRightFin: THREE.Mesh | null = null;
     let rocketFlameUntil = 0;
-    const rocketSmoke: Array<{ mesh: THREE.Mesh; material: THREE.MeshBasicMaterial; born: number; velocity: THREE.Vector3; baseScale: number }> = [];
+    const rocketSmoke: Array<{ object: THREE.Group; material: THREE.MeshBasicMaterial; born: number; velocity: THREE.Vector3; baseScale: number }> = [];
     let rocketSmokeCursor = 0;
     let nextRocketSmokeAt = 0;
     let clockDial: THREE.Group | null = null;
@@ -340,11 +340,18 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
           opacity: 0,
           depthWrite: false
         });
-        const smoke = new THREE.Mesh(smokeG, smokeMaterial);
+        const smoke = new THREE.Group();
+        const puffA = new THREE.Mesh(smokeG, smokeMaterial);
+        const puffB = new THREE.Mesh(smokeG, smokeMaterial);
+        const puffC = new THREE.Mesh(smokeG, smokeMaterial);
+        puffA.scale.setScalar(1.08);
+        puffB.position.set(-0.15, 0.08, -0.01); puffB.scale.setScalar(0.78);
+        puffC.position.set(0.14, 0.1, 0.02); puffC.scale.setScalar(0.66);
+        smoke.add(puffA, puffB, puffC);
         smoke.visible = false;
         scene.add(smoke);
         accessoryMaterials.push(smokeMaterial);
-        rocketSmoke.push({ mesh: smoke, material: smokeMaterial, born: -Infinity, velocity: new THREE.Vector3(), baseScale: 1 });
+        rocketSmoke.push({ object: smoke, material: smokeMaterial, born: -Infinity, velocity: new THREE.Vector3(), baseScale: 1 });
       }
     }
     if (speciesId === "clock") {
@@ -824,10 +831,12 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
           showSpeech("spin", releaseNow, true);
         } else if (releasedVelocity.length() > BLOB_RADIUS * 0.8) {
           linearVelocity.copy(releasedVelocity).multiplyScalar(interaction.throwMultiplier);
+          const throwSpinGain = isCloud ? 2.8 : speciesId === "greenApple" ? 2.6 : 0.9;
+          const throwSpinLimit = isCloud ? 18 : speciesId === "greenApple" ? 16 : 8;
           angularVelocity += clamp(
-            -releasedVelocity.x * (isCloud ? 2.8 : 0.9),
-            isCloud ? -18 : -8,
-            isCloud ? 18 : 8
+            -releasedVelocity.x * throwSpinGain,
+            -throwSpinLimit,
+            throwSpinLimit
           );
           pulseHaptic(releasedVelocity.length() > BLOB_RADIUS * 3.2 ? "heavy" : "medium", "release", releaseNow, 160);
           showSpeech("bounce", releaseNow, true);
@@ -970,7 +979,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         const angle = Math.atan2(dy, dx);
         if (lastTwoFingerAngle !== null) {
           const delta = shortestAngleDelta(angle, lastTwoFingerAngle);
-          const speciesSpinGain = speciesId === "greenApple" ? 1.85 : 1;
+          const speciesSpinGain = speciesId === "greenApple" ? 3.2 : 1;
           angularVelocity += clamp(delta / dt, -14, 14) * 0.13 * speciesSpinGain * (isCloud ? 5.2 : (arcadeLaunch?.spinGain ?? 1));
           if (Math.abs(delta) > 0.045) {
             showSpeech("spin", now);
@@ -1024,7 +1033,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       }
 
       mesh.rotation.z += angularVelocity * dt;
-      angularVelocity *= Math.pow(isCloud ? 0.993 : speciesId === "greenApple" ? 0.982 : 0.972, dt * 60);
+      angularVelocity *= Math.pow(isCloud ? 0.993 : speciesId === "greenApple" ? 0.99 : 0.972, dt * 60);
       if (Math.abs(angularVelocity) < 0.002) angularVelocity = 0;
 
       if (rocketFlame) {
@@ -1036,27 +1045,30 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
           rocketSmokeCursor += 1;
           smoke.born = now;
           smoke.baseScale = 0.42 + Math.random() * 0.3;
-          smoke.mesh.visible = true;
+          smoke.object.visible = true;
           smoke.material.opacity = 0.68;
           const travelDir = linearVelocity.clone().normalize();
-          smoke.mesh.position.copy(mesh.position)
+          smoke.object.position.copy(mesh.position)
             .addScaledVector(travelDir, -BLOB_RADIUS * (0.78 + Math.random() * 0.24))
             .add(new THREE.Vector3((Math.random() - 0.5) * 0.13, (Math.random() - 0.5) * 0.13, 0.18));
+          smoke.object.rotation.z = Math.random() * Math.PI * 2;
           smoke.velocity.copy(travelDir).multiplyScalar(-0.16 - Math.random() * 0.16);
           smoke.velocity.x += (Math.random() - 0.5) * 0.16;
           smoke.velocity.y += (Math.random() - 0.5) * 0.16;
-          nextRocketSmokeAt = now + 42;
+          nextRocketSmokeAt = now + 34;
         }
         for (const smoke of rocketSmoke) {
-          if (!smoke.mesh.visible) continue;
+          if (!smoke.object.visible) continue;
           const age = now - smoke.born;
-          smoke.mesh.position.addScaledVector(smoke.velocity, dt);
+          smoke.object.position.addScaledVector(smoke.velocity, dt);
+          smoke.object.rotation.z += dt * 0.32;
           smoke.velocity.multiplyScalar(Math.pow(0.97, dt * 60));
-          const life = clamp(1 - age / 1050, 0, 1);
-          const growth = smoke.baseScale * (1 + age / 430);
-          smoke.mesh.scale.setScalar(growth);
-          smoke.material.opacity = life * 0.62;
-          if (age >= 1050) smoke.mesh.visible = false;
+          const life = clamp(1 - age / 560, 0, 1);
+          const softFade = life * life;
+          const growth = smoke.baseScale * (1 + age / 250);
+          smoke.object.scale.setScalar(growth);
+          smoke.material.opacity = softFade * 0.66;
+          if (age >= 560) smoke.object.visible = false;
         }
       }
       if (speciesId === "fullMoon" && rabbitParticles.length > 0) {

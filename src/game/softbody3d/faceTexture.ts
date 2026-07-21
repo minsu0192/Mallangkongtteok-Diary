@@ -356,7 +356,8 @@ export class MalangFaceTexture {
     };
 
     if (this.palette.surfacePattern === "cat" && !strongPull) {
-      catSquintEyes();
+      if (deepPress) squeezedEyes();
+      else catSquintEyes();
     } else if (expression === "excited") {
       // ENFP: base → sparkling press → delighted squish → >.< pull → >O< strong pull.
       if (strongPull || pulling || deepPress) squeezedEyes();
@@ -401,11 +402,16 @@ export class MalangFaceTexture {
       ctx.fillStyle = this.palette.mouthColor;
       ctx.lineWidth = Math.max(3, rx * 0.018);
       ctx.beginPath();
-    if (this.palette.surfacePattern === "cat" && !strongPull) {
+    if (this.palette.surfacePattern === "cat" && strongPull) {
+      // Keep the open mouth clearly below the nose instead of letting its
+      // upper edge cover the lower half of the nose.
+      ctx.ellipse(cx, cy + rx * 0.155, rx * 0.052, rx * 0.062, 0, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (this.palette.surfacePattern === "cat") {
       // A round, readable cat mouth: two soft lobes meeting in the middle ("w").
-      ctx.moveTo(cx - rx * 0.095, cy + rx * 0.055);
-      ctx.quadraticCurveTo(cx - rx * 0.05, cy + rx * 0.12, cx, cy + rx * 0.07);
-      ctx.quadraticCurveTo(cx + rx * 0.05, cy + rx * 0.12, cx + rx * 0.095, cy + rx * 0.055);
+      ctx.moveTo(cx - rx * 0.095, cy + rx * 0.075);
+      ctx.quadraticCurveTo(cx - rx * 0.05, cy + rx * 0.135, cx, cy + rx * 0.09);
+      ctx.quadraticCurveTo(cx + rx * 0.05, cy + rx * 0.135, cx + rx * 0.095, cy + rx * 0.075);
       ctx.stroke();
     } else if (expression === "excited" && strongPull) {
       ctx.ellipse(cx, cy + rx * 0.08, rx * 0.065, rx * 0.086, 0, 0, Math.PI * 2);
