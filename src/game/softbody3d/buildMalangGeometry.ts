@@ -282,25 +282,32 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
       newY = normalizedY * radius * ySquash * 1.08;
       newZ = (z / radius) * radius * 0.8 * spunRidge;
     } else if (silhouette === "fishBread") {
-      const cheek = 1 + 0.065 * Math.exp(-Math.pow((normalizedX - 0.38) / 0.34, 2));
-      const tailNeck = 1 - 0.12 * Math.exp(-Math.pow((normalizedX + 0.82) / 0.18, 2));
-      const belly = 1 + 0.055 * Math.exp(-Math.pow((normalizedY + 0.32) / 0.28, 2));
-      newX = normalizedX * radius * xScale;
-      newY = normalizedY * radius * ySquash * cheek * tailNeck * belly;
-      newZ = (z / radius) * radius * (0.66 + cheek * 0.06);
+      const planarRadius = Math.hypot(normalizedX, normalizedY);
+      const outlineAngle = Math.atan2(normalizedY, normalizedX);
+      const angularDistance = (target: number) => Math.atan2(Math.sin(outlineAngle - target), Math.cos(outlineAngle - target));
+      const tailUpper = Math.exp(-Math.pow(angularDistance(Math.PI - 0.34) / 0.22, 2)) * 0.42;
+      const tailLower = Math.exp(-Math.pow(angularDistance(-Math.PI + 0.34) / 0.22, 2)) * 0.42;
+      const tailNotch = Math.exp(-Math.pow(angularDistance(Math.PI) / 0.16, 2)) * 0.12;
+      const topFin = Math.exp(-Math.pow(angularDistance(1.76) / 0.25, 2)) * 0.16;
+      const bottomFin = Math.exp(-Math.pow(angularDistance(-1.7) / 0.28, 2)) * 0.1;
+      const cheek = Math.exp(-Math.pow(angularDistance(0.08) / 0.6, 2)) * 0.06;
+      const outlineRadius = 1 + tailUpper + tailLower - tailNotch + topFin + bottomFin + cheek;
+      newX = Math.cos(outlineAngle) * planarRadius * radius * xScale * outlineRadius;
+      newY = Math.sin(outlineAngle) * planarRadius * radius * ySquash * outlineRadius;
+      newZ = (z / radius) * radius * (0.7 + cheek * 0.35 - (tailUpper + tailLower) * 0.12);
     } else if (silhouette === "dog" || silhouette === "cat") {
       const earSide = Math.sign(normalizedX || 1);
       const earCenterX = silhouette === "dog" ? 0.62 : 0.58;
       const earCenterY = silhouette === "dog" ? 0.5 : 0.58;
-      const earWidth = silhouette === "dog" ? 0.25 : 0.23;
-      const earHeight = silhouette === "dog" ? 0.3 : 0.25;
+      const earWidth = silhouette === "dog" ? 0.3 : 0.28;
+      const earHeight = silhouette === "dog" ? 0.35 : 0.31;
       const earInfluence = Math.exp(
         -Math.pow((Math.abs(normalizedX) - earCenterX) / earWidth, 2)
         -Math.pow((normalizedY - earCenterY) / earHeight, 2)
       ) * THREE.MathUtils.smoothstep(normalizedY, 0.12, 0.48);
       const cheek = 1 + (silhouette === "dog" ? 0.055 : 0.07) * Math.exp(-Math.pow((normalizedY + 0.18) / 0.34, 2));
-      newX = normalizedX * radius * xScale * cheek + earSide * earInfluence * radius * 0.09;
-      newY = normalizedY * radius * ySquash + earInfluence * radius * (silhouette === "dog" ? 0.28 : 0.32);
+      newX = normalizedX * radius * xScale * cheek + earSide * earInfluence * radius * (silhouette === "dog" ? 0.14 : 0.13);
+      newY = normalizedY * radius * ySquash + earInfluence * radius * (silhouette === "dog" ? 0.38 : 0.42);
       newZ = (z / radius) * radius * (0.97 - earInfluence * 0.08);
     } else if (silhouette === "friedEgg") {
       const planarRadius = Math.hypot(normalizedX, normalizedY);
