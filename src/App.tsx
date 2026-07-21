@@ -33,7 +33,7 @@ type BackgroundOption = {
 
 const HAPTIC_NOTICE_HIDE_DATE_KEY = "mallangkong:haptic-notice-hide-date";
 const BACKGROUND_KEY = "mallangkong:background";
-const UPDATE_NOTICE_DISMISSED_KEY = "mallangkong:update-notice:summer-2026";
+const UPDATE_NOTICE_DISMISSED_KEY = "mallangkong:first-guide:controls-v1";
 
 const menuItems: MenuItem[] = [
   { id: "collection", title: "보관함", description: "내 콩떡이 보기", status: "사용 가능" },
@@ -350,16 +350,27 @@ export default function App() {
       </div>
       <MalangCharacter3D key={activeSpeciesId} speciesId={activeSpeciesId} onAffectionTick={registerAffectionTick} />
       {updateNoticeOpen && (
-        <div className="update-notice-backdrop" role="dialog" aria-modal="true" aria-label="업데이트 안내">
+        <div className="update-notice-backdrop" role="dialog" aria-modal="true" aria-label="콩떡이 이용 안내">
           <section className="update-notice">
-            <span className="update-notice-kicker">SUMMER UPDATE</span>
-            <strong>말랑한 친구들이 더 찾아왔어요!</strong>
-            <ul>
-              <li><b>새 말랑이 4종</b><span>슈크림 · 구름 · 비누 · 물방울떡</span></li>
-              <li><b>복숭아콩떡이 새 단장</b><span>더 복숭아다운 둥글고 뾰족한 모양으로 바뀌었어요</span></li>
-              <li><b>귀여운 효과음 추가</b><span>콩떡이와 상황마다 다른 소리가 나요</span></li>
-              <li><b>여름 메인 화면</b><span>비치볼콩떡이와 시원한 바다에서 시작해요</span></li>
-            </ul>
+            <span className="update-notice-kicker">처음 오셨나요?</span>
+            <strong>콩떡이 바꾸기와 놀기</strong>
+            <div className="first-guide-section">
+              <b>콩떡이 바꾸기</b>
+              <ol>
+                <li><span>1</span>오른쪽 위 <em>메뉴</em> 누르기</li>
+                <li><span>2</span><em>보관함</em>에서 원하는 콩떡이 고르기</li>
+                <li><span>3</span><em>이 콩떡이 만지기</em> 누르기</li>
+              </ol>
+            </div>
+            <div className="first-guide-section">
+              <b>콩떡이랑 놀기</b>
+              <div className="gesture-guide">
+                <span>☝️ <b>꾹 누르기</b></span>
+                <span>↕️ <b>잡고 늘이기</b></span>
+                <span>💨 <b>당겼다 놓아 튕기기</b></span>
+                <span>🔄 <b>두 손가락으로 돌리기</b></span>
+              </div>
+            </div>
             <div className="update-notice-actions">
               <button type="button" onClick={() => { playSoftTap(); closeUpdateNotice(false); }}>다음에 또 보기</button>
               <button type="button" onClick={() => { playSoftTap(); closeUpdateNotice(true); }}>다시 보지 않기</button>

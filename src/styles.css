@@ -675,6 +675,15 @@ body {
 }
 
 .update-notice strong { font-size: 18px; font-weight: 950; line-height: 1.25; word-break: keep-all; }
+.first-guide-section { display: grid; gap: 7px; padding: 11px 12px; border-radius: 16px; background: rgba(255, 255, 255, 0.76); }
+.first-guide-section > b { font-size: 13px; color: #32789a; }
+.first-guide-section ol { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.first-guide-section ol li { display: flex; align-items: center; gap: 7px; padding: 0; background: none; color: #587989; font-size: 12px; font-weight: 800; }
+.first-guide-section ol li > span { display: grid; flex: 0 0 22px; width: 22px; height: 22px; place-items: center; border-radius: 50%; background: #70c9e4; color: white; font-size: 11px; font-style: normal; }
+.first-guide-section em { color: #286c8d; font-style: normal; font-weight: 950; }
+.gesture-guide { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.gesture-guide > span { padding: 8px; border-radius: 12px; background: rgba(104, 198, 224, 0.11); color: #587989; font-size: 11px; line-height: 1.35; word-break: keep-all; }
+.gesture-guide b { color: #286c8d; }
 .update-notice ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .update-notice li { display: grid; gap: 2px; padding: 10px 12px; border-radius: 14px; background: rgba(255, 255, 255, 0.72); }
 .update-notice li b { font-size: 13px; color: #32789a; }
