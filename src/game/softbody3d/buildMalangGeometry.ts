@@ -304,10 +304,11 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
         -Math.pow((Math.abs(normalizedX) - earCenterX) / earWidth, 2)
         -Math.pow((normalizedY - earCenterY) / earHeight, 2)
       ) * THREE.MathUtils.smoothstep(normalizedY, 0.12, 0.48);
-      // Keep the head compact on X while giving only the lower face a soft,
-      // round cheek bulge. This reads rounder without making the whole head wide.
-      const cheekAmount = silhouette === "dog" ? 0.13 : 0.15;
-      const cheek = 1 + cheekAmount * Math.exp(-Math.pow((normalizedY + 0.2) / 0.31, 2));
+      // Keep the compact X axis, but avoid a narrow side bulge that reads as
+      // protruding cheekbones. A tiny, broad lower-face easing preserves a
+      // round silhouette without creating visible lobes on either side.
+      const cheekAmount = silhouette === "dog" ? 0.018 : 0.024;
+      const cheek = 1 + cheekAmount * Math.exp(-Math.pow((normalizedY + 0.12) / 0.58, 2));
       const crownDip = silhouette === "cat"
         ? Math.exp(-Math.pow(normalizedX / 0.38, 2)) * THREE.MathUtils.smoothstep(normalizedY, 0.3, 0.9) * 0.22
         : 0;
