@@ -178,7 +178,7 @@ const greenApple: MalangSpeciesDefinition = {
   // Reuse the former dog storage ID for the remaining ESTP slot.
   id: "greenApple", displayName: "군만두콩떡이", mbti: "ESTP", profile: MALANG_3D_PROFILE_PRESETS.standard,
   geometryColors: { inner: "#ffe6a3", mid: "#d99845", outer: "#9f5428" }, geometryShape: { xScale: 1.16, ySquash: 0.78, wobbleScale: 0, silhouette: "gyoza" },
-  interaction: { pressLimit: 0.64, pullLimit: 1.16, throwMultiplier: 0.54, collisionRestitution: 0.42, movementDrag: 0.968, returnForce: 4.2 },
+  interaction: { pressLimit: 0.58, pullLimit: 1.08, throwMultiplier: 0.58, collisionRestitution: 0.5, movementDrag: 0.972, returnForce: 5.1 },
   facePalette: { expression: "excited", surfacePattern: "gyoza", spotColor: "#8a4821", blushColor: "#eb8b72", eyeColor: "#4f2b1c", mouthColor: "#603522", spots: [] },
   speechLines: malangSpeech("군만두", "노릇노릇 바삭하게 구워졌만두!", {
     press: ["만두피가 포옥 눌렸만두!"], pull: ["쫄깃하게 쭈욱 늘어났만두!"], spin: ["팬 위에서 빙글만두!"],
@@ -195,7 +195,7 @@ const chocolateIceCream: MalangSpeciesDefinition = {
 };
 const donut: MalangSpeciesDefinition = {
   id: "donut", displayName: "야옹이콩떡이", mbti: "ESFJ", profile: MALANG_3D_PROFILE_PRESETS.saltBread,
-  geometryColors: { inner: "#fffdf8", mid: "#f7f3ea", outer: "#e7dfd2" }, geometryShape: { xScale: 0.98, ySquash: 0.95, wobbleScale: 0, silhouette: "cat" },
+  geometryColors: { inner: "#fffdf8", mid: "#f7f3ea", outer: "#e7dfd2" }, geometryShape: { xScale: 1.08, ySquash: 1.02, wobbleScale: 0, silhouette: "cat" },
   interaction: { pressLimit: 0.68, pullLimit: 1.4, throwMultiplier: 0.42, collisionRestitution: 0.28, movementDrag: 0.96, returnForce: 4.1 },
   facePalette: { expression: "gentle", surfacePattern: "cat", spotColor: "#242126", blushColor: "#ef879f", eyeColor: "#242126", mouthColor: "#4e4045", spots: [] }, speechLines: malangSpeech("야옹이", "다 챙겼는지 확인할게냥!", { press: ["포근하게 눌렸냥!"], pull: ["도와주러 쭈욱냥!"], spin: ["빙글빙글 돌아간다냥!"], bounce: ["사뿐 착지냥!"], idle: ["오늘 기분은 어때냥?", "내가 옆에 있어줄게냥!"], hold: ["꼬옥 챙겨줄게냥!"], morning: ["모두 좋은 아침냥!"], lunch: ["간식 나눠먹자냥!"], night: ["이불 덮어줄게냥~"] })
 };

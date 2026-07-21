@@ -249,7 +249,8 @@ export class MalangFaceTexture {
     if (this.palette.surfacePattern === "gyoza") ctx.translate(rx * 0.15, rx * 0.08);
     if (this.palette.surfacePattern === "cat" || this.palette.surfacePattern === "dog") {
       ctx.translate(cx, cy);
-      ctx.scale(1.18, 1.18);
+      const faceScale = this.palette.surfacePattern === "cat" ? 1.34 : 1.18;
+      ctx.scale(faceScale, faceScale);
       ctx.translate(-cx, -cy);
     }
 
@@ -345,8 +346,18 @@ export class MalangFaceTexture {
       ctx.moveTo(cx + rx * 0.25, eyeY - rx * 0.055); ctx.lineTo(cx + rx * 0.16, eyeY); ctx.lineTo(cx + rx * 0.25, eyeY + rx * 0.055);
       ctx.stroke();
     };
+    const catSquintEyes = () => {
+      ctx.beginPath();
+      ctx.moveTo(cx - rx * 0.265, eyeY + rx * 0.012);
+      ctx.quadraticCurveTo(cx - rx * 0.18, eyeY - rx * 0.038, cx - rx * 0.095, eyeY + rx * 0.012);
+      ctx.moveTo(cx + rx * 0.095, eyeY + rx * 0.012);
+      ctx.quadraticCurveTo(cx + rx * 0.18, eyeY - rx * 0.038, cx + rx * 0.265, eyeY + rx * 0.012);
+      ctx.stroke();
+    };
 
-    if (expression === "excited") {
+    if (this.palette.surfacePattern === "cat" && !strongPull) {
+      catSquintEyes();
+    } else if (expression === "excited") {
       // ENFP: base → sparkling press → delighted squish → >.< pull → >O< strong pull.
       if (strongPull || pulling || deepPress) squeezedEyes();
       else if (lightPress) pleasedEyes();
@@ -390,7 +401,13 @@ export class MalangFaceTexture {
       ctx.fillStyle = this.palette.mouthColor;
       ctx.lineWidth = Math.max(3, rx * 0.018);
       ctx.beginPath();
-    if (expression === "excited" && strongPull) {
+    if (this.palette.surfacePattern === "cat" && !strongPull) {
+      // A round, readable cat mouth: two soft lobes meeting in the middle ("w").
+      ctx.moveTo(cx - rx * 0.095, cy + rx * 0.055);
+      ctx.quadraticCurveTo(cx - rx * 0.05, cy + rx * 0.12, cx, cy + rx * 0.07);
+      ctx.quadraticCurveTo(cx + rx * 0.05, cy + rx * 0.12, cx + rx * 0.095, cy + rx * 0.055);
+      ctx.stroke();
+    } else if (expression === "excited" && strongPull) {
       ctx.ellipse(cx, cy + rx * 0.08, rx * 0.065, rx * 0.086, 0, 0, Math.PI * 2);
       ctx.fill();
     } else if (expression === "excited" && (pulling || deepPress)) {

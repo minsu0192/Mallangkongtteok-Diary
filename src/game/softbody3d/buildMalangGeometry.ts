@@ -296,20 +296,17 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
       newZ = (z / radius) * radius * (0.28 + fillingBulge * 0.48 + ridgeMask * 0.09) * endPinch;
     } else if (silhouette === "dog" || silhouette === "cat") {
       const earSide = Math.sign(normalizedX || 1);
-      const earCenterX = silhouette === "dog" ? 0.62 : 0.6;
-      const earCenterY = silhouette === "dog" ? 0.58 : 0.58;
-      const earWidth = silhouette === "dog" ? 0.3 : 0.24;
-      const earHeight = silhouette === "dog" ? 0.3 : 0.27;
+      const earCenterX = silhouette === "dog" ? 0.62 : 0.57;
+      const earCenterY = silhouette === "dog" ? 0.58 : 0.56;
+      const earWidth = silhouette === "dog" ? 0.3 : 0.34;
+      const earHeight = silhouette === "dog" ? 0.3 : 0.35;
       const earInfluence = Math.exp(
         -Math.pow((Math.abs(normalizedX) - earCenterX) / earWidth, 2)
         -Math.pow((normalizedY - earCenterY) / earHeight, 2)
       ) * THREE.MathUtils.smoothstep(normalizedY, 0.12, 0.48);
-      const catTipInfluence = silhouette === "cat"
-        ? Math.exp(-Math.pow((Math.abs(normalizedX) - 0.61) / 0.14, 2) - Math.pow((normalizedY - 0.78) / 0.18, 2))
-        : 0;
-      const cheek = 1 + (silhouette === "dog" ? 0.055 : 0.025) * Math.exp(-Math.pow((normalizedY + 0.18) / 0.34, 2));
-      newX = normalizedX * radius * xScale * cheek + earSide * radius * (earInfluence * (silhouette === "dog" ? 0.12 : 0.12) + catTipInfluence * 0.025);
-      newY = normalizedY * radius * ySquash + earInfluence * radius * (silhouette === "dog" ? 0.34 : 0.42) + catTipInfluence * radius * 0.15;
+      const cheek = 1 + (silhouette === "dog" ? 0.055 : 0.075) * Math.exp(-Math.pow((normalizedY + 0.18) / 0.34, 2));
+      newX = normalizedX * radius * xScale * cheek + earSide * radius * earInfluence * (silhouette === "dog" ? 0.12 : 0.18);
+      newY = normalizedY * radius * ySquash + earInfluence * radius * (silhouette === "dog" ? 0.34 : 0.38);
       newZ = (z / radius) * radius * ((silhouette === "dog" ? 0.84 : 0.95) - earInfluence * 0.06);
     } else if (silhouette === "friedEgg") {
       const planarRadius = Math.hypot(normalizedX, normalizedY);

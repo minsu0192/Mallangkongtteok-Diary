@@ -45,7 +45,7 @@ type SpeciesSoundProfile = {
   gain: number;
   sustain: number;
   sparkle: number;
-  material?: "elasticBall" | "softBody" | "earthy" | "pastry" | "jelly" | "airy" | "wooden";
+  material?: "elasticBall" | "softBody" | "earthy" | "pastry" | "crispy" | "jelly" | "airy" | "wooden";
 };
 
 const DEFAULT_SOUND_PROFILE: SpeciesSoundProfile = { pitch: 1, gain: 1, sustain: 1, sparkle: 0.45 };
@@ -58,7 +58,7 @@ const SPECIES_SOUND: Record<MalangSpeciesId, SpeciesSoundProfile> = {
   soap: { pitch: 1.34, gain: 0.68, sustain: 0.76, sparkle: 0.86 , material: "jelly" },
   waterMochi: { pitch: 1.2, gain: 0.76, sustain: 0.94, sparkle: 0.92 , material: "jelly" },
   cloud: { pitch: 0.82, gain: 0.72, sustain: 1.34, sparkle: 0.12 , material: "airy" },
-  greenApple: { pitch: 1.08, gain: 1.02, sustain: 0.86, sparkle: 0.48 , material: "pastry" },
+  greenApple: { pitch: 1.12, gain: 1.04, sustain: 0.72, sparkle: 0.72, material: "crispy" },
   cottonCandy: { pitch: 0.96, gain: 0.94, sustain: 1.08, sparkle: 0.34 , material: "pastry" },
   chocolateIceCream: { pitch: 0.9, gain: 0.82, sustain: 0.88, sparkle: 0.12, material: "softBody" },
   donut: { pitch: 1.02, gain: 0.76, sustain: 0.86, sparkle: 0.18, material: "softBody" },
@@ -280,6 +280,21 @@ class SoundEngine {
       definitions.release = { duration: 0.145, render: (o) => pastryPuff(o, 178, 0.125, 0.74) };
       definitions.wall = { duration: 0.115, render: (o) => pastryPuff(o, 132, 0.1, 0.7) };
       definitions.floor = { duration: 0.145, render: (o) => pastryPuff(o, 116, 0.125, 0.8) };
+    }
+    if (profile.material === "crispy") {
+      const crisp = (o: GainNode, amount: number, low = 1700) => {
+        this.noiseBurst(o, now, 0.045, volume * amount, low);
+        this.noiseBurst(o, now + 0.022, 0.035, volume * amount * 0.64, low + 650);
+        this.noiseBurst(o, now + 0.045, 0.025, volume * amount * 0.38, low + 1200);
+      };
+      definitions.touch = { duration: 0.09, render: (o) => crisp(o, 0.52, 2100) };
+      definitions.press = { duration: 0.11, render: (o) => crisp(o, 0.82, 1650) };
+      definitions.pull = { duration: 0.1, render: (o) => crisp(o, 0.46, 2300) };
+      definitions.release = { duration: 0.12, render: (o) => crisp(o, 0.92, 1450) };
+      definitions.wall = { duration: 0.11, render: (o) => crisp(o, 0.8, 1350) };
+      definitions.floor = { duration: 0.13, render: (o) => crisp(o, 1, 1100) };
+      definitions.compressed = { duration: 0.1, render: (o) => crisp(o, 0.76, 1550) };
+      definitions.spin = { duration: 0.08, render: (o) => crisp(o, 0.3, 2700) };
     }
     if (profile.material === "jelly") {
       definitions.touch = { duration: 0.1, render: (o) => this.tone(o, now, 184 * pitch, 202 * pitch, 0.085, volume * 0.38, "sine") };
