@@ -255,8 +255,7 @@ export class MalangFaceTexture {
     if (this.palette.surfacePattern === "fishBread") ctx.translate(rx * 0.13, rx * 0.015);
     if (this.palette.surfacePattern === "cat" || this.palette.surfacePattern === "dog") {
       ctx.translate(cx, cy);
-      if (this.palette.surfacePattern === "cat") ctx.scale(1.06, 1.18);
-      else ctx.scale(1.1, 1.18);
+      ctx.scale(1.18, 1.18);
       ctx.translate(-cx, -cy);
     }
 
