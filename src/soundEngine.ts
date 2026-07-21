@@ -125,10 +125,34 @@ class SoundEngine {
 
   setEnabled(enabled: boolean) {
     this.enabled = enabled;
+    if (!enabled && typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
     if (!this.master || !this.context) return;
     const now = this.context.currentTime;
     this.master.gain.cancelScheduledValues(now);
     this.master.gain.setTargetAtTime(enabled ? 0.22 : 0.0001, now, enabled ? 0.02 : 0.012);
+  }
+
+  playCharacterVoice(speciesId: MalangSpeciesId, strong = false) {
+    if (!this.enabled || typeof window === "undefined" || !("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") return;
+    if (speciesId !== "donut" && speciesId !== "chocolateIceCream") return;
+    const catVoices = strong
+      ? ["냐아옹!", "미야옹!", "야옹야옹!"]
+      : ["야옹~", "냐옹!", "미야옹~", "냐아~", "야옹야옹!"];
+    const bearVoices = strong
+      ? ["우웅!", "곰곰!", "웅웅!"]
+      : ["우웅~", "웅웅~", "곰곰~", "우우웅~", "곰돌~"];
+    const voices = speciesId === "donut" ? catVoices : bearVoices;
+    const utterance = new SpeechSynthesisUtterance(voices[Math.floor(Math.random() * voices.length)]);
+    utterance.lang = "ko-KR";
+    utterance.rate = speciesId === "donut" ? (strong ? 1.16 : 1.04) : (strong ? 0.9 : 0.78);
+    utterance.pitch = speciesId === "donut" ? (strong ? 1.65 : 1.48) : (strong ? 0.72 : 0.62);
+    utterance.volume = speciesId === "donut" ? 0.52 : 0.58;
+    const koreanVoice = window.speechSynthesis.getVoices().find((voice) => voice.lang.toLowerCase().startsWith("ko"));
+    if (koreanVoice) utterance.voice = koreanVoice;
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.speak(utterance);
   }
 
   play(cue: SoundCue, options: SoundOptions = {}) {
@@ -283,9 +307,11 @@ class SoundEngine {
     }
     if (profile.material === "crispy") {
       const crisp = (o: GainNode, amount: number, low = 1700) => {
-        this.noiseBurst(o, now, 0.045, volume * amount, low);
-        this.noiseBurst(o, now + 0.022, 0.035, volume * amount * 0.64, low + 650);
-        this.noiseBurst(o, now + 0.045, 0.025, volume * amount * 0.38, low + 1200);
+        this.noiseBurst(o, now, 0.048, volume * amount * 1.08, low);
+        this.noiseBurst(o, now + 0.018, 0.04, volume * amount * 0.78, low + 520);
+        this.noiseBurst(o, now + 0.039, 0.032, volume * amount * 0.56, low + 1050);
+        this.noiseBurst(o, now + 0.061, 0.024, volume * amount * 0.4, low + 1650);
+        this.tone(o, now + 0.012, 720 * pitch, 510 * pitch, 0.052, volume * amount * 0.12, "triangle");
       };
       definitions.touch = { duration: 0.09, render: (o) => crisp(o, 0.52, 2100) };
       definitions.press = { duration: 0.11, render: (o) => crisp(o, 0.82, 1650) };

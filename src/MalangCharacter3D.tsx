@@ -662,6 +662,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     let engagementAccumMs = 0;
     let lastEngagementFlushAt = performance.now();
     let lastTickAt: number | null = null;
+    let lastCharacterVoiceAt = -Infinity;
 
     const resize = () => {
       const rect = canvas.getBoundingClientRect();
@@ -714,6 +715,15 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     const pointerDown = (event: PointerEvent) => {
       event.preventDefault();
       void soundEngine.unlock();
+      const voiceNow = event.timeStamp || performance.now();
+      if (
+        (speciesId === "donut" || speciesId === "chocolateIceCream")
+        && voiceNow - lastCharacterVoiceAt >= 1100
+        && Math.random() < 0.62
+      ) {
+        lastCharacterVoiceAt = voiceNow;
+        soundEngine.playCharacterVoice(speciesId, event.pressure >= 0.72);
+      }
       const world = new THREE.Vector3();
       const planeWorld = new THREE.Vector3();
       resolveWorldPosition(event, world, planeWorld);
