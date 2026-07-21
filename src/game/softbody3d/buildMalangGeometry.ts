@@ -305,8 +305,11 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
         -Math.pow((normalizedY - earCenterY) / earHeight, 2)
       ) * THREE.MathUtils.smoothstep(normalizedY, 0.12, 0.48);
       const cheek = 1 + (silhouette === "dog" ? 0.055 : 0.075) * Math.exp(-Math.pow((normalizedY + 0.18) / 0.34, 2));
+      const crownDip = silhouette === "cat"
+        ? Math.exp(-Math.pow(normalizedX / 0.38, 2)) * THREE.MathUtils.smoothstep(normalizedY, 0.3, 0.9) * 0.22
+        : 0;
       newX = normalizedX * radius * xScale * cheek + earSide * radius * earInfluence * (silhouette === "dog" ? 0.12 : 0.18);
-      newY = normalizedY * radius * ySquash + earInfluence * radius * (silhouette === "dog" ? 0.34 : 0.38);
+      newY = (normalizedY - crownDip) * radius * ySquash + earInfluence * radius * (silhouette === "dog" ? 0.34 : 0.38);
       newZ = (z / radius) * radius * ((silhouette === "dog" ? 0.84 : 0.95) - earInfluence * 0.06);
     } else if (silhouette === "friedEgg") {
       const planarRadius = Math.hypot(normalizedX, normalizedY);
