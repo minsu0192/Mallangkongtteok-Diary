@@ -140,17 +140,20 @@ export class MalangFaceTexture {
       ctx.arc(cx, cy, rx * 1.02, 0, Math.PI * 2);
       ctx.clip();
       const crust = ctx.createRadialGradient(cx - rx * 0.14, cy - rx * 0.18, rx * 0.04, cx, cy, rx);
-      crust.addColorStop(0, "#ffe6a2");
-      crust.addColorStop(0.56, "#f2bd68");
-      crust.addColorStop(0.88, "#d99648");
-      crust.addColorStop(1, "#c77c37");
+      crust.addColorStop(0, "#ffd98a");
+      crust.addColorStop(0.42, "#eaaa52");
+      crust.addColorStop(0.7, "#c77a35");
+      crust.addColorStop(0.86, "#9f5829");
+      crust.addColorStop(1, "#d28a43");
       ctx.fillStyle = crust;
       ctx.fillRect(0, 0, size, size);
 
-      ctx.strokeStyle = "rgba(156, 91, 38, 0.13)";
-      ctx.lineWidth = rx * 0.024;
+      ctx.strokeStyle = "rgba(104, 52, 23, 0.34)";
+      ctx.shadowColor = "rgba(76, 35, 15, 0.26)";
+      ctx.shadowBlur = rx * 0.055;
+      ctx.lineWidth = rx * 0.045;
       ctx.beginPath();
-      ctx.arc(cx, cy + rx * 0.015, rx * 0.68, 0, Math.PI * 2);
+      ctx.arc(cx, cy + rx * 0.015, rx * 0.7, 0, Math.PI * 2);
       ctx.stroke();
 
       const toastedMarks = [
@@ -249,7 +252,12 @@ export class MalangFaceTexture {
 
     // Keep the fish embossing on the left while its face occupies the clear right half.
     ctx.save();
-    if (this.palette.surfacePattern === "fishBread") ctx.translate(rx * 0.15, 0);
+    if (this.palette.surfacePattern === "fishBread") ctx.translate(rx * 0.1, rx * 0.015);
+    if (this.palette.surfacePattern === "cat" || this.palette.surfacePattern === "dog") {
+      ctx.translate(cx, cy);
+      ctx.scale(1.18, 1.18);
+      ctx.translate(-cx, -cy);
+    }
 
     if (this.palette.surfacePattern === "cat") {
       ctx.save();
@@ -326,9 +334,12 @@ export class MalangFaceTexture {
     ctx.lineWidth = Math.max(3, rx * 0.017);
     ctx.lineCap = "round";
     const dotEyes = (wide = 0.045, tall = wide) => {
+      const fishFace = this.palette.surfacePattern === "fishBread";
+      const eyeGap = fishFace ? 0.155 : 0.18;
+      const eyeScale = fishFace ? 1.12 : 1;
       ctx.beginPath();
-      ctx.ellipse(cx - rx * 0.18, eyeY, rx * wide, rx * tall, 0, 0, Math.PI * 2);
-      ctx.ellipse(cx + rx * 0.18, eyeY, rx * wide, rx * tall, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx - rx * eyeGap, eyeY, rx * wide * eyeScale, rx * tall * eyeScale, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx + rx * eyeGap, eyeY, rx * wide * eyeScale, rx * tall * eyeScale, 0, 0, Math.PI * 2);
       ctx.fill();
     };
     // Keep all non-ENFP eyes as separated dots; line eyes read as glasses at this size.

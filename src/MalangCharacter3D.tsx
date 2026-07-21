@@ -385,28 +385,6 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     if (rocketLeftFin) attachToSurface(rocketLeftFin, new THREE.Vector3(-0.64, -0.9, 0), 0.08);
     if (rocketRightFin) attachToSurface(rocketRightFin, new THREE.Vector3(0.64, -0.9, 0), 0.08);
     if (rocketFlame) attachToSurface(rocketFlame, new THREE.Vector3(0, -1.3, 0), 0.42);
-    if (speciesId === "chocolateIceCream") {
-      const earMaterial = new THREE.MeshPhysicalMaterial({ color: "#fffdf9", roughness: 0.9 });
-      const earShape = new THREE.Shape();
-      earShape.moveTo(-0.29, 0.29);
-      earShape.bezierCurveTo(-0.43, 0.08, -0.38, -0.36, -0.08, -0.5);
-      earShape.bezierCurveTo(0.22, -0.47, 0.36, -0.08, 0.27, 0.28);
-      earShape.bezierCurveTo(0.16, 0.47, -0.16, 0.48, -0.29, 0.29);
-      const buildDogEar = (side: number) => {
-        const geometry = new THREE.ExtrudeGeometry(earShape, { depth: 0.22, bevelEnabled: true, bevelSize: 0.08, bevelThickness: 0.07, bevelSegments: 5 });
-        geometry.center();
-        geometry.applyMatrix4(new THREE.Matrix4().makeRotationZ(side * -0.2));
-        geometry.applyMatrix4(new THREE.Matrix4().makeTranslation(side * 0.68, 0.25, 0.18));
-        return geometry;
-      };
-      const dogEars = mergeGeometries([buildDogEar(-1), buildDogEar(1)]);
-      if (dogEars) {
-        const earMesh = new THREE.Mesh(dogEars, earMaterial);
-        mesh.add(earMesh);
-        accessoryGeometries.push(dogEars);
-        accessoryMaterials.push(earMaterial);
-      }
-    }
     if (speciesId === "greenApple") {
       const pastryM = new THREE.MeshPhysicalMaterial({ color: "#d88d38", roughness: 0.82, vertexColors: false });
       const pastryEdgeM = new THREE.MeshPhysicalMaterial({ color: "#9a5427", roughness: 0.86, vertexColors: false });
@@ -438,28 +416,6 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       sideFin.rotation.z = -0.68;
       sideFin.scale.set(0.58, 0.5, 0.58);
       mesh.add(tail, topFin, sideFin);
-    }
-    if (speciesId === "donut") {
-      const earMaterial = new THREE.MeshPhysicalMaterial({ color: "#fffaf3", roughness: 0.88 });
-      const earShape = new THREE.Shape();
-      earShape.moveTo(-0.36, -0.28);
-      earShape.bezierCurveTo(-0.34, 0.08, -0.2, 0.34, 0, 0.38);
-      earShape.bezierCurveTo(0.2, 0.34, 0.34, 0.08, 0.36, -0.28);
-      earShape.quadraticCurveTo(0, -0.39, -0.36, -0.28);
-      const buildCatEar = (side: number) => {
-        const geometry = new THREE.ExtrudeGeometry(earShape, { depth: 0.2, bevelEnabled: true, bevelSize: 0.075, bevelThickness: 0.065, bevelSegments: 5 });
-        geometry.center();
-        geometry.applyMatrix4(new THREE.Matrix4().makeRotationZ(side * -0.08));
-        geometry.applyMatrix4(new THREE.Matrix4().makeTranslation(side * 0.5, 0.67, 0.16));
-        return geometry;
-      };
-      const catEars = mergeGeometries([buildCatEar(-1), buildCatEar(1)]);
-      if (catEars) {
-        const earMesh = new THREE.Mesh(catEars, earMaterial);
-        mesh.add(earMesh);
-        accessoryGeometries.push(catEars);
-        accessoryMaterials.push(earMaterial);
-      }
     }
     if (species.accessory === "leaf") {
       // Rebuild the peach topper from dedicated beveled shapes instead of a

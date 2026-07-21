@@ -288,18 +288,20 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
       newX = normalizedX * radius * xScale;
       newY = normalizedY * radius * ySquash * cheek * tailNeck * belly;
       newZ = (z / radius) * radius * (0.66 + cheek * 0.06);
-    } else if (silhouette === "dog") {
-      const muzzleCheek = 1 + 0.08 * Math.exp(-Math.pow((normalizedY + 0.18) / 0.3, 2));
-      const softCrown = 1 - 0.035 * Math.max(0, normalizedY);
-      newX = normalizedX * radius * xScale * muzzleCheek * softCrown;
-      newY = normalizedY * radius * ySquash * (0.98 + 0.02 * (1 - Math.abs(normalizedX)));
-      newZ = (z / radius) * radius * 0.96;
-    } else if (silhouette === "cat") {
-      const roundCheek = 1 + 0.085 * Math.exp(-Math.pow((normalizedY + 0.16) / 0.32, 2));
-      const compactCrown = 1 - 0.045 * Math.max(0, normalizedY);
-      newX = normalizedX * radius * xScale * roundCheek * compactCrown;
-      newY = normalizedY * radius * ySquash * (0.98 + 0.02 * (1 - Math.abs(normalizedX)));
-      newZ = (z / radius) * radius * 0.96;
+    } else if (silhouette === "dog" || silhouette === "cat") {
+      const earSide = Math.sign(normalizedX || 1);
+      const earCenterX = silhouette === "dog" ? 0.62 : 0.58;
+      const earCenterY = silhouette === "dog" ? 0.5 : 0.58;
+      const earWidth = silhouette === "dog" ? 0.25 : 0.23;
+      const earHeight = silhouette === "dog" ? 0.3 : 0.25;
+      const earInfluence = Math.exp(
+        -Math.pow((Math.abs(normalizedX) - earCenterX) / earWidth, 2)
+        -Math.pow((normalizedY - earCenterY) / earHeight, 2)
+      ) * THREE.MathUtils.smoothstep(normalizedY, 0.12, 0.48);
+      const cheek = 1 + (silhouette === "dog" ? 0.055 : 0.07) * Math.exp(-Math.pow((normalizedY + 0.18) / 0.34, 2));
+      newX = normalizedX * radius * xScale * cheek + earSide * earInfluence * radius * 0.09;
+      newY = normalizedY * radius * ySquash + earInfluence * radius * (silhouette === "dog" ? 0.28 : 0.32);
+      newZ = (z / radius) * radius * (0.97 - earInfluence * 0.08);
     } else if (silhouette === "friedEgg") {
       const planarRadius = Math.hypot(normalizedX, normalizedY);
       const yolkDome = Math.exp(-Math.pow(planarRadius / 0.46, 4));
@@ -309,12 +311,12 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
     } else if (silhouette === "hotteok") {
       const planarRadius = Math.hypot(normalizedX, normalizedY);
       const edge = THREE.MathUtils.smoothstep(planarRadius, 0.7, 1);
-      const pressedCenter = Math.exp(-Math.pow(planarRadius / 0.46, 4));
-      const plumpRing = Math.exp(-Math.pow((planarRadius - 0.63) / 0.2, 2));
+      const broadPuff = Math.exp(-Math.pow(planarRadius / 0.82, 6));
+      const griddleRelief = 0.012 * Math.sin(theta * 5 + phi * 3) + 0.008 * Math.cos(theta * 8 - phi * 2);
       const roundOutline = 1 - edge * 0.035;
       newX = normalizedX * radius * xScale * roundOutline;
       newY = normalizedY * radius * ySquash * roundOutline;
-      newZ = (z / radius) * radius * (0.31 + plumpRing * 0.055 - pressedCenter * 0.025);
+      newZ = (z / radius) * radius * (0.39 + broadPuff * 0.035 - edge * 0.075 + griddleRelief);
     } else if (silhouette === "cloud" || silhouette === "peach") {
       const planarRadius = Math.hypot(normalizedX, normalizedY);
       const outlineAngle = Math.atan2(normalizedY, normalizedX);
