@@ -33,7 +33,7 @@ export interface MalangFacePalette {
   mouthColor: string;
   spots: readonly (readonly [number, number, number, string?])[];
   spotOpacity?: number;
-  surfacePattern?: "beachBall" | "clock" | "hotteok" | "friedEgg" | "fishBread" | "cat" | "dog";
+  surfacePattern?: "beachBall" | "clock" | "hotteok" | "friedEgg" | "gyoza" | "cat" | "dog";
   expression?: "curious" | "gentle" | "excited" | "dreamy";
   /** Only the melon-bread character uses the pull-to-blep mouth. */
   tongueOnPull?: boolean;
@@ -194,27 +194,30 @@ export class MalangFaceTexture {
       ctx.fill();
       ctx.restore();
     }
-    if (this.palette.surfacePattern === "fishBread") {
+    if (this.palette.surfacePattern === "gyoza") {
       ctx.save();
-      ctx.strokeStyle = "rgba(112, 57, 24, 0.3)";
-      ctx.lineWidth = rx * 0.018;
-      ctx.lineCap = "round";
       ctx.beginPath();
-      ctx.arc(cx - rx * 0.29, cy + rx * 0.015, rx * 0.2, -1.05, 1.05);
-      ctx.stroke();
-      const scales = [
-        [-0.55, -0.14], [-0.38, -0.19],
-        [-0.5, 0.08], [-0.34, 0.03]
-      ] as const;
-      for (const [x, y] of scales) {
+      ctx.arc(cx, cy, rx * 1.02, 0, Math.PI * 2);
+      ctx.clip();
+      const wrapper = ctx.createLinearGradient(0, cy - rx, 0, cy + rx);
+      wrapper.addColorStop(0, "#f7c86d");
+      wrapper.addColorStop(0.58, "#dc9142");
+      wrapper.addColorStop(1, "#b9682f");
+      ctx.fillStyle = wrapper;
+      ctx.fillRect(0, 0, size, size);
+      ctx.strokeStyle = "rgba(118, 61, 26, 0.34)";
+      ctx.lineWidth = rx * 0.022;
+      ctx.lineCap = "round";
+      for (const x of [-0.55, -0.39, -0.23, -0.07, 0.09]) {
         ctx.beginPath();
-        ctx.arc(cx + x * rx, cy + y * rx, rx * 0.095, 0.12, Math.PI - 0.12);
+        ctx.moveTo(cx + x * rx, cy - rx * 0.5);
+        ctx.quadraticCurveTo(cx + (x + 0.08) * rx, cy - rx * 0.34, cx + (x + 0.14) * rx, cy - rx * 0.2);
         ctx.stroke();
       }
-      ctx.globalAlpha = 0.24;
-      ctx.fillStyle = "#fff0b1";
+      ctx.globalAlpha = 0.22;
+      ctx.fillStyle = "#fff1bd";
       ctx.beginPath();
-      ctx.ellipse(cx - rx * 0.19, cy - rx * 0.34, rx * 0.19, rx * 0.055, -0.35, 0, Math.PI * 2);
+      ctx.ellipse(cx - rx * 0.2, cy - rx * 0.3, rx * 0.24, rx * 0.055, -0.2, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
@@ -250,9 +253,9 @@ export class MalangFaceTexture {
     }
     ctx.restore();
 
-    // Keep the fish embossing on the left while its face occupies the clear right half.
+    // Keep the dumpling pleats above-left while its face occupies the clear lower-right area.
     ctx.save();
-    if (this.palette.surfacePattern === "fishBread") ctx.translate(rx * 0.13, rx * 0.015);
+    if (this.palette.surfacePattern === "gyoza") ctx.translate(rx * 0.15, rx * 0.08);
     if (this.palette.surfacePattern === "cat" || this.palette.surfacePattern === "dog") {
       ctx.translate(cx, cy);
       ctx.scale(1.18, 1.18);
@@ -288,11 +291,12 @@ export class MalangFaceTexture {
         }
       }
       ctx.fillStyle = "#d7838f";
-      ctx.globalAlpha = 0.92;
+      ctx.globalAlpha = 0.96;
       ctx.beginPath();
-      ctx.moveTo(cx - rx * 0.035, cy + rx * 0.055);
-      ctx.quadraticCurveTo(cx, cy + rx * 0.085, cx + rx * 0.035, cy + rx * 0.055);
-      ctx.quadraticCurveTo(cx, cy + rx * 0.105, cx - rx * 0.035, cy + rx * 0.055);
+      ctx.moveTo(cx - rx * 0.052, cy + rx * 0.052);
+      ctx.quadraticCurveTo(cx, cy + rx * 0.038, cx + rx * 0.052, cy + rx * 0.052);
+      ctx.quadraticCurveTo(cx + rx * 0.032, cy + rx * 0.105, cx, cy + rx * 0.112);
+      ctx.quadraticCurveTo(cx - rx * 0.032, cy + rx * 0.105, cx - rx * 0.052, cy + rx * 0.052);
       ctx.fill();
       ctx.restore();
     }
@@ -302,12 +306,11 @@ export class MalangFaceTexture {
       ctx.fillStyle = "#f1ece5";
       ctx.globalAlpha = 1;
       ctx.beginPath();
-      ctx.ellipse(cx - rx * 0.075, cy + rx * 0.1, rx * 0.14, rx * 0.115, -0.06, 0, Math.PI * 2);
-      ctx.ellipse(cx + rx * 0.075, cy + rx * 0.1, rx * 0.14, rx * 0.115, 0.06, 0, Math.PI * 2);
+      ctx.ellipse(cx, cy + rx * 0.095, rx * 0.205, rx * 0.125, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = "#302b2a";
       ctx.beginPath();
-      ctx.ellipse(cx, cy + rx * 0.05, rx * 0.06, rx * 0.044, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx, cy + rx * 0.052, rx * 0.072, rx * 0.052, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
@@ -334,7 +337,7 @@ export class MalangFaceTexture {
     ctx.lineWidth = Math.max(3, rx * 0.017);
     ctx.lineCap = "round";
     const dotEyes = (wide = 0.045, tall = wide) => {
-      const fishFace = this.palette.surfacePattern === "fishBread";
+      const fishFace = this.palette.surfacePattern === "gyoza";
       const eyeGap = fishFace ? 0.155 : 0.18;
       const eyeScale = fishFace ? 1.12 : 1;
       ctx.beginPath();
