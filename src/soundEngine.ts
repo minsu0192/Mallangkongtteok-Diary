@@ -243,7 +243,7 @@ class SoundEngine {
       const context = this.context;
       if (!context || context.state !== "running") return;
       const nowMs = performance.now();
-      if (nowMs - this.lastWindAt < 560) return;
+      if (nowMs - this.lastWindAt < 850) return;
       this.lastWindAt = nowMs;
       this.voice(0.74, (output, now) => {
         const duration = 0.7;
@@ -256,11 +256,9 @@ class SoundEngine {
         const filter = context.createBiquadFilter();
         const gain = context.createGain();
         filter.type = "lowpass"; filter.frequency.setValueAtTime(620, now); filter.frequency.exponentialRampToValueAtTime(820, now + 0.36); filter.frequency.exponentialRampToValueAtTime(580, now + duration); filter.Q.value = 0.45;
-        gain.gain.setValueAtTime(0.0001, now); gain.gain.linearRampToValueAtTime(0.038 * intensity, now + 0.16); gain.gain.setValueAtTime(0.038 * intensity, now + 0.5); gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+        gain.gain.setValueAtTime(0.0001, now); gain.gain.linearRampToValueAtTime(0.012 * intensity, now + 0.16); gain.gain.setValueAtTime(0.012 * intensity, now + 0.5); gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
         source.buffer = buffer; source.connect(filter); filter.connect(gain); gain.connect(output); source.start(now); source.stop(now + duration);
-        this.tone(output, now + 0.03, 480, 650, 0.36, 0.042 * intensity, "sine");
-        this.tone(output, now + 0.3, 680, 510, 0.35, 0.038 * intensity, "sine");
-        this.tone(output, now + 0.08, 920, 760, 0.5, 0.009 * intensity, "sine");
+        this.tone(output, now + 0.04, 500, 620, 0.48, 0.032 * intensity, "sine");
       });
     }).catch(() => undefined);
   }
