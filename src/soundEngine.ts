@@ -167,9 +167,11 @@ class SoundEngine {
       if (nowMs - this.lastAlarmAt < 900) return;
       this.lastAlarmAt = nowMs;
       this.voice(0.72, (output, now) => {
-        for (let i = 0; i < 6; i += 1) {
-          const start = now + i * 0.105;
-          this.tone(output, start, i % 2 === 0 ? 920 : 760, i % 2 === 0 ? 980 : 820, 0.095, 0.2, "triangle");
+        for (let i = 0; i < 10; i += 1) {
+          const start = now + i * 0.058;
+          const bell = i % 2 === 0 ? 1280 : 1580;
+          this.tone(output, start, bell, bell * 0.985, 0.052, 0.09, "triangle");
+          this.tone(output, start, bell * 0.5, bell * 0.49, 0.055, 0.028, "sine");
         }
       });
     }).catch(() => undefined);
@@ -183,12 +185,14 @@ class SoundEngine {
       const nowMs = performance.now();
       if (nowMs - this.lastClockPullAlarmAt < 850) return;
       this.lastClockPullAlarmAt = nowMs;
-      this.voice(0.82, (output, now) => {
-        const notes = [620, 720, 810, 900, 980, 1080, 1180];
-        notes.forEach((frequency, index) => {
-          const start = now + index * 0.085;
-          this.tone(output, start, frequency, frequency * 1.08, 0.13, 0.17, "triangle");
-        });
+      this.voice(0.88, (output, now) => {
+        for (let i = 0; i < 13; i += 1) {
+          const start = now + i * 0.06;
+          const lift = i * 16;
+          const bell = (i % 2 === 0 ? 1260 : 1570) + lift;
+          this.tone(output, start, bell, bell * 0.99, 0.055, 0.085, "triangle");
+          this.tone(output, start, bell * 0.5, bell * 0.495, 0.058, 0.026, "sine");
+        }
       });
     }).catch(() => undefined);
   }
@@ -239,7 +243,7 @@ class SoundEngine {
       const context = this.context;
       if (!context || context.state !== "running") return;
       const nowMs = performance.now();
-      if (nowMs - this.lastWindAt < 430) return;
+      if (nowMs - this.lastWindAt < 560) return;
       this.lastWindAt = nowMs;
       this.voice(0.74, (output, now) => {
         const duration = 0.7;
@@ -251,10 +255,12 @@ class SoundEngine {
         const source = context.createBufferSource();
         const filter = context.createBiquadFilter();
         const gain = context.createGain();
-        filter.type = "bandpass"; filter.frequency.setValueAtTime(680, now); filter.frequency.exponentialRampToValueAtTime(1180, now + 0.38); filter.frequency.exponentialRampToValueAtTime(760, now + duration); filter.Q.value = 0.72;
-        gain.gain.setValueAtTime(0.0001, now); gain.gain.linearRampToValueAtTime(0.16 * intensity, now + 0.12); gain.gain.setValueAtTime(0.16 * intensity, now + 0.5); gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+        filter.type = "lowpass"; filter.frequency.setValueAtTime(620, now); filter.frequency.exponentialRampToValueAtTime(820, now + 0.36); filter.frequency.exponentialRampToValueAtTime(580, now + duration); filter.Q.value = 0.45;
+        gain.gain.setValueAtTime(0.0001, now); gain.gain.linearRampToValueAtTime(0.038 * intensity, now + 0.16); gain.gain.setValueAtTime(0.038 * intensity, now + 0.5); gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
         source.buffer = buffer; source.connect(filter); filter.connect(gain); gain.connect(output); source.start(now); source.stop(now + duration);
-        this.tone(output, now + 0.04, 320, 465, 0.56, 0.018 * intensity, "sine");
+        this.tone(output, now + 0.03, 480, 650, 0.36, 0.042 * intensity, "sine");
+        this.tone(output, now + 0.3, 680, 510, 0.35, 0.038 * intensity, "sine");
+        this.tone(output, now + 0.08, 920, 760, 0.5, 0.009 * intensity, "sine");
       });
     }).catch(() => undefined);
   }

@@ -8,7 +8,7 @@ import { adsBridge } from "./adsBridge";
 import { getSoundEnabled, setSoundEnabled, soundEngine } from "./soundEngine";
 
 type MenuSection = "collection" | "shop" | "settings";
-type ItemSort = "mbti" | "name";
+type ItemSort = "mbti" | "name" | "owned";
 
 type MenuItem = {
   id: MenuSection;
@@ -89,8 +89,8 @@ const backgroundOptions: BackgroundOption[] = [
 const shopItems: ShopItem[] = [
   { mbti: "INTP", trait: "말랑", name: "감자콩떡이", description: "궁리하기 좋아하는 INTP, 말랑말랑한 감자콩떡이예요.", speciesId: "potato" },
   { mbti: "ENTP", trait: "메롱", name: "메론빵콩떡이", description: "장난꾸러기 ENTP, 당기면 메롱해요.", speciesId: "saltBread" },
-  { mbti: "ENFP", trait: "발사", name: "비치볼콩떡이", description: "신나는 ENFP, 당기고 돌리면 발사돼요.", speciesId: "beachBall" },
-  { mbti: "INFP", trait: "하트", name: "복숭아콩떡이", description: "감성적인 INFP, 두 손으로 모으면 하트가 나와요.", speciesId: "peach" },
+  { mbti: "ENFP", trait: "탱글", name: "비치볼콩떡이", description: "신나는 ENFP, 탱글탱글 튀어 올라요.", speciesId: "beachBall" },
+  { mbti: "INFP", trait: "하트", name: "복숭아콩떡이", description: "감성적인 INFP, 만질수록 하트가 피어나요.", speciesId: "peach" },
   { mbti: "INFJ", trait: "복원", name: "계란후라이콩떡이", description: "따뜻한 INFJ, 눌려도 빠르게 복원돼요.", speciesId: "crystalBall" },
   { mbti: "ESFP", trait: "포근", name: "곰돌이콩떡이", description: "활발한 ESFP, 포근포근한 곰돌이랑 놀아요.", speciesId: "chocolateIceCream" },
   { mbti: "ESFJ", trait: "야옹", name: "야옹이콩떡이", description: "다정한 ESFJ, 야옹이랑 놀아주세요.", speciesId: "donut" },
@@ -100,9 +100,9 @@ const shopItems: ShopItem[] = [
   { mbti: "ISTP", trait: "출렁", name: "물방울콩떡이", description: "실용적인 ISTP, 손끝을 따라 출렁여요.", speciesId: "waterMochi" },
   { mbti: "ESTP", trait: "회전", name: "군만두콩떡이", description: "행동파 ESTP, 던지고 돌릴수록 빨라져요.", speciesId: "greenApple" },
   { mbti: "ISTJ", trait: "크림", name: "슈크림콩떡이", description: "꼼꼼한 ISTJ, 꾹 누르면 크림이 나와요.", speciesId: "custard" },
-  { mbti: "ISFJ", trait: "쫀득", name: "꿀호떡콩떡이", description: "포근한 ISFJ, 천천히 누르면 쫀득해요.", speciesId: "cottonCandy" },
+  { mbti: "ISFJ", trait: "쫀득", name: "꿀호떡콩떡이", description: "포근한 ISFJ, 따끈하고 쫀득한 꿀호떡이에요.", speciesId: "cottonCandy" },
   { mbti: "INTJ", trait: "피젯", name: "구름콩떡이", description: "집중하는 INTJ, 빠르게 돌리면 바람이 불어요.", speciesId: "cloud" },
-  { mbti: "ESTJ", trait: "정시", name: "시계콩떡이", description: "정확한 ESTJ, 단단한 정시 모드로 움직여요.", speciesId: "clock" },
+  { mbti: "ESTJ", trait: "알람", name: "시계콩떡이", description: "정확한 ESTJ, 누르거나 당기면 알람이 울려요.", speciesId: "clock" },
 ];
 
 const DEFAULT_BACKGROUND_ID = "sea";
@@ -220,8 +220,15 @@ export default function App() {
   };
 
   const collectionItems = shopItems.filter((item) => item.speciesId && getItemStatus(item) !== "locked");
-  const sortedCollectionItems = sortShopItems(collectionItems, itemSort);
-  const sortedShopItems = sortShopItems(shopItems, itemSort);
+  const sortByOwnership = (items: ShopItem[]) => [...items].sort((a, b) => {
+    const statusRank = (item: ShopItem) => getItemStatus(item) === "owned" ? 0 : getItemStatus(item) === "rented" ? 1 : 2;
+    const rankDifference = statusRank(a) - statusRank(b);
+    if (rankDifference) return rankDifference;
+    const ownedDifference = (a.speciesId ? ownedSpecies.indexOf(a.speciesId) : -1) - (b.speciesId ? ownedSpecies.indexOf(b.speciesId) : -1);
+    return ownedDifference || a.name.localeCompare(b.name, "ko");
+  });
+  const sortedCollectionItems = itemSort === "owned" ? sortByOwnership(collectionItems) : sortShopItems(collectionItems, itemSort);
+  const sortedShopItems = itemSort === "owned" ? sortByOwnership(shopItems) : sortShopItems(shopItems, itemSort);
 
   const handleWatchAd = (item: ShopItem) => {
     playSoftTap();
@@ -493,6 +500,7 @@ export default function App() {
                 <span>정렬</span>
                 <button type="button" className={itemSort === "mbti" ? "selected" : ""} aria-pressed={itemSort === "mbti"} onClick={() => { playSoftTap(); setItemSort("mbti"); }}>IN · EN · IS · ES</button>
                 <button type="button" className={itemSort === "name" ? "selected" : ""} aria-pressed={itemSort === "name"} onClick={() => { playSoftTap(); setItemSort("name"); }}>가나다순</button>
+                <button type="button" className={itemSort === "owned" ? "selected" : ""} aria-pressed={itemSort === "owned"} onClick={() => { playSoftTap(); setItemSort("owned"); }}>획득순</button>
               </div>
               <div className="shop-preview-list collection-list">
                 {sortedCollectionItems.map((item) => {
@@ -578,6 +586,7 @@ export default function App() {
                 <span>정렬</span>
                 <button type="button" className={itemSort === "mbti" ? "selected" : ""} aria-pressed={itemSort === "mbti"} onClick={() => { playSoftTap(); setItemSort("mbti"); }}>IN · EN · IS · ES</button>
                 <button type="button" className={itemSort === "name" ? "selected" : ""} aria-pressed={itemSort === "name"} onClick={() => { playSoftTap(); setItemSort("name"); }}>가나다순</button>
+                <button type="button" className={itemSort === "owned" ? "selected" : ""} aria-pressed={itemSort === "owned"} onClick={() => { playSoftTap(); setItemSort("owned"); }}>획득순</button>
               </div>
               <div className="shop-preview-list">
                 {sortedShopItems.map((item) => {
