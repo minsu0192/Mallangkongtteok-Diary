@@ -649,6 +649,8 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     let lastEngagementFlushAt = performance.now();
     let lastTickAt: number | null = null;
     let lastCharacterVoiceAt = -Infinity;
+    let clockRapidPressCount = 0;
+    let lastClockPressAt = -Infinity;
 
     const resize = () => {
       const rect = canvas.getBoundingClientRect();
@@ -702,9 +704,15 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       event.preventDefault();
       void soundEngine.unlock();
       const voiceNow = event.timeStamp || performance.now();
-      const characterVoiceReady = speciesId === "donut"
-        ? voiceNow - lastCharacterVoiceAt >= 450
-        : speciesId === "chocolateIceCream" && voiceNow - lastCharacterVoiceAt >= 1100 && Math.random() < 0.62;
+      if (speciesId === "clock") {
+        clockRapidPressCount = voiceNow - lastClockPressAt <= 520 ? clockRapidPressCount + 1 : 1;
+        lastClockPressAt = voiceNow;
+        if (clockRapidPressCount >= 3) {
+          soundEngine.playAlarm();
+          clockRapidPressCount = 0;
+        }
+      }
+      const characterVoiceReady = speciesId === "donut" && voiceNow - lastCharacterVoiceAt >= 450;
       if (characterVoiceReady) {
         lastCharacterVoiceAt = voiceNow;
         soundEngine.playCharacterVoice(speciesId, event.pressure >= 0.72);
@@ -1028,6 +1036,9 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       }
 
       mesh.rotation.z += angularVelocity * dt;
+      if (isCloud && Math.abs(angularVelocity) >= 10.5) {
+        soundEngine.playWind(clamp((Math.abs(angularVelocity) - 8) / 10, 0.45, 1));
+      }
       angularVelocity *= Math.pow(isCloud ? 0.993 : speciesId === "greenApple" ? 0.99 : 0.972, dt * 60);
       if (Math.abs(angularVelocity) < 0.002) angularVelocity = 0;
 

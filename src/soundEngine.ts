@@ -50,7 +50,7 @@ type SpeciesSoundProfile = {
 
 const DEFAULT_SOUND_PROFILE: SpeciesSoundProfile = { pitch: 1, gain: 1, sustain: 1, sparkle: 0.45 };
 const SPECIES_SOUND: Record<MalangSpeciesId, SpeciesSoundProfile> = {
-  potato: { pitch: 0.9, gain: 0.94, sustain: 1.08, sparkle: 0.22 , material: "earthy" },
+  potato: { pitch: 1.08, gain: 0.88, sustain: 1.04, sparkle: 0.34, material: "softBody" },
   saltBread: { pitch: 1.08, gain: 0.9, sustain: 0.96, sparkle: 0.38 , material: "pastry" },
   beachBall: { pitch: 1, gain: 1, sustain: 0.72, sparkle: 0.24, material: "elasticBall" },
   peach: { pitch: 1.14, gain: 0.8, sustain: 1.02, sparkle: 0.62 },
@@ -91,6 +91,8 @@ class SoundEngine {
   private voiceCount = 0;
   private readonly lastPlayed = new Map<SoundCue, number>();
   private lastInteractionPlayedAt = -Infinity;
+  private lastAlarmAt = -Infinity;
+  private lastWindAt = -Infinity;
 
   async unlock() {
     if (!this.enabled || typeof window === "undefined") return;
@@ -143,27 +145,56 @@ class SoundEngine {
         const now = context.currentTime;
         this.voice(0.34, (output) => {
           // A soft two-syllable meow contour with no sharp transient.
-          this.tone(output, now, strong ? 520 : 470, strong ? 760 : 680, 0.14, strong ? 0.11 : 0.085, "sine");
-          this.tone(output, now + 0.1, strong ? 720 : 650, strong ? 430 : 390, 0.22, strong ? 0.13 : 0.1, "sine");
-          this.tone(output, now + 0.115, strong ? 1080 : 960, strong ? 700 : 640, 0.18, strong ? 0.025 : 0.02, "sine");
+          this.tone(output, now, strong ? 560 : 520, strong ? 720 : 670, 0.17, strong ? 0.1 : 0.08, "sine");
+          this.tone(output, now + 0.13, strong ? 790 : 740, strong ? 430 : 390, 0.3, strong ? 0.14 : 0.115, "sine");
+          this.tone(output, now + 0.145, strong ? 1180 : 1080, strong ? 650 : 590, 0.25, strong ? 0.028 : 0.022, "triangle");
         });
       }).catch(() => undefined);
       return;
     }
-    if (!("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined" || speciesId !== "chocolateIceCream") return;
-    const bearVoices = strong
-      ? ["우웅!", "곰곰!", "웅웅!"]
-      : ["우웅~", "웅웅~", "곰곰~", "우우웅~", "곰돌~"];
-    const voices = bearVoices;
-    const utterance = new SpeechSynthesisUtterance(voices[Math.floor(Math.random() * voices.length)]);
-    utterance.lang = "ko-KR";
-    utterance.rate = strong ? 0.9 : 0.78;
-    utterance.pitch = strong ? 0.72 : 0.62;
-    utterance.volume = 0.58;
-    const koreanVoice = window.speechSynthesis.getVoices().find((voice) => voice.lang.toLowerCase().startsWith("ko"));
-    if (koreanVoice) utterance.voice = koreanVoice;
-    window.speechSynthesis.cancel();
-    window.speechSynthesis.speak(utterance);
+  }
+
+  playAlarm() {
+    if (!this.enabled) return;
+    void this.unlock().then(() => {
+      const context = this.context;
+      if (!context || context.state !== "running") return;
+      const nowMs = performance.now();
+      if (nowMs - this.lastAlarmAt < 900) return;
+      this.lastAlarmAt = nowMs;
+      this.voice(0.72, (output, now) => {
+        for (let i = 0; i < 6; i += 1) {
+          const start = now + i * 0.105;
+          this.tone(output, start, i % 2 === 0 ? 920 : 760, i % 2 === 0 ? 980 : 820, 0.09, 0.12, "sine");
+        }
+      });
+    }).catch(() => undefined);
+  }
+
+  playWind(intensity = 0.7) {
+    if (!this.enabled) return;
+    void this.unlock().then(() => {
+      const context = this.context;
+      if (!context || context.state !== "running") return;
+      const nowMs = performance.now();
+      if (nowMs - this.lastWindAt < 430) return;
+      this.lastWindAt = nowMs;
+      this.voice(0.74, (output, now) => {
+        const duration = 0.7;
+        const frames = Math.floor(context.sampleRate * duration);
+        const buffer = context.createBuffer(1, frames, context.sampleRate);
+        const data = buffer.getChannelData(0);
+        let smooth = 0;
+        for (let i = 0; i < frames; i += 1) { smooth = smooth * 0.94 + (Math.random() * 2 - 1) * 0.06; data[i] = smooth; }
+        const source = context.createBufferSource();
+        const filter = context.createBiquadFilter();
+        const gain = context.createGain();
+        filter.type = "bandpass"; filter.frequency.setValueAtTime(680, now); filter.frequency.exponentialRampToValueAtTime(1180, now + 0.38); filter.frequency.exponentialRampToValueAtTime(760, now + duration); filter.Q.value = 0.72;
+        gain.gain.setValueAtTime(0.0001, now); gain.gain.linearRampToValueAtTime(0.16 * intensity, now + 0.12); gain.gain.setValueAtTime(0.16 * intensity, now + 0.5); gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+        source.buffer = buffer; source.connect(filter); filter.connect(gain); gain.connect(output); source.start(now); source.stop(now + duration);
+        this.tone(output, now + 0.04, 320, 465, 0.56, 0.018 * intensity, "sine");
+      });
+    }).catch(() => undefined);
   }
 
   play(cue: SoundCue, options: SoundOptions = {}) {

@@ -354,8 +354,8 @@ export class MalangFaceTexture {
       ctx.stroke();
     };
 
-    if (this.palette.surfacePattern === "cat" && !strongPull) {
-      if (deepPress) squeezedEyes();
+    if (this.palette.surfacePattern === "cat") {
+      if (pulling || strongPull || deepPress) squeezedEyes();
       else catSquintEyes();
     } else if (expression === "excited") {
       // ENFP: base → sparkling press → delighted squish → >.< pull → >O< strong pull.

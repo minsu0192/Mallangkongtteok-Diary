@@ -14,7 +14,7 @@ type MenuItem = {
   id: MenuSection;
   title: string;
   description: string;
-  status: "준비중" | "가오픈" | "사용 가능";
+  status: "준비중" | "사용 가능";
 };
 
 type ShopItem = {
@@ -37,7 +37,7 @@ const UPDATE_NOTICE_DISMISSED_KEY = "mallangkong:first-guide:controls-v1";
 
 const menuItems: MenuItem[] = [
   { id: "collection", title: "보관함", description: "내 콩떡이 보기", status: "사용 가능" },
-  { id: "shop", title: "상점", description: "가오픈 콩떡이", status: "가오픈" },
+  { id: "shop", title: "도감", description: "모든 콩떡이", status: "사용 가능" },
   { id: "settings", title: "설정", description: "진동과 배경", status: "사용 가능" }
 ];
 
@@ -87,12 +87,12 @@ const backgroundOptions: BackgroundOption[] = [
 ];
 
 const shopItems: ShopItem[] = [
-  { mbti: "INTP", trait: "묵직", name: "감자콩떡이", description: "궁리하기 좋아하는 INTP, 묵직하게 복원돼요.", speciesId: "potato" },
+  { mbti: "INTP", trait: "묵직", name: "깜쟈콩떡이", description: "궁리하기 좋아하는 INTP, 묵직하게 복원돼요.", speciesId: "potato" },
   { mbti: "ENTP", trait: "메롱", name: "메론빵콩떡이", description: "장난꾸러기 ENTP, 당기면 메롱해요.", speciesId: "saltBread" },
   { mbti: "ENFP", trait: "발사", name: "비치볼콩떡이", description: "신나는 ENFP, 당기고 돌리면 발사돼요.", speciesId: "beachBall" },
   { mbti: "INFP", trait: "하트", name: "복숭아콩떡이", description: "감성적인 INFP, 두 손으로 모으면 하트가 나와요.", speciesId: "peach" },
   { mbti: "INFJ", trait: "복원", name: "계란후라이콩떡이", description: "따뜻한 INFJ, 눌려도 빠르게 복원돼요.", speciesId: "crystalBall" },
-  { mbti: "ESFP", trait: "곰소리", name: "곰돌이콩떡이", description: "활발한 ESFP, 누르면 곰 소리로 답해요.", speciesId: "chocolateIceCream" },
+  { mbti: "ESFP", trait: "포근", name: "곰돌이콩떡이", description: "활발한 ESFP, 포근하고 빠르게 복원돼요.", speciesId: "chocolateIceCream" },
   { mbti: "ESFJ", trait: "야옹", name: "야옹이콩떡이", description: "다정한 ESFJ, 누르면 야옹 소리가 나요.", speciesId: "donut" },
   { mbti: "ENFJ", trait: "거품", name: "비누콩떡이", description: "응원하는 ENFJ, 꾹 모으면 거품이 나와요.", speciesId: "soap" },
   { mbti: "ENTJ", trait: "로켓", name: "로켓콩떡이", description: "추진력 강한 ENTJ, 충전하면 발사돼요.", speciesId: "rocket" },
@@ -101,7 +101,7 @@ const shopItems: ShopItem[] = [
   { mbti: "ESTP", trait: "회전", name: "군만두콩떡이", description: "행동파 ESTP, 던지고 돌릴수록 빨라져요.", speciesId: "greenApple" },
   { mbti: "ISTJ", trait: "크림", name: "슈크림콩떡이", description: "꼼꼼한 ISTJ, 꾹 누르면 크림이 나와요.", speciesId: "custard" },
   { mbti: "ISFJ", trait: "쫀득", name: "꿀호떡콩떡이", description: "포근한 ISFJ, 천천히 누르면 쫀득해요.", speciesId: "cottonCandy" },
-  { mbti: "INTJ", trait: "전략", name: "구름콩떡이", description: "전략적인 INTJ, 방향을 잡으면 빠르게 돌아요.", speciesId: "cloud" },
+  { mbti: "INTJ", trait: "피젯", name: "구름콩떡이", description: "집중하는 INTJ, 빠르게 돌리면 바람이 불어요.", speciesId: "cloud" },
   { mbti: "ESTJ", trait: "정시", name: "시계콩떡이", description: "정확한 ESTJ, 단단한 정시 모드로 움직여요.", speciesId: "clock" },
 ];
 
@@ -316,7 +316,7 @@ export default function App() {
     setPreviewItem(null);
   };
 
-  const activeTitle = activeSection === "collection" ? "보관함" : activeSection === "shop" ? "상점" : activeSection === "settings" ? "설정" : "메뉴";
+  const activeTitle = activeSection === "collection" ? "보관함" : activeSection === "shop" ? "도감" : activeSection === "settings" ? "설정" : "메뉴";
 
   return (
     <main className="softbody-app" data-background={background.id} style={{ "--softbody-bg": background.value } as CSSProperties}>
@@ -569,12 +569,12 @@ export default function App() {
           )}
 
           {activeSection === "shop" && (
-            <div className="shop-preview" aria-label="상점 미리보기">
+            <div className="shop-preview" aria-label="콩떡이 도감">
               <div className="shop-preview-header">
-                <strong>콩떡이 상점</strong>
-                <span>가오픈 · {ownedSpecies.length}종 보유중 · 새 콩떡이를 준비하고 있어요</span>
+                <strong>콩떡이 도감</strong>
+                <span>총 {shopItems.length}종 · {ownedSpecies.length}종과 함께하고 있어요</span>
               </div>
-              <div className="item-sort" role="group" aria-label="상점 정렬">
+              <div className="item-sort" role="group" aria-label="도감 정렬">
                 <span>정렬</span>
                 <button type="button" className={itemSort === "mbti" ? "selected" : ""} aria-pressed={itemSort === "mbti"} onClick={() => { playSoftTap(); setItemSort("mbti"); }}>IN · EN · IS · ES</button>
                 <button type="button" className={itemSort === "name" ? "selected" : ""} aria-pressed={itemSort === "name"} onClick={() => { playSoftTap(); setItemSort("name"); }}>가나다순</button>
