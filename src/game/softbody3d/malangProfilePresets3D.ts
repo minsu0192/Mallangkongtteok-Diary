@@ -127,6 +127,13 @@ const friedEgg: MalangSoftBody3DProfile = {
   surfaceSoftness: 0.76, volumePreservation: 0.68, weight: 1.28
 };
 
+/** 곰의 포근한 깊이는 유지하면서 눌린 얼굴과 몸이 조금 더 빨리 돌아온다. */
+const bear: MalangSoftBody3DProfile = {
+  ...riceCake,
+  stiffness: 30, damping: 15, restoreSpeed: 0.9, jiggleStrength: 0.18,
+  volumePreservation: 0.62, weight: 1.42
+};
+
 /** 말랑콩 방의 기본 촉감. 저항(stiffness*restoreSpeed)은 확실히 높여 얕게 눌리게 하고,
  * 무게(weight)와 감쇠(damping)는 별도로 높여 반응을 느리고 출렁임 없이 묵직하게 만든다. */
 const standard: MalangSoftBody3DProfile = {
@@ -154,7 +161,8 @@ export const MALANG_3D_PROFILE_PRESETS = {
   saltBread,
   beachBall,
   peach,
-  friedEgg
+  friedEgg,
+  bear
 } as const;
 
 export type Malang3DProfilePresetId = keyof typeof MALANG_3D_PROFILE_PRESETS;

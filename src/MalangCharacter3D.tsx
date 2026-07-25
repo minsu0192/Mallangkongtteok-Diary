@@ -299,7 +299,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       const heartTexture = new THREE.CanvasTexture(heartCanvas);
       const heartMaterial = new THREE.SpriteMaterial({ map: heartTexture, transparent: true, depthTest: false });
       accessoryMaterials.push(heartMaterial);
-      for (let i = 0; i < 10; i += 1) {
+      for (let i = 0; i < 18; i += 1) {
         const sprite = new THREE.Sprite(heartMaterial); sprite.visible = false; scene.add(sprite);
         heartParticles.push({ sprite, born: -Infinity, velocity: new THREE.Vector3() });
       }
@@ -702,11 +702,10 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       event.preventDefault();
       void soundEngine.unlock();
       const voiceNow = event.timeStamp || performance.now();
-      if (
-        (speciesId === "donut" || speciesId === "chocolateIceCream")
-        && voiceNow - lastCharacterVoiceAt >= 1100
-        && Math.random() < 0.62
-      ) {
+      const characterVoiceReady = speciesId === "donut"
+        ? voiceNow - lastCharacterVoiceAt >= 450
+        : speciesId === "chocolateIceCream" && voiceNow - lastCharacterVoiceAt >= 1100 && Math.random() < 0.62;
+      if (characterVoiceReady) {
         lastCharacterVoiceAt = voiceNow;
         soundEngine.playCharacterVoice(speciesId, event.pressure >= 0.72);
       }
@@ -1109,7 +1108,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
           const size = activeGrabs.length === 1 ? 0.4 + Math.random() * 0.15 : 0.27 + Math.random() * 0.11;
           heart.sprite.scale.setScalar(size);
           heart.velocity.set((Math.random() - 0.5) * 0.22, 0.48 + Math.random() * 0.28, 0);
-          nextHeartAt = now + 220;
+          nextHeartAt = now + 110;
         }
         for (const heart of heartParticles) {
           if (!heart.sprite.visible) continue;

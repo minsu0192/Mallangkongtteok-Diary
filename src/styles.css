@@ -1907,3 +1907,14 @@ body {
 .softbody-app[data-background="peachOrchard"] .background-scene::after { display: none; }
 .softbody-app[data-background="peachOrchard"] .background-scene > span { display: none !important; }
 .background-option[data-background-preview="peachOrchard"] { background-image: url("./assets/peach-orchard-background-v1.png"); background-position: center; background-size: cover; }
+
+
+/* Stable Korean wrapping and compact labels. */
+.malang-bubble { width: max-content; max-width: min(78vw, 320px); line-height: 1.28; overflow-wrap: normal; word-break: keep-all; text-wrap: balance; }
+.affection-indicator, .menu-card strong, .menu-card span, .update-notice strong, .first-guide-section, .gesture-guide > span, .haptic-notice strong, .haptic-notice span, .preview-info strong, .preview-info span, .bg-suggestion strong, .bg-suggestion span, .affection-intro strong, .affection-intro span, .unlock-announcement strong, .unlock-announcement span, .shop-preview-copy strong, .shop-preview-copy p { overflow-wrap: normal; word-break: keep-all; }
+.shop-preview-copy p { text-wrap: pretty; }
+.shop-preview-meta { align-items: flex-start; flex-wrap: wrap; }
+.shop-preview-tags { flex-wrap: wrap; }
+.shop-preview-meta span, .shop-preview-meta em, .item-sort button, .update-notice-kicker, .toggle-button span, .menu-card em { white-space: nowrap; word-break: normal; overflow-wrap: normal; }
+.shop-preview-actions button, .update-notice button, .haptic-notice button, .bg-suggestion-actions button, .affection-intro button, .unlock-announcement-actions button { overflow-wrap: normal; word-break: keep-all; text-wrap: balance; }
+@media (max-width: 380px) { .shop-preview-list { grid-template-columns: minmax(0, 1fr); } .shop-preview-card { min-height: 0; } .malang-bubble { max-width: min(82vw, 286px); font-size: 13px; } .gesture-guide { grid-template-columns: minmax(0, 1fr); } }

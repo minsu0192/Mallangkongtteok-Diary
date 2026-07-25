@@ -297,11 +297,11 @@ export class MalangFaceTexture {
       ctx.fillStyle = "#f1ece5";
       ctx.globalAlpha = 1;
       ctx.beginPath();
-      ctx.ellipse(cx, cy + rx * 0.095, rx * 0.205, rx * 0.125, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx, cy + rx * 0.125, rx * 0.205, rx * 0.125, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = "#302b2a";
       ctx.beginPath();
-      ctx.ellipse(cx, cy + rx * 0.052, rx * 0.072, rx * 0.052, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx, cy + rx * 0.082, rx * 0.072, rx * 0.052, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
@@ -318,7 +318,7 @@ export class MalangFaceTexture {
 
     // Five shared interaction stages: idle, light press, deep press, pull,
     // and strong pull. Each personality keeps the familiar base face at idle.
-    const eyeY = cy - rx * 0.02;
+    const eyeY = cy - rx * (this.palette.surfacePattern === "dog" ? 0.1 : 0.02);
     const lightPress = pressMood > 0.18 && !activeStretch;
     const deepPress = pressMood > 0.55 && !activeStretch;
     const pulling = activeStretch && strain <= 0.72;
@@ -329,7 +329,7 @@ export class MalangFaceTexture {
     ctx.lineCap = "round";
     const dotEyes = (wide = 0.045, tall = wide) => {
       const fishFace = this.palette.surfacePattern === "gyoza";
-      const eyeGap = fishFace ? 0.155 : 0.18;
+      const eyeGap = fishFace ? 0.155 : this.palette.surfacePattern === "dog" ? 0.205 : 0.18;
       const eyeScale = fishFace ? 1.12 : 1;
       ctx.beginPath();
       ctx.ellipse(cx - rx * eyeGap, eyeY, rx * wide * eyeScale, rx * tall * eyeScale, 0, 0, Math.PI * 2);
@@ -436,6 +436,8 @@ export class MalangFaceTexture {
       ctx.strokeStyle = "rgba(185, 91, 102, .46)";
       ctx.lineWidth = Math.max(2, rx * 0.009);
       ctx.beginPath(); ctx.moveTo(cx, cy + rx * 0.132); ctx.lineTo(cx, cy + rx * (strongPull ? 0.206 : 0.186)); ctx.stroke();
+    } else if (this.palette.surfacePattern === "dog" && !lightPress && !deepPress && !pulling && !strongPull) {
+      // Neutral bear: the muzzle and nose are enough; leave the resting mouth blank.
     } else if (expression === "gentle" && deepPress) {
       ctx.moveTo(cx - rx * 0.075, cy + rx * 0.065);
       ctx.quadraticCurveTo(cx, cy + rx * 0.13, cx + rx * 0.075, cy + rx * 0.065);

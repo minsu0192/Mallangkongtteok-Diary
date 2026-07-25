@@ -56,7 +56,7 @@ const RECOMMENDED_BACKGROUND: Record<MalangSpeciesId, string> = {
   donut: "kittyRoom",
   crystalBall: "fryingPanKitchen",
   rocket: "launchPad",
-  fullMoon: "moonNight",
+  fullMoon: "space",
   clock: "clockWorkshop",
 };
 
@@ -87,22 +87,22 @@ const backgroundOptions: BackgroundOption[] = [
 ];
 
 const shopItems: ShopItem[] = [
-  { mbti: "INTP", trait: "묵직복원", name: "감자콩떡이", description: "혼자 원리를 궁리하는 INTP. 묵직하게 눌린 뒤 차분히 제자리로 돌아와요.", speciesId: "potato" },
-  { mbti: "ENTP", trait: "메롱혀", name: "메론빵콩떡이", description: "뻔한 조작도 장난으로 바꾸는 ENTP. 길게 당기면 메롱 혀로 약 올려요.", speciesId: "saltBread" },
-  { mbti: "ENFP", trait: "튕김발사", name: "비치볼콩떡이", description: "함께 놀수록 에너지가 커지는 ENFP. 당기고 돌려 놓으면 힘차게 발사돼요.", speciesId: "beachBall" },
-  { mbti: "INFP", trait: "하트팡", name: "복숭아콩떡이", description: "작은 감정도 소중히 품는 INFP. 두 손으로 살포시 모으면 하트가 피어나요.", speciesId: "peach" },
-  { mbti: "INFJ", trait: "빠른복원", name: "계란후라이콩떡이", description: "말없이 마음을 데워주는 INFJ. 깊게 눌려도 따뜻한 노른자처럼 빠르게 오므라들어요.", speciesId: "crystalBall" },
-  { mbti: "ESFP", trait: "곰곰보이스", name: "곰돌이콩떡이", description: "지금 이 순간의 놀이를 즐기는 ESFP. 누르면 포근한 곰 목소리로 신나게 반응해요.", speciesId: "chocolateIceCream" },
-  { mbti: "ESFJ", trait: "야옹보이스", name: "야옹이콩떡이", description: "친구를 먼저 챙기는 ESFJ. 손길마다 다정한 야옹 목소리로 답해요.", speciesId: "donut" },
-  { mbti: "ENFJ", trait: "거품팡", name: "비누콩떡이", description: "모두의 기분을 북돋는 ENFJ. 온몸을 꾹 모으면 응원하듯 거품이 팡팡 터져요.", speciesId: "soap" },
-  { mbti: "ENTJ", trait: "로켓발사", name: "로켓콩떡이", description: "목표를 정하면 곧장 추진하는 ENTJ. 충분히 충전해 놓으면 불꽃과 함께 발사돼요.", speciesId: "rocket" },
-  { mbti: "ISFP", trait: "토끼팡", name: "달토끼콩떡이", description: "마음 가는 순간을 예쁘게 즐기는 ISFP. 달을 움직이거나 모으면 2D 토끼 얼굴이 깡충 나와요.", speciesId: "fullMoon" },
-  { mbti: "ISTP", trait: "물결출렁", name: "물방울떡이", description: "말보다 손으로 해결하는 ISTP. 투명한 몸이 손끝을 따라 시원하게 출렁여요.", speciesId: "waterMochi" },
-  { mbti: "ESTP", trait: "바삭회전", name: "군만두콩떡이", description: "생각보다 행동이 빠른 ESTP. 던지고 돌릴수록 오동통한 몸이 역동적으로 빙글 돌아요.", speciesId: "greenApple" },
-  { mbti: "ISTJ", trait: "크림분출", name: "슈크림콩떡이", description: "순서와 기준을 지키는 ISTJ. 정해진 만큼 꾹 누르면 슈크림이 길게 나와요.", speciesId: "custard" },
-  { mbti: "ISFJ", trait: "꿀쫀득", name: "꿀호떡콩떡이", description: "따뜻하게 곁을 챙기는 ISFJ. 천천히 누를수록 갓 구운 호떡처럼 쫀득해요.", speciesId: "cottonCandy" },
-  { mbti: "INTJ", trait: "전략회전", name: "구름콩떡이", description: "다음 수를 먼저 그리는 INTJ. 방향을 잡아 돌리면 계산한 듯 빠르게 회전해요.", speciesId: "cloud" },
-  { mbti: "ESTJ", trait: "정시모드", name: "시계콩떡이", description: "할 일을 정확히 이끄는 ESTJ. 단단한 반응과 째깍 장식으로 정시 모드를 지켜요.", speciesId: "clock" },
+  { mbti: "INTP", trait: "묵직", name: "감자콩떡이", description: "궁리하기 좋아하는 INTP, 묵직하게 복원돼요.", speciesId: "potato" },
+  { mbti: "ENTP", trait: "메롱", name: "메론빵콩떡이", description: "장난꾸러기 ENTP, 당기면 메롱해요.", speciesId: "saltBread" },
+  { mbti: "ENFP", trait: "발사", name: "비치볼콩떡이", description: "신나는 ENFP, 당기고 돌리면 발사돼요.", speciesId: "beachBall" },
+  { mbti: "INFP", trait: "하트", name: "복숭아콩떡이", description: "감성적인 INFP, 두 손으로 모으면 하트가 나와요.", speciesId: "peach" },
+  { mbti: "INFJ", trait: "복원", name: "계란후라이콩떡이", description: "따뜻한 INFJ, 눌려도 빠르게 복원돼요.", speciesId: "crystalBall" },
+  { mbti: "ESFP", trait: "곰소리", name: "곰돌이콩떡이", description: "활발한 ESFP, 누르면 곰 소리로 답해요.", speciesId: "chocolateIceCream" },
+  { mbti: "ESFJ", trait: "야옹", name: "야옹이콩떡이", description: "다정한 ESFJ, 누르면 야옹 소리가 나요.", speciesId: "donut" },
+  { mbti: "ENFJ", trait: "거품", name: "비누콩떡이", description: "응원하는 ENFJ, 꾹 모으면 거품이 나와요.", speciesId: "soap" },
+  { mbti: "ENTJ", trait: "로켓", name: "로켓콩떡이", description: "추진력 강한 ENTJ, 충전하면 발사돼요.", speciesId: "rocket" },
+  { mbti: "ISFP", trait: "토끼", name: "달토끼콩떡이", description: "자유로운 ISFP, 움직이면 토끼가 나와요.", speciesId: "fullMoon" },
+  { mbti: "ISTP", trait: "출렁", name: "물방울떡이", description: "실용적인 ISTP, 손끝을 따라 출렁여요.", speciesId: "waterMochi" },
+  { mbti: "ESTP", trait: "회전", name: "군만두콩떡이", description: "행동파 ESTP, 던지고 돌릴수록 빨라져요.", speciesId: "greenApple" },
+  { mbti: "ISTJ", trait: "크림", name: "슈크림콩떡이", description: "꼼꼼한 ISTJ, 꾹 누르면 크림이 나와요.", speciesId: "custard" },
+  { mbti: "ISFJ", trait: "쫀득", name: "꿀호떡콩떡이", description: "포근한 ISFJ, 천천히 누르면 쫀득해요.", speciesId: "cottonCandy" },
+  { mbti: "INTJ", trait: "전략", name: "구름콩떡이", description: "전략적인 INTJ, 방향을 잡으면 빠르게 돌아요.", speciesId: "cloud" },
+  { mbti: "ESTJ", trait: "정시", name: "시계콩떡이", description: "정확한 ESTJ, 단단한 정시 모드로 움직여요.", speciesId: "clock" },
 ];
 
 const DEFAULT_BACKGROUND_ID = "sea";

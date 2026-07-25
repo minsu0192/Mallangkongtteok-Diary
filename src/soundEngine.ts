@@ -105,7 +105,7 @@ class SoundEngine {
       this.compressor.attack.value = 0.008;
       this.compressor.release.value = 0.24;
       this.master = this.context.createGain();
-      this.master.gain.value = 0.22;
+      this.master.gain.value = 0.3;
       this.master.connect(this.compressor);
       this.compressor.connect(this.context.destination);
     }
@@ -131,24 +131,35 @@ class SoundEngine {
     if (!this.master || !this.context) return;
     const now = this.context.currentTime;
     this.master.gain.cancelScheduledValues(now);
-    this.master.gain.setTargetAtTime(enabled ? 0.22 : 0.0001, now, enabled ? 0.02 : 0.012);
+    this.master.gain.setTargetAtTime(enabled ? 0.3 : 0.0001, now, enabled ? 0.02 : 0.012);
   }
 
   playCharacterVoice(speciesId: MalangSpeciesId, strong = false) {
-    if (!this.enabled || typeof window === "undefined" || !("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") return;
-    if (speciesId !== "donut" && speciesId !== "chocolateIceCream") return;
-    const catVoices = strong
-      ? ["냐아옹!", "미야옹!", "야옹야옹!"]
-      : ["야옹~", "냐옹!", "미야옹~", "냐아~", "야옹야옹!"];
+    if (!this.enabled || typeof window === "undefined") return;
+    if (speciesId === "donut") {
+      void this.unlock().then(() => {
+        const context = this.context;
+        if (!context || context.state !== "running" || this.voiceCount >= MAX_VOICES) return;
+        const now = context.currentTime;
+        this.voice(0.34, (output) => {
+          // A soft two-syllable meow contour with no sharp transient.
+          this.tone(output, now, strong ? 520 : 470, strong ? 760 : 680, 0.14, strong ? 0.11 : 0.085, "sine");
+          this.tone(output, now + 0.1, strong ? 720 : 650, strong ? 430 : 390, 0.22, strong ? 0.13 : 0.1, "sine");
+          this.tone(output, now + 0.115, strong ? 1080 : 960, strong ? 700 : 640, 0.18, strong ? 0.025 : 0.02, "sine");
+        });
+      }).catch(() => undefined);
+      return;
+    }
+    if (!("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined" || speciesId !== "chocolateIceCream") return;
     const bearVoices = strong
       ? ["우웅!", "곰곰!", "웅웅!"]
       : ["우웅~", "웅웅~", "곰곰~", "우우웅~", "곰돌~"];
-    const voices = speciesId === "donut" ? catVoices : bearVoices;
+    const voices = bearVoices;
     const utterance = new SpeechSynthesisUtterance(voices[Math.floor(Math.random() * voices.length)]);
     utterance.lang = "ko-KR";
-    utterance.rate = speciesId === "donut" ? (strong ? 1.16 : 1.04) : (strong ? 0.9 : 0.78);
-    utterance.pitch = speciesId === "donut" ? (strong ? 1.65 : 1.48) : (strong ? 0.72 : 0.62);
-    utterance.volume = speciesId === "donut" ? 0.52 : 0.58;
+    utterance.rate = strong ? 0.9 : 0.78;
+    utterance.pitch = strong ? 0.72 : 0.62;
+    utterance.volume = 0.58;
     const koreanVoice = window.speechSynthesis.getVoices().find((voice) => voice.lang.toLowerCase().startsWith("ko"));
     if (koreanVoice) utterance.voice = koreanVoice;
     window.speechSynthesis.cancel();

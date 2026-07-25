@@ -188,7 +188,7 @@ const greenApple: MalangSpeciesDefinition = {
 };
 
 const chocolateIceCream: MalangSpeciesDefinition = {
-  id: "chocolateIceCream", displayName: "곰돌이콩떡이", mbti: "ESFP", profile: MALANG_3D_PROFILE_PRESETS.riceCake,
+  id: "chocolateIceCream", displayName: "곰돌이콩떡이", mbti: "ESFP", profile: MALANG_3D_PROFILE_PRESETS.bear,
   geometryColors: { inner: "#ffffff", mid: "#f5f8fb", outer: "#dce6ed" }, geometryShape: { xScale: 0.94, ySquash: 0.95, wobbleScale: 0, silhouette: "dog" },
   interaction: { pressLimit: 0.75, pullLimit: 1.55, throwMultiplier: 0.38, collisionRestitution: 0.2, movementDrag: 0.955, returnForce: 3.8 },
   facePalette: { expression: "gentle", surfacePattern: "dog", spotColor: "#ffffff", blushColor: "#efa3a1", eyeColor: "#3f3633", mouthColor: "#51413c", spots: [] }, speechLines: malangSpeech("곰돌이", "포근한 눈밭처럼 안아줄곰!", { press: ["볼이 포옥 눌렸곰!"], pull: ["빙하처럼 쭈욱 늘어났곰!"], spin: ["눈송이처럼 빙글곰!"], bounce: ["폭신하게 착지했곰!"], idle: ["같이 눈밭에서 놀곰?", "포근하게 곁에 있을곰!"], hold: ["따뜻하게 안아줘서 좋곰!"], morning: ["하얀 아침이 반갑곰!"], lunch: ["달콤한 간식 먹을곰?"], night: ["포근한 꿈 꿀곰~"] })
