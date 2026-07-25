@@ -127,10 +127,17 @@ const friedEgg: MalangSoftBody3DProfile = {
   surfaceSoftness: 0.76, volumePreservation: 0.68, weight: 1.28
 };
 
+/** 꿀호떡의 쫀득한 눌림은 유지하되 손을 놓으면 갓 구운 반죽처럼 재빨리 오므라든다. */
+const hotteok: MalangSoftBody3DProfile = {
+  ...riceCake,
+  stiffness: 48, damping: 14, restoreSpeed: 2.8, jiggleStrength: 0.2,
+  surfaceSoftness: 0.78, volumePreservation: 0.7, weight: 1.3
+};
+
 /** 곰의 포근한 깊이는 유지하면서 눌린 얼굴과 몸이 조금 더 빨리 돌아온다. */
 const bear: MalangSoftBody3DProfile = {
   ...riceCake,
-  stiffness: 30, damping: 15, restoreSpeed: 0.9, jiggleStrength: 0.18,
+  stiffness: 34, damping: 14, restoreSpeed: 1.35, jiggleStrength: 0.18,
   volumePreservation: 0.62, weight: 1.42
 };
 
@@ -162,6 +169,7 @@ export const MALANG_3D_PROFILE_PRESETS = {
   beachBall,
   peach,
   friedEgg,
+  hotteok,
   bear
 } as const;
 

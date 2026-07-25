@@ -345,6 +345,12 @@ export class MalangFaceTexture {
       ctx.moveTo(cx + rx * 0.25, eyeY - rx * 0.055); ctx.lineTo(cx + rx * 0.16, eyeY); ctx.lineTo(cx + rx * 0.25, eyeY + rx * 0.055);
       ctx.stroke();
     };
+    const flatBearEyes = () => {
+      ctx.beginPath();
+      ctx.moveTo(cx - rx * 0.265, eyeY); ctx.lineTo(cx - rx * 0.145, eyeY);
+      ctx.moveTo(cx + rx * 0.145, eyeY); ctx.lineTo(cx + rx * 0.265, eyeY);
+      ctx.stroke();
+    };
     const catSquintEyes = () => {
       ctx.beginPath();
       ctx.moveTo(cx - rx * 0.265, eyeY + rx * 0.012);
@@ -354,7 +360,9 @@ export class MalangFaceTexture {
       ctx.stroke();
     };
 
-    if (this.palette.surfacePattern === "cat") {
+    if (this.palette.surfacePattern === "dog" && (lightPress || deepPress || pulling || strongPull)) {
+      flatBearEyes();
+    } else if (this.palette.surfacePattern === "cat") {
       if (pulling || strongPull || deepPress) squeezedEyes();
       else catSquintEyes();
     } else if (expression === "excited") {

@@ -124,6 +124,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     let wasDeepPressed = false;
     let wasCustardSqueezing = false;
     let wasTongueOut = false;
+    let wasClockPulling = false;
     const soundForHaptic: Record<HapticKey, SoundCue> = {
       touch: "touch", press: "press", pull: "pull", limit: "compressed",
       release: "release", wall: "wall", floor: "floor", compressed: "compressed"
@@ -649,8 +650,6 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     let lastEngagementFlushAt = performance.now();
     let lastTickAt: number | null = null;
     let lastCharacterVoiceAt = -Infinity;
-    let clockRapidPressCount = 0;
-    let lastClockPressAt = -Infinity;
 
     const resize = () => {
       const rect = canvas.getBoundingClientRect();
@@ -704,14 +703,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       event.preventDefault();
       void soundEngine.unlock();
       const voiceNow = event.timeStamp || performance.now();
-      if (speciesId === "clock") {
-        clockRapidPressCount = voiceNow - lastClockPressAt <= 520 ? clockRapidPressCount + 1 : 1;
-        lastClockPressAt = voiceNow;
-        if (clockRapidPressCount >= 3) {
-          soundEngine.playAlarm();
-          clockRapidPressCount = 0;
-        }
-      }
+      if (speciesId === "clock") soundEngine.playAlarm();
       const characterVoiceReady = speciesId === "donut" && voiceNow - lastCharacterVoiceAt >= 450;
       if (characterVoiceReady) {
         lastCharacterVoiceAt = voiceNow;
@@ -1081,6 +1073,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         if ((linearVelocity.length() > BLOB_RADIUS * 0.24 || activeGrabs.length > 0) && now >= nextRabbitAt) {
           const rabbit = rabbitParticles[rabbitCursor % rabbitParticles.length]; rabbitCursor += 1; rabbit.born = now;
           rabbit.object.visible = true;
+          soundEngine.playRabbitPop();
           // Spawn on the moon's rim, biased to the upper ~250° arc (top +
           // both sides, never straight below), so each rabbit visibly hops
           // out from behind a specific point on the disc's edge.
@@ -1109,6 +1102,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       if (speciesId === "peach" && heartParticles.length > 0) {
         if (activeGrabs.length > 0 && now >= nextHeartAt) {
           const heart = heartParticles[heartCursor % heartParticles.length]; heartCursor += 1; heart.born = now; heart.sprite.visible = true;
+          soundEngine.playHeartSparkle();
           const contact = activeGrabs[heartCursor % activeGrabs.length];
           // smoothedWorld is already world-space and updated live every tick
           // (unlike anchorLocal, which is captured once at pointerDown), so
@@ -1259,7 +1253,9 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         if (squeezeRatio <= 0.7 && !cuteSqueezeLatched) {
           cuteSqueezeLatched = true; platformBridge.haptic?.("heavy");
           soundEngine.play("release", { intensity: 1, pitch: 1.22, speciesId });
-          if (speciesId === "fullMoon") rabbitParticles.forEach((particle, index) => {
+          if (speciesId === "fullMoon") {
+            soundEngine.playRabbitPop(3);
+            rabbitParticles.forEach((particle, index) => {
             // Full-rim burst (all 360°, unlike the drag trigger's upper-arc
             // bias): a rare, deliberate squeeze should feel like the moon is
             // surrounded by rabbits popping out from every side at once.
@@ -1272,13 +1268,16 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
             );
             particle.object.scale.setScalar(0.34 + Math.random() * 0.08);
             particle.velocity.set(Math.cos(angle) * (0.5 + Math.random() * 0.45), 0.55 + Math.random() * 0.55, 0);
-          });
-          else heartParticles.forEach((particle, index) => {
+            });
+          } else {
+            soundEngine.playHeartSparkle(3);
+            heartParticles.forEach((particle, index) => {
             const angle = index / heartParticles.length * Math.PI * 2 + Math.random() * 0.3;
             particle.born = now; particle.sprite.visible = true; particle.sprite.position.set(mesh.position.x, mesh.position.y + 0.12, 0.52);
             particle.sprite.scale.setScalar(0.28 + Math.random() * 0.1);
             particle.velocity.set(Math.cos(angle) * (0.65 + Math.random() * 0.55), Math.sin(angle) * 0.55 + 0.75, 0);
-          });
+            });
+          }
         } else if (squeezeRatio > 0.84) cuteSqueezeLatched = false;
       } else {
         cuteSqueezeStartDistance = null; cuteSqueezeLatched = false;
@@ -1318,6 +1317,10 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         strain: clamp(stretchPull - 0.6, 0, 1.6),
         hideMouth: speciesId === "custard" && (activeGrabs.length > 0 || custardSqueezeStrength > 0.025 || custardFlow > 0.008)
       });
+      const clockPulling = speciesId === "clock" && activeStretch && stretchPull > 0.72;
+      if (clockPulling && !wasClockPulling) soundEngine.playClockPullAlarm();
+      wasClockPulling = clockPulling;
+
       const tongueOut = speciesId === "saltBread" && activeStretch && stretchPull > 0.62;
       if (tongueOut && !wasTongueOut) soundEngine.play("tongue", { intensity: 0.62, speciesId });
       wasTongueOut = tongueOut;

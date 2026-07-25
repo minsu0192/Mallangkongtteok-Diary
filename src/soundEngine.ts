@@ -92,6 +92,9 @@ class SoundEngine {
   private readonly lastPlayed = new Map<SoundCue, number>();
   private lastInteractionPlayedAt = -Infinity;
   private lastAlarmAt = -Infinity;
+  private lastClockPullAlarmAt = -Infinity;
+  private lastRabbitPopAt = -Infinity;
+  private lastHeartSparkleAt = -Infinity;
   private lastWindAt = -Infinity;
 
   async unlock() {
@@ -144,10 +147,11 @@ class SoundEngine {
         if (!context || context.state !== "running" || this.voiceCount >= MAX_VOICES) return;
         const now = context.currentTime;
         this.voice(0.34, (output) => {
-          // A soft two-syllable meow contour with no sharp transient.
-          this.tone(output, now, strong ? 560 : 520, strong ? 720 : 670, 0.17, strong ? 0.1 : 0.08, "sine");
-          this.tone(output, now + 0.13, strong ? 790 : 740, strong ? 430 : 390, 0.3, strong ? 0.14 : 0.115, "sine");
-          this.tone(output, now + 0.145, strong ? 1180 : 1080, strong ? 650 : 590, 0.25, strong ? 0.028 : 0.022, "triangle");
+          // A warm, slightly varied two-syllable meow without metallic overtones.
+          const meowPitch = 0.96 + Math.random() * 0.08;
+          this.tone(output, now, (strong ? 470 : 430) * meowPitch, (strong ? 650 : 590) * meowPitch, 0.22, strong ? 0.095 : 0.075, "sine");
+          this.tone(output, now + 0.14, (strong ? 700 : 650) * meowPitch, (strong ? 350 : 320) * meowPitch, 0.38, strong ? 0.13 : 0.105, "sine");
+          this.tone(output, now + 0.18, (strong ? 880 : 820) * meowPitch, (strong ? 520 : 470) * meowPitch, 0.28, strong ? 0.018 : 0.014, "sine");
         });
       }).catch(() => undefined);
       return;
@@ -165,7 +169,65 @@ class SoundEngine {
       this.voice(0.72, (output, now) => {
         for (let i = 0; i < 6; i += 1) {
           const start = now + i * 0.105;
-          this.tone(output, start, i % 2 === 0 ? 920 : 760, i % 2 === 0 ? 980 : 820, 0.09, 0.12, "sine");
+          this.tone(output, start, i % 2 === 0 ? 920 : 760, i % 2 === 0 ? 980 : 820, 0.095, 0.2, "triangle");
+        }
+      });
+    }).catch(() => undefined);
+  }
+
+  playClockPullAlarm() {
+    if (!this.enabled) return;
+    void this.unlock().then(() => {
+      const context = this.context;
+      if (!context || context.state !== "running") return;
+      const nowMs = performance.now();
+      if (nowMs - this.lastClockPullAlarmAt < 850) return;
+      this.lastClockPullAlarmAt = nowMs;
+      this.voice(0.82, (output, now) => {
+        const notes = [620, 720, 810, 900, 980, 1080, 1180];
+        notes.forEach((frequency, index) => {
+          const start = now + index * 0.085;
+          this.tone(output, start, frequency, frequency * 1.08, 0.13, 0.17, "triangle");
+        });
+      });
+    }).catch(() => undefined);
+  }
+
+  playRabbitPop(count = 1) {
+    if (!this.enabled) return;
+    void this.unlock().then(() => {
+      const context = this.context;
+      if (!context || context.state !== "running") return;
+      const nowMs = performance.now();
+      if (nowMs - this.lastRabbitPopAt < 110) return;
+      this.lastRabbitPopAt = nowMs;
+      this.voice(0.46, (output, now) => {
+        const pops = Math.min(3, Math.max(1, count));
+        for (let i = 0; i < pops; i += 1) {
+          const start = now + i * 0.105;
+          const base = 430 + i * 90 + Math.random() * 35;
+          this.tone(output, start, base, base * 1.72, 0.16, 0.085, "sine");
+          this.tone(output, start + 0.018, base * 1.45, base * 1.12, 0.13, 0.018, "sine");
+        }
+      });
+    }).catch(() => undefined);
+  }
+
+  playHeartSparkle(count = 1) {
+    if (!this.enabled) return;
+    void this.unlock().then(() => {
+      const context = this.context;
+      if (!context || context.state !== "running") return;
+      const nowMs = performance.now();
+      if (nowMs - this.lastHeartSparkleAt < 180) return;
+      this.lastHeartSparkleAt = nowMs;
+      this.voice(0.5, (output, now) => {
+        const notes = Math.min(3, Math.max(1, count));
+        for (let i = 0; i < notes; i += 1) {
+          const start = now + i * 0.11;
+          const base = 610 + i * 120 + Math.random() * 28;
+          this.tone(output, start, base, base * 1.32, 0.2, 0.06, "sine");
+          this.tone(output, start + 0.035, base * 1.55, base * 1.3, 0.17, 0.014, "sine");
         }
       });
     }).catch(() => undefined);

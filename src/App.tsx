@@ -87,17 +87,17 @@ const backgroundOptions: BackgroundOption[] = [
 ];
 
 const shopItems: ShopItem[] = [
-  { mbti: "INTP", trait: "묵직", name: "깜쟈콩떡이", description: "궁리하기 좋아하는 INTP, 묵직하게 복원돼요.", speciesId: "potato" },
+  { mbti: "INTP", trait: "말랑", name: "감자콩떡이", description: "궁리하기 좋아하는 INTP, 말랑말랑한 감자콩떡이예요.", speciesId: "potato" },
   { mbti: "ENTP", trait: "메롱", name: "메론빵콩떡이", description: "장난꾸러기 ENTP, 당기면 메롱해요.", speciesId: "saltBread" },
   { mbti: "ENFP", trait: "발사", name: "비치볼콩떡이", description: "신나는 ENFP, 당기고 돌리면 발사돼요.", speciesId: "beachBall" },
   { mbti: "INFP", trait: "하트", name: "복숭아콩떡이", description: "감성적인 INFP, 두 손으로 모으면 하트가 나와요.", speciesId: "peach" },
   { mbti: "INFJ", trait: "복원", name: "계란후라이콩떡이", description: "따뜻한 INFJ, 눌려도 빠르게 복원돼요.", speciesId: "crystalBall" },
-  { mbti: "ESFP", trait: "포근", name: "곰돌이콩떡이", description: "활발한 ESFP, 포근하고 빠르게 복원돼요.", speciesId: "chocolateIceCream" },
-  { mbti: "ESFJ", trait: "야옹", name: "야옹이콩떡이", description: "다정한 ESFJ, 누르면 야옹 소리가 나요.", speciesId: "donut" },
+  { mbti: "ESFP", trait: "포근", name: "곰돌이콩떡이", description: "활발한 ESFP, 포근포근한 곰돌이랑 놀아요.", speciesId: "chocolateIceCream" },
+  { mbti: "ESFJ", trait: "야옹", name: "야옹이콩떡이", description: "다정한 ESFJ, 야옹이랑 놀아주세요.", speciesId: "donut" },
   { mbti: "ENFJ", trait: "거품", name: "비누콩떡이", description: "응원하는 ENFJ, 꾹 모으면 거품이 나와요.", speciesId: "soap" },
   { mbti: "ENTJ", trait: "로켓", name: "로켓콩떡이", description: "추진력 강한 ENTJ, 충전하면 발사돼요.", speciesId: "rocket" },
   { mbti: "ISFP", trait: "토끼", name: "달토끼콩떡이", description: "자유로운 ISFP, 움직이면 토끼가 나와요.", speciesId: "fullMoon" },
-  { mbti: "ISTP", trait: "출렁", name: "물방울떡이", description: "실용적인 ISTP, 손끝을 따라 출렁여요.", speciesId: "waterMochi" },
+  { mbti: "ISTP", trait: "출렁", name: "물방울콩떡이", description: "실용적인 ISTP, 손끝을 따라 출렁여요.", speciesId: "waterMochi" },
   { mbti: "ESTP", trait: "회전", name: "군만두콩떡이", description: "행동파 ESTP, 던지고 돌릴수록 빨라져요.", speciesId: "greenApple" },
   { mbti: "ISTJ", trait: "크림", name: "슈크림콩떡이", description: "꼼꼼한 ISTJ, 꾹 누르면 크림이 나와요.", speciesId: "custard" },
   { mbti: "ISFJ", trait: "쫀득", name: "꿀호떡콩떡이", description: "포근한 ISFJ, 천천히 누르면 쫀득해요.", speciesId: "cottonCandy" },
