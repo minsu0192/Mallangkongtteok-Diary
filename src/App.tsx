@@ -43,7 +43,7 @@ const menuItems: MenuItem[] = [
 
 const RECOMMENDED_BACKGROUND: Record<MalangSpeciesId, string> = {
   potato: "potatoField",
-  peach: "space",
+  peach: "peachOrchard",
   beachBall: "sea",
   saltBread: "meadow",
   custard: "bakery",
@@ -66,6 +66,7 @@ const backgroundOptions: BackgroundOption[] = [
   { id: "meadow", name: "메론메론", value: "linear-gradient(180deg, #dff7ff 0%, #f8fff1 46%, #a9dc88 47%, #6fbf67 100%)" },
   { id: "sea", name: "바다", value: "linear-gradient(180deg, #dff8ff 0%, #a9e3f3 42%, #59b7db 43%, #2479b9 100%)" },
   { id: "potatoField", name: "감자밭", value: "linear-gradient(180deg, #cfeaf5 0%, #eef2c9 42%, #c9a86a 43%, #8a6a3f 100%)" },
+  { id: "peachOrchard", name: "복숭아밭", value: "linear-gradient(180deg, #bfe6f7 0%, #ffe8d8 45%, #8fbd69 100%)" },
   { id: "bakery", name: "빵집", value: "linear-gradient(180deg, #ffe8b7, #c48142)" },
   { id: "sauna", name: "사우나", value: "linear-gradient(180deg, #e8fff9, #efc49d)" },
   { id: "japan", name: "일본 정원", value: "linear-gradient(180deg, #dff6ff, #9cc49b)" },
@@ -86,22 +87,22 @@ const backgroundOptions: BackgroundOption[] = [
 ];
 
 const shopItems: ShopItem[] = [
-  { mbti: "INTP", trait: "말랑", name: "감자콩떡이", description: "말랑한 궁금증을 혼자 굴리다 엉뚱한 답을 찾아요.", speciesId: "potato" },
-  { mbti: "ENTP", trait: "메롱", name: "메론빵콩떡이", description: "장난거리를 발견하면 바로 메롱! 새로운 방법으로 친구들을 깜짝 놀래켜요.", speciesId: "saltBread" },
-  { mbti: "ENFP", trait: "통통", name: "비치볼콩떡이", description: "새 친구만 보면 통통 튀며 파티를 시작해요!", speciesId: "beachBall" },
-  { mbti: "INFP", trait: "몽글", name: "복숭아콩떡이", description: "작은 마음도 소중히 품는 말랑한 감성 콩떡이에요.", speciesId: "peach" },
-  { mbti: "INFJ", trait: "따뜻", name: "계란후라이콩떡이", description: "조용히 노른자 온기를 품고 친구의 마음을 따뜻하게 데워줘요.", speciesId: "crystalBall" },
-  { mbti: "ESFP", trait: "신나", name: "곰돌이콩떡이", description: "하얀 눈밭처럼 포근하고 든든하게 친구를 꼭 안아줘요.", speciesId: "chocolateIceCream" },
-  { mbti: "ESFJ", trait: "다정", name: "야옹이콩떡이", description: "친구들의 기분을 살피고 포근하게 모두를 챙겨줘요.", speciesId: "donut" },
-  { mbti: "ENFJ", trait: "미끌", name: "비누콩떡이", description: "기분까지 뽀득하게 씻어주는 다정한 응원단장이에요.", speciesId: "soap" },
-  { mbti: "ENTJ", trait: "발사", name: "로켓콩떡이", description: "목표를 정하고 추진력을 모아 정확히 날아가요.", speciesId: "rocket" },
-  { mbti: "ISFP", trait: "깡총", name: "달토끼콩떡이", description: "뽀얀 달빛을 품고 깡총 토끼 친구들을 불러요.", speciesId: "fullMoon" },
-  { mbti: "ISTP", trait: "출렁", name: "물방울떡이", description: "말은 짧아도 손끝으로 척척 해결하는 자유로운 떡이에요.", speciesId: "waterMochi" },
-  { mbti: "ESTP", trait: "따끈", name: "군만두콩떡이", description: "노릇한 반달 만두피에 바삭함과 쫄깃함을 함께 품고 있어요.", speciesId: "greenApple" },
-  { mbti: "ISTJ", trait: "쭈욱", name: "슈크림콩떡이", description: "약속과 순서는 반듯하게, 슈크림 양도 꼼꼼히 지켜요.", speciesId: "custard" },
-  { mbti: "ISFJ", trait: "달콤", name: "꿀호떡콩떡이", description: "노릇하게 구운 표면 안에 따뜻한 꿀을 가득 품고 있어요.", speciesId: "cottonCandy" },
-  { mbti: "INTJ", trait: "빙글", name: "구름콩떡이", description: "구름 위에서 다음 수를 그리는 몽글한 전략가예요.", speciesId: "cloud" },
-  { mbti: "ESTJ", trait: "정시", name: "시계콩떡이", description: "시간을 착착 맞추고 정시 모드로 일정을 이끌어요.", speciesId: "clock" },
+  { mbti: "INTP", trait: "묵직복원", name: "감자콩떡이", description: "혼자 원리를 궁리하는 INTP. 묵직하게 눌린 뒤 차분히 제자리로 돌아와요.", speciesId: "potato" },
+  { mbti: "ENTP", trait: "메롱혀", name: "메론빵콩떡이", description: "뻔한 조작도 장난으로 바꾸는 ENTP. 길게 당기면 메롱 혀로 약 올려요.", speciesId: "saltBread" },
+  { mbti: "ENFP", trait: "튕김발사", name: "비치볼콩떡이", description: "함께 놀수록 에너지가 커지는 ENFP. 당기고 돌려 놓으면 힘차게 발사돼요.", speciesId: "beachBall" },
+  { mbti: "INFP", trait: "하트팡", name: "복숭아콩떡이", description: "작은 감정도 소중히 품는 INFP. 두 손으로 살포시 모으면 하트가 피어나요.", speciesId: "peach" },
+  { mbti: "INFJ", trait: "빠른복원", name: "계란후라이콩떡이", description: "말없이 마음을 데워주는 INFJ. 깊게 눌려도 따뜻한 노른자처럼 빠르게 오므라들어요.", speciesId: "crystalBall" },
+  { mbti: "ESFP", trait: "곰곰보이스", name: "곰돌이콩떡이", description: "지금 이 순간의 놀이를 즐기는 ESFP. 누르면 포근한 곰 목소리로 신나게 반응해요.", speciesId: "chocolateIceCream" },
+  { mbti: "ESFJ", trait: "야옹보이스", name: "야옹이콩떡이", description: "친구를 먼저 챙기는 ESFJ. 손길마다 다정한 야옹 목소리로 답해요.", speciesId: "donut" },
+  { mbti: "ENFJ", trait: "거품팡", name: "비누콩떡이", description: "모두의 기분을 북돋는 ENFJ. 온몸을 꾹 모으면 응원하듯 거품이 팡팡 터져요.", speciesId: "soap" },
+  { mbti: "ENTJ", trait: "로켓발사", name: "로켓콩떡이", description: "목표를 정하면 곧장 추진하는 ENTJ. 충분히 충전해 놓으면 불꽃과 함께 발사돼요.", speciesId: "rocket" },
+  { mbti: "ISFP", trait: "토끼팡", name: "달토끼콩떡이", description: "마음 가는 순간을 예쁘게 즐기는 ISFP. 달을 움직이거나 모으면 2D 토끼 얼굴이 깡충 나와요.", speciesId: "fullMoon" },
+  { mbti: "ISTP", trait: "물결출렁", name: "물방울떡이", description: "말보다 손으로 해결하는 ISTP. 투명한 몸이 손끝을 따라 시원하게 출렁여요.", speciesId: "waterMochi" },
+  { mbti: "ESTP", trait: "바삭회전", name: "군만두콩떡이", description: "생각보다 행동이 빠른 ESTP. 던지고 돌릴수록 오동통한 몸이 역동적으로 빙글 돌아요.", speciesId: "greenApple" },
+  { mbti: "ISTJ", trait: "크림분출", name: "슈크림콩떡이", description: "순서와 기준을 지키는 ISTJ. 정해진 만큼 꾹 누르면 슈크림이 길게 나와요.", speciesId: "custard" },
+  { mbti: "ISFJ", trait: "꿀쫀득", name: "꿀호떡콩떡이", description: "따뜻하게 곁을 챙기는 ISFJ. 천천히 누를수록 갓 구운 호떡처럼 쫀득해요.", speciesId: "cottonCandy" },
+  { mbti: "INTJ", trait: "전략회전", name: "구름콩떡이", description: "다음 수를 먼저 그리는 INTJ. 방향을 잡아 돌리면 계산한 듯 빠르게 회전해요.", speciesId: "cloud" },
+  { mbti: "ESTJ", trait: "정시모드", name: "시계콩떡이", description: "할 일을 정확히 이끄는 ESTJ. 단단한 반응과 째깍 장식으로 정시 모드를 지켜요.", speciesId: "clock" },
 ];
 
 const DEFAULT_BACKGROUND_ID = "sea";
@@ -116,9 +117,7 @@ function sortShopItems(items: ShopItem[], sort: ItemSort) {
 }
 
 function readStoredBackground() {
-  if (typeof window === "undefined") return DEFAULT_BACKGROUND_ID;
-  const stored = window.localStorage.getItem(BACKGROUND_KEY);
-  return backgroundOptions.some((option) => option.id === stored) ? stored : DEFAULT_BACKGROUND_ID;
+  return DEFAULT_BACKGROUND_ID;
 }
 
 export default function App() {

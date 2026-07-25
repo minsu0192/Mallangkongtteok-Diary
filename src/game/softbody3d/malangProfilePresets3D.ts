@@ -120,6 +120,13 @@ const peach: MalangSoftBody3DProfile = {
   surfaceSoftness: 0.78, volumePreservation: 0.58, weight: 1.15, maxDeformationRatio: 78 / 228
 };
 
+/** 흰자는 부드럽게 눌리되 손을 떼면 반숙 노른자처럼 재빨리 오므라든다. */
+const friedEgg: MalangSoftBody3DProfile = {
+  ...riceCake,
+  stiffness: 38, damping: 15, restoreSpeed: 1.35, jiggleStrength: 0.2,
+  surfaceSoftness: 0.76, volumePreservation: 0.68, weight: 1.28
+};
+
 /** 말랑콩 방의 기본 촉감. 저항(stiffness*restoreSpeed)은 확실히 높여 얕게 눌리게 하고,
  * 무게(weight)와 감쇠(damping)는 별도로 높여 반응을 느리고 출렁임 없이 묵직하게 만든다. */
 const standard: MalangSoftBody3DProfile = {
@@ -146,7 +153,8 @@ export const MALANG_3D_PROFILE_PRESETS = {
   character,
   saltBread,
   beachBall,
-  peach
+  peach,
+  friedEgg
 } as const;
 
 export type Malang3DProfilePresetId = keyof typeof MALANG_3D_PROFILE_PRESETS;

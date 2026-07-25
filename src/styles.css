@@ -647,8 +647,8 @@ body {
   display: grid;
   place-items: center;
   padding: 18px;
-  background: rgba(65, 42, 34, 0.18);
-  backdrop-filter: blur(4px);
+  background: rgba(255, 248, 240, 0.08);
+  backdrop-filter: blur(1px);
 }
 
 .update-notice {
@@ -1878,13 +1878,13 @@ body {
 
 /* Dedicated honey-hotteok street stall. */
 .softbody-app[data-background="hotteokStall"] .background-scene {
-  background: #9a4e22 url("./assets/honey-hotteok-stall-background-v1.png") center / cover no-repeat;
+  background: #9a4e22 url("./assets/honey-hotteok-stall-background-v2.png") center / cover no-repeat;
 }
 .softbody-app[data-background="hotteokStall"] .background-scene::before,
 .softbody-app[data-background="hotteokStall"] .background-scene::after { display: none; }
 .softbody-app[data-background="hotteokStall"] .background-scene > span { display: none !important; }
 .background-option[data-background-preview="hotteokStall"] {
-  background-image: url("./assets/honey-hotteok-stall-background-v1.png");
+  background-image: url("./assets/honey-hotteok-stall-background-v2.png");
   background-position: center;
   background-size: cover;
 }
@@ -1900,3 +1900,10 @@ body {
 .background-option[data-background-preview="gyozaKitchen"] { background-image: url("./assets/gyoza-kitchen-background-v1.png"); background-size: cover; }
 .background-option[data-background-preview="bearAurora"] { background-image: url("./assets/bear-aurora-background-v1.png"); background-size: cover; }
 .background-option[data-background-preview="kittyRoom"] { background-image: url("./assets/kitty-cat-tower-background-v2.png"); background-size: cover; }
+
+/* Dedicated sunlit orchard for the peach character. */
+.softbody-app[data-background="peachOrchard"] .background-scene { background: #f7cfb7 url("./assets/peach-orchard-background-v1.png") center center / cover no-repeat; }
+.softbody-app[data-background="peachOrchard"] .background-scene::before,
+.softbody-app[data-background="peachOrchard"] .background-scene::after { display: none; }
+.softbody-app[data-background="peachOrchard"] .background-scene > span { display: none !important; }
+.background-option[data-background-preview="peachOrchard"] { background-image: url("./assets/peach-orchard-background-v1.png"); background-position: center; background-size: cover; }

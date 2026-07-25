@@ -252,7 +252,7 @@ class SoundEngine {
       tongue: { duration: 0.11 * d, render: (o) => this.tone(o, now, 176 * pitch, 138 * pitch, 0.095 * d, volume * 0.42, "sine") },
       rocketLaunch: { duration: 0.48 * d, render: (o) => {
         this.tone(o, now, 68 * pitch, 102 * pitch, 0.4 * d, volume * 0.5, "sine");
-        this.noiseBurst(o, now, 0.44 * d, volume * 0.62, 420);
+        this.tone(o, now + 0.025, 102 * pitch, 138 * pitch, 0.38 * d, volume * 0.22, "sine");
       } }
     };
     if (profile.material === "elasticBall") {
@@ -307,11 +307,9 @@ class SoundEngine {
     }
     if (profile.material === "crispy") {
       const crisp = (o: GainNode, amount: number, low = 1700) => {
-        this.noiseBurst(o, now, 0.048, volume * amount * 1.08, low);
-        this.noiseBurst(o, now + 0.018, 0.04, volume * amount * 0.78, low + 520);
-        this.noiseBurst(o, now + 0.039, 0.032, volume * amount * 0.56, low + 1050);
-        this.noiseBurst(o, now + 0.061, 0.024, volume * amount * 0.4, low + 1650);
-        this.tone(o, now + 0.012, 720 * pitch, 510 * pitch, 0.052, volume * amount * 0.12, "triangle");
+        const base = low * 0.22;
+        this.tone(o, now, base * pitch, base * pitch * 0.9, 0.075, volume * amount * 0.42, "sine");
+        this.tone(o, now + 0.025, base * pitch * 1.36, base * pitch * 1.22, 0.065, volume * amount * 0.16, "sine");
       };
       definitions.touch = { duration: 0.09, render: (o) => crisp(o, 0.52, 2100) };
       definitions.press = { duration: 0.11, render: (o) => crisp(o, 0.82, 1650) };

@@ -200,9 +200,9 @@ export class MalangFaceTexture {
       ctx.arc(cx, cy, rx * 1.02, 0, Math.PI * 2);
       ctx.clip();
       const wrapper = ctx.createLinearGradient(0, cy - rx, 0, cy + rx);
-      wrapper.addColorStop(0, "#f7c86d");
-      wrapper.addColorStop(0.58, "#dc9142");
-      wrapper.addColorStop(1, "#b9682f");
+      wrapper.addColorStop(0, "#ffe09a");
+      wrapper.addColorStop(0.58, "#e8aa5b");
+      wrapper.addColorStop(1, "#c77a3d");
       ctx.fillStyle = wrapper;
       ctx.fillRect(0, 0, size, size);
       ctx.globalAlpha = 0.22;
@@ -244,9 +244,8 @@ export class MalangFaceTexture {
     }
     ctx.restore();
 
-    // Keep the dumpling pleats above-left while its face occupies the clear lower-right area.
+    // Keep the dumpling face centered so its features read symmetrically.
     ctx.save();
-    if (this.palette.surfacePattern === "gyoza") ctx.translate(rx * 0.15, rx * 0.08);
     if (this.palette.surfacePattern === "cat" || this.palette.surfacePattern === "dog") {
       ctx.translate(cx, cy);
       const faceScale = this.palette.surfacePattern === "cat" ? 1.34 : 1.18;
@@ -397,6 +396,7 @@ export class MalangFaceTexture {
 
     ctx.save();
     if (this.palette.surfacePattern === "cat" || this.palette.surfacePattern === "dog") ctx.translate(0, rx * 0.075);
+    if (this.palette.surfacePattern === "dog") ctx.translate(0, rx * 0.1);
     if (!hideMouth) {
       ctx.strokeStyle = this.palette.mouthColor;
       ctx.fillStyle = this.palette.mouthColor;

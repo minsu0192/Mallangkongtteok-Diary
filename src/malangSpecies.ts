@@ -150,7 +150,7 @@ const malangSpeech = (name: string, signature: string, special: Partial<Record<S
 
 const crystalBall: MalangSpeciesDefinition = {
   // Reuse the former milk-toast ID and collection slot.
-  id: "crystalBall", displayName: "계란후라이콩떡이", mbti: "INFJ", profile: MALANG_3D_PROFILE_PRESETS.riceCake,
+  id: "crystalBall", displayName: "계란후라이콩떡이", mbti: "INFJ", profile: MALANG_3D_PROFILE_PRESETS.friedEgg,
   geometryColors: { inner: "#ffffff", mid: "#ffffff", outer: "#fffdf9" }, geometryShape: { xScale: 1.18, ySquash: 0.88, wobbleScale: 0, silhouette: "friedEgg" },
   interaction: { pressLimit: 0.68, pullLimit: 1.18, throwMultiplier: 0.4, collisionRestitution: 0.26, movementDrag: 0.958, returnForce: 4 },
   facePalette: { expression: "gentle", surfacePattern: "friedEgg", spotColor: "#f0b52d", blushColor: "#ee927f", eyeColor: "#5b3b24", mouthColor: "#6b3d29", spots: [] },
@@ -177,9 +177,9 @@ const cottonCandy: MalangSpeciesDefinition = {
 const greenApple: MalangSpeciesDefinition = {
   // Reuse the former dog storage ID for the remaining ESTP slot.
   id: "greenApple", displayName: "군만두콩떡이", mbti: "ESTP", profile: MALANG_3D_PROFILE_PRESETS.standard,
-  geometryColors: { inner: "#ffe6a3", mid: "#d99845", outer: "#9f5428" }, geometryShape: { xScale: 1.16, ySquash: 0.78, wobbleScale: 0, silhouette: "gyoza" },
+  geometryColors: { inner: "#fff0bd", mid: "#e8ad61", outer: "#bd743b" }, geometryShape: { xScale: 1.2, ySquash: 0.88, wobbleScale: 0, silhouette: "gyoza" },
   interaction: { pressLimit: 0.58, pullLimit: 1.08, throwMultiplier: 0.58, collisionRestitution: 0.5, movementDrag: 0.972, returnForce: 5.1 },
-  facePalette: { expression: "excited", surfacePattern: "gyoza", spotColor: "#8a4821", blushColor: "#eb8b72", eyeColor: "#4f2b1c", mouthColor: "#603522", spots: [] },
+  facePalette: { expression: "excited", surfacePattern: "gyoza", spotColor: "#a65f31", blushColor: "#ee9a7f", eyeColor: "#68402b", mouthColor: "#73462f", spots: [] },
   speechLines: malangSpeech("군만두", "노릇노릇 바삭하게 구워졌만두!", {
     press: ["만두피가 포옥 눌렸만두!"], pull: ["쫄깃하게 쭈욱 늘어났만두!"], spin: ["팬 위에서 빙글만두!"],
     bounce: ["바삭하게 통통 튀었만두!"], idle: ["한쪽 면이 노릇노릇 익었만두!", "따끈할 때 같이 놀만두?"],
@@ -212,8 +212,8 @@ const applySpeechStyles = () => {
   enrichSpeech(waterMochi, { press: ["압력 확인. 이 정도면 문제없어."], pull: ["도구는 없어도 손으로 해결 가능."], spin: ["균형점 찾았어. 그대로 가."], bounce: ["착지 완료. 다음은?"], idle: ["설명은 짧게, 해결은 확실하게.", "고장 난 거 있어? 잠깐 줘봐."], hold: ["움직이지 마. 금방 맞출게."], morning: ["준비 끝. 필요한 것부터 하자."], lunch: ["잠깐 충전하고 다시 움직이자."], night: ["정리 끝. 이제 쉬어."] });
   enrichSpeech(cloud, { press: ["압축 변수까지 예상 범위야."], pull: ["시야를 넓히면 다음 수가 보여."], spin: ["관점을 돌리면 답은 하나로 모여."], bounce: ["착지 지점도 계획에 있었어."], idle: ["지금은 열 번째 다음 수를 보는 중이야.", "우연처럼 보여도 구름길은 계산되어 있어."], hold: ["잠깐 멈추면 전체 흐름이 보여."], morning: ["오늘의 동선은 이미 그려뒀어."], lunch: ["효율적인 휴식도 계획의 일부야."], night: ["내일의 가능성까지 정리했어."] });
   enrichSpeech(crystalBall, { press: ["말하지 않아도 지친 마음이 느껴진다콩."], pull: ["멀리 있는 마음까지 따뜻하게 닿을콩."], spin: ["네 생각을 천천히 정리해볼콩?"], bounce: ["넘어져도 네 속도대로 일어나면 된다콩."], idle: ["괜찮다는 말보다 곁에 있어줄콩.", "네가 숨긴 마음도 소중히 데워둘콩."], hold: ["오늘은 아무 말 없이 기대도 된다콩."], morning: ["서두르지 않아도 좋은 아침이다콩."], lunch: ["마음까지 든든하게 챙겨 먹을콩."], night: ["오늘 못한 말은 꿈이 들어줄콩."] });
-  enrichSpeech(greenApple, { press: ["바삭한 면이 살짝 눌렸만두!"], pull: ["만두피가 쫄깃하게 늘어났만두!"], spin: ["팬 위를 빙글빙글 돌만두!"], bounce: ["접시 위로 통통 착지했만두!"], idle: ["노릇한 군만두 한입 할만두?", "바삭함은 타이밍이 중요하만두!"], hold: ["따끈한 온기를 나눠줄만두!"], morning: ["아침부터 노릇하게 구워졌만두!"], lunch: ["든든하게 한입 먹을만두!"], night: ["따뜻한 접시에서 잘만두~"] });
-  enrichSpeech(chocolateIceCream, { press: ["포근한 털이 말랑하게 눌렸곰!"], pull: ["빙하 끝까지 쭈욱 닿을곰!"], spin: ["눈보라처럼 빙글빙글곰!"], bounce: ["폭신한 눈 위에 착지했곰!"], idle: ["하얀 눈밭에서 같이 놀곰?", "추우면 내가 꼭 안아줄곰!"], hold: ["이대로 포근하게 있을곰."], morning: ["맑은 북극 아침이다곰!"], lunch: ["간식 나눠 먹으면 따뜻하곰!"], night: ["오로라 보면서 잘곰~"] });
+  enrichSpeech(greenApple, { press: ["일단 눌러봐야 감이 오지, 만두!"], pull: ["쭉 당겼으면 바로 놓아볼만두!"], spin: ["생각은 짧게, 회전은 빠르게 돌만두!"], bounce: ["착지했으면 바로 다음 판 갈만두!"], idle: ["재밌어 보이면 먼저 해보는 편이만두!", "가만히 고민할 시간에 한 번 더 돌만두!"], hold: ["준비됐으면 바로 출발할만두!"], morning: ["오늘도 몸부터 움직일만두!"], lunch: ["빨리 먹고 다시 놀만두!"], night: ["내일 할 건 내일 뛰면서 정할만두!"] });
+  enrichSpeech(chocolateIceCream, { press: ["우웅! 눌렀으면 신나게 놀곰!"], pull: ["저기 눈밭 끝까지 달려갈곰!"], spin: ["지금 이 순간이 제일 신난다곰!"], bounce: ["착지 성공! 한 번 더 뛸곰!"], idle: ["재밌는 냄새가 난다곰! 같이 찾아볼곰?", "오늘 기분 최고곰! 바로 놀러 갈곰!"], hold: ["꼬옥 안고 같이 춤출곰!"], morning: ["햇빛이다곰! 밖으로 뛰어나갈곰!"], lunch: ["간식 먹고 더 신나게 놀곰!"], night: ["오늘 재밌었던 거 꿈에서도 할곰!"] });
   enrichSpeech(donut, { press: ["아프진 않지? 내가 먼저 확인할게냥."], pull: ["필요한 친구에게 바로 달려갈게냥."], spin: ["모두 잘 따라오고 있지냥?"], bounce: ["사뿐! 놀란 친구는 없지냥?"], idle: ["오늘 네 표정, 내가 제일 먼저 알아봤다냥.", "혼자 있는 친구가 없게 옆자리를 비워둘게냥."], hold: ["따뜻해질 때까지 꼬옥 있어줄게냥."], morning: ["다들 잘 잤는지 한 명씩 확인할게냥."], lunch: ["네 몫도 챙겨뒀다냥. 같이 먹자냥!"], night: ["이불 모서리까지 꼭 덮어줄게냥."] });
 saltBread.speechLines = {
   press: ["메롱, 눌러도 아이디어는 안 납작해!", "앗! 이건 새로운 장난 방법인데?"],
@@ -238,8 +238,7 @@ cottonCandy.speechLines = {
   night: ["식기 전에 이불 속으로 갈콩.", "달콤하고 포근한 꿈 꿀콩."]
 };
 rocket.speechLines = { press: ["꾹 눌러도 추진력은 안 꺼진다, 야르!"], pull: ["쭈우욱 충전! 화성 갈 끄니까!"], spin: ["궤도 계산 끝, 야르르~"], bounce: ["착지 성공! 다음은 화성 갈 끄니까!"], idle: ["화성 갈 끄니까, 꽉 잡아!", "야르! 목표는 크게 잡는 거야"], hold: ["카운트다운 중이야, 화성 갈 끄니까!"], morning: ["굿모닝 야르! 오늘도 화성 갈 끄니까!"], lunch: ["연료 냠냠! 화성 갈 끄니까!"], night: ["별길 저장 완료, 내일 화성 갈 끄니까!"] };
-fullMoon.speechLines = { press: ["달빛이 포옥 들어왔다리~"], pull: ["둥실둥실 늘어났다리!"], spin: ["달무리 빙글 돈다리~", "야르르, 별도 돈다리!"], bounce: ["토끼들이 깡충했다리!"], idle: ["오늘도 예쁘게 떴다리~", "야르, 마음 가는 대로 둥실한다리"], hold: ["달빛 아래 같이 있는다리"], morning: ["낮에도 은은하게 빛난다리"], lunch: ["잠깐 둥실 쉬었다리~"], night: ["보름달이 제일 반짝인다리!"] };
-fullMoon.speechLines.idle = [...fullMoon.speechLines.idle, "내가 제일 예쁘다리!", "내가 제일 잘나간다리!"];
+fullMoon.speechLines = { press: ["달빛 모양이 포옥 달라졌다리~"], pull: ["마음 가는 만큼 둥실 늘어난다리!"], spin: ["달무리도 내 리듬대로 빙글 돈다리~", "밤하늘에 동그란 그림을 그린다리!"], bounce: ["토끼 얼굴이 깡충 인사했다리!"], idle: ["오늘 달빛은 무슨 색으로 보인다리?", "조용한 밤도 나만의 무대가 된다리~", "예쁜 순간은 그냥 느끼면 된다리."], hold: ["달빛 아래 말없이 같이 있는다리."], morning: ["낮빛 속에서도 내 색을 지킨다리."], lunch: ["잠깐 멈춰 구름 모양을 볼래다리?"], night: ["오늘 밤은 마음 가는 대로 반짝인다리!"] };
 clock.speechLines = { press: ["일정 콕! 야르, 확인 완료!"], pull: ["시간을 착착 맞춰보자, 야르!"], spin: ["분침이 야르르 돌아간다!"], bounce: ["제시간에 착지 완료!"], idle: ["야르, 오늘 할 일도 반듯하게!", "째깍째깍 준비 완료!"], hold: ["정시 모드 충전 중, 야르~"], morning: ["좋은 아침! 일정 시작!"], lunch: ["점심 시간도 정확하게 냠!"], night: ["오늘 일정 완료, 참 잘했어!"] };
 };
 const rocket: MalangSpeciesDefinition = { id: "rocket", displayName: "로켓콩떡이", mbti: "ENTJ", profile: MALANG_3D_PROFILE_PRESETS.character, geometryColors: { inner: "#f8fbff", mid: "#9dbce0", outer: "#4d6f9e" }, geometryShape: { xScale: 0.72, ySquash: 1.16, wobbleScale: 0.01, silhouette: "soap" }, interaction: { pressLimit: 0.38, pullLimit: 0.82, throwMultiplier: 1.32, collisionRestitution: 0.72, movementDrag: 0.988, returnForce: 2.8 }, facePalette: { expression: "excited", spotColor: "#f1b04f", blushColor: "#ed8d83", eyeColor: "#263e60", mouthColor: "#314d70", spots: [] }, speechLines: { press: ["목표 압축 완료!"], pull: ["추진력 충전 중!"], spin: ["진로 계산 완료!"], bounce: ["다음 목표로 전진!"], idle: ["목표를 정하면 바로 출발!"], hold: ["카운트다운 준비!"], morning: ["오늘 목표, 발사 준비!"], lunch: ["에너지 보급 완료!"], night: ["내일의 궤도 설정 완료!"] } };

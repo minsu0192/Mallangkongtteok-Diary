@@ -293,7 +293,7 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
       const endPinch = 0.46 + centerWidth * 0.54;
       newX = horizontal * radius * xScale;
       newY = THREE.MathUtils.lerp(sealedBottom, archedTop, verticalT) * radius * ySquash + pleatFold * radius;
-      newZ = (z / radius) * radius * (0.28 + fillingBulge * 0.48 + ridgeMask * 0.09) * endPinch;
+      newZ = (z / radius) * radius * (0.34 + fillingBulge * 0.56 + ridgeMask * 0.09) * endPinch;
     } else if (silhouette === "dog" || silhouette === "cat") {
       const earSide = Math.sign(normalizedX || 1);
       const earCenterX = silhouette === "dog" ? 0.62 : 0.57;

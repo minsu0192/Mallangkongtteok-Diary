@@ -249,54 +249,40 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     let heartCursor = 0;
     let nextHeartAt = 0;
     if (speciesId === "fullMoon") {
-      // Chibi proportions (oversized head, small body) read as cuter than the
-      // previous near-1:1 head/body ratio, and tapered cone ears (instead of
-      // a stretched sphere, which reads as a blobby thumb) give a proper
-      // rabbit-ear silhouette. Bigger eyes plus a tiny white sparkle and soft
-      // cheek blush are what actually sell "cute" — flat small dot-eyes with
-      // no highlight read as lifeless/beady.
-      const fur = new THREE.MeshPhysicalMaterial({ color: "#fff8fc", roughness: 0.82, clearcoat: 0.08 });
-      const pink = new THREE.MeshPhysicalMaterial({ color: "#f4a8c4", roughness: 0.72 });
-      const dark = new THREE.MeshBasicMaterial({ color: "#51405f" });
-      const uniform = new THREE.MeshPhysicalMaterial({ color: "#ffe18a", roughness: 0.58 });
-      const blush = new THREE.MeshBasicMaterial({ color: "#ffb0c4", transparent: true, opacity: 0.55, depthTest: false, depthWrite: false });
-      const bodyG = new THREE.SphereGeometry(0.28, 20, 16);
-      const headG = new THREE.SphereGeometry(0.46, 24, 18);
-      const earConeG = new THREE.CapsuleGeometry(0.115, 0.48, 6, 12);
-      const innerEarG = new THREE.CapsuleGeometry(0.052, 0.37, 5, 10);
-      const eyeG = new THREE.SphereGeometry(0.06, 14, 12);
-      const sparkleG = new THREE.SphereGeometry(0.016, 6, 6);
-      const cheekG = new THREE.SphereGeometry(0.072, 8, 6);
-      const tailG = new THREE.SphereGeometry(0.17, 10, 8);
-      const noseG = new THREE.SphereGeometry(0.038, 8, 6);
-      accessoryMaterials.push(fur, pink, dark, blush, uniform);
-      accessoryGeometries.push(bodyG, headG, earConeG, innerEarG, eyeG, sparkleG, cheekG, tailG, noseG);
+      // Flat, hand-drawn bunny faces stay readable at particle size and feel
+      // like cute stickers popping out from behind the moon.
       for (let i = 0; i < 12; i += 1) {
-        const bunny = new THREE.Group();
-        const body = new THREE.Mesh(bodyG, fur); body.scale.set(1.05, 0.92, 0.92); body.position.y = -0.31;
-        const head = new THREE.Mesh(headG, fur); head.position.set(0, 0.2, 0.08);
-        const buildEar = (side: number) => {
-          const ear = new THREE.Group();
-          const outer = new THREE.Mesh(earConeG, fur); outer.position.y = 0.16;
-          const inner = new THREE.Mesh(innerEarG, pink); inner.position.set(0, 0.16, 0.09); inner.scale.set(0.72, 0.86, 0.45);
-          ear.add(outer, inner);
-          ear.position.set(side * 0.18, 0.55, -0.01);
-          ear.rotation.z = side * -0.11;
-          ear.rotation.x = -0.08;
-          return ear;
-        };
-        const leftEar = buildEar(-1);
-        const rightEar = buildEar(1);
-        const leftEye = new THREE.Mesh(eyeG, dark); leftEye.position.set(-0.14, 0.23, 0.52);
-        const rightEye = leftEye.clone(); rightEye.position.x = 0.14;
-        const leftSparkle = new THREE.Mesh(sparkleG, fur); leftSparkle.position.set(-0.155, 0.25, 0.575);
-        const rightSparkle = new THREE.Mesh(sparkleG, fur); rightSparkle.position.set(0.125, 0.25, 0.575);
-        const leftCheek = new THREE.Mesh(cheekG, blush); leftCheek.position.set(-0.24, 0.1, 0.44); leftCheek.scale.set(1, 0.72, 0.4); leftCheek.renderOrder = 5;
-        const rightCheek = leftCheek.clone(); rightCheek.position.x = 0.24;
-        const nose = new THREE.Mesh(noseG, pink); nose.scale.set(0.75, 0.55, 0.65); nose.position.set(0, 0.12, 0.5);
-        const tail = new THREE.Mesh(tailG, fur); tail.position.set(0.34, -0.3, -0.1);
-        bunny.add(body, head, leftEar, rightEar, leftEye, rightEye, leftSparkle, rightSparkle, leftCheek, rightCheek, nose, tail);
-        bunny.visible = false; bunny.scale.setScalar(0.4); scene.add(bunny);
+        const canvas = document.createElement("canvas");
+        canvas.width = 128; canvas.height = 128;
+        const ctx = canvas.getContext("2d");
+        if (ctx) {
+          ctx.translate(64, 66);
+          ctx.fillStyle = "#fff8fc"; ctx.strokeStyle = "#d8b9d6"; ctx.lineWidth = 4;
+          for (const side of [-1, 1]) {
+            ctx.save(); ctx.rotate(side * 0.12);
+            ctx.beginPath(); ctx.ellipse(side * 22, -42, 12, 31, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = "#f7bfd4"; ctx.beginPath(); ctx.ellipse(side * 22, -42, 5, 21, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.restore(); ctx.fillStyle = "#fff8fc";
+          }
+          ctx.beginPath(); ctx.arc(0, 3, 43, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = "#5b4364";
+          if (i % 3 === 0) {
+            ctx.lineWidth = 5; ctx.lineCap = "round"; ctx.beginPath();
+            ctx.moveTo(-24, 0); ctx.quadraticCurveTo(-15, -8, -6, 0);
+            ctx.moveTo(6, 0); ctx.quadraticCurveTo(15, -8, 24, 0); ctx.stroke();
+          } else {
+            ctx.beginPath(); ctx.ellipse(-16, -1, 5.5, 8, 0, 0, Math.PI * 2); ctx.ellipse(16, -1, 5.5, 8, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = "white"; ctx.beginPath(); ctx.arc(-18, -4, 2, 0, Math.PI * 2); ctx.arc(14, -4, 2, 0, Math.PI * 2); ctx.fill();
+          }
+          ctx.fillStyle = "rgba(255,151,181,.48)"; ctx.beginPath(); ctx.ellipse(-28, 13, 9, 5, 0, 0, Math.PI * 2); ctx.ellipse(28, 13, 9, 5, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = "#ef9fba"; ctx.beginPath(); ctx.moveTo(-4, 8); ctx.quadraticCurveTo(0, 4, 4, 8); ctx.quadraticCurveTo(0, 13, -4, 8); ctx.fill();
+          ctx.strokeStyle = "#76536f"; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 12, 8, 0.18, Math.PI - 0.18); ctx.stroke();
+        }
+        const texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace;
+        const material = new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: true, depthWrite: false });
+        const sprite = new THREE.Sprite(material); sprite.scale.set(1.05, 1.05, 1);
+        const bunny = new THREE.Group(); bunny.add(sprite); bunny.visible = false; bunny.scale.setScalar(0.4); scene.add(bunny);
+        accessoryMaterials.push(material);
         rabbitParticles.push({ object: bunny, born: -Infinity, velocity: new THREE.Vector3() });
       }
     }
