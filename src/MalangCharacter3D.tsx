@@ -99,6 +99,8 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
   }, [onAffectionTick]);
   const debugPerfEnabled = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("debugPerf");
   const [speech, setSpeech] = useState<Speech | null>(null);
+  const [webglFailed, setWebglFailed] = useState(false);
+  const [retryNonce, setRetryNonce] = useState(0);
   const [perfSnapshot, setPerfSnapshot] = useState<PerfSnapshot | null>(null);
   const species = MALANG_SPECIES[speciesId];
   const isWaterMochi = speciesId === "waterMochi";
@@ -164,7 +166,22 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
 
     window.setTimeout(() => showSpeech(timeGreetingMood(), performance.now(), true), 420);
 
-    const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: "low-power" });
+    const renderer = (() => {
+      try {
+        return new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: "low-power" });
+      } catch {
+        return null;
+      }
+    })();
+    if (!renderer) {
+      setWebglFailed(true);
+      return;
+    }
+    const onWebglContextLost = (event: Event) => {
+      event.preventDefault();
+      setWebglFailed(true);
+    };
+    canvas.addEventListener("webglcontextlost", onWebglContextLost);
     renderer.setPixelRatio(Math.min(1.25, window.devicePixelRatio || 1));
 
     const scene = new THREE.Scene();
@@ -1368,6 +1385,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         onAffectionTickRef.current?.(engagementAccumMs);
         engagementAccumMs = 0;
       }
+      canvas.removeEventListener("webglcontextlost", onWebglContextLost);
       window.removeEventListener("resize", resize);
       canvas.removeEventListener("pointerdown", pointerDown);
       canvas.removeEventListener("pointermove", pointerMove);
@@ -1385,7 +1403,16 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       accessoryMaterials.forEach((accessoryMaterial) => accessoryMaterial.dispose());
       renderer.dispose();
     };
-  }, []);
+  }, [retryNonce]);
+
+  if (webglFailed) {
+    return (
+      <div role="alert" style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 12, padding: 24, textAlign: "center" }}>
+        <p style={{ margin: 0 }}>콩떡이를 불러오지 못했어요. 기기에서 3D 그래픽(WebGL)을 사용할 수 없는 상태일 수 있어요.</p>
+        <button type="button" onClick={() => { setWebglFailed(false); setRetryNonce((nonce) => nonce + 1); }}>다시 시도</button>
+      </div>
+    );
+  }
 
   return (
     <>
