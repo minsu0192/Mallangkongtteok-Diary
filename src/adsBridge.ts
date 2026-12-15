@@ -1,8 +1,8 @@
 import { loadFullScreenAd, showFullScreenAd } from "@apps-in-toss/web-framework";
 
-// 토스 콘솔에서 사업자/정산 정보 등록 후 만든 "보상형" 광고 그룹의 ID로 교체해야 함.
+// 앱인토스 콘솔에서 생성한 말랑말랑콩떡이 "보상형" 광고 그룹 ID.
 // 개발 중에는 앱인토스가 제공하는 테스트 ID를 그대로 써도 된다.
-export const AD_GROUP_ID = import.meta.env.DEV ? "ait-ad-test-rewarded-id" : "REPLACE_WITH_TOSS_CONSOLE_AD_GROUP_ID";
+export const AD_GROUP_ID = import.meta.env.DEV ? "ait-ad-test-rewarded-id" : "ait.v2.live.11d62a5df12b41d2";
 
 export type RewardAdResult = "earned" | "no-reward" | "failed" | "unsupported";
 
