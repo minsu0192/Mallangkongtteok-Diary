@@ -1978,3 +1978,15 @@ body {
 .menu-card { min-height: 72px; }
 .toggle-button { min-width: 76px; min-height: 48px; }
 .item-sort button { min-height: 44px; padding: 0 14px; }
+
+/* 체험 타이머: 말풍선(상단 중앙)을 가리지 않게 하단 빠른 메뉴 위로 이동 */
+.rental-timer {
+  top: auto;
+  bottom: calc(max(16px, env(safe-area-inset-bottom)) + 76px);
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: min(86vw, 340px);
+  justify-content: center;
+  text-align: center;
+  z-index: 9;
+}
