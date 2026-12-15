@@ -1,4 +1,5 @@
 import { generateHapticFeedback, type HapticFeedbackType } from "@apps-in-toss/web-framework";
+import { safeStorageGet, safeStorageSet } from "./safeStorage";
 
 export type HapticStyle = "soft" | "light" | "tick" | "medium" | "heavy" | "warning" | "rumble";
 
@@ -32,12 +33,11 @@ const TOSS_HAPTIC_TYPES: Record<HapticStyle, HapticFeedbackType> = {
 
 export function getHapticsEnabled() {
   if (typeof window === "undefined") return true;
-  return window.localStorage.getItem(HAPTIC_ENABLED_KEY) !== "false";
+  return safeStorageGet(HAPTIC_ENABLED_KEY) !== "false";
 }
 
 export function setHapticsEnabled(enabled: boolean) {
-  if (typeof window === "undefined") return;
-  window.localStorage.setItem(HAPTIC_ENABLED_KEY, enabled ? "true" : "false");
+safeStorageSet(HAPTIC_ENABLED_KEY, enabled ? "true" : "false");
 }
 
 function webHaptic(style: HapticStyle) {
