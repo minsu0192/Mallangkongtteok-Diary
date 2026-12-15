@@ -1,9 +1,12 @@
 import { MALANG_SPECIES, type MalangSpeciesId } from "./malangSpecies";
+import { safeStorageGet, safeStorageSet } from "./safeStorage";
 
-// 사업자 등록/수익화를 보류하는 동안에는 해금 대상이 없다 — 출시된 16종을 전부 기본 보유로 제공한다.
-// 나중에 새 말랑이를 추가할 때 이 배열에 순서대로 넣으면 친밀도 해금이 다시 켜진다.
-export const UNLOCK_ORDER: MalangSpeciesId[] = [];
-const TIER_DURATIONS_MS: number[] = [];
+// 수익화 해금 순서: 신규 사용자는 STARTER_SPECIES만 보유한 채 시작하고,
+// 나머지는 친밀도로 순서대로 해금하거나 광고를 보고 5분 체험(대여)할 수 있다.
+// 기존 사용자(아래 마이그레이션 참고)는 16종 전부 보유 상태가 그대로 유지된다.
+export const UNLOCK_ORDER: MalangSpeciesId[] = ["custard", "soap", "waterMochi", "cloud", "cottonCandy", "greenApple", "chocolateIceCream", "donut", "crystalBall", "rocket", "fullMoon", "clock"];
+// 각 해금 단계에 필요한 친밀도 누적 시간(ms). 뒤로 갈수록 길어진다. 밸런스는 출시 후 조정 대상.
+const TIER_DURATIONS_MS: number[] = [3, 4, 5, 6, 8, 10, 12, 15, 18, 22, 26, 30].map((minutes) => minutes * 60_000);
 const DEFAULT_FUTURE_TIER_DURATION_MS = 10 * 60_000;
 export const AFFECTION_TIER_MAX = 50;
 
@@ -19,8 +22,24 @@ const AFFECTION_KEY = "mallangkong:affection";
 const AFFECTION_INTRO_SEEN_KEY = "mallangkong:affection-intro-seen";
 const RENTAL_KEY = "mallangkong:rental";
 const RENTAL_DURATION_MS = 5 * 60_000;
-// 수익화 보류 기간 동안은 완성된 16종을 전부 기본 보유로 제공한다.
-const DEFAULT_OWNED_SPECIES: MalangSpeciesId[] = ["potato", "saltBread", "beachBall", "peach", "custard", "soap", "waterMochi", "cloud", "cottonCandy", "greenApple", "chocolateIceCream", "donut", "crystalBall", "rocket", "fullMoon", "clock"];
+// 신규 사용자 기본 보유 종. 나머지는 UNLOCK_ORDER 순서로 해금된다.
+const STARTER_SPECIES: MalangSpeciesId[] = ["potato", "saltBread", "beachBall", "peach"];
+// 수익화 이전 버전에서 전부 보유였던 기존 사용자를 위한 전체 목록.
+const ALL_SPECIES: MalangSpeciesId[] = [...STARTER_SPECIES, ...UNLOCK_ORDER];
+// 보유 상태 스키마 버전. 이 키가 없고 이전 사용 흔적이 있으면 기존 사용자로 보고 전부 보유로 마이그레이션한다.
+const OWNED_SCHEMA_KEY = "mallangkong:owned-schema-version";
+const OWNED_SCHEMA_VERSION = "2";
+// 이전 버전 사용 흔적 키들. 하나라도 있으면 기존 사용자로 판단한다.
+const LEGACY_USAGE_KEYS = [
+  OWNED_KEY,
+  AFFECTION_KEY,
+  AFFECTION_INTRO_SEEN_KEY,
+  RENTAL_KEY,
+  "mallangkong:background",
+  "mallangkong:first-guide:controls-v1",
+  "mallangkong:haptic-enabled",
+  "mallangkong:sound-enabled"
+];
 
 function isMalangSpeciesId(value: unknown): value is MalangSpeciesId {
   return typeof value === "string" && Object.prototype.hasOwnProperty.call(MALANG_SPECIES, value);
@@ -28,7 +47,7 @@ function isMalangSpeciesId(value: unknown): value is MalangSpeciesId {
 
 function readJson<T>(key: string): T | null {
   if (typeof window === "undefined") return null;
-  const raw = window.localStorage.getItem(key);
+  const raw = safeStorageGet(key);
   if (!raw) return null;
   try {
     return JSON.parse(raw) as T;
@@ -38,14 +57,23 @@ function readJson<T>(key: string): T | null {
 }
 
 function writeJson(key: string, value: unknown) {
-  if (typeof window === "undefined") return;
-  window.localStorage.setItem(key, JSON.stringify(value));
+  safeStorageSet(key, JSON.stringify(value));
 }
 
 export function loadOwnedSpecies(): MalangSpeciesId[] {
   const stored = readJson<MalangSpeciesId[]>(OWNED_KEY);
-  if (!stored || !Array.isArray(stored) || stored.length === 0) return [...DEFAULT_OWNED_SPECIES];
-  return [...new Set([...stored.filter(isMalangSpeciesId), ...DEFAULT_OWNED_SPECIES])];
+  const validStored = Array.isArray(stored) ? stored.filter(isMalangSpeciesId) : [];
+  if (safeStorageGet(OWNED_SCHEMA_KEY) === OWNED_SCHEMA_VERSION) {
+    // 신규 스키마: 저장된 보유 목록을 그대로 쓰되, 시작 종은 항상 보장한다.
+    return [...new Set([...STARTER_SPECIES, ...validStored])];
+  }
+  const isLegacyUser = LEGACY_USAGE_KEYS.some((key) => safeStorageGet(key) !== null);
+  // 기존 사용자는 전부 보유였던 상태를 깨지 않도록 전체 보유로 마이그레이션하고,
+  // 신규 사용자는 시작 종만 보유한 채 해금/광고 체험 흐름을 탄다.
+  const migrated = isLegacyUser ? [...ALL_SPECIES] : [...STARTER_SPECIES];
+  saveOwnedSpecies(migrated);
+  safeStorageSet(OWNED_SCHEMA_KEY, OWNED_SCHEMA_VERSION);
+  return migrated;
 }
 
 export function saveOwnedSpecies(list: MalangSpeciesId[]): void {
@@ -85,12 +113,11 @@ export function applyAffectionTick(
 
 export function hasSeenAffectionIntro(): boolean {
   if (typeof window === "undefined") return true;
-  return window.localStorage.getItem(AFFECTION_INTRO_SEEN_KEY) === "true";
+  return safeStorageGet(AFFECTION_INTRO_SEEN_KEY) === "true";
 }
 
 export function markAffectionIntroSeen(): void {
-  if (typeof window === "undefined") return;
-  window.localStorage.setItem(AFFECTION_INTRO_SEEN_KEY, "true");
+  safeStorageSet(AFFECTION_INTRO_SEEN_KEY, "true");
 }
 
 export function loadRental(): RentalState {

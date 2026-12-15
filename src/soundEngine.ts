@@ -1,4 +1,5 @@
 import type { MalangSpeciesId } from "./malangSpecies";
+import { safeStorageGet, safeStorageSet } from "./safeStorage";
 
 export type SoundCue =
   | "touch"
@@ -74,12 +75,11 @@ function clamp(value: number, min: number, max: number) {
 
 export function getSoundEnabled() {
   if (typeof window === "undefined") return true;
-  return window.localStorage.getItem(SOUND_ENABLED_KEY) !== "false";
+  return safeStorageGet(SOUND_ENABLED_KEY) !== "false";
 }
 
 export function setSoundEnabled(enabled: boolean) {
-  if (typeof window === "undefined") return;
-  window.localStorage.setItem(SOUND_ENABLED_KEY, enabled ? "true" : "false");
+safeStorageSet(SOUND_ENABLED_KEY, enabled ? "true" : "false");
   soundEngine.setEnabled(enabled);
 }
 

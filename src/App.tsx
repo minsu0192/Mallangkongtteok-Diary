@@ -4,7 +4,8 @@ import { getHapticsEnabled, platformBridge, setHapticsEnabled } from "./platform
 import { DEFAULT_SPECIES_ID, MALANG_SPECIES, type MalangSpeciesId } from "./malangSpecies";
 import { useMalangProgress } from "./useMalangProgress";
 import { hasSeenAffectionIntro, markAffectionIntroSeen } from "./malangProgress";
-import { adsBridge } from "./adsBridge";
+import { adsBridge, type RewardAdResult } from "./adsBridge";
+import { safeStorageGet, safeStorageSet } from "./safeStorage";
 import { getSoundEnabled, setSoundEnabled, soundEngine } from "./soundEngine";
 
 type MenuSection = "collection" | "shop" | "settings";
@@ -117,7 +118,8 @@ function sortShopItems(items: ShopItem[], sort: ItemSort) {
 }
 
 function readStoredBackground() {
-  return DEFAULT_BACKGROUND_ID;
+  const stored = safeStorageGet(BACKGROUND_KEY);
+  return backgroundOptions.some((option) => option.id === stored) ? (stored as string) : DEFAULT_BACKGROUND_ID;
 }
 
 export default function App() {
@@ -127,7 +129,7 @@ export default function App() {
   const [soundsOn, setSoundsOn] = useState(() => getSoundEnabled());
   const [hapticNoticeOpen, setHapticNoticeOpen] = useState(false);
   const [updateNoticeOpen, setUpdateNoticeOpen] = useState(() =>
-    typeof window !== "undefined" && window.localStorage.getItem(UPDATE_NOTICE_DISMISSED_KEY) !== "true"
+    safeStorageGet(UPDATE_NOTICE_DISMISSED_KEY) !== "true"
   );
   const [previewItem, setPreviewItem] = useState<ShopItem | null>(null);
   const [itemSort, setItemSort] = useState<ItemSort>("mbti");
@@ -135,6 +137,8 @@ export default function App() {
   const [activeSpeciesId, setActiveSpeciesId] = useState<MalangSpeciesId>(DEFAULT_SPECIES_ID);
   const [bgSuggestion, setBgSuggestion] = useState<{ speciesId: MalangSpeciesId; backgroundId: string } | null>(null);
   const [affectionIntroOpen, setAffectionIntroOpen] = useState(false);
+  const [adLoadingSpeciesId, setAdLoadingSpeciesId] = useState<MalangSpeciesId | null>(null);
+  const [adNotice, setAdNotice] = useState<string | null>(null);
   const background =
     backgroundOptions.find((option) => option.id === backgroundId) ??
     backgroundOptions.find((option) => option.id === DEFAULT_BACKGROUND_ID) ??
@@ -154,7 +158,7 @@ export default function App() {
   useEffect(() => {
     if (updateNoticeOpen) return;
     const today = new Date().toISOString().slice(0, 10);
-    if (window.localStorage.getItem(HAPTIC_NOTICE_HIDE_DATE_KEY) === today) return;
+    if (safeStorageGet(HAPTIC_NOTICE_HIDE_DATE_KEY) === today) return;
     const timer = window.setTimeout(() => setHapticNoticeOpen(true), 520);
     return () => window.clearTimeout(timer);
   }, [updateNoticeOpen]);
@@ -184,13 +188,13 @@ export default function App() {
   const closeHapticNotice = (hideToday = false) => {
     if (hideToday) {
       const today = new Date().toISOString().slice(0, 10);
-      window.localStorage.setItem(HAPTIC_NOTICE_HIDE_DATE_KEY, today);
+      safeStorageSet(HAPTIC_NOTICE_HIDE_DATE_KEY, today);
     }
     setHapticNoticeOpen(false);
   };
 
   const closeUpdateNotice = (neverShowAgain = false) => {
-    if (neverShowAgain) window.localStorage.setItem(UPDATE_NOTICE_DISMISSED_KEY, "true");
+    if (neverShowAgain) safeStorageSet(UPDATE_NOTICE_DISMISSED_KEY, "true");
     setUpdateNoticeOpen(false);
   };
 
@@ -231,16 +235,27 @@ export default function App() {
   const sortedShopItems = itemSort === "owned" ? sortByOwnership(shopItems) : sortShopItems(shopItems, itemSort);
 
   const handleWatchAd = (item: ShopItem) => {
+    if (adLoadingSpeciesId) return;
     playSoftTap();
     if (!item.speciesId) {
       openPreviewInfo(item);
       return;
     }
     const speciesId = item.speciesId;
-    adsBridge.requestRewardedAd((result) => {
+    setAdNotice(null);
+    setAdLoadingSpeciesId(speciesId);
+    adsBridge.requestRewardedAd((result: RewardAdResult) => {
+      setAdLoadingSpeciesId(null);
       if (result === "earned") {
         playSoftTap();
         grantRental(speciesId);
+        setAdNotice("광고 시청 완료! 5분 동안 체험할 수 있어요. 보관함에서 만나보세요.");
+      } else if (result === "no-reward") {
+        setAdNotice("광고를 끝까지 보지 않아 체험이 시작되지 않았어요.");
+      } else if (result === "unsupported") {
+        setAdNotice("지금은 광고 체험을 이용할 수 없어요. 잠시 후 다시 시도해 주세요.");
+      } else {
+        setAdNotice("광고를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.");
       }
     });
   };
@@ -289,7 +304,7 @@ export default function App() {
   const chooseBackground = (id: string) => {
     playSoftTap();
     setBackgroundId(id);
-    window.localStorage.setItem(BACKGROUND_KEY, id);
+    safeStorageSet(BACKGROUND_KEY, id);
   };
 
   const selectSpecies = (speciesId: MalangSpeciesId) => {
@@ -411,9 +426,9 @@ export default function App() {
       {previewItem && (
         <div className="preview-info-backdrop" role="dialog" aria-modal="true" aria-label="광고 체험 안내">
           <section className="preview-info">
-            <strong>{previewItem.name} 광고 체험 준비중</strong>
-            <span>나중에는 광고를 보고 5분 동안 미리 만져볼 수 있어요.</span>
-            <p>지금은 입양과 광고 체험을 준비하고 있어요.</p>
+            <strong>{previewItem.name} 광고 체험</strong>
+            <span>광고를 끝까지 보면 5분 동안 미리 만져볼 수 있어요.</span>
+            <p>친밀도를 쌓으면 광고 없이도 만날 수 있어요.</p>
             <button type="button" onClick={closePreviewInfo}>알겠어요</button>
           </section>
         </div>
@@ -582,6 +597,9 @@ export default function App() {
                 <strong>콩떡이 도감</strong>
                 <span>총 {shopItems.length}종 · {ownedSpecies.length}종과 함께하고 있어요</span>
               </div>
+              {adNotice && (
+                <p className="ad-notice" role="status" aria-live="polite">{adNotice}</p>
+              )}
               <div className="item-sort" role="group" aria-label="도감 정렬">
                 <span>정렬</span>
                 <button type="button" className={itemSort === "mbti" ? "selected" : ""} aria-pressed={itemSort === "mbti"} onClick={() => { playSoftTap(); setItemSort("mbti"); }}>IN · EN · IS · ES</button>
@@ -591,7 +609,7 @@ export default function App() {
               <div className="shop-preview-list">
                 {sortedShopItems.map((item) => {
                   const status = getItemStatus(item);
-                  const label = status === "owned" ? "보유중" : status === "rented" ? "대여중" : "입양 준비중";
+                  const label = status === "owned" ? "보유중" : status === "rented" ? "대여중" : "아직 만나지 못함";
                   const cardClassName =
                     status === "owned" ? "shop-preview-card owned" : status === "rented" ? "shop-preview-card rented" : "shop-preview-card";
                   return (
@@ -609,7 +627,15 @@ export default function App() {
                       </div>
                       <div className="shop-preview-actions">
                         <button type="button" disabled>{label}</button>
-                        {status === "locked" && <button type="button" onClick={() => handleWatchAd(item)}>광고 보고 체험하기</button>}
+                        {status === "locked" && (
+                          <button
+                            type="button"
+                            disabled={adLoadingSpeciesId !== null}
+                            onClick={() => handleWatchAd(item)}
+                          >
+                            {adLoadingSpeciesId === item.speciesId ? "광고 불러오는 중…" : "광고 보고 5분 체험하기"}
+                          </button>
+                        )}
                       </div>
                     </article>
                   );
