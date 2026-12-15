@@ -573,6 +573,48 @@ export default function App() {
                   ))}
                 </div>
               </div>
+              <div className="settings-row">
+                <div>
+                  <strong>앱 정보</strong>
+                  <span>말랑말랑 콩떡이 · 버전 0.1.0</span>
+                  <span>문의: minsu0192@naver.com</span>
+                </div>
+              </div>
+              <details className="settings-row">
+                <summary><strong>개인정보처리방침</strong></summary>
+                <p>이 앱은 회원가입 없이 이용할 수 있으며, 이름·연락처 등 개인정보를 수집하지 않습니다. 보유한 콩떡이, 친밀도, 배경·진동·효과음 설정은 기기 안 저장소(localStorage)에만 저장되고 서버로 전송되지 않습니다.</p>
+                <p>광고를 시청하는 경우 토스애즈 등 광고 사업자가 광고 제공을 위해 광고 식별자 등을 처리할 수 있으며, 이는 해당 사업자의 개인정보처리방침을 따릅니다. 오류 분석 도구(Sentry)를 사용하는 빌드에서는 오류 정보가 전송될 수 있습니다.</p>
+                <p>저장된 데이터는 아래 데이터 초기화로 언제든 삭제할 수 있습니다. 문의: minsu0192@naver.com</p>
+              </details>
+              <details className="settings-row">
+                <summary><strong>이용약관</strong></summary>
+                <p>말랑말랑 콩떡이는 캐릭터를 만지며 즐기는 힐링 미니앱입니다. 앱인토스는 만 19세 이상 이용자를 대상으로 제공됩니다.</p>
+                <p>보상형 광고는 이용자가 직접 선택해 시청하는 경우에만 재생되며, 보상은 광고 시청이 완료된 경우에만 지급됩니다. 광고 재고나 네트워크 사정에 따라 광고가 제공되지 않을 수 있으며, 이 경우에도 기본 기능은 이용할 수 있습니다.</p>
+                <p>기기 저장 데이터가 삭제되면 보유·친밀도 등 기록이 복구되지 않을 수 있습니다. 서비스 내용은 운영 사정에 따라 변경되거나 종료될 수 있습니다. 문의: minsu0192@naver.com</p>
+              </details>
+              <div className="settings-row">
+                <div>
+                  <strong>데이터 초기화</strong>
+                  <span>보유·친밀도·설정을 모두 지우고 처음 상태로 돌아가요</span>
+                </div>
+                <button
+                  className="toggle-button"
+                  type="button"
+                  onClick={() => {
+                    if (!window.confirm("저장된 데이터를 모두 지울까요? 되돌릴 수 없어요.")) return;
+                    try {
+                      Object.keys(window.localStorage)
+                        .filter((key) => key.startsWith("mallangkong:"))
+                        .forEach((key) => window.localStorage.removeItem(key));
+                    } catch {
+                      // 저장소 접근이 막힌 환경에서는 조용히 무시해요.
+                    }
+                    window.location.reload();
+                  }}
+                >
+                  <span>초기화</span>
+                </button>
+              </div>
             </section>
           )}
 
