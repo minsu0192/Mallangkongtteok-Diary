@@ -1931,3 +1931,50 @@ body {
 .shop-preview-meta span, .shop-preview-meta em, .item-sort button, .update-notice-kicker, .toggle-button span, .menu-card em { white-space: nowrap; word-break: normal; overflow-wrap: normal; }
 .shop-preview-actions button, .update-notice button, .haptic-notice button, .bg-suggestion-actions button, .affection-intro button, .unlock-announcement-actions button { overflow-wrap: normal; word-break: keep-all; text-wrap: balance; }
 @media (max-width: 380px) { .shop-preview-list { grid-template-columns: minmax(0, 1fr); } .shop-preview-card { min-height: 0; } .malang-bubble { max-width: min(82vw, 286px); font-size: 13px; } .gesture-guide { grid-template-columns: minmax(0, 1fr); } }
+
+/* --- 인터페이스 개선: 큰 터치 영역, 하단 빠른 메뉴, 체험 타이머 --- */
+.menu-button { min-width: 68px; height: 50px; font-size: 15px; }
+.menu-button:active, .quick-dock button:active { transform: scale(0.96); }
+.quick-dock {
+  position: fixed; z-index: 10;
+  left: 50%; transform: translateX(-50%);
+  bottom: max(16px, env(safe-area-inset-bottom));
+  display: flex; gap: 6px; padding: 6px;
+  border: 2px solid rgba(96, 69, 61, 0.22); border-radius: 999px;
+  background: rgba(255, 255, 255, 0.82); backdrop-filter: blur(14px);
+  box-shadow: 0 10px 26px rgba(102, 67, 55, 0.18);
+}
+.quick-dock button {
+  min-width: 84px; min-height: 52px; padding: 0 18px;
+  border: 0; border-radius: 999px; background: transparent;
+  color: #5a4038; font: inherit; font-size: 15px; font-weight: 900;
+  -webkit-tap-highlight-color: transparent; transition: transform 140ms ease, background 140ms ease;
+}
+.quick-dock button:active { background: rgba(196, 137, 82, 0.18); }
+.rental-timer {
+  position: fixed; z-index: 11;
+  top: calc(max(14px, env(safe-area-inset-top)) + 58px);
+  left: max(14px, env(safe-area-inset-left));
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  max-width: min(72vw, 300px); padding: 9px 14px;
+  border: 2px solid rgba(96, 69, 61, 0.22); border-radius: 18px;
+  background: rgba(255, 248, 235, 0.92); color: #5a4038;
+  font-size: 12px; font-weight: 800; backdrop-filter: blur(14px);
+  box-shadow: 0 8px 22px rgba(102, 67, 55, 0.16);
+}
+.rental-timer strong { font-size: 18px; font-variant-numeric: tabular-nums; letter-spacing: 0.5px; }
+.rental-timer.urgent { background: rgba(255, 232, 224, 0.95); border-color: rgba(214, 96, 77, 0.45); }
+.rental-timer.urgent strong { color: #c2432b; }
+.rental-timer-bar, .affection-bar {
+  display: block; flex-basis: 100%; height: 6px; border-radius: 999px;
+  background: rgba(96, 69, 61, 0.14); overflow: hidden;
+}
+.rental-timer-bar span, .affection-bar span {
+  display: block; height: 100%; border-radius: 999px;
+  background: linear-gradient(90deg, #f2a65a, #e76f51); transition: width 900ms linear;
+}
+.affection-indicator { display: flex; flex-direction: column; gap: 6px; border-radius: 18px; font-size: 12px; }
+.shop-preview-actions button { min-height: 52px; font-size: 14px; }
+.menu-card { min-height: 72px; }
+.toggle-button { min-width: 76px; min-height: 48px; }
+.item-sort button { min-height: 44px; padding: 0 14px; }

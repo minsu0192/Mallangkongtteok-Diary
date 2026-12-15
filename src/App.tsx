@@ -7,6 +7,7 @@ import { hasSeenAffectionIntro, markAffectionIntroSeen } from "./malangProgress"
 import { adsBridge, type RewardAdResult } from "./adsBridge";
 import { safeStorageGet, safeStorageSet } from "./safeStorage";
 import { getSoundEnabled, setSoundEnabled, soundEngine } from "./soundEngine";
+import { getNotificationConsent, isNotificationConfigured, requestNotificationConsent } from "./notificationBridge";
 
 type MenuSection = "collection" | "shop" | "settings";
 type ItemSort = "mbti" | "name" | "owned";
@@ -139,6 +140,9 @@ export default function App() {
   const [affectionIntroOpen, setAffectionIntroOpen] = useState(false);
   const [adLoadingSpeciesId, setAdLoadingSpeciesId] = useState<MalangSpeciesId | null>(null);
   const [adNotice, setAdNotice] = useState<string | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  const [notificationOn, setNotificationOn] = useState(() => getNotificationConsent());
+  const [notificationNotice, setNotificationNotice] = useState<string | null>(null);
   const background =
     backgroundOptions.find((option) => option.id === backgroundId) ??
     backgroundOptions.find((option) => option.id === DEFAULT_BACKGROUND_ID) ??
@@ -176,9 +180,21 @@ export default function App() {
 
   useEffect(() => {
     if (!rental) return;
-    const id = window.setInterval(refreshRental, 20_000);
+    setNow(Date.now());
+    const id = window.setInterval(() => {
+      setNow(Date.now());
+      refreshRental();
+    }, 1_000);
     return () => window.clearInterval(id);
   }, [rental, refreshRental]);
+
+  const rentalRemainingMs = rental ? Math.max(0, rental.expiresAt - now) : 0;
+  const rentalRemainingLabel = (() => {
+    const totalSeconds = Math.ceil(rentalRemainingMs / 1000);
+    const minutes = Math.floor(totalSeconds / 60);
+    const seconds = totalSeconds % 60;
+    return minutes + ":" + String(seconds).padStart(2, "0");
+  })();
 
   useEffect(() => {
     const stillUsable = ownedSpecies.includes(activeSpeciesId) || rental?.speciesId === activeSpeciesId;
@@ -301,6 +317,26 @@ export default function App() {
     }
   };
 
+  const toggleNotification = () => {
+    playSoftTap();
+    if (notificationOn) {
+      setNotificationNotice("알림 해제는 토스 앱 전체 탭 > 설정 > 알림 > 서비스별 알림에서 할 수 있어요.");
+      return;
+    }
+    requestNotificationConsent((result) => {
+      if (result === "agreed" || result === "already") {
+        setNotificationOn(true);
+        setNotificationNotice("알림 받기에 동의했어요. 콩떡이 소식을 기능성 알림으로 보내드릴게요.");
+      } else if (result === "rejected") {
+        setNotificationNotice("알림을 받지 않기로 했어요. 언제든 설정에서 다시 켤 수 있어요.");
+      } else if (result === "not-configured") {
+        setNotificationNotice("알림 기능은 준비 중이에요. 곧 콩떡이 소식을 보내드릴 수 있게 할게요.");
+      } else {
+        setNotificationNotice("이 환경에서는 알림 동의를 할 수 없어요. 토스 앱에서 다시 시도해 주세요.");
+      }
+    });
+  };
+
   const chooseBackground = (id: string) => {
     playSoftTap();
     setBackgroundId(id);
@@ -402,9 +438,19 @@ export default function App() {
           </section>
         </div>
       )}
+      {rental && (
+        <div className={rentalRemainingMs < 60_000 ? "rental-timer urgent" : "rental-timer"} role="timer" aria-label={"체험 남은 시간 " + rentalRemainingLabel}>
+          <span>체험 중 · {MALANG_SPECIES[rental.speciesId].displayName}</span>
+          <strong>{rentalRemainingLabel}</strong>
+          <span className="rental-timer-bar" aria-hidden="true">
+            <span style={{ width: Math.min(100, (rentalRemainingMs / (5 * 60_000)) * 100) + "%" }} />
+          </span>
+        </div>
+      )}
       {nextUnlockTarget && (
         <div className="affection-indicator" aria-live="polite">
-          다음 말랑이: {MALANG_SPECIES[nextUnlockTarget].displayName} · 친밀도 {affectionPercent}%
+          <span>다음 말랑이: {MALANG_SPECIES[nextUnlockTarget].displayName} · 친밀도 {affectionPercent}%</span>
+          <span className="affection-bar" aria-hidden="true"><span style={{ width: affectionPercent + "%" }} /></span>
         </div>
       )}
       {hapticNoticeOpen && (
@@ -479,6 +525,13 @@ export default function App() {
       <button className="menu-button" type="button" onClick={toggleMenu} aria-label="메뉴 열기">
         메뉴
       </button>
+      {!menuOpen && (
+        <nav className="quick-dock" aria-label="빠른 메뉴">
+          <button type="button" onClick={() => { openMenu(); setActiveSection("collection"); }}>보관함</button>
+          <button type="button" onClick={() => { openMenu(); setActiveSection("shop"); }}>도감</button>
+          <button type="button" onClick={() => { openMenu(); setActiveSection("settings"); }}>설정</button>
+        </nav>
+      )}
       {menuOpen && (
         <section className="menu-sheet" aria-label="말랑말랑 콩떡이 메뉴">
           <div className="menu-header">
@@ -520,7 +573,7 @@ export default function App() {
               <div className="shop-preview-list collection-list">
                 {sortedCollectionItems.map((item) => {
                   const status = getItemStatus(item);
-                  const label = item.speciesId === activeSpeciesId ? "만지는 중" : status === "rented" ? "대여중" : "보유중";
+                  const label = item.speciesId === activeSpeciesId ? "만지는 중" : status === "rented" ? "체험 " + rentalRemainingLabel + " 남음" : "보유중";
                   return (
                     <article className={status === "rented" ? "shop-preview-card rented" : "shop-preview-card owned"} key={item.name}>
                       <div className="shop-preview-copy">
@@ -566,6 +619,16 @@ export default function App() {
                   <span>{soundsOn ? "ON" : "OFF"}</span>
                 </button>
               </div>
+              <div className="settings-row">
+                <div>
+                  <strong>콩떡이 알림</strong>
+                  <span>{isNotificationConfigured() ? "새 콩떡이와 체험 종료 같은 기능성 알림을 받아요" : "알림 기능은 준비 중이에요"}</span>
+                  {notificationNotice && <span role="status">{notificationNotice}</span>}
+                </div>
+                <button className={notificationOn ? "toggle-button on" : "toggle-button"} type="button" onClick={toggleNotification} aria-pressed={notificationOn}>
+                  <span>{notificationOn ? "ON" : "OFF"}</span>
+                </button>
+              </div>
               <div className="settings-row colors">
                 <div>
                   <strong>배경</strong>
@@ -599,6 +662,7 @@ export default function App() {
                 <summary><strong>개인정보처리방침</strong></summary>
                 <p>이 앱은 회원가입 없이 이용할 수 있으며, 이름·연락처 등 개인정보를 수집하지 않습니다. 보유한 콩떡이, 친밀도, 배경·진동·효과음 설정은 기기 안 저장소(localStorage)에만 저장되고 서버로 전송되지 않습니다.</p>
                 <p>광고를 시청하는 경우 토스애즈 등 광고 사업자가 광고 제공을 위해 광고 식별자 등을 처리할 수 있으며, 이는 해당 사업자의 개인정보처리방침을 따릅니다. 오류 분석 도구(Sentry)를 사용하는 빌드에서는 오류 정보가 전송될 수 있습니다.</p>
+                <p>알림 받기에 동의한 경우 토스 앱 푸시·알림으로 기능성 알림이 발송될 수 있으며, 동의 철회는 토스 앱 전체 탭 &gt; 설정 &gt; 알림 &gt; 서비스별 알림에서 할 수 있습니다. 광고·혜택 안내 같은 마케팅 알림은 보내지 않습니다.</p>
                 <p>저장된 데이터는 아래 데이터 초기화로 언제든 삭제할 수 있습니다. 문의: minsu0192@naver.com</p>
               </details>
               <details className="settings-row">
@@ -651,7 +715,7 @@ export default function App() {
               <div className="shop-preview-list">
                 {sortedShopItems.map((item) => {
                   const status = getItemStatus(item);
-                  const label = status === "owned" ? "보유중" : status === "rented" ? "대여중" : "아직 만나지 못함";
+                  const label = status === "owned" ? "보유중" : status === "rented" ? "체험 " + rentalRemainingLabel + " 남음" : "아직 만나지 못함";
                   const cardClassName =
                     status === "owned" ? "shop-preview-card owned" : status === "rented" ? "shop-preview-card rented" : "shop-preview-card";
                   return (
