@@ -50,8 +50,12 @@ export const platformBridge: PlatformBridge = {
   platform: "web",
   haptic: (style = "light") => {
     if (!getHapticsEnabled()) return;
-    generateHapticFeedback({ type: TOSS_HAPTIC_TYPES[style] }).catch(() => {
+    try {
+      generateHapticFeedback({ type: TOSS_HAPTIC_TYPES[style] }).catch(() => {
+        webHaptic(style);
+      });
+    } catch {
       webHaptic(style);
-    });
+    }
   }
 };

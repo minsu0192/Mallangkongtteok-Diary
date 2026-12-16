@@ -429,7 +429,8 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         depth: Math.max(0.001, build.restPositions[frontV * 3 + 2] - build.restPositions[backV * 3 + 2])
       };
     }
-    const surfaceAttachments: Array<{ object: THREE.Object3D; vertex: number; lift: number; baseScale: THREE.Vector3; orientationOffset: THREE.Quaternion }> = [];
+    const surfaceAttachments: Array<{ object: THREE.Object3D; vertex: number; lift: number; baseScale: THREE.Vector3; orientationOffset: THREE.Quaternion; restAnchor: THREE.Vector3; restQuaternion: THREE.Quaternion; plush: boolean }> = [];
+    const plushAnchorObjects = new Set<THREE.Object3D>(plushParts ? plushParts.anchors.map((part) => part.object) : []);
     const attachToSurface = (object: THREE.Object3D, anchor: THREE.Vector3, lift: number) => {
       let closest = 0;
       let closestDistance = Infinity;
@@ -442,7 +443,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       const restSurfaceOrientation = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), restNormal);
       const orientationOffset = restSurfaceOrientation.clone().invert().multiply(object.quaternion);
       mesh.add(object);
-      surfaceAttachments.push({ object, vertex: closest, lift, baseScale: object.scale.clone(), orientationOffset });
+      surfaceAttachments.push({ object, vertex: closest, lift, baseScale: object.scale.clone(), orientationOffset, restAnchor: anchor.clone(), restQuaternion: object.quaternion.clone(), plush: plushAnchorObjects.has(object) });
     };
     if (clockDial) mesh.add(clockDial);
     if (clockLeftBell) attachToSurface(clockLeftBell, new THREE.Vector3(-0.56, 1.0, 0.48), 0.24);
@@ -673,8 +674,28 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     const attachmentNormal = new THREE.Vector3();
     const updateSurfaceAttachments = () => {
       const positions = build.geometry.attributes.position.array as Float32Array;
+      // 전용 모델(달토끼·곰돌이·야옹이) 파츠는 정점 하나를 쫓지 않는다.
+      // 정점 법선을 따라가면 당길 때 귀·목도리·얼굴이 제멋대로 회전해
+      // 몸에서 분리돼 보인다. 대신 몸 전체 변형 비율로 앵커 위치를
+      // 비례 이동시키고 자세는 기본 자세를 유지해 몸에 붙은 채 따라간다.
+      let widthRatio = 1, heightRatio = 1, depthRatio = 1;
+      if (plushParts && plushExtremeVertices.length === 6) {
+        const [leftV, rightV, topV, bottomV, frontV, backV] = plushExtremeVertices;
+        widthRatio = clamp((positions[rightV * 3] - positions[leftV * 3]) / plushRestSpread.width, 0.72, 1.32);
+        heightRatio = clamp((positions[topV * 3 + 1] - positions[bottomV * 3 + 1]) / plushRestSpread.height, 0.68, 1.3);
+        depthRatio = clamp((positions[frontV * 3 + 2] - positions[backV * 3 + 2]) / plushRestSpread.depth, 0.72, 1.32);
+      }
       for (const attachment of surfaceAttachments) {
         const offset = attachment.vertex * 3;
+        if (attachment.plush) {
+          attachment.object.position.set(
+            attachment.restAnchor.x * widthRatio,
+            attachment.restAnchor.y * heightRatio,
+            attachment.restAnchor.z * depthRatio + attachment.lift
+          );
+          attachment.object.quaternion.copy(attachment.restQuaternion);
+          continue;
+        }
         attachmentNormal.set(positions[offset], positions[offset + 1], positions[offset + 2]).normalize();
         attachment.object.position.copy(attachmentNormal).multiplyScalar(attachment.lift).add(new THREE.Vector3(positions[offset], positions[offset + 1], positions[offset + 2]));
         attachment.object.quaternion
@@ -684,10 +705,6 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         attachment.object.scale.copy(attachment.baseScale).multiplyScalar(1 - Math.min(0.16, pressed * 0.16));
       }
       if (plushParts && plushExtremeVertices.length === 6) {
-        const [leftV, rightV, topV, bottomV, frontV, backV] = plushExtremeVertices;
-        const widthRatio = clamp((positions[rightV * 3] - positions[leftV * 3]) / plushRestSpread.width, 0.5, 1.7);
-        const heightRatio = clamp((positions[topV * 3 + 1] - positions[bottomV * 3 + 1]) / plushRestSpread.height, 0.42, 1.6);
-        const depthRatio = clamp((positions[frontV * 3 + 2] - positions[backV * 3 + 2]) / plushRestSpread.depth, 0.5, 1.7);
         applyPlushDeformation(plushParts, widthRatio, heightRatio, depthRatio);
       }
     };

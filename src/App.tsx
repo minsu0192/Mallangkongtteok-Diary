@@ -420,13 +420,6 @@ export default function App() {
     setActiveSection(null);
   };
 
-  const toggleMenu = () => {
-    if (menuOpen) {
-      closeMenu();
-      return;
-    }
-    openMenu();
-  };
 
   const selectSection = (section: MenuSection) => {
     playSoftTap();
@@ -767,7 +760,7 @@ export default function App() {
       {activeModal === "unlock" && justUnlocked && (
         <div className="unlock-announcement-backdrop" role="dialog" aria-modal="true" aria-label="새로운 콩떡이 이야기">
           <section className="unlock-announcement story-modal">
-            <button type="button" className="story-skip" onClick={() => { playSoftTap(); dismissUnlockAnnouncement(); }}>스킵</button>
+            <button type="button" className="story-skip" onClick={() => { playSoftTap(); dismissUnlockAnnouncement(); }} aria-label="영상 닫기">✕ 닫기</button>
             <UnlockVideo speciesId={justUnlocked} onEnded={() => setStoryEnded(true)} />
             <span className="story-kicker">새로운 말랑이가 나타났어요!</span>
             <strong>{MALANG_SPECIES[justUnlocked].displayName} · {SPECIES_STORIES[justUnlocked].title}</strong>
@@ -800,7 +793,7 @@ export default function App() {
       {activeModal === "story" && storySpeciesId && (
         <div className="unlock-announcement-backdrop" role="dialog" aria-modal="true" aria-label="콩떡이 이야기 다시보기">
           <section className="unlock-announcement story-modal">
-            <button type="button" className="story-skip" onClick={closeStory}>스킵</button>
+            <button type="button" className="story-skip" onClick={closeStory} aria-label="영상 닫기">✕ 닫기</button>
             <UnlockVideo speciesId={storySpeciesId} onEnded={() => setStoryEnded(true)} />
             <span className="story-kicker">이야기 다시보기</span>
             <strong>{MALANG_SPECIES[storySpeciesId].displayName} · {SPECIES_STORIES[storySpeciesId].title}</strong>
@@ -837,9 +830,6 @@ export default function App() {
           <button type="button" onClick={() => setMainToast(null)} aria-label="알림 닫기">×</button>
         </div>
       )}
-      <button className="menu-button" type="button" onClick={toggleMenu} aria-label="메뉴 열기">
-        메뉴
-      </button>
       {!menuOpen && (
         <nav className="quick-dock" aria-label="빠른 메뉴">
           <button type="button" onClick={() => { openMenu(); setActiveSection("collection"); }}>보관함</button>
@@ -859,6 +849,9 @@ export default function App() {
             </div>
           </section>
         </div>
+      )}
+      {menuOpen && (
+        <button type="button" className="menu-backdrop" aria-label="메뉴 닫기" onClick={closeMenu} />
       )}
       {menuOpen && (
         <section className="menu-sheet" aria-label="말랑말랑 콩떡이 메뉴">
@@ -1214,7 +1207,13 @@ export default function App() {
                         <p>{item.description}</p>
                       </div>
                       <div className="shop-preview-actions">
-                        <button type="button" disabled>{label}</button>
+                        {status === "locked" ? (
+                          <button type="button" disabled>{label}</button>
+                        ) : (
+                          <button type="button" disabled={item.speciesId === activeSpeciesId} onClick={() => item.speciesId && selectSpecies(item.speciesId)}>
+                            {item.speciesId === activeSpeciesId ? "만지는 중" : "이 콩떡이 만지기"}
+                          </button>
+                        )}
                         {item.speciesId && status !== "locked" && (
                           <button type="button" onClick={() => openStory(item.speciesId!)}>스토리 다시보기</button>
                         )}

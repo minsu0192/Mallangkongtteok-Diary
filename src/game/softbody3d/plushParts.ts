@@ -114,42 +114,42 @@ export function applyPlushDeformation(
   heightRatio: number,
   depthRatio: number
 ) {
-  const squash = clamp(1 - heightRatio, -0.35, 0.6);
+  const squash = clamp(1 - heightRatio, -0.22, 0.32);
   const fold = new THREE.Quaternion();
   const zAxis = new THREE.Vector3(0, 0, 1);
   for (const { object, side } of parts.ears) {
     const base = object.userData.baseScale as THREE.Vector3;
     object.scale.set(
-      base.x * Math.pow(widthRatio, 0.4),
-      base.y * clamp(Math.pow(heightRatio, 0.6), 0.7, 1.3),
+      base.x * clamp(Math.pow(widthRatio, 0.35), 0.88, 1.12),
+      base.y * clamp(Math.pow(heightRatio, 0.5), 0.84, 1.14),
       base.z
     );
-    fold.setFromAxisAngle(zAxis, -side * squash * 0.14);
+    fold.setFromAxisAngle(zAxis, -side * squash * 0.08);
     object.quaternion.multiply(fold);
   }
   for (const arm of parts.arms) {
     const base = arm.userData.baseScale as THREE.Vector3;
     arm.scale.set(
-      base.x * Math.pow(widthRatio, 0.5),
-      base.y * clamp(Math.pow(heightRatio, 0.65), 0.68, 1.28),
+      base.x * clamp(Math.pow(widthRatio, 0.4), 0.9, 1.1),
+      base.y * clamp(Math.pow(heightRatio, 0.5), 0.86, 1.12),
       base.z
     );
   }
   for (const foot of parts.feet) {
     const base = foot.userData.baseScale as THREE.Vector3;
     foot.scale.set(
-      base.x * Math.pow(widthRatio, 0.6),
-      base.y * clamp(Math.pow(heightRatio, 0.5), 0.55, 1.25),
-      base.z * clamp(Math.pow(depthRatio, 0.5), 0.7, 1.3)
+      base.x * clamp(Math.pow(widthRatio, 0.45), 0.88, 1.12),
+      base.y * clamp(Math.pow(heightRatio, 0.4), 0.85, 1.1),
+      base.z * clamp(Math.pow(depthRatio, 0.4), 0.88, 1.12)
     );
   }
   for (const local of parts.bodyLocal) {
     // 꼬리처럼 몸 로컬로 지어진 파츠는 몸의 폭/높이/깊이 비율 그대로
     // 스케일해야 몸 표면에 붙은 채 따라간다(뚫거나 뜨지 않는다).
     local.scale.set(
-      clamp(widthRatio, 0.55, 1.7),
-      clamp(heightRatio, 0.65, 1.4),
-      clamp(depthRatio, 0.6, 1.6)
+      clamp(widthRatio, 0.8, 1.22),
+      clamp(heightRatio, 0.8, 1.2),
+      clamp(depthRatio, 0.8, 1.22)
     );
   }
 }
