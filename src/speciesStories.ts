@@ -2,7 +2,7 @@ import type { MalangSpeciesId } from "./malangSpecies";
 
 /**
  * 해금 스토리: 인스타 콩떡마을 세계관 바이블 기준.
- * 해금 모달에서 페이지 넘김으로 보여주고, 스킵할 수 있으며,
+ * 해금 모달에서 릴스형 영상으로 보여주고, 스킵할 수 있으며,
  * 도감에서 보유한 친구의 스토리를 다시 볼 수 있다.
  */
 export type SpeciesStory = {
@@ -14,7 +14,7 @@ export type SpeciesStory = {
 
 export const SPECIES_STORIES: Record<MalangSpeciesId, SpeciesStory> = {
   potato: {
-    title: "새싹 두 잎의 주인공",
+    title: "새싹이 먼저 떨리는 날",
     role: "콩떡마을 심부름 대장",
     pages: [
       "감자콩떡이는 걱정이 먼저 오는 친구예요. 머리 위 새싹 두 잎이 떨릴 만큼 무서워도, 한 발은 꼭 내디뎌요.",
@@ -24,7 +24,7 @@ export const SPECIES_STORIES: Record<MalangSpeciesId, SpeciesStory> = {
     quote: "…할 수 있어. 아마도.",
   },
   saltBread: {
-    title: "메롱~ 사고뭉치",
+    title: "모자 잡아라!",
     role: "체력 담당 장난꾸러기",
     pages: [
       "메론빵콩떡이는 격자무늬 모자를 쓴 장난꾸러기예요. 사고를 치는 것도, 수습하는 것도 제일 빨라요.",
@@ -34,7 +34,7 @@ export const SPECIES_STORIES: Record<MalangSpeciesId, SpeciesStory> = {
     quote: "메롱~ 이건 못 참지!",
   },
   beachBall: {
-    title: "텐션 폭발 여름 친구",
+    title: "여름이 굴러왔어요",
     role: "놀이와 기록 도전 담당",
     pages: [
       "비치볼콩떡이는 콩떡마을 바닷가에서 제일 신나는 친구예요. 탱글탱글 튀어 오르는 게 특기예요.",
@@ -44,7 +44,7 @@ export const SPECIES_STORIES: Record<MalangSpeciesId, SpeciesStory> = {
     quote: "텐션 폭발 직전이야!",
   },
   peach: {
-    title: "전하지 못한 편지",
+    title: "세 번째 편지",
     role: "수줍은 의뢰인",
     pages: [
       "복숭아콩떡이는 볼터치가 진하고 말끝이 흐려지는 수줍은 친구예요. 머리 위 잎 하나가 표시예요.",
@@ -54,7 +54,7 @@ export const SPECIES_STORIES: Record<MalangSpeciesId, SpeciesStory> = {
     quote: "심쿵… 방금 그거 뭐야.",
   },
   custard: {
-    title: "달달한 빵집 친구",
+    title: "크림 1그램",
     role: "슈크림 빵집 담당",
     pages: [
       "슈크림콩떡이는 머리 위 크림 토핑이 자랑인 빵집 친구예요. 꼼꼼해서 레시피를 한 치도 어기지 않아요.",
@@ -64,7 +64,7 @@ export const SPECIES_STORIES: Record<MalangSpeciesId, SpeciesStory> = {
     quote: "달달함은 정량, 마음은 듬뿍슈.",
   },
   soap: {
-    title: "거품 사고의 원인",
+    title: "미안해, 보글보글",
     role: "목욕탕집 아이",
     pages: [
       "비누콩떡이는 반투명한 몸에 거품 방울을 달고 다니는 목욕탕집 아이예요.",
@@ -74,7 +74,7 @@ export const SPECIES_STORIES: Record<MalangSpeciesId, SpeciesStory> = {
     quote: "보글보글, 미안해…",
   },
   waterMochi: {
-    title: "개울 지킴이",
+    title: "마음이 비치는 친구",
     role: "투명하고 솔직한 친구",
     pages: [
       "물방울콩떡이는 콩떡마을 개울을 지키는 투명한 친구예요. 마음이 그대로 비쳐서 거짓말을 못 해요.",
@@ -84,7 +84,7 @@ export const SPECIES_STORIES: Record<MalangSpeciesId, SpeciesStory> = {
     quote: "출렁, 마음이 다 보여.",
   },
   cloud: {
-    title: "졸려서 달을 가린 구름",
+    title: "졸려서 그랬어요",
     role: "날씨 담당",
     pages: [
       "구름콩떡이는 악역이 아니에요. 졸려서 달을 가렸을 뿐이에요.",
@@ -94,7 +94,7 @@ export const SPECIES_STORIES: Record<MalangSpeciesId, SpeciesStory> = {
     quote: "꾸릉… 미안, 졸렸어.",
   },
   crystalBall: {
-    title: "아침을 여는 노른자",
+    title: "마을의 아침",
     role: "아침 담당",
     pages: [
       "계란후라이콩떡이는 부지런한 아침 담당이에요. 노른자 얼굴로 마을의 아침을 밝혀요.",
@@ -104,7 +104,7 @@ export const SPECIES_STORIES: Record<MalangSpeciesId, SpeciesStory> = {
     quote: "다리~ 오늘도 반숙하게!",
   },
   cottonCandy: {
-    title: "마음을 배달시키는 어른",
+    title: "이건 그냥 주는 거야",
     role: "꿀호떡 가게 아줌마",
     pages: [
       "꿀호떡 아줌마는 머리 위 꿀 토핑과 앞치마가 표시인 마을 어른이에요.",
@@ -114,7 +114,7 @@ export const SPECIES_STORIES: Record<MalangSpeciesId, SpeciesStory> = {
     quote: "이거, 전해줄래?",
   },
   greenApple: {
-    title: "먹방 식당의 주인공",
+    title: "마지막 한 개",
     role: "군만두 식당 담당",
     pages: [
       "군만두콩떡이는 노릇한 만두 주름이 자랑인 먹방 친구예요. 식욕이 왕성해서 축제 먹방 부스를 맡아요.",
@@ -124,7 +124,7 @@ export const SPECIES_STORIES: Record<MalangSpeciesId, SpeciesStory> = {
     quote: "바삭하게, 만두!",
   },
   chocolateIceCream: {
-    title: "든든한 형",
+    title: "깨울 수 없는 낮잠",
     role: "느긋한 곰돌이",
     pages: [
       "곰돌이콩떡이는 갈색 둥근 몸과 둥근 귀를 가진 든든한 형이에요. 머리 위에는 아무것도 없어요.",
@@ -134,7 +134,7 @@ export const SPECIES_STORIES: Record<MalangSpeciesId, SpeciesStory> = {
     quote: "포근하게 가자곰.",
   },
   donut: {
-    title: "잔소리 뒤의 챙김",
+    title: "일정표에 없는 칸",
     role: "메인 3인방의 챙김이",
     pages: [
       "야옹이콩떡이는 흰 몸에 왼쪽 귀 검은 반점, 꼬리 끝 검정이 표시예요. 잔소리 담당이지만 사실 제일 다정해요.",
@@ -144,7 +144,7 @@ export const SPECIES_STORIES: Record<MalangSpeciesId, SpeciesStory> = {
     quote: "흥, 귀여운 건 인정한다냥.",
   },
   rocket: {
-    title: "급한 배달 로켓",
+    title: "지나쳐버렸어요",
     role: "추진력 담당",
     pages: [
       "로켓콩떡이는 불꽃 꼬리를 달고 급한 배달을 맡는 친구예요. 목표를 정하면 바로 출발해요.",
@@ -164,7 +164,7 @@ export const SPECIES_STORIES: Record<MalangSpeciesId, SpeciesStory> = {
     quote: "달빛 아래, 배달 왔어요.",
   },
   clock: {
-    title: "정확한 시간 알림",
+    title: "1분만 기다려줄게",
     role: "시계 공방 주인",
     pages: [
       "시계콩떡이는 시계 얼굴과 바늘이 표시인 정확한 친구예요. 마을의 시간을 알려줘요.",
