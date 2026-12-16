@@ -11,7 +11,7 @@ import TouchEffects from "./TouchEffects";
 import SpeciesThumbnail from "./SpeciesThumbnail";
 import { getNotificationConsent, isNotificationConfigured, requestNotificationConsent } from "./notificationBridge";
 import { preloadBackground, preloadBackgroundsWhenIdle } from "./backgrounds";
-import { ACHIEVEMENTS, VILLAGE_RECORDS, displayTitle, jarProgress, myRecordRank } from "./starCandy";
+import { ACHIEVEMENTS, SEASON_STAMP_GOAL, STAMP_BOARD_SIZE, VILLAGE_RECORDS, canClaimStamp, displayTitle, jarProgress, myRecordRank, seasonOf, wishCards } from "./starCandy";
 
 type MenuSection = "collection" | "shop" | "progress" | "settings";
 type ItemSort = "mbti" | "name" | "owned";
@@ -186,7 +186,8 @@ export default function App() {
     starCandy,
     starToast,
     dismissStarToast,
-    equipTitle
+    equipTitle,
+    claimStamp
   } = useMalangProgress();
 
   useEffect(() => {
@@ -362,7 +363,7 @@ export default function App() {
         setActiveSpeciesId(speciesId);
         setMenuOpen(false);
         setActiveSection(null);
-        setMainToast(`체험 시작! 5분 동안 ${MALANG_SPECIES[speciesId].displayName}를 만져보세요.`);
+        setMainToast(`체험 시작! 5분 동안 놀아주면 ${MALANG_SPECIES[speciesId].displayName} 달성도가 올라가요.`);
       } else if (result === "no-reward") {
         setAdNotice("광고를 끝까지 보지 않아 체험이 시작되지 않았어요.");
       } else if (result === "unsupported") {
@@ -555,7 +556,7 @@ export default function App() {
       <MalangCharacter3D
         key={activeSpeciesId}
         speciesId={activeSpeciesId}
-        onAffectionTick={registerAffectionTick}
+        onAffectionTick={(deltaMs) => registerAffectionTick(deltaMs, activeSpeciesId)}
         paused={menuOpen || activeModal !== null}
       />
       <TouchEffects speciesId={activeSpeciesId} />
@@ -659,7 +660,7 @@ export default function App() {
           <section className="preview-info">
             {previewItem.speciesId && <SpeciesThumbnail speciesId={previewItem.speciesId} className="modal-thumbnail" />}
             <strong>{previewItem.name} 광고 체험</strong>
-            <span>광고를 끝까지 보면 5분 동안 미리 만져볼 수 있어요.</span>
+            <span>광고를 끝까지 보면 5분 동안 미리 만져볼 수 있어요. 체험 중 놀아준 만큼 이 친구의 달성도가 올라가요.</span>
             <p>달성도를 채우면 광고 없이도 만날 수 있어요.</p>
             <button type="button" onClick={closePreviewInfo}>알겠어요</button>
           </section>
@@ -952,7 +953,28 @@ export default function App() {
                 </div>
                 <span className="star-jar-count">
                   {jarProgress(starCandy.totalCandies).jarNumber}번째 병 · {jarProgress(starCandy.totalCandies).inJar}/{jarProgress(starCandy.totalCandies).capacity}개 · 누적 {starCandy.totalCandies}개
+                  {wishCards(starCandy.totalCandies) > 0 ? ` · 소원 카드 ${wishCards(starCandy.totalCandies)}장` : ""}
                 </span>
+              </section>
+              <section className="mission-panel stamp-panel" aria-label="출석 도장판">
+                <strong>오늘의 도장</strong>
+                <span>
+                  매일 한 번 도장을 받아요. 7개를 모으면 도장판 완성으로 별사탕 2개를 병에 넣어요.
+                  지금 {starCandy.streakDays}일 연속 방문 중이에요{starCandy.bestStreakDays > starCandy.streakDays ? ` (최고 ${starCandy.bestStreakDays}일)` : ""}.
+                  하루 쉬어도 도장은 사라지지 않아요.
+                </span>
+                <div className="stamp-board" aria-label={`도장 ${starCandy.stampsInBoard}개, ${STAMP_BOARD_SIZE}개 중`}>
+                  {Array.from({ length: STAMP_BOARD_SIZE }, (_, i) => (
+                    <span key={i} className={i < starCandy.stampsInBoard ? "stamp-cell filled" : "stamp-cell"} aria-hidden="true" />
+                  ))}
+                </div>
+                <span>
+                  {seasonOf().label} {seasonOf().stampLabel} {starCandy.seasonKey === seasonOf().key ? Math.min(starCandy.seasonStamps, SEASON_STAMP_GOAL) : 0}/{SEASON_STAMP_GOAL}개
+                  {starCandy.stampBoardsCompleted > 0 ? ` · 도장판 ${starCandy.stampBoardsCompleted}판 완성` : ""}
+                </span>
+                <button type="button" disabled={!canClaimStamp(starCandy)} onClick={() => { playSoftTap(); claimStamp(); }}>
+                  {canClaimStamp(starCandy) ? "오늘 도장 받기" : "오늘 도장 받았어요 · 내일 또 만나요"}
+                </button>
               </section>
               <section className="mission-panel" aria-label="업적과 칭호">
                 <strong>업적과 칭호</strong>

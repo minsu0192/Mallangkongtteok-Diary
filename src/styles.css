@@ -2216,3 +2216,10 @@ body {
 .record-row.mine {
   padding: 6px 8px; border-radius: 10px; background: #ffe9a8; font-weight: 700;
 }
+
+/* 출석 도장판 (2026-12-16 성취 시스템) */
+.stamp-board { display: flex; gap: 8px; margin: 10px 0; }
+.stamp-cell { width: 34px; height: 34px; border-radius: 50%; border: 2px dashed rgba(146, 104, 62, 0.45); background: rgba(255, 251, 240, 0.7); }
+.stamp-cell.filled { border-style: solid; border-color: #d98a4b; background: radial-gradient(circle at 35% 35%, #ffe3ae, #f2a65a); }
+.stamp-panel button { min-height: 44px; border-radius: 999px; padding: 10px 18px; font-weight: 800; }
+.stamp-panel button:disabled { opacity: 0.65; }
