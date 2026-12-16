@@ -70,20 +70,20 @@ const BODY_PROFILES: Record<DedicatedKind, Array<[number, number]>> = {
     [-1.52, 0.0]
   ],
   bear: [
-    [1.48, 0.0], [1.42, 0.38], [1.3, 0.64], [1.12, 0.85], [0.88, 1.0],
-    [0.58, 1.09], [0.22, 1.15], [-0.18, 1.17], [-0.55, 1.15], [-0.88, 1.09],
-    [-1.14, 0.98], [-1.34, 0.8], [-1.46, 0.56], [-1.52, 0.28], [-1.54, 0.0]
+    [1.4, 0.0], [1.35, 0.44], [1.24, 0.74], [1.06, 0.98], [0.82, 1.15],
+    [0.52, 1.26], [0.16, 1.33], [-0.2, 1.35], [-0.55, 1.33], [-0.86, 1.26],
+    [-1.1, 1.13], [-1.28, 0.93], [-1.4, 0.65], [-1.46, 0.33], [-1.48, 0.0]
   ],
   cat: [
-    [1.5, 0.0], [1.44, 0.33], [1.32, 0.57], [1.14, 0.78], [0.92, 0.94],
-    [0.64, 1.05], [0.34, 1.1], [0.04, 1.05], [-0.26, 0.97], [-0.55, 0.95],
-    [-0.84, 0.97], [-1.08, 0.92], [-1.28, 0.8], [-1.42, 0.61], [-1.49, 0.36],
-    [-1.51, 0.0]
+    [1.42, 0.0], [1.37, 0.4], [1.26, 0.68], [1.08, 0.92], [0.86, 1.1],
+    [0.58, 1.22], [0.28, 1.28], [0.0, 1.23], [-0.28, 1.14], [-0.55, 1.13],
+    [-0.82, 1.15], [-1.04, 1.09], [-1.22, 0.95], [-1.36, 0.72], [-1.43, 0.42],
+    [-1.45, 0.0]
   ]
 };
 
 /** 앞뒤 깊이 비율 (타원 단면). */
-const DEPTH_SCALE = 0.84;
+const DEPTH_SCALE = 0.88;
 
 /** 프로필 반지름 r(y) — Catmull-Rom 보간, 구간 밖으로 튀지 않게 클램프. */
 function radiusAt(kind: DedicatedKind, y: number): number {
@@ -216,7 +216,7 @@ function buildBody(kind: DedicatedKind): MalangGeometryBuild {
     else c.lerpColors(mid, shade, (t - 0.5) / 0.5);
 
     // 배 패치 (곰돌이는 옅게).
-    const bellyDist = Math.hypot(x / 0.6, (y + 0.88) / 0.58);
+    const bellyDist = Math.hypot(x / (kind === "bunny" ? 0.6 : 0.72), (y + 0.84) / 0.56);
     const bellyMix = (1 - smooth(bellyDist, 0.65, 1.05)) * smooth(z, 0.15, 0.65);
     c.lerp(belly, bellyMix * (kind === "bear" ? 0.22 : 0.6));
 
@@ -227,7 +227,7 @@ function buildBody(kind: DedicatedKind): MalangGeometryBuild {
     if (kind === "cat") {
       // 캐릭터 왼쪽(정면 기준 오른쪽) 귀에서 정수리까지 번지는 검은 반점.
       // 경계를 또렷하게(시안의 쐐기 모양).
-      const capDist = Math.hypot((x - 0.78) / 0.78, (y - 1.52) / 0.52, (z - 0.02) / 1.05);
+      const capDist = Math.hypot((x - 0.9) / 0.88, (y - 1.44) / 0.5, (z - 0.02) / 1.15);
       c.lerp(capBlack, 1 - smooth(capDist, 0.9, 1.0));
     }
     color[i * 3] = c.r;
@@ -316,7 +316,7 @@ function closedEye(
   for (let i = 0; i <= 12; i += 1) {
     const a = Math.PI * (i / 12);
     const localX = Math.cos(a) * 0.175;
-    const x = side * 0.45 + localX;
+    const x = side * (kind === "bunny" ? 0.45 : 0.53) + localX;
     pts.push(new THREE.Vector3(
       x,
       Math.sin(a) * 0.115 - Math.max(0, side * localX) * 0.16,
@@ -372,11 +372,11 @@ function buildFace(kind: DedicatedKind, geometries: THREE.BufferGeometry[], mate
   // 크고 부드럽게 번지는 볼터치.
   const blushG = new THREE.PlaneGeometry(kind === "bear" ? 0.66 : 0.6, kind === "bear" ? 0.56 : 0.46);
   geometries.push(blushG);
-  const blushX = kind === "bear" ? 0.76 : 0.7;
-  const blushY = kind === "bear" ? -0.34 : -0.24;
+  const blushX = kind === "bear" ? 0.86 : kind === "cat" ? 0.85 : 0.7;
+  const blushY = kind === "bear" ? -0.2 : -0.24;
   for (const side of [-1, 1]) {
     const blush = new THREE.Mesh(blushG, blushM);
-    blush.position.set(side * blushX, blushY, -faceDrop(kind, faceY + blushY, side * blushX) + 0.03);
+    blush.position.set(side * blushX, blushY, -faceDrop(kind, faceY + blushY, side * blushX) + (kind === "bear" ? 0.1 : 0.05));
     blush.rotation.y = side * 0.62;
     blush.renderOrder = 2;
     group.add(blush);
@@ -389,7 +389,7 @@ function buildFace(kind: DedicatedKind, geometries: THREE.BufferGeometry[], mate
     const pupilM = vinyl("#20140e", "#38261c", 0.2);
     const hiM = new THREE.MeshBasicMaterial({ color: "#ffffff" });
     materials.push(irisM, pupilM, hiM);
-    const irisG = new THREE.SphereGeometry(0.19, 40, 32);
+    const irisG = new THREE.SphereGeometry(0.205, 40, 32);
     const pupilG = new THREE.SphereGeometry(0.112, 32, 24);
     const hiG = new THREE.SphereGeometry(0.056, 18, 14);
     const hi2G = new THREE.SphereGeometry(0.028, 14, 10);
@@ -412,7 +412,7 @@ function buildFace(kind: DedicatedKind, geometries: THREE.BufferGeometry[], mate
       }
       const lid = arcTube(lidPts, 0.016, darkM, geometries);
       eye.add(iris, pupil, hi, hi2, lid);
-      eye.position.set(side * 0.44, 0.02, -faceDrop(kind, faceY, side * 0.44) + 0.01);
+      eye.position.set(side * 0.52, 0.02, -faceDrop(kind, faceY, side * 0.52) + 0.01);
       eye.rotation.y = side * 0.34;
       openEyes.add(eye);
     }
@@ -450,7 +450,7 @@ function buildFace(kind: DedicatedKind, geometries: THREE.BufferGeometry[], mate
     geometries.push(muzzleG, noseG, mouthG, tongueG);
     const muzzle = new THREE.Mesh(muzzleG, muzzleM);
     muzzle.position.set(0, -0.4, -0.14);
-    muzzle.scale.set(1.12, 0.96, 0.58);
+    muzzle.scale.set(1.24, 1.04, 0.62);
     const nose = new THREE.Mesh(noseG, noseM);
     nose.position.set(0, -0.2, 0.1);
     nose.scale.set(1.35, 0.85, 0.72);
@@ -483,9 +483,9 @@ function buildFace(kind: DedicatedKind, geometries: THREE.BufferGeometry[], mate
         for (let r = 0; r < 3; r += 1) {
           const y = -0.16 - r * 0.07;
           const pts = [
-            new THREE.Vector3(side * 0.62, y, -faceDrop(kind, faceY + y, side * 0.62) + 0.02),
-            new THREE.Vector3(side * 0.9, y + 0.015 - r * 0.02, -faceDrop(kind, faceY + y, side * 0.9) - 0.02),
-            new THREE.Vector3(side * 1.12, y + 0.01 - r * 0.045, -faceDrop(kind, faceY + y, side * 1.05) - 0.1)
+            new THREE.Vector3(side * 0.74, y, -faceDrop(kind, faceY + y, side * 0.74) + 0.02),
+            new THREE.Vector3(side * 1.04, y + 0.015 - r * 0.02, -faceDrop(kind, faceY + y, side * 1.04) - 0.02),
+            new THREE.Vector3(side * 1.44, y + 0.01 - r * 0.045, -faceDrop(kind, faceY + y, side * 1.24) - 0.12)
           ];
           mouth.add(arcTube(pts, 0.008, whiskerM, geometries));
         }
@@ -768,11 +768,11 @@ export function buildDedicatedModel(kind: DedicatedKind): DedicatedModel {
       const outer = new THREE.Mesh(earG, furM);
       outer.scale.set(1, 1, 0.6);
       const inner = new THREE.Mesh(innerG, innerEarM);
-      inner.position.set(0, -0.015, 0.16);
+      inner.position.set(0, -0.015, 0.2);
       inner.scale.set(1.05, 1.05, 0.45);
       ear.add(outer, inner);
       ear.rotation.z = -side * 0.08;
-      addAnchor(ear, side * 0.82, 1.22, surfaceZ(kind, side * 0.82, 1.22) * 0.3, -0.12);
+      addAnchor(ear, side * 0.98, 1.18, surfaceZ(kind, side * 0.98, 1.18) * 0.3, -0.1);
       ears.push({ object: ear, side });
     }
   }
@@ -813,7 +813,7 @@ export function buildDedicatedModel(kind: DedicatedKind): DedicatedModel {
       inner.position.set(0, 0.02, 0.11);
       ear.add(outer, inner);
       ear.rotation.z = -side * 0.13;
-      addAnchor(ear, side * 0.7, 1.3, surfaceZ(kind, side * 0.7, 1.3) * 0.3, -0.26);
+      addAnchor(ear, side * 0.82, 1.22, surfaceZ(kind, side * 0.82, 1.22) * 0.3, -0.26);
       ears.push({ object: ear, side });
     }
     // 가늘고 몸 뒤에서 살짝 나오는 꼬리, 끝만 검다. 파이프처럼 꺾이지 않게
@@ -821,11 +821,11 @@ export function buildDedicatedModel(kind: DedicatedKind): DedicatedModel {
     const tailFurM = vinyl("#f8ecdc", "#ffe9dc", 0.44);
     materials.push(tailFurM);
     const curve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(-0.62, -1.3, -0.5),
-      new THREE.Vector3(-1.05, -1.38, -0.34),
-      new THREE.Vector3(-1.28, -1.22, -0.16),
-      new THREE.Vector3(-1.38, -0.9, -0.06),
-      new THREE.Vector3(-1.34, -0.52, -0.02)
+      new THREE.Vector3(-0.72, -1.24, -0.52),
+      new THREE.Vector3(-1.2, -1.32, -0.36),
+      new THREE.Vector3(-1.46, -1.16, -0.17),
+      new THREE.Vector3(-1.56, -0.85, -0.06),
+      new THREE.Vector3(-1.52, -0.48, -0.02)
     ]);
     const tailRadius = (t: number) => 0.128 - 0.026 * t + 0.008 * Math.sin(t * Math.PI);
     const tailWhiteG = taperedTube(curve, 0, 0.72, tailRadius);
@@ -843,9 +843,9 @@ export function buildDedicatedModel(kind: DedicatedKind): DedicatedModel {
 
   // 팔·발.
   const armG = taperedEllipsoid(
-    kind === "bear" ? 0.27 : 0.19,
-    kind === "bear" ? 0.4 : 0.33,
-    kind === "bear" ? 0.22 : 0.16,
+    kind === "bear" ? 0.3 : kind === "cat" ? 0.22 : 0.19,
+    kind === "bear" ? 0.42 : kind === "cat" ? 0.35 : 0.33,
+    kind === "bear" ? 0.24 : kind === "cat" ? 0.18 : 0.16,
     0.28, 0.42
   );
   const footG = new THREE.SphereGeometry(1, 40, 30);
@@ -860,7 +860,7 @@ export function buildDedicatedModel(kind: DedicatedKind): DedicatedModel {
       arm.scale.set(0.95, 0.85, 0.72);
       arm.rotation.z = 0.85;
       arm.rotation.x = -0.22;
-      addAnchor(arm, -0.3, -0.42, surfaceZ(kind, -0.3, -0.42), -0.05);
+      addAnchor(arm, -0.44, -0.46, surfaceZ(kind, -0.44, -0.46), -0.05);
     } else if (kind === "cat") {
       arm.scale.setScalar(0.9);
       arm.rotation.z = side * 0.34;
@@ -881,8 +881,8 @@ export function buildDedicatedModel(kind: DedicatedKind): DedicatedModel {
     const sole = new THREE.Mesh(footG, limbM);
     sole.scale.set(kind === "bear" ? 0.35 : 0.31, 0.2, 0.39);
     foot.add(sole);
-    const footX = side * (kind === "bear" ? 0.55 : 0.47);
-    addAnchor(foot, footX, -1.34, surfaceZ(kind, footX, -1.34) * 0.82, -0.04);
+    const footX = side * (kind === "bear" ? 0.64 : kind === "cat" ? 0.56 : 0.47);
+    addAnchor(foot, footX, kind === "bunny" ? -1.34 : -1.28, surfaceZ(kind, footX, kind === "bunny" ? -1.34 : -1.28) * 0.82, -0.04);
     feet.push(foot);
   }
 
