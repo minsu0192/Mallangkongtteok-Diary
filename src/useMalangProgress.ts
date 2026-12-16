@@ -24,13 +24,16 @@ import {
   type ProgressMap,
   type RentalState
 } from "./malangProgress";
+import { MALANG_SPECIES } from "./malangSpecies";
 import {
+  LUCKY_PLAY_MULTIPLIER,
   STAR_JAR_CAPACITY,
   STAR_PER_MISSION,
   STAR_PER_STAMP_BOARD,
   STAR_PER_UNLOCK,
   claimDailyStamp,
   loadStarCandyState,
+  luckySpeciesIndex,
   saveStarCandyState,
   touchVisitDay,
   unlockedAchievements,
@@ -158,7 +161,9 @@ export function useMalangProgress() {
     stateRef.current = { ...stateRef.current, daily: nextDaily };
     if (!target) return;
     for (const mission of newlyCompleted) applyGain(target, mission.rewardPercent);
-    playPercentCarryRef.current += deltaMs / PLAY_MS_PER_PERCENT;
+    const luckyId = Object.keys(MALANG_SPECIES)[luckySpeciesIndex()] as MalangSpeciesId;
+    const multiplier = activeSpeciesId === luckyId ? LUCKY_PLAY_MULTIPLIER : 1;
+    playPercentCarryRef.current += (deltaMs / PLAY_MS_PER_PERCENT) * multiplier;
     const wholePercent = Math.floor(playPercentCarryRef.current);
     if (wholePercent >= 1) {
       playPercentCarryRef.current -= wholePercent;
@@ -208,8 +213,10 @@ export function useMalangProgress() {
     updateStarCandy(
       () => result.state,
       result.boardCompleted
-        ? `도장판 완성! 별사탕 ${STAR_PER_STAMP_BOARD}개를 병에 넣었어요.`
-        : "오늘 도장을 받았어요. 내일 또 만나요."
+        ? `도장판 완성! 별사탕 ${STAR_PER_STAMP_BOARD + (result.sparkle ? 1 : 0)}개를 병에 넣었어요.`
+        : result.sparkle
+          ? "반짝 도장! 별사탕 1개를 덤으로 병에 넣었어요."
+          : "오늘 도장을 받았어요. 내일 또 만나요."
     );
     return true;
   }, [updateStarCandy]);

@@ -11,7 +11,7 @@ import TouchEffects from "./TouchEffects";
 import SpeciesThumbnail from "./SpeciesThumbnail";
 import { getNotificationConsent, isNotificationConfigured, requestNotificationConsent } from "./notificationBridge";
 import { preloadBackground, preloadBackgroundsWhenIdle } from "./backgrounds";
-import { ACHIEVEMENTS, SEASON_STAMP_GOAL, STAMP_BOARD_SIZE, VILLAGE_RECORDS, canClaimStamp, displayTitle, jarProgress, myRecordRank, seasonOf, wishCards } from "./starCandy";
+import { ACHIEVEMENTS, SEASON_STAMP_GOAL, STAMP_BOARD_SIZE, VILLAGE_RECORDS, canClaimStamp, displayTitle, jarProgress, luckySpeciesIndex, myRecordRank, seasonOf, wishCards } from "./starCandy";
 
 type MenuSection = "collection" | "shop" | "progress" | "settings";
 type ItemSort = "mbti" | "name" | "owned";
@@ -954,6 +954,9 @@ export default function App() {
                 <span className="star-jar-count">
                   {jarProgress(starCandy.totalCandies).jarNumber}번째 병 · {jarProgress(starCandy.totalCandies).inJar}/{jarProgress(starCandy.totalCandies).capacity}개 · 누적 {starCandy.totalCandies}개
                   {wishCards(starCandy.totalCandies) > 0 ? ` · 소원 카드 ${wishCards(starCandy.totalCandies)}장` : ""}
+                  {jarProgress(starCandy.totalCandies).capacity - jarProgress(starCandy.totalCandies).inJar <= 5
+                    ? ` · 병 완성까지 ${jarProgress(starCandy.totalCandies).capacity - jarProgress(starCandy.totalCandies).inJar}개 남았어요!`
+                    : ""}
                 </span>
               </section>
               <section className="mission-panel stamp-panel" aria-label="출석 도장판">
@@ -971,6 +974,11 @@ export default function App() {
                 <span>
                   {seasonOf().label} {seasonOf().stampLabel} {starCandy.seasonKey === seasonOf().key ? Math.min(starCandy.seasonStamps, SEASON_STAMP_GOAL) : 0}/{SEASON_STAMP_GOAL}개
                   {starCandy.stampBoardsCompleted > 0 ? ` · 도장판 ${starCandy.stampBoardsCompleted}판 완성` : ""}
+                  {starCandy.stampsInBoard === STAMP_BOARD_SIZE - 1 && canClaimStamp(starCandy) ? " · 도장 1개만 더 받으면 완성!" : ""}
+                </span>
+                <span>
+                  오늘의 행운 친구는 {MALANG_SPECIES[Object.keys(MALANG_SPECIES)[luckySpeciesIndex()] as keyof typeof MALANG_SPECIES].displayName}예요.
+                  오늘 이 친구와 놀면 달성도가 1.5배로 쌓여요.
                 </span>
                 <button type="button" disabled={!canClaimStamp(starCandy)} onClick={() => { playSoftTap(); claimStamp(); }}>
                   {canClaimStamp(starCandy) ? "오늘 도장 받기" : "오늘 도장 받았어요 · 내일 또 만나요"}

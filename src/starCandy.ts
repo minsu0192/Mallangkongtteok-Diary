@@ -211,7 +211,26 @@ export function seasonOf(now = new Date()): { key: string; label: string; stampL
   return { key: `${year}-autumn`, label: "가을", stampLabel: "단풍 도장" };
 }
 
-export type StampClaimResult = { state: StarCandyState; boardCompleted: boolean };
+export type StampClaimResult = { state: StarCandyState; boardCompleted: boolean; sparkle: boolean };
+
+// 반짝 도장: 날짜 해시로 결정되는 가끔의 추가 보상(약 1/5). 비용이 없어 도박이 아니고,
+// 같은 날 다시 눌러도 바뀌지 않는다. 매일 같은 보상이면 습관이 식는 것을 막는 장치다.
+export function isSparkleDay(now = new Date()): boolean {
+  const key = todayKey(now);
+  let hash = 0;
+  for (let i = 0; i < key.length; i += 1) hash = (hash * 31 + key.charCodeAt(i)) >>> 0;
+  return hash % 5 === 0;
+}
+
+// 오늘의 행운 친구: 날짜마다 바뀌는 주목 종. 수집 게임의 "오늘은 얘" 후킹.
+// 행운 친구와 놀면 달성도가 1.5배로 쌓인다(광고와 무관, 누구나 가능).
+export function luckySpeciesIndex(now = new Date(), count = 16): number {
+  const key = todayKey(now);
+  let hash = 7;
+  for (let i = 0; i < key.length; i += 1) hash = (hash * 17 + key.charCodeAt(i)) >>> 0;
+  return hash % count;
+}
+export const LUCKY_PLAY_MULTIPLIER = 1.5;
 
 // 오늘 도장 받기. 이미 받았으면 null. 7개째면 도장판 완성 + 별사탕 보상.
 // 계절이 바뀌면 계절 도장은 새 계절부터 다시 센다.
@@ -222,14 +241,16 @@ export function claimDailyStamp(state: StarCandyState, now = new Date()): StampC
   const seasonStamps = (state.seasonKey === season.key ? state.seasonStamps : 0) + 1;
   const stamps = state.stampsInBoard + 1;
   const boardCompleted = stamps >= STAMP_BOARD_SIZE;
+  const sparkle = isSparkleDay(now);
   return {
     boardCompleted,
+    sparkle,
     state: {
       ...state,
       lastStampDate: today,
       stampsInBoard: boardCompleted ? 0 : stamps,
       stampBoardsCompleted: state.stampBoardsCompleted + (boardCompleted ? 1 : 0),
-      totalCandies: state.totalCandies + (boardCompleted ? STAR_PER_STAMP_BOARD : 0),
+      totalCandies: state.totalCandies + (boardCompleted ? STAR_PER_STAMP_BOARD : 0) + (sparkle ? 1 : 0),
       seasonKey: season.key,
       seasonStamps
     }
