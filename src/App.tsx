@@ -112,7 +112,8 @@ const shopItems: ShopItem[] = [
   { mbti: "ESTJ", trait: "알람", name: "시계콩떡이", description: "정확한 ESTJ, 누르거나 당기면 알람이 울려요.", speciesId: "clock" },
 ];
 
-const DEFAULT_BACKGROUND_ID = "sea";
+// 첫 화면 배경: 감자 추천 배경(감자밭). 저장된 배경이 있는 기존 사용자는 그대로 유지.
+const DEFAULT_BACKGROUND_ID = "potatoField";
 const MBTI_GROUP_ORDER = ["IN", "EN", "IS", "ES"];
 
 function sortShopItems(items: ShopItem[], sort: ItemSort) {
