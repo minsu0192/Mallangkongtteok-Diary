@@ -1,9 +1,9 @@
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import MalangCharacter3D from "./MalangCharacter3D";
 import { getHapticsEnabled, platformBridge, setHapticsEnabled } from "./platformBridge";
 import { DEFAULT_SPECIES_ID, MALANG_SPECIES, type MalangSpeciesId } from "./malangSpecies";
 import { useMalangProgress } from "./useMalangProgress";
-import { AD_BOOST_DAILY_LIMIT, AD_BOOST_PERCENT, DAILY_MISSIONS, STARTER_CHOICES, adBoostsUsedToday, getUnlockQueue, hasSeenAffectionIntro, markAffectionIntroSeen } from "./malangProgress";
+import { AD_BOOST_DAILY_LIMIT, AD_BOOST_PERCENT, DAILY_MISSIONS, STARTER_CHOICES, adBoostsUsedToday, getUnlockQueue, hasSeenAffectionIntro, markAffectionIntroSeen, loadOwnedSpecies, getActiveRental } from "./malangProgress";
 import { adsBridge, type RewardAdResult } from "./adsBridge";
 import { safeStorageGet, safeStorageSet } from "./safeStorage";
 import { getMusicEnabled, getSoundEnabled, setMusicEnabled, setSoundEnabled, soundEngine, type AmbienceKind } from "./soundEngine";
@@ -38,6 +38,7 @@ type BackgroundOption = {
 
 const HAPTIC_NOTICE_HIDE_DATE_KEY = "mallangkong:haptic-notice-hide-date";
 const BACKGROUND_KEY = "mallangkong:background";
+const ACTIVE_SPECIES_KEY = "mallangkong:active-species";
 const UPDATE_NOTICE_DISMISSED_KEY = "mallangkong:first-guide:controls-v1";
 
 const menuItems: MenuItem[] = [
@@ -62,7 +63,7 @@ const RECOMMENDED_BACKGROUND: Record<MalangSpeciesId, string> = {
   donut: "kittyRoom",
   crystalBall: "fryingPanKitchen",
   rocket: "launchPad",
-  fullMoon: "space",
+  fullMoon: "moonNight",
   clock: "clockWorkshop",
 };
 
@@ -127,6 +128,15 @@ function readStoredBackground() {
   return backgroundOptions.some((option) => option.id === stored) ? (stored as string) : DEFAULT_BACKGROUND_ID;
 }
 
+function readStoredActiveSpecies(): MalangSpeciesId {
+  const stored = safeStorageGet(ACTIVE_SPECIES_KEY) as MalangSpeciesId | null;
+  const owned = loadOwnedSpecies();
+  if (stored && stored in MALANG_SPECIES && (owned.includes(stored) || getActiveRental()?.speciesId === stored)) {
+    return stored;
+  }
+  return owned[0] ?? DEFAULT_SPECIES_ID;
+}
+
 export default function App() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [activeSection, setActiveSection] = useState<MenuSection | null>(null);
@@ -140,15 +150,18 @@ export default function App() {
   const [previewItem, setPreviewItem] = useState<ShopItem | null>(null);
   const [itemSort, setItemSort] = useState<ItemSort>("mbti");
   const [backgroundId, setBackgroundId] = useState(readStoredBackground);
-  const [activeSpeciesId, setActiveSpeciesId] = useState<MalangSpeciesId>(DEFAULT_SPECIES_ID);
+  const [activeSpeciesId, setActiveSpeciesId] = useState<MalangSpeciesId>(readStoredActiveSpecies);
   const [bgSuggestion, setBgSuggestion] = useState<{ speciesId: MalangSpeciesId; backgroundId: string } | null>(null);
   const [affectionIntroOpen, setAffectionIntroOpen] = useState(false);
   const [adLoadingSpeciesId, setAdLoadingSpeciesId] = useState<MalangSpeciesId | null>(null);
+  // 앱인토스 정책: 광고 제한(1005) 상태에서는 광고 버튼을 숨긴다.
+  const [adRestricted, setAdRestricted] = useState(() => adsBridge.isRestricted());
   const [adNotice, setAdNotice] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const [notificationOn, setNotificationOn] = useState(() => getNotificationConsent());
   const [notificationNotice, setNotificationNotice] = useState<string | null>(null);
   const [rewardBurst, setRewardBurst] = useState(0);
+  const [mainToast, setMainToast] = useState<string | null>(null);
   const background =
     backgroundOptions.find((option) => option.id === backgroundId) ??
     backgroundOptions.find((option) => option.id === DEFAULT_BACKGROUND_ID) ??
@@ -161,6 +174,7 @@ export default function App() {
     rental,
     justUnlocked,
     completedMissionTitles,
+    completedMissionRewardSpecies,
     needsStarterChoice,
     nextUnlockTarget,
     registerAffectionTick,
@@ -192,10 +206,31 @@ export default function App() {
     refreshRental();
   }, [refreshRental]);
 
+  // 마지막으로 만진 캐릭터를 저장해 재방문 시 그대로 이어서 만난다.
+  useEffect(() => {
+    safeStorageSet(ACTIVE_SPECIES_KEY, activeSpeciesId);
+  }, [activeSpeciesId]);
+
+  useEffect(() => {
+    if (!mainToast) return;
+    const timer = window.setTimeout(() => setMainToast(null), 3600);
+    return () => window.clearTimeout(timer);
+  }, [mainToast]);
+
   // 앱인토스 규정: 인앱 광고는 미리 로드해 둔다.
   useEffect(() => {
     const timer = window.setTimeout(() => adsBridge.preload(), 1200);
     return () => window.clearTimeout(timer);
+  }, []);
+
+  useEffect(() => adsBridge.subscribeRestricted(setAdRestricted), []);
+
+  // BGM/ambience start on the first touch even when the effects toggle
+  // is off (the two toggles are independent).
+  useEffect(() => {
+    const unlockAudio = () => { void soundEngine.unlock().catch(() => undefined); };
+    window.addEventListener("pointerdown", unlockAudio, { once: true, passive: true });
+    return () => window.removeEventListener("pointerdown", unlockAudio);
   }, []);
 
   // Preload the current and recommended backgrounds while idle so switching
@@ -239,6 +274,20 @@ export default function App() {
     }, 1_000);
     return () => window.clearInterval(id);
   }, [rental, refreshRental]);
+
+  const focusPercent = focusSpecies ? Math.floor(progressMap[focusSpecies] ?? 0) : 0;
+  const prevFocusRef = useRef<{ species: MalangSpeciesId | null; percent: number }>({ species: null, percent: 0 });
+  const [percentGain, setPercentGain] = useState<{ id: number; amount: number } | null>(null);
+  useEffect(() => {
+    const prev = prevFocusRef.current;
+    if (prev.species === focusSpecies && focusPercent > prev.percent) {
+      setPercentGain({ id: Date.now(), amount: focusPercent - prev.percent });
+      const timer = window.setTimeout(() => setPercentGain(null), 1600);
+      prevFocusRef.current = { species: focusSpecies, percent: focusPercent };
+      return () => window.clearTimeout(timer);
+    }
+    prevFocusRef.current = { species: focusSpecies, percent: focusPercent };
+  }, [focusSpecies, focusPercent]);
 
   const rentalRemainingMs = rental ? Math.max(0, rental.expiresAt - now) : 0;
   const rentalRemainingLabel = (() => {
@@ -317,7 +366,11 @@ export default function App() {
       if (result === "earned") {
         celebrate("boost");
         grantRental(speciesId);
-        setAdNotice("광고 시청 완료! 5분 동안 체험할 수 있어요. 보관함에서 만나보세요.");
+        // 체험 시간이 메뉴 안에서 녹지 않게 바로 그 콩떡이로 전환한다.
+        setActiveSpeciesId(speciesId);
+        setMenuOpen(false);
+        setActiveSection(null);
+        setMainToast(`체험 시작! 5분 동안 ${MALANG_SPECIES[speciesId].displayName}를 만져보세요.`);
       } else if (result === "no-reward") {
         setAdNotice("광고를 끝까지 보지 않아 체험이 시작되지 않았어요.");
       } else if (result === "unsupported") {
@@ -456,6 +509,61 @@ export default function App() {
     setPreviewItem(null);
   };
 
+  // 모달 큐: 한 번에 하나만 보여주고, 닫으면 다음 안내가 이어서 뜬다.
+  const activeModal = needsStarterChoice
+    ? "starter"
+    : justUnlocked
+      ? "unlock"
+      : updateNoticeOpen
+        ? "update"
+        : affectionIntroOpen
+          ? "affection"
+          : hapticNoticeOpen
+            ? "haptic"
+            : previewItem
+              ? "preview"
+              : bgSuggestion
+                ? "bg"
+                : null;
+
+  // Modal focus trap: move focus into the dialog when it opens and keep
+  // Tab cycling inside it, so keyboard users cannot operate the canvas
+  // or menu behind the modal. Focus returns to the previous element on
+  // close.
+  useEffect(() => {
+    if (!activeModal) return;
+    const dialog = document.querySelector<HTMLElement>("[role='dialog']");
+    if (!dialog) return;
+    const previouslyFocused = document.activeElement as HTMLElement | null;
+    const focusables = () =>
+      Array.from(dialog.querySelectorAll<HTMLElement>("button:not([disabled]), [href], input, summary, [tabindex]:not([tabindex='-1'])"))
+        .filter((element) => element.offsetParent !== null);
+    const initial = focusables()[0];
+    initial?.focus();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Tab") return;
+      const items = focusables();
+      if (items.length === 0) { event.preventDefault(); return; }
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      } else if (!dialog.contains(document.activeElement)) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", onKeyDown, true);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown, true);
+      previouslyFocused?.focus?.();
+    };
+  }, [activeModal]);
+
   const activeTitle = activeSection === "collection" ? "보관함" : activeSection === "shop" ? "도감" : activeSection === "progress" ? "달성도" : activeSection === "settings" ? "설정" : "메뉴";
 
   return (
@@ -494,19 +602,10 @@ export default function App() {
         key={activeSpeciesId}
         speciesId={activeSpeciesId}
         onAffectionTick={registerAffectionTick}
-        paused={
-          menuOpen ||
-          needsStarterChoice ||
-          updateNoticeOpen ||
-          hapticNoticeOpen ||
-          affectionIntroOpen ||
-          previewItem !== null ||
-          bgSuggestion !== null ||
-          justUnlocked !== null
-        }
+        paused={menuOpen || activeModal !== null}
       />
       <TouchEffects speciesId={activeSpeciesId} />
-      {needsStarterChoice && (
+      {activeModal === "starter" && (
         <div className="starter-choice-backdrop" role="dialog" aria-modal="true" aria-label="나만의 콩떡이 고르기">
           <section className="starter-choice">
             <span className="update-notice-kicker">처음 오셨나요?</span>
@@ -537,11 +636,11 @@ export default function App() {
       )}
       {completedMissionTitles.length > 0 && (
         <div className="mission-toast" role="status" aria-live="polite">
-          <span>미션 완료! {completedMissionTitles.join(", ")} 달성도가 올랐어요.</span>
+          <span>미션 완료! {completedMissionTitles.join(", ")}{completedMissionRewardSpecies ? ` · ${MALANG_SPECIES[completedMissionRewardSpecies].displayName} 달성도가 올랐어요.` : " 달성도가 올랐어요."}</span>
           <button type="button" onClick={dismissMissionToast} aria-label="미션 알림 닫기">×</button>
         </div>
       )}
-      {updateNoticeOpen && !needsStarterChoice && (
+      {activeModal === "update" && (
         <div className="update-notice-backdrop" role="dialog" aria-modal="true" aria-label="콩떡이 이용 안내">
           <section className="update-notice">
             <span className="update-notice-kicker">처음 오셨나요?</span>
@@ -549,7 +648,7 @@ export default function App() {
             <div className="first-guide-section">
               <b>콩떡이 바꾸기</b>
               <ol>
-                <li><span>1</span>오른쪽 위 <em>메뉴</em> 누르기</li>
+                <li><span>1</span>아래 <em>보관함</em> 누르기</li>
                 <li><span>2</span><em>보관함</em>에서 원하는 콩떡이 고르기</li>
                 <li><span>3</span><em>이 콩떡이 만지기</em> 누르기</li>
               </ol>
@@ -579,7 +678,7 @@ export default function App() {
           </span>
         </div>
       )}
-      {hapticNoticeOpen && (
+      {activeModal === "haptic" && (
         <div className="haptic-notice-backdrop" role="dialog" aria-modal="true" aria-label="진동 안내">
           <section className="haptic-notice">
             <strong>진동을 켜면 콩떡이가 더 잘 느껴져요</strong>
@@ -595,7 +694,7 @@ export default function App() {
           </section>
         </div>
       )}
-      {previewItem && (
+      {activeModal === "preview" && previewItem && (
         <div className="preview-info-backdrop" role="dialog" aria-modal="true" aria-label="광고 체험 안내">
           <section className="preview-info">
             {previewItem.speciesId && <SpeciesThumbnail speciesId={previewItem.speciesId} className="modal-thumbnail" />}
@@ -606,7 +705,7 @@ export default function App() {
           </section>
         </div>
       )}
-      {bgSuggestion && (
+      {activeModal === "bg" && bgSuggestion && (
         <div className="bg-suggestion-backdrop" role="dialog" aria-modal="true" aria-label="추천 배경 안내">
           <section className="bg-suggestion">
             <strong>{shopItems.find((item) => item.speciesId === bgSuggestion.speciesId)?.name}에게 어울리는 배경으로 바꿀까요?</strong>
@@ -618,7 +717,7 @@ export default function App() {
           </section>
         </div>
       )}
-      {affectionIntroOpen && (
+      {activeModal === "affection" && (
         <div className="affection-intro-backdrop" role="dialog" aria-modal="true" aria-label="친밀도 안내">
           <section className="affection-intro">
             <strong>달성도가 자라나요</strong>
@@ -627,7 +726,7 @@ export default function App() {
           </section>
         </div>
       )}
-      {justUnlocked && (
+      {activeModal === "unlock" && justUnlocked && (
         <div className="unlock-announcement-backdrop" role="dialog" aria-modal="true" aria-label="새로운 콩떡이 안내">
           <section className="unlock-announcement">
             <SpeciesThumbnail speciesId={justUnlocked} className="modal-thumbnail" />
@@ -648,6 +747,27 @@ export default function App() {
               </button>
             </div>
           </section>
+        </div>
+      )}
+      {!menuOpen && focusSpecies && !needsStarterChoice && (
+        <button
+          type="button"
+          className="progress-chip"
+          aria-label={`${MALANG_SPECIES[focusSpecies].displayName} 달성도 ${focusPercent}%, 달성도 탭 열기`}
+          onClick={() => { openMenu(); setActiveSection("progress"); }}
+        >
+          <SpeciesThumbnail speciesId={focusSpecies} className="progress-chip-thumbnail" />
+          <span className="progress-chip-copy">
+            <span>{MALANG_SPECIES[focusSpecies].displayName} {focusPercent}%</span>
+            <span className="affection-bar" aria-hidden="true"><span style={{ width: focusPercent + "%" }} /></span>
+          </span>
+          {percentGain && <span className="percent-gain" key={percentGain.id}>+{percentGain.amount}%</span>}
+        </button>
+      )}
+      {mainToast && !menuOpen && (
+        <div className="mission-toast" role="status" aria-live="polite">
+          <span>{mainToast}</span>
+          <button type="button" onClick={() => setMainToast(null)} aria-label="알림 닫기">×</button>
         </div>
       )}
       <button className="menu-button" type="button" onClick={toggleMenu} aria-label="메뉴 열기">
@@ -845,6 +965,7 @@ export default function App() {
                 <span>{ownedSpecies.length}종과 함께하고 있어요 · 미션과 놀이로 채우면 해금돼요</span>
               </div>
               {adNotice && <p className="ad-notice" role="status" aria-live="polite">{adNotice}</p>}
+              {adRestricted && <p className="ad-notice" role="status">광고는 아직 준비 중이에요. 미션과 놀이로도 모든 콩떡이를 만날 수 있어요.</p>}
               <section className="mission-panel" aria-label="오늘의 미션">
                 <strong>오늘의 미션</strong>
                 <span>오늘 놀아준 시간 {Math.floor(daily.playMs / 60_000)}분 {Math.floor((daily.playMs % 60_000) / 1000)}초 · 보상은 집중 중인 콩떡이에게 가요</span>
@@ -880,12 +1001,16 @@ export default function App() {
                         <button type="button" disabled={focusSpecies === speciesId} onClick={() => { playSoftTap(); selectFocusSpecies(speciesId); }}>
                           {focusSpecies === speciesId ? "집중 중" : "이 콩떡이에 집중"}
                         </button>
-                        <button type="button" disabled={adLoadingSpeciesId !== null || boostsLeft <= 0} onClick={() => handleAdBoost(speciesId)}>
-                          {adLoadingSpeciesId === speciesId ? "광고 불러오는 중…" : boostsLeft > 0 ? `광고 보고 +${AD_BOOST_PERCENT}% (오늘 ${boostsLeft}번 남음)` : "오늘 광고 부스트 완료"}
-                        </button>
-                        <button type="button" disabled={adLoadingSpeciesId !== null} onClick={() => item && handleWatchAd(item)}>
-                          광고 보고 5분 체험하기
-                        </button>
+                        {!adRestricted && (
+                          <>
+                            <button type="button" disabled={adLoadingSpeciesId !== null || boostsLeft <= 0} onClick={() => handleAdBoost(speciesId)}>
+                              {adLoadingSpeciesId === speciesId ? "광고 불러오는 중…" : boostsLeft > 0 ? `광고 보고 +${AD_BOOST_PERCENT}% (오늘 ${boostsLeft}번 남음)` : "오늘 광고 부스트 완료"}
+                            </button>
+                            <button type="button" disabled={adLoadingSpeciesId !== null} onClick={() => item && handleWatchAd(item)}>
+                              광고 보고 5분 체험하기
+                            </button>
+                          </>
+                        )}
                       </div>
                     </article>
                   );
@@ -904,6 +1029,7 @@ export default function App() {
               {adNotice && (
                 <p className="ad-notice" role="status" aria-live="polite">{adNotice}</p>
               )}
+              {adRestricted && <p className="ad-notice" role="status">광고 체험은 아직 준비 중이에요. 달성도를 채우면 광고 없이도 만날 수 있어요.</p>}
               <div className="item-sort" role="group" aria-label="도감 정렬">
                 <span>정렬</span>
                 <button type="button" className={itemSort === "mbti" ? "selected" : ""} aria-pressed={itemSort === "mbti"} onClick={() => { playSoftTap(); setItemSort("mbti"); }}>IN · EN · IS · ES</button>
@@ -932,7 +1058,7 @@ export default function App() {
                       </div>
                       <div className="shop-preview-actions">
                         <button type="button" disabled>{label}</button>
-                        {status === "locked" && (
+                        {status === "locked" && !adRestricted && (
                           <button
                             type="button"
                             disabled={adLoadingSpeciesId !== null}

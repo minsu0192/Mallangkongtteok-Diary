@@ -269,6 +269,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     const heartParticles: Array<{ sprite: THREE.Sprite; born: number; velocity: THREE.Vector3 }> = [];
     let rabbitCursor = 0;
     let nextRabbitAt = 0;
+    let nextIdleRabbitAt = performance.now() + 6000;
     // Camera is orthographic (see below), so animating a rabbit's z from
     // behind the moon's disc to in front of it — at a fixed rim XY — pops it
     // into view via z-buffer occlusion alone, with no XY/scale distortion.
@@ -1106,10 +1107,12 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         }
       }
       if (speciesId === "fullMoon" && rabbitParticles.length > 0) {
-        if ((linearVelocity.length() > BLOB_RADIUS * 0.24 || activeGrabs.length > 0) && now >= nextRabbitAt) {
+        // 대기 중에도 6~9초마다 토끼 한 마리가 빼꼼 인사한다(소리 없음).
+        const idlePeek = activeGrabs.length === 0 && linearVelocity.length() <= BLOB_RADIUS * 0.24 && now >= nextIdleRabbitAt;
+        if (((linearVelocity.length() > BLOB_RADIUS * 0.24 || activeGrabs.length > 0) && now >= nextRabbitAt) || idlePeek) {
           const rabbit = rabbitParticles[rabbitCursor % rabbitParticles.length]; rabbitCursor += 1; rabbit.born = now;
           rabbit.object.visible = true;
-          soundEngine.playRabbitPop();
+          if (!idlePeek) soundEngine.playRabbitPop();
           // Spawn on the moon's rim, biased to the upper ~250° arc (top +
           // both sides, never straight below), so each rabbit visibly hops
           // out from behind a specific point on the disc's edge.
@@ -1121,6 +1124,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
           );
           rabbit.velocity.set(Math.cos(angle) * (0.35 + Math.random() * 0.35), 0.55 + Math.random() * 0.5, 0);
           nextRabbitAt = now + 140;
+          if (idlePeek) nextIdleRabbitAt = now + 6000 + Math.random() * 3000;
         }
         for (const rabbit of rabbitParticles) {
           if (!rabbit.object.visible) continue;
