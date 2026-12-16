@@ -6,7 +6,8 @@ import { useMalangProgress } from "./useMalangProgress";
 import { AD_BOOST_DAILY_LIMIT, AD_BOOST_PERCENT, DAILY_MISSIONS, STARTER_CHOICES, adBoostsUsedToday, getUnlockQueue, hasSeenAffectionIntro, markAffectionIntroSeen } from "./malangProgress";
 import { adsBridge, type RewardAdResult } from "./adsBridge";
 import { safeStorageGet, safeStorageSet } from "./safeStorage";
-import { getSoundEnabled, setSoundEnabled, soundEngine } from "./soundEngine";
+import { getMusicEnabled, getSoundEnabled, setMusicEnabled, setSoundEnabled, soundEngine, type AmbienceKind } from "./soundEngine";
+import TouchEffects from "./TouchEffects";
 import { getNotificationConsent, isNotificationConfigured, requestNotificationConsent } from "./notificationBridge";
 import { preloadBackground, preloadBackgroundsWhenIdle } from "./backgrounds";
 
@@ -130,6 +131,7 @@ export default function App() {
   const [activeSection, setActiveSection] = useState<MenuSection | null>(null);
   const [hapticsOn, setHapticsOn] = useState(() => getHapticsEnabled());
   const [soundsOn, setSoundsOn] = useState(() => getSoundEnabled());
+  const [musicOn, setMusicOn] = useState(() => getMusicEnabled());
   const [hapticNoticeOpen, setHapticNoticeOpen] = useState(false);
   const [updateNoticeOpen, setUpdateNoticeOpen] = useState(() =>
     safeStorageGet(UPDATE_NOTICE_DISMISSED_KEY) !== "true"
@@ -200,6 +202,16 @@ export default function App() {
   useEffect(() => {
     preloadBackgroundsWhenIdle([backgroundId, RECOMMENDED_BACKGROUND[activeSpeciesId]]);
   }, [backgroundId, activeSpeciesId]);
+
+  // Background ambience follows the scene: waves / birds / crickets / room tone.
+  useEffect(() => {
+    const ambienceByBackground: Record<string, AmbienceKind> = {
+      sea: "sea", outdoorPool: "sea",
+      meadow: "forest", potatoField: "forest", peachOrchard: "forest", japan: "forest", amusementPark: "forest",
+      space: "night", moonNight: "night", bearAurora: "night", launchPad: "night",
+    };
+    soundEngine.setAmbience(ambienceByBackground[backgroundId] ?? "indoor");
+  }, [backgroundId]);
 
   const celebrate = (kind: "unlock" | "mission" | "boost") => {
     soundEngine.playReward(kind);
@@ -379,6 +391,13 @@ export default function App() {
     }
   };
 
+  const toggleMusic = () => {
+    const next = !musicOn;
+    setMusicOn(next);
+    setMusicEnabled(next);
+    if (next) void soundEngine.unlock().catch(() => undefined);
+  };
+
   const toggleNotification = () => {
     playSoftTap();
     if (notificationOn) {
@@ -471,6 +490,7 @@ export default function App() {
         <span className="sea-sparkle sparkle-b" />
       </div>
       <MalangCharacter3D key={activeSpeciesId} speciesId={activeSpeciesId} onAffectionTick={registerAffectionTick} />
+      <TouchEffects speciesId={activeSpeciesId} />
       {needsStarterChoice && (
         <div className="starter-choice-backdrop" role="dialog" aria-modal="true" aria-label="나만의 콩떡이 고르기">
           <section className="starter-choice">
@@ -712,6 +732,15 @@ export default function App() {
               </div>
               <div className="settings-row">
                 <div>
+                  <strong>배경음악</strong>
+                  <span>오르골 BGM과 배경 소리(파도·새소리·풀벌레)가 흘러요</span>
+                </div>
+                <button className={musicOn ? "toggle-button on" : "toggle-button"} type="button" onClick={toggleMusic} aria-pressed={musicOn}>
+                  <span>{musicOn ? "ON" : "OFF"}</span>
+                </button>
+              </div>
+              <div className="settings-row">
+                <div>
                   <strong>콩떡이 알림</strong>
                   <span>{isNotificationConfigured() ? "새 콩떡이와 체험 종료 같은 기능성 알림을 받아요" : "알림 기능은 준비 중이에요"}</span>
                   {notificationNotice && <span role="status">{notificationNotice}</span>}
@@ -753,7 +782,7 @@ export default function App() {
               </div>
               <details className="settings-row">
                 <summary><strong>개인정보처리방침</strong></summary>
-                <p>이 앱은 회원가입 없이 이용할 수 있으며, 이름·연락처 등 개인정보를 수집하지 않습니다. 보유한 콩떡이, 친밀도, 배경·진동·효과음 설정은 기기 안 저장소(localStorage)에만 저장되고 서버로 전송되지 않습니다.</p>
+                <p>이 앱은 회원가입 없이 이용할 수 있으며, 이름·연락처 등 개인정보를 수집하지 않습니다. 보유한 콩떡이, 친밀도, 배경·진동·효과음·배경음악 설정은 기기 안 저장소(localStorage)에만 저장되고 서버로 전송되지 않습니다.</p>
                 <p>광고를 시청하는 경우 토스애즈 등 광고 사업자가 광고 제공을 위해 광고 식별자 등을 처리할 수 있으며, 이는 해당 사업자의 개인정보처리방침을 따릅니다. 오류 분석 도구(Sentry)를 사용하는 빌드에서는 오류 정보가 전송될 수 있습니다.</p>
                 <p>알림 받기에 동의한 경우 토스 앱 푸시·알림으로 기능성 알림이 발송될 수 있으며, 동의 철회는 토스 앱 전체 탭 &gt; 설정 &gt; 알림 &gt; 서비스별 알림에서 할 수 있습니다. 광고·혜택 안내 같은 마케팅 알림은 보내지 않습니다.</p>
                 <p>저장된 데이터는 아래 데이터 초기화로 언제든 삭제할 수 있습니다. 문의: minsu0192@naver.com</p>

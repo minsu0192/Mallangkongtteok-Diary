@@ -721,7 +721,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       void soundEngine.unlock();
       const voiceNow = event.timeStamp || performance.now();
       if (speciesId === "clock") soundEngine.playAlarm();
-      const characterVoiceReady = speciesId === "donut" && voiceNow - lastCharacterVoiceAt >= 450;
+      const characterVoiceReady = voiceNow - lastCharacterVoiceAt >= 900;
       if (characterVoiceReady) {
         lastCharacterVoiceAt = voiceNow;
         soundEngine.playCharacterVoice(speciesId, event.pressure >= 0.72);
