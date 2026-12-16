@@ -115,7 +115,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
   const isWaterMochi = speciesId === "waterMochi";
   const isCloud = speciesId === "cloud";
   const isSoap = speciesId === "soap";
-  const displayScale = speciesId === "beachBall" ? 0.88 : isWaterMochi ? 0.94 : isCloud ? 0.94 : isSoap ? 0.82 : speciesId === "custard" ? 0.84 : speciesId === "chocolateIceCream" ? 1.08 : speciesId === "rocket" ? 0.5 : speciesId === "fullMoon" ? 0.8 : 1;
+  const displayScale = speciesId === "beachBall" ? 0.88 : isWaterMochi ? 0.94 : isCloud ? 0.94 : isSoap ? 0.82 : speciesId === "custard" ? 0.84 : speciesId === "chocolateIceCream" ? 1.08 : speciesId === "rocket" ? 0.5 : speciesId === "fullMoon" ? 0.74 : 1;
   const proxySphereRadius = BLOB_RADIUS * 1.06 * Math.max(species.geometryShape.xScale, 1) * displayScale;
   const interaction = species.interaction;
   const arcadeLaunch = species.arcadeLaunch;
@@ -268,6 +268,18 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     let moonLeftEar: THREE.Group | null = null;
     let moonRightEar: THREE.Group | null = null;
     let moonCrescent: THREE.Group | null = null;
+    let moonScarf: THREE.Group | null = null;
+    let moonScarfTail: THREE.Group | null = null;
+    let moonLeftFoot: THREE.Group | null = null;
+    let moonRightFoot: THREE.Group | null = null;
+    // Vertices sampled every frame so the scarf ring hugs the deformed body
+    // (center + radii) instead of floating at a fixed size/position.
+    let moonScarfAnchors: number[] = [];
+    let moonScarfRest = { centerY: -0.78, radiusX: 1.1, radiusZ: 1.15 };
+    // Rest-pose extreme vertices: their current spread is the body's actual
+    // squash/stretch, shared by every bunny part so nothing moves separately.
+    let moonExtremeVertices: number[] = [];
+    let moonRestSpread = { width: 1, height: 1 };
     const rabbitParticles: Array<{ object: THREE.Group; born: number; velocity: THREE.Vector3 }> = [];
     const heartParticles: Array<{ sprite: THREE.Sprite; born: number; velocity: THREE.Vector3 }> = [];
     let rabbitCursor = 0;
@@ -402,36 +414,40 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       clockRightFoot = new THREE.Mesh(footG, metalM);
     }
     if (speciesId === "fullMoon") {
-      // Illustration-style prototype: white bunny body (see malangSpecies)
-      // with long ears, a small gold crescent on the forehead and a pink
-      // scarf, instead of the old yellow moon ball with craters.
-      const furM = new THREE.MeshPhysicalMaterial({ color: "#fffaf6", roughness: 0.62, clearcoat: 0.12, clearcoatRoughness: 0.5 });
-      const innerEarM = new THREE.MeshPhysicalMaterial({ color: "#f6b8c9", roughness: 0.7, clearcoat: 0.08 });
-      const goldM = new THREE.MeshPhysicalMaterial({ color: "#e9c46a", roughness: 0.35, metalness: 0.35, clearcoat: 0.4, emissive: "#caa64b", emissiveIntensity: 0.12 });
-      const scarfM = new THREE.MeshPhysicalMaterial({ color: "#f4a7bc", roughness: 0.82, clearcoat: 0.04 });
-      const scarfDarkM = new THREE.MeshPhysicalMaterial({ color: "#e88ca6", roughness: 0.82, clearcoat: 0.04 });
-      const earG = new THREE.CapsuleGeometry(0.21, 0.72, 8, 18);
-      const innerEarG = new THREE.CapsuleGeometry(0.11, 0.5, 8, 14);
-      const scarfRingG = new THREE.TorusGeometry(1.12, 0.21, 18, 56);
-      const scarfTailG = new THREE.CapsuleGeometry(0.17, 0.44, 8, 16);
+      // Less moon, more bunny: egg-shaped cream body (see malangSpecies),
+      // long ears, little feet, a low pink scarf, and only a small crescent
+      // hairpin on one side of the forehead.
+      const furM = new THREE.MeshPhysicalMaterial({ color: "#fffaf6", roughness: 0.66, clearcoat: 0.08, clearcoatRoughness: 0.55 });
+      const innerEarM = new THREE.MeshPhysicalMaterial({ color: "#f6b8c9", roughness: 0.72, clearcoat: 0.05 });
+      const goldM = new THREE.MeshPhysicalMaterial({ color: "#ecd28f", roughness: 0.42, metalness: 0.22, clearcoat: 0.3, emissive: "#caa64b", emissiveIntensity: 0.04 });
+      const scarfM = new THREE.MeshPhysicalMaterial({ color: "#f4a7bc", roughness: 0.85, clearcoat: 0.03 });
+      const scarfDarkM = new THREE.MeshPhysicalMaterial({ color: "#e88ca6", roughness: 0.85, clearcoat: 0.03 });
+      const padM = new THREE.MeshPhysicalMaterial({ color: "#f7c3d2", roughness: 0.75, clearcoat: 0.04 });
+      const earG = new THREE.CapsuleGeometry(0.19, 0.94, 8, 18);
+      const innerEarG = new THREE.CapsuleGeometry(0.105, 0.7, 8, 14);
+      const scarfRingG = new THREE.TorusGeometry(1.08, 0.17, 18, 56);
+      const scarfTailG = new THREE.CapsuleGeometry(0.16, 0.42, 8, 16);
+      const footG = new THREE.SphereGeometry(0.27, 18, 14);
+      const padG = new THREE.SphereGeometry(0.13, 14, 10);
       const crescentShape = new THREE.Shape();
       crescentShape.absarc(0, 0, 0.18, Math.PI * 0.35, Math.PI * 1.65, false);
       crescentShape.bezierCurveTo(-0.03, -0.09, -0.03, 0.09, Math.cos(Math.PI * 0.35) * 0.18, Math.sin(Math.PI * 0.35) * 0.18);
       const crescentG = new THREE.ExtrudeGeometry(crescentShape, { depth: 0.05, steps: 1, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.02, bevelSegments: 3 });
       crescentG.center();
-      accessoryMaterials.push(furM, innerEarM, goldM, scarfM, scarfDarkM);
-      accessoryGeometries.push(earG, innerEarG, scarfRingG, scarfTailG, crescentG);
+      accessoryMaterials.push(furM, innerEarM, goldM, scarfM, scarfDarkM, padM);
+      accessoryGeometries.push(earG, innerEarG, scarfRingG, scarfTailG, footG, padG, crescentG);
 
       const buildEar = (side: number) => {
         const ear = new THREE.Group();
         const outer = new THREE.Mesh(earG, furM);
-        outer.position.y = 0.46;
-        outer.scale.set(1, 1, 0.55);
+        outer.position.y = 0.58;
+        outer.scale.set(1, 1, 0.52);
         const inner = new THREE.Mesh(innerEarG, innerEarM);
-        inner.position.set(0, 0.46, 0.1);
-        inner.scale.set(1, 1, 0.32);
+        inner.position.set(0, 0.58, 0.09);
+        inner.scale.set(1, 1, 0.3);
         ear.add(outer, inner);
-        ear.rotation.z = side * -0.14;
+        // One ear tips a touch further than the other, like the illustration.
+        ear.rotation.z = side * (side < 0 ? -0.13 : -0.2);
         return ear;
       };
       moonLeftEar = buildEar(-1);
@@ -439,25 +455,78 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
 
       moonCrescent = new THREE.Group();
       const crescent = new THREE.Mesh(crescentG, goldM);
-      crescent.rotation.z = -0.25;
-      crescent.scale.setScalar(1.3);
+      crescent.rotation.z = -0.35;
+      crescent.scale.setScalar(0.78);
       moonCrescent.add(crescent);
 
+      moonScarf = new THREE.Group();
       const scarfRing = new THREE.Mesh(scarfRingG, scarfM);
-      scarfRing.position.set(0, -0.62, 0.08);
-      scarfRing.rotation.x = Math.PI / 2 - 0.22;
-      scarfRing.scale.set(1, 1.04, 1);
-      mesh.add(scarfRing);
+      scarfRing.rotation.x = Math.PI / 2 - 0.18;
+      moonScarf.add(scarfRing);
+      moonScarf.position.set(0, -0.78, 0);
+      mesh.add(moonScarf);
+
+      moonScarfTail = new THREE.Group();
       const scarfTail = new THREE.Mesh(scarfTailG, scarfM);
-      scarfTail.position.set(0.6, -0.98, 0.98);
-      scarfTail.rotation.z = 0.22;
+      scarfTail.position.set(0.05, -0.24, 0.06);
+      scarfTail.rotation.z = 0.18;
       scarfTail.scale.set(1, 1, 0.55);
-      mesh.add(scarfTail);
       const scarfTailStripe = new THREE.Mesh(scarfTailG, scarfDarkM);
-      scarfTailStripe.position.set(0.68, -1.22, 0.99);
-      scarfTailStripe.rotation.z = 0.22;
+      scarfTailStripe.position.set(0.13, -0.46, 0.07);
+      scarfTailStripe.rotation.z = 0.18;
       scarfTailStripe.scale.set(1.02, 0.32, 0.57);
-      mesh.add(scarfTailStripe);
+      moonScarfTail.add(scarfTail, scarfTailStripe);
+
+      const buildFoot = () => {
+        const foot = new THREE.Group();
+        const sole = new THREE.Mesh(footG, furM);
+        sole.scale.set(1, 0.58, 1.3);
+        const pad = new THREE.Mesh(padG, padM);
+        pad.position.set(0, -0.03, 0.3);
+        pad.scale.set(1, 0.72, 0.42);
+        foot.add(sole, pad);
+        return foot;
+      };
+      moonLeftFoot = buildFoot();
+      moonRightFoot = buildFoot();
+
+      // Sample the rest pose: extreme vertices (squash/stretch spread) and
+      // the four scarf-ring anchor vertices (left/right/front/back).
+      const nearestVertex = (x: number, y: number, z: number) => {
+        let closest = 0;
+        let closestDistance = Infinity;
+        for (let i = 0; i < build.vertexCount; i += 1) {
+          const o = i * 3;
+          const d = (build.restPositions[o] - x) ** 2 + (build.restPositions[o + 1] - y) ** 2 + (build.restPositions[o + 2] - z) ** 2;
+          if (d < closestDistance) { closest = i; closestDistance = d; }
+        }
+        return closest;
+      };
+      let leftV = 0, rightV = 0, topV = 0, bottomV = 0;
+      for (let i = 1; i < build.vertexCount; i += 1) {
+        const o = i * 3;
+        if (build.restPositions[o] < build.restPositions[leftV * 3]) leftV = i;
+        if (build.restPositions[o] > build.restPositions[rightV * 3]) rightV = i;
+        if (build.restPositions[o + 1] > build.restPositions[topV * 3 + 1]) topV = i;
+        if (build.restPositions[o + 1] < build.restPositions[bottomV * 3 + 1]) bottomV = i;
+      }
+      moonExtremeVertices = [leftV, rightV, topV, bottomV];
+      moonRestSpread = {
+        width: Math.max(0.001, build.restPositions[rightV * 3] - build.restPositions[leftV * 3]),
+        height: Math.max(0.001, build.restPositions[topV * 3 + 1] - build.restPositions[bottomV * 3 + 1])
+      };
+      moonScarfAnchors = [
+        nearestVertex(-1.1, -0.78, 0),
+        nearestVertex(1.1, -0.78, 0),
+        nearestVertex(0, -0.78, 1.15),
+        nearestVertex(0, -0.78, -1.15)
+      ];
+      const [sl, sr, sf, sb] = moonScarfAnchors;
+      moonScarfRest = {
+        centerY: (build.restPositions[sl * 3 + 1] + build.restPositions[sr * 3 + 1]) / 2,
+        radiusX: Math.max(0.001, (build.restPositions[sr * 3] - build.restPositions[sl * 3]) / 2),
+        radiusZ: Math.max(0.001, (build.restPositions[sf * 3 + 2] - build.restPositions[sb * 3 + 2]) / 2)
+      };
     }
     const surfaceAttachments: Array<{ object: THREE.Object3D; vertex: number; lift: number; baseScale: THREE.Vector3; orientationOffset: THREE.Quaternion }> = [];
     const attachToSurface = (object: THREE.Object3D, anchor: THREE.Vector3, lift: number) => {
@@ -485,9 +554,12 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     if (rocketLeftFin) attachToSurface(rocketLeftFin, new THREE.Vector3(-0.64, -0.9, 0), 0.08);
     if (rocketRightFin) attachToSurface(rocketRightFin, new THREE.Vector3(0.64, -0.9, 0), 0.08);
     if (rocketFlame) attachToSurface(rocketFlame, new THREE.Vector3(0, -1.3, 0), 0.42);
-    if (moonLeftEar) attachToSurface(moonLeftEar, new THREE.Vector3(-0.52, 1.22, 0.18), 0.02);
-    if (moonRightEar) attachToSurface(moonRightEar, new THREE.Vector3(0.52, 1.22, 0.18), 0.02);
-    if (moonCrescent) attachToSurface(moonCrescent, new THREE.Vector3(0, 1.02, 0.96), 0.05);
+    if (moonLeftEar) attachToSurface(moonLeftEar, new THREE.Vector3(-0.46, 1.3, 0.14), 0.0);
+    if (moonRightEar) attachToSurface(moonRightEar, new THREE.Vector3(0.46, 1.3, 0.14), 0.0);
+    if (moonCrescent) attachToSurface(moonCrescent, new THREE.Vector3(0.32, 1.16, 0.78), 0.04);
+    if (moonScarfTail) attachToSurface(moonScarfTail, new THREE.Vector3(0.52, -0.9, 0.98), 0.03);
+    if (moonLeftFoot) attachToSurface(moonLeftFoot, new THREE.Vector3(-0.56, -1.3, 0.5), 0.0);
+    if (moonRightFoot) attachToSurface(moonRightFoot, new THREE.Vector3(0.56, -1.3, 0.5), 0.0);
     if (species.accessory === "leaf") {
       // Rebuild the peach topper from dedicated beveled shapes instead of a
       // stretched sphere, matching the reference icon silhouette.
@@ -712,6 +784,48 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
           .multiply(attachment.orientationOffset);
         const pressed = physics.pressDepth[attachment.vertex] / Math.max(0.001, physics.getMaxDeformation());
         attachment.object.scale.copy(attachment.baseScale).multiplyScalar(1 - Math.min(0.16, pressed * 0.16));
+      }
+      if (speciesId === "fullMoon" && moonExtremeVertices.length === 4) {
+        // Every bunny part shares the body's actual deformation: ears shorten
+        // and flop outward as the body squashes (and lengthen when stretched),
+        // the crescent/scarf tail/feet flatten with it, and the scarf ring is
+        // re-fitted to the deformed surface so nothing floats or lags behind.
+        const [leftV, rightV, topV, bottomV] = moonExtremeVertices;
+        const widthRatio = clamp((positions[rightV * 3] - positions[leftV * 3]) / moonRestSpread.width, 0.5, 1.7);
+        const heightRatio = clamp((positions[topV * 3 + 1] - positions[bottomV * 3 + 1]) / moonRestSpread.height, 0.42, 1.6);
+        const squash = clamp(1 - heightRatio, -0.35, 0.6);
+        const fold = new THREE.Quaternion();
+        const zAxis = new THREE.Vector3(0, 0, 1);
+        const applyEar = (ear: THREE.Group | null, side: number) => {
+          if (!ear) return;
+          ear.scale.set(Math.pow(widthRatio, 0.4), clamp(Math.pow(heightRatio, 0.9), 0.45, 1.4), 1);
+          fold.setFromAxisAngle(zAxis, -side * squash * 0.85);
+          ear.quaternion.multiply(fold);
+        };
+        applyEar(moonLeftEar, -1);
+        applyEar(moonRightEar, 1);
+        if (moonCrescent) moonCrescent.scale.set(Math.pow(widthRatio, 0.8), Math.pow(heightRatio, 0.8), 1);
+        if (moonScarfTail) {
+          moonScarfTail.scale.set(Math.pow(widthRatio, 0.5), clamp(Math.pow(heightRatio, 0.85), 0.5, 1.35), 1);
+          fold.setFromAxisAngle(zAxis, -squash * 0.3);
+          moonScarfTail.quaternion.multiply(fold);
+        }
+        for (const foot of [moonLeftFoot, moonRightFoot]) {
+          if (foot) foot.scale.set(Math.pow(widthRatio, 0.6), clamp(Math.pow(heightRatio, 0.5), 0.55, 1.25), 1);
+        }
+        if (moonScarf && moonScarfAnchors.length === 4) {
+          const [sl, sr, sf, sb] = moonScarfAnchors;
+          const centerX = (positions[sl * 3] + positions[sr * 3]) / 2;
+          const centerY = (positions[sl * 3 + 1] + positions[sr * 3 + 1] + positions[sf * 3 + 1] + positions[sb * 3 + 1]) / 4;
+          const centerZ = (positions[sf * 3 + 2] + positions[sb * 3 + 2]) / 2;
+          moonScarf.position.set(centerX, centerY - 0.02, centerZ);
+          moonScarf.rotation.set(0, 0, Math.atan2(positions[sr * 3 + 1] - positions[sl * 3 + 1], Math.max(0.001, positions[sr * 3] - positions[sl * 3])));
+          moonScarf.scale.set(
+            clamp(((positions[sr * 3] - positions[sl * 3]) / 2) / moonScarfRest.radiusX, 0.5, 1.8),
+            clamp(heightRatio, 0.5, 1.3),
+            clamp(((positions[sf * 3 + 2] - positions[sb * 3 + 2]) / 2) / moonScarfRest.radiusZ, 0.5, 1.8)
+          );
+        }
       }
     };
 
