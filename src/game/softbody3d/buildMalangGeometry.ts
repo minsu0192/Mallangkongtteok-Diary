@@ -360,7 +360,7 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
         // Shallow neck groove under the chin: the scarf sits in it, so the
         // wrap hugs the body instead of sticking out past the silhouette
         // like a hoop, with cheek and belly bulging gently over/under it.
-        0.075 * Math.exp(-Math.pow((t + 0.1) / 0.15, 2));
+        0.11 * Math.exp(-Math.pow((t - 0.1) / 0.13, 2));
       let bunnyY = t;
       if (bunnyY < -0.82) bunnyY = -0.82 + (bunnyY + 0.82) * 0.55;
       if (bunnyY > 0.88) bunnyY = 0.88 + (bunnyY - 0.88) * 0.88;

@@ -157,7 +157,7 @@ export function applyPlushDeformation(
 export function buildBearParts(): PlushParts {
   const furM = plushMaterial("#dda468", "#f2cb9c");
   const innerEarM = plushMaterial("#f3ddba", "#fbeed3");
-  const innerEarCoreM = plushMaterial("#e8a58e", "#f6c4b2");
+  const innerEarCoreM = plushMaterial("#eec39f", "#f6d9ba");
   const padM = plushMaterial("#f6e3c2", "#fbeed3");
 
   const earG = new THREE.SphereGeometry(0.37, 24, 18);
@@ -176,7 +176,7 @@ export function buildBearParts(): PlushParts {
     inner.scale.set(1, 1, 0.42);
     const core = new THREE.Mesh(coreG, innerEarCoreM);
     core.position.set(0, -0.02, 0.205);
-    core.scale.set(1, 1, 0.4);
+    core.scale.set(0.72, 0.72, 0.4);
     ear.add(outer, inner, core);
     ear.rotation.z = side * -0.1;
     rememberBase(ear);
@@ -345,24 +345,29 @@ export function buildCatParts(): PlushParts {
   const leftFoot = buildFoot();
   const rightFoot = buildFoot();
 
-  // 꼬리: 몸 왼쪽 뒤에서 나와 실루엣 바깥으로 감아 올라오고 끝만 검다.
-  // 곡선 전체가 몸 표면 바깥(x < -1.25 구간)에 있어 몸을 뚫지 않는다.
+  // 꼬리: 일러스트처럼 몸 왼쪽 아래 뒤에서 나와 바닥을 따라 바깥으로
+  // 빠진 뒤, 몸 실루엣과 살짝 떨어져 낮게 서고 위쪽 1/3만 검다.
+  // 예전 곡선은 몸에 너무 붙어 정면에서 검은 끝만 덩어리로 보였고
+  // 흰 부분은 몸 뒤에 숨어 있었다. 그래서 더 바깥·더 낮게 빼고
+  // 굵게 했으며, 흰 부분은 몸보다 살짝 따뜻한 톤으로 구분한다.
+  const tailFurM = plushMaterial("#f8ecdc", "#ffe9dc");
   const tailCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(-0.72, -1.08, -0.5),
-    new THREE.Vector3(-1.14, -1.04, -0.3),
-    new THREE.Vector3(-1.36, -0.72, -0.04),
-    new THREE.Vector3(-1.4, -0.34, 0.08),
-    new THREE.Vector3(-1.34, 0.02, 0.12)
+    new THREE.Vector3(-0.78, -1.1, -0.48),
+    new THREE.Vector3(-1.24, -1.16, -0.3),
+    new THREE.Vector3(-1.5, -1.02, -0.1),
+    new THREE.Vector3(-1.58, -0.68, -0.02),
+    new THREE.Vector3(-1.55, -0.42, 0.02)
   ]);
-  const tailRadius = (t: number) => 0.15 - 0.03 * t + 0.015 * Math.sin(t * Math.PI);
-  const tailWhiteG = taperedTube(tailCurve, 0, 0.78, tailRadius);
-  const tailBlackG = taperedTube(tailCurve, 0.76, 1, tailRadius);
-  const tailTipG = new THREE.SphereGeometry(0.122, 18, 14);
+  const tailRadius = (t: number) => 0.17 - 0.035 * t + 0.01 * Math.sin(t * Math.PI);
+  const tailWhiteG = taperedTube(tailCurve, 0, 0.7, tailRadius);
+  const tailBlackG = taperedTube(tailCurve, 0.68, 1, tailRadius);
+  const tailTipG = new THREE.SphereGeometry(0.136, 18, 14);
   const tail = new THREE.Group();
-  const tailWhite = new THREE.Mesh(tailWhiteG, furM);
+  const tailWhite = new THREE.Mesh(tailWhiteG, tailFurM);
   const tailBlack = new THREE.Mesh(tailBlackG, blackM);
   const tailTip = new THREE.Mesh(tailTipG, blackM);
   tailTip.position.copy(tailCurve.getPointAt(1));
+  tailTip.scale.set(1, 1.1, 1);
   tail.add(tailWhite, tailBlack, tailTip);
 
   return {
@@ -382,6 +387,6 @@ export function buildCatParts(): PlushParts {
     arms: [leftArm, rightArm],
     feet: [leftFoot, rightFoot],
     geometries: [earG, innerEarG, capG, armG, footG, toeG, tailWhiteG, tailBlackG, tailTipG],
-    materials: [furM, blackM, innerEarM, toeM]
+    materials: [furM, tailFurM, blackM, innerEarM, toeM]
   };
 }

@@ -283,8 +283,8 @@ export class MalangFaceTexture {
       // Soft belly patch.
       const bellyY = cy + rx * (isBear ? 0.56 : 0.6);
       const belly = ctx.createRadialGradient(cx, bellyY, rx * 0.04, cx, bellyY, rx * 0.52);
-      belly.addColorStop(0, isBear ? "rgba(250,232,200,0.7)" : "rgba(255,253,248,0.8)");
-      belly.addColorStop(0.72, isBear ? "rgba(248,226,188,0.38)" : "rgba(255,250,240,0.45)");
+      belly.addColorStop(0, isBear ? "rgba(250,232,200,0.5)" : "rgba(255,253,248,0.45)");
+      belly.addColorStop(0.72, isBear ? "rgba(248,226,188,0.22)" : "rgba(255,250,240,0.2)");
       belly.addColorStop(1, "rgba(255,250,240,0)");
       ctx.fillStyle = belly;
       ctx.beginPath();
@@ -295,7 +295,7 @@ export class MalangFaceTexture {
         const bx = cx + side * rx * (isBear ? 0.44 : 0.42);
         const by = cy - rx * (isBear ? 0.24 : 0.2);
         const blush = ctx.createRadialGradient(bx, by, 0, bx, by, rx * 0.145);
-        const strength = (isBear ? 0.42 : 0.45) + Math.min(0.2, pressMood * 0.15 + strain * 0.04);
+        const strength = (isBear ? 0.4 : 0.36) + Math.min(0.2, pressMood * 0.15 + strain * 0.04);
         blush.addColorStop(0, `rgba(242,140,130,${strength})`);
         blush.addColorStop(1, "rgba(242,140,130,0)");
         ctx.fillStyle = blush;
@@ -379,62 +379,87 @@ export class MalangFaceTexture {
           }
         }
       } else {
-        // Cat eyes: half-lidded and a little annoyed — a slanted upper lid
-        // dropping toward the nose over a narrow dark almond. Pressed they
-        // squeeze shut; stretched they pop open round.
+        // Cat eyes, measured off the illustration thumbnail: NOT a pointed
+        // almond/diamond. Each eye is a small dark-brown half-disc (flat
+        // top, round bottom) hanging under a straight, thick upper-lid
+        // line. The lid slants gently down toward the nose (the annoyed
+        // look) and flicks a touch past the outer corner. Pressed, the
+        // lid drops and the half-disc shallows, then squeezes shut;
+        // stretched, the eye pops open round under the same lid line.
         const eyeY = cy - rx * 0.31;
         ctx.strokeStyle = this.palette.eyeColor;
         ctx.fillStyle = this.palette.eyeColor;
         if (pullingP || strongPullP) {
-          ctx.beginPath();
-          ctx.ellipse(cx - rx * 0.26, eyeY, rx * 0.042, rx * (strongPullP ? 0.07 : 0.058), 0, 0, Math.PI * 2);
-          ctx.ellipse(cx + rx * 0.26, eyeY, rx * 0.042, rx * (strongPullP ? 0.07 : 0.058), 0, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = "rgba(255,255,255,0.9)";
-          ctx.beginPath();
-          ctx.arc(cx - rx * 0.274, eyeY - rx * 0.023, rx * 0.013, 0, Math.PI * 2);
-          ctx.arc(cx + rx * 0.246, eyeY - rx * 0.023, rx * 0.013, 0, Math.PI * 2);
-          ctx.fill();
+          for (const side of [-1, 1]) {
+            const ex = cx + side * rx * 0.26;
+            ctx.beginPath();
+            ctx.ellipse(ex, eyeY + rx * 0.008, rx * 0.04, rx * (strongPullP ? 0.068 : 0.056), 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = "rgba(255,255,255,0.9)";
+            ctx.beginPath();
+            ctx.arc(ex - rx * 0.014, eyeY - rx * 0.02, rx * 0.012, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = this.palette.eyeColor;
+            // Lid line stays across the top so it still reads as the cat.
+            ctx.lineWidth = Math.max(3, rx * 0.02);
+            ctx.beginPath();
+            ctx.moveTo(ex + side * rx * 0.062, eyeY - rx * 0.052);
+            ctx.lineTo(ex - side * rx * 0.055, eyeY - rx * 0.034);
+            ctx.stroke();
+          }
         } else if (deepPressP) {
-          ctx.lineWidth = Math.max(3, rx * 0.02);
+          // Squeezed shut: the straight lid line with a shallow sag,
+          // still slanting down toward the nose.
+          ctx.lineWidth = Math.max(3.5, rx * 0.024);
           ctx.beginPath();
           for (const side of [-1, 1]) {
             const ex = cx + side * rx * 0.26;
-            ctx.moveTo(ex - rx * 0.07, eyeY - rx * 0.015);
-            ctx.quadraticCurveTo(ex, eyeY + rx * 0.045, ex + rx * 0.07, eyeY - rx * 0.015);
+            ctx.moveTo(ex + side * rx * 0.09, eyeY - rx * 0.02);
+            ctx.quadraticCurveTo(ex, eyeY + rx * 0.028, ex - side * rx * 0.078, eyeY + rx * 0.012);
           }
           ctx.stroke();
         } else {
-          // Illustration eyes: small soft-brown half-lidded crescents —
-          // a thin almond slanted gently down toward the nose, filled
-          // between the lid line and a shallow lower curve. Sleepy and
-          // a little annoyed, but cute (not thick black villain slits).
+          const lidDrop = lightPressP ? 0.014 : 0;
+          const irisDepth = lightPressP ? 0.034 : 0.052;
           for (const side of [-1, 1]) {
             const ex = cx + side * rx * 0.26;
+            const outerX = ex + side * rx * 0.098;
+            const outerY = eyeY - rx * (0.034 - lidDrop);
             const innerX = ex - side * rx * 0.08;
-            const outerX = ex + side * rx * 0.08;
+            const innerY = eyeY - rx * (0.01 - lidDrop);
+            // Iris: half-disc below the lid, nudged toward the nose,
+            // flat where the lid cuts it and round underneath.
+            const irisX = ex - side * rx * 0.008;
+            const irisTopY = eyeY - rx * (0.022 - lidDrop);
             ctx.beginPath();
-            ctx.moveTo(innerX, eyeY - rx * 0.004);
-            ctx.quadraticCurveTo(ex, eyeY - rx * 0.04, outerX, eyeY - rx * 0.02);
-            ctx.quadraticCurveTo(ex, eyeY + rx * 0.038, innerX, eyeY - rx * 0.004);
+            ctx.moveTo(irisX - rx * 0.044, irisTopY);
+            ctx.lineTo(irisX + rx * 0.044, irisTopY);
+            ctx.ellipse(irisX, irisTopY, rx * 0.044, rx * irisDepth, 0, 0, Math.PI);
+            ctx.closePath();
             ctx.fill();
-            ctx.fillStyle = "rgba(255,255,255,0.8)";
+            ctx.fillStyle = "rgba(255,255,255,0.85)";
             ctx.beginPath();
-            ctx.arc(ex - rx * 0.012, eyeY - rx * 0.006, rx * 0.008, 0, Math.PI * 2);
+            ctx.arc(irisX - rx * 0.015, irisTopY + rx * irisDepth * 0.38, rx * 0.009, 0, Math.PI * 2);
             ctx.fill();
             ctx.fillStyle = this.palette.eyeColor;
+            // Straight upper lid over the iris, flicking past the corner.
+            ctx.lineWidth = Math.max(3.5, rx * 0.026);
+            ctx.beginPath();
+            ctx.moveTo(outerX, outerY);
+            ctx.lineTo(innerX, innerY);
+            ctx.stroke();
           }
         }
         // Whiskers: three fine lines a side, fanning from the cheeks.
-        ctx.strokeStyle = "rgba(150,125,115,0.5)";
+        ctx.strokeStyle = "rgba(150,125,115,0.42)";
         ctx.lineWidth = Math.max(1.4, rx * 0.006);
         for (const side of [-1, 1]) {
           for (let i = 0; i < 3; i += 1) {
-            const startY = cy - rx * (0.19 - i * 0.04);
-            const endY = cy - rx * (0.23 - i * 0.065);
+            const startY = cy - rx * (0.21 - i * 0.045);
+            const endY = cy - rx * (0.26 - i * 0.09);
             ctx.beginPath();
-            ctx.moveTo(cx + side * rx * 0.22, startY);
-            ctx.quadraticCurveTo(cx + side * rx * 0.4, (startY + endY) / 2 - rx * 0.01, cx + side * rx * 0.58, endY);
+            ctx.moveTo(cx + side * rx * 0.3, startY);
+            ctx.quadraticCurveTo(cx + side * rx * 0.46, (startY + endY) / 2 + rx * 0.012, cx + side * rx * 0.62, endY);
             ctx.stroke();
           }
         }
@@ -488,13 +513,13 @@ export class MalangFaceTexture {
       for (const side of [-1, 1]) {
         const bx = cx + side * rx * 0.44;
         const by = cy - rx * 0.3;
-        const blush = ctx.createRadialGradient(bx, by, 0, bx, by, rx * 0.24);
-        const strength = 0.62 + Math.min(0.25, pressMood * 0.18 + strain * 0.05);
+        const blush = ctx.createRadialGradient(bx, by, 0, bx, by, rx * 0.2);
+        const strength = 0.44 + Math.min(0.22, pressMood * 0.16 + strain * 0.05);
         blush.addColorStop(0, `rgba(244,150,165,${strength})`);
         blush.addColorStop(1, "rgba(244,150,165,0)");
         ctx.fillStyle = blush;
         ctx.beginPath();
-        ctx.ellipse(bx, by, rx * 0.24, rx * 0.14, side * 0.1, 0, Math.PI * 2);
+        ctx.ellipse(bx, by, rx * 0.2, rx * 0.115, side * 0.1, 0, Math.PI * 2);
         ctx.fill();
       }
       const eyeY = cy - rx * 0.4;
