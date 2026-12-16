@@ -23,6 +23,9 @@ export type SoundOptions = {
 };
 
 const SOUND_ENABLED_KEY = "mallangkong:sound-enabled";
+const MUSIC_ENABLED_KEY = "mallangkong:music-enabled";
+
+export type AmbienceKind = "sea" | "forest" | "night" | "indoor";
 const MAX_VOICES = 8;
 
 const CUE_COOLDOWNS: Record<SoundCue, number> = {
@@ -83,6 +86,28 @@ safeStorageSet(SOUND_ENABLED_KEY, enabled ? "true" : "false");
   soundEngine.setEnabled(enabled);
 }
 
+export function getMusicEnabled() {
+  if (typeof window === "undefined") return true;
+  return safeStorageGet(MUSIC_ENABLED_KEY) !== "false";
+}
+
+export function setMusicEnabled(enabled: boolean) {
+  safeStorageSet(MUSIC_ENABLED_KEY, enabled ? "true" : "false");
+  soundEngine.setMusicEnabled(enabled);
+}
+
+// Original music-box loop (64 eighth notes, C-major pentatonic). Synthesized
+// at runtime, so BGM adds zero bytes to the bundle.
+const BGM_MELODY = [
+  72, 0, 76, 79, 81, 0, 79, 76, 74, 0, 72, 74, 76, 0, 0, 0,
+  72, 0, 76, 79, 84, 0, 81, 79, 76, 74, 72, 74, 72, 0, 0, 0,
+  69, 0, 72, 76, 79, 0, 76, 74, 72, 0, 74, 76, 74, 0, 0, 0,
+  72, 0, 76, 79, 81, 79, 76, 74, 72, 74, 76, 0, 72, 0, 0, 0,
+];
+const BGM_BASS = [48, 45, 41, 43];
+const BGM_STEP_SECONDS = 0.42;
+const midiToFreq = (midi: number) => 440 * Math.pow(2, (midi - 69) / 12);
+
 class SoundEngine {
   private context: AudioContext | null = null;
   private master: GainNode | null = null;
@@ -96,9 +121,29 @@ class SoundEngine {
   private lastRabbitPopAt = -Infinity;
   private lastHeartSparkleAt = -Infinity;
   private lastWindAt = -Infinity;
+  private musicEnabled = getMusicEnabled();
+  private musicGain: GainNode | null = null;
+  private ambienceGain: GainNode | null = null;
+  private schedulerTimer: number | null = null;
+  private nextStepTime = 0;
+  private bgmStep = 0;
+  private ambienceKind: AmbienceKind = "sea";
+  private ambienceNodes: { stop: () => void } | null = null;
+  // Set when the ambience kind changed while the context was suspended
+  // (ad / background), so the bed is rebuilt on resume instead of the
+  // previous scene's bed lingering.
+  private ambienceDirty = false;
+  // Why audio is suspended. Audio only resumes once every reason is
+  // cleared, so e.g. returning from the background cannot restart BGM
+  // over a rewarded ad that is still playing (and vice versa).
+  private readonly suspendReasons = new Set<"ad" | "visibility">();
+  private lastVoiceAt = -Infinity;
 
   async unlock() {
-    if (!this.enabled || typeof window === "undefined") return;
+    // No `enabled` gate here: the music toggle is independent of the
+    // sound-effects toggle, so BGM/ambience must unlock even when
+    // effects are off. Effect cues guard on `enabled` at their call sites.
+    if (typeof window === "undefined") return;
     const AudioContextClass = window.AudioContext ?? (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AudioContextClass) return;
     if (!this.context) {
@@ -110,9 +155,17 @@ class SoundEngine {
       this.compressor.attack.value = 0.008;
       this.compressor.release.value = 0.24;
       this.master = this.context.createGain();
-      this.master.gain.value = 0.3;
+      this.master.gain.value = this.enabled ? 0.3 : 0.0001;
       this.master.connect(this.compressor);
       this.compressor.connect(this.context.destination);
+      // Music/ambience connect straight to the compressor, bypassing the
+      // effects master gain, so turning effects off does not silence BGM.
+      this.musicGain = this.context.createGain();
+      this.musicGain.gain.value = 0.5;
+      this.musicGain.connect(this.compressor);
+      this.ambienceGain = this.context.createGain();
+      this.ambienceGain.gain.value = 0.6;
+      this.ambienceGain.connect(this.compressor);
     }
     const resumePromise = this.context.state !== "running"
       ? this.context.resume().catch(() => undefined)
@@ -126,24 +179,199 @@ class SoundEngine {
     unlockGain.connect(this.master!);
     unlockSource.start();
     await resumePromise;
+    this.startScheduler();
+    // unlock() runs on every touch cue; only (re)build the ambience bed
+    // when none is playing, otherwise beds stack and overlap.
+    if (this.musicEnabled && (!this.ambienceNodes || this.ambienceDirty)) this.applyAmbience();
+  }
+
+  setMusicEnabled(enabled: boolean) {
+    this.musicEnabled = enabled;
+    if (enabled) {
+      // Skip any steps that elapsed while music was off so notes don't
+      // burst-play in a backlog when re-enabled.
+      if (this.context) this.nextStepTime = Math.max(this.nextStepTime, this.context.currentTime + 0.1);
+      void this.unlock().catch(() => undefined);
+    } else {
+      // The toggle covers BGM + ambience, so stop the ambience bed too.
+      this.ambienceNodes?.stop();
+      this.ambienceNodes = null;
+    }
+  }
+
+  setAmbience(kind: AmbienceKind) {
+    if (kind === this.ambienceKind && this.ambienceNodes && !this.ambienceDirty) return;
+    this.ambienceKind = kind;
+    if (!this.context || this.context.state !== "running") {
+      // Suspended (ad/background) or not unlocked yet: drop the old bed
+      // now and rebuild with the new kind when audio resumes, instead
+      // of the previous scene's ambience lingering after resume.
+      this.ambienceNodes?.stop();
+      this.ambienceNodes = null;
+      this.ambienceDirty = true;
+      return;
+    }
+    this.applyAmbience();
+  }
+
+  private startScheduler() {
+    if (this.schedulerTimer !== null || !this.context) return;
+    this.nextStepTime = this.context.currentTime + 0.1;
+    this.schedulerTimer = window.setInterval(() => this.scheduleTick(), 200);
+  }
+
+  private scheduleTick() {
+    const context = this.context;
+    if (!context || context.state !== "running") return;
+    if (!this.musicEnabled || !this.musicGain) return;
+    if (this.ambienceDirty) this.applyAmbience();
+    // Ambience chirps (birds / crickets) ride the same tick.
+    if (this.ambienceKind === "forest" && Math.random() < 0.16) this.birdChirp();
+    if (this.ambienceKind === "night" && Math.random() < 0.5) this.cricketChirp();
+    // If the scheduler fell behind (tab hidden, music toggled, ad pause),
+    // jump to now instead of burst-scheduling every missed step.
+    if (this.nextStepTime < context.currentTime) this.nextStepTime = context.currentTime + 0.1;
+    while (this.nextStepTime < context.currentTime + 0.65) {
+      const step = this.bgmStep % BGM_MELODY.length;
+      const note = BGM_MELODY[step];
+      if (note > 0) this.musicBoxNote(midiToFreq(note), this.nextStepTime, 0.055);
+      if (step % 16 === 0) {
+        const bass = BGM_BASS[Math.floor(step / 16) % BGM_BASS.length];
+        this.musicBoxNote(midiToFreq(bass + 12), this.nextStepTime, 0.032);
+        this.musicBoxNote(midiToFreq(bass + 19), this.nextStepTime + BGM_STEP_SECONDS * 4, 0.02);
+      }
+      this.bgmStep += 1;
+      this.nextStepTime += BGM_STEP_SECONDS;
+    }
+  }
+
+  private musicBoxNote(freq: number, start: number, gainValue: number) {
+    if (!this.musicGain) return;
+    this.tone(this.musicGain, start, freq, freq * 0.999, 1.15, gainValue, "sine");
+    this.tone(this.musicGain, start, freq * 3, freq * 2.997, 0.32, gainValue * 0.16, "sine");
+  }
+
+  private birdChirp() {
+    if (!this.ambienceGain || !this.context) return;
+    const now = this.context.currentTime;
+    const base = 2400 + Math.random() * 900;
+    const chirps = 2 + Math.floor(Math.random() * 2);
+    for (let i = 0; i < chirps; i += 1) {
+      this.tone(this.ambienceGain, now + i * 0.13, base, base * 1.28, 0.09, 0.012, "sine");
+    }
+  }
+
+  private cricketChirp() {
+    if (!this.ambienceGain || !this.context) return;
+    const now = this.context.currentTime;
+    for (let i = 0; i < 3; i += 1) {
+      this.tone(this.ambienceGain, now + i * 0.07, 4300, 4250, 0.045, 0.006, "sine");
+    }
+  }
+
+  private applyAmbience() {
+    const context = this.context;
+    if (!this.musicEnabled || !context || !this.ambienceGain || context.state !== "running") return;
+    this.ambienceDirty = false;
+    this.ambienceNodes?.stop();
+    this.ambienceNodes = null;
+    // Looping smoothed-noise bed; filter/gain shape it per scene.
+    const frames = context.sampleRate * 3;
+    const buffer = context.createBuffer(1, frames, context.sampleRate);
+    const data = buffer.getChannelData(0);
+    let smooth = 0;
+    for (let i = 0; i < frames; i += 1) {
+      smooth = smooth * 0.96 + (Math.random() * 2 - 1) * 0.04;
+      data[i] = smooth * 3.2;
+    }
+    // Crossfade the loop seam.
+    const fade = Math.floor(context.sampleRate * 0.25);
+    for (let i = 0; i < fade; i += 1) {
+      const t = i / fade;
+      data[i] = data[i] * t + data[frames - fade + i] * (1 - t);
+    }
+    const source = context.createBufferSource();
+    source.buffer = buffer;
+    source.loop = true;
+    const filter = context.createBiquadFilter();
+    const gain = context.createGain();
+    const now = context.currentTime;
+    const presets: Record<AmbienceKind, { type: BiquadFilterType; freq: number; level: number; lfoHz: number; lfoDepth: number }> = {
+      sea: { type: "lowpass", freq: 520, level: 0.055, lfoHz: 0.09, lfoDepth: 0.032 },
+      forest: { type: "bandpass", freq: 900, level: 0.012, lfoHz: 0.05, lfoDepth: 0.005 },
+      night: { type: "lowpass", freq: 380, level: 0.014, lfoHz: 0.04, lfoDepth: 0.005 },
+      indoor: { type: "lowpass", freq: 300, level: 0.008, lfoHz: 0.03, lfoDepth: 0.002 },
+    };
+    const preset = presets[this.ambienceKind];
+    filter.type = preset.type;
+    filter.frequency.value = preset.freq;
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(preset.level, now + 1.6);
+    const lfo = context.createOscillator();
+    const lfoGain = context.createGain();
+    lfo.frequency.value = preset.lfoHz;
+    lfoGain.gain.value = preset.lfoDepth;
+    lfo.connect(lfoGain);
+    lfoGain.connect(gain.gain);
+    source.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.ambienceGain);
+    source.start();
+    lfo.start();
+    this.ambienceNodes = {
+      stop: () => {
+        const stopAt = context.currentTime;
+        gain.gain.cancelScheduledValues(stopAt);
+        gain.gain.setTargetAtTime(0.0001, stopAt, 0.35);
+        window.setTimeout(() => {
+          try { source.stop(); } catch { /* already stopped */ }
+          try { lfo.stop(); } catch { /* already stopped */ }
+          gain.disconnect();
+        }, 1400);
+      },
+    };
   }
 
   // Pause app audio while a full-screen ad plays (Apps in Toss policy),
-  // then resume afterwards.
+  // then resume afterwards. Suspension is tracked per reason: clearing
+  // one reason must not resume audio while another still applies.
   suspendForAd() {
+    this.suspendFor("ad");
+  }
+
+  resumeAfterAd() {
+    this.resumeFor("ad");
+  }
+
+  // Pause app audio while the page is backgrounded, then resume on return
+  // (unless an ad is still holding its own suspension).
+  suspendForVisibility() {
+    this.suspendFor("visibility");
+  }
+
+  resumeForVisibility() {
+    this.resumeFor("visibility");
+  }
+
+  private suspendFor(reason: "ad" | "visibility") {
+    this.suspendReasons.add(reason);
     if (this.context && this.context.state === "running") {
       void this.context.suspend().catch(() => undefined);
     }
   }
 
-  resumeAfterAd() {
-    if (this.enabled && this.context && this.context.state === "suspended") {
+  private resumeFor(reason: "ad" | "visibility") {
+    this.suspendReasons.delete(reason);
+    if (this.suspendReasons.size > 0) return;
+    // No SFX-toggle gate: BGM may be on while effects are off.
+    if (this.context && this.context.state === "suspended") {
       void this.context.resume().catch(() => undefined);
     }
   }
 
   setEnabled(enabled: boolean) {
     this.enabled = enabled;
+    if (enabled) void this.unlock().catch(() => undefined);
     if (!enabled && typeof window !== "undefined" && "speechSynthesis" in window) {
       window.speechSynthesis.cancel();
     }
@@ -155,6 +383,9 @@ class SoundEngine {
 
   playCharacterVoice(speciesId: MalangSpeciesId, strong = false) {
     if (!this.enabled || typeof window === "undefined") return;
+    const voiceNowMs = performance.now();
+    if (voiceNowMs - this.lastVoiceAt < 850) return;
+    this.lastVoiceAt = voiceNowMs;
     if (speciesId === "donut") {
       void this.unlock().then(() => {
         const context = this.context;
@@ -170,6 +401,40 @@ class SoundEngine {
       }).catch(() => undefined);
       return;
     }
+    // Short synthesized voice cue per species: base pitch, syllable contour
+    // (frequency multipliers), wave shape and loudness. Zero bundle cost.
+    const VOICES: Record<Exclude<MalangSpeciesId, "donut">, { base: number; contour: number[]; wave: OscillatorType; gain: number; gap: number }> = {
+      potato: { base: 392, contour: [1, 0.92], wave: "sine", gain: 0.07, gap: 0.16 },
+      saltBread: { base: 523, contour: [1, 1.26, 0.94], wave: "triangle", gain: 0.065, gap: 0.11 },
+      beachBall: { base: 587, contour: [1, 1.34, 1.5], wave: "sine", gain: 0.08, gap: 0.1 },
+      peach: { base: 659, contour: [1, 1.12], wave: "sine", gain: 0.055, gap: 0.18 },
+      custard: { base: 440, contour: [1, 0.89, 1.06], wave: "sine", gain: 0.07, gap: 0.14 },
+      soap: { base: 784, contour: [1, 1.19, 1.41], wave: "sine", gain: 0.045, gap: 0.09 },
+      waterMochi: { base: 698, contour: [0.94, 1.18], wave: "sine", gain: 0.05, gap: 0.13 },
+      cloud: { base: 349, contour: [1, 1.06], wave: "sine", gain: 0.045, gap: 0.22 },
+      greenApple: { base: 494, contour: [1, 1.5, 1.26], wave: "triangle", gain: 0.075, gap: 0.09 },
+      cottonCandy: { base: 466, contour: [1, 1.12, 1.06], wave: "sine", gain: 0.06, gap: 0.15 },
+      chocolateIceCream: { base: 415, contour: [1, 1.26, 1.12], wave: "triangle", gain: 0.075, gap: 0.12 },
+      crystalBall: { base: 622, contour: [1, 0.94, 1.12], wave: "sine", gain: 0.055, gap: 0.14 },
+      rocket: { base: 330, contour: [1, 1.5, 2], wave: "triangle", gain: 0.07, gap: 0.1 },
+      fullMoon: { base: 740, contour: [1, 1.12, 1.26], wave: "sine", gain: 0.045, gap: 0.16 },
+      clock: { base: 880, contour: [1, 1, 1.19], wave: "triangle", gain: 0.05, gap: 0.09 },
+    };
+    const voiceProfile = VOICES[speciesId];
+    void this.unlock().then(() => {
+      const context = this.context;
+      if (!context || context.state !== "running" || this.voiceCount >= MAX_VOICES) return;
+      const lift = strong ? 1.12 : 1;
+      const wobble = 0.97 + Math.random() * 0.06;
+      this.voice(0.9, (output, now) => {
+        voiceProfile.contour.forEach((mult, i) => {
+          const freq = voiceProfile.base * mult * lift * wobble;
+          const start = now + i * voiceProfile.gap;
+          this.tone(output, start, freq, freq * (i === voiceProfile.contour.length - 1 ? 0.9 : 1.05), 0.17, voiceProfile.gain * (strong ? 1.25 : 1), voiceProfile.wave);
+          this.tone(output, start, freq * 2, freq * 1.9, 0.12, voiceProfile.gain * 0.18, "sine");
+        });
+      });
+    }).catch(() => undefined);
   }
 
   playAlarm() {

@@ -2052,3 +2052,40 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .reward-burst { display: none; }
 }
+
+/* Touch ripple + species signature particles (CSS shapes only) */
+/* Below menu sheet (20) and dialogs (24+) so bursts never draw over UI. */
+.touch-effects { position: fixed; inset: 0; pointer-events: none; z-index: 15; overflow: hidden; }
+.touch-burst { position: absolute; width: 0; height: 0; }
+.touch-ripple {
+  position: absolute; left: -34px; top: -34px; width: 68px; height: 68px;
+  border: 2.5px solid rgba(255, 255, 255, 0.85); border-radius: 50%;
+  box-shadow: 0 0 0 1px rgba(120, 90, 60, 0.18);
+  animation: touch-ripple 0.55s ease-out forwards;
+}
+@keyframes touch-ripple {
+  from { transform: scale(0.25); opacity: 0.95; }
+  to { transform: scale(1.5); opacity: 0; }
+}
+.touch-particle {
+  position: absolute; left: calc(var(--fx-size) / -2); top: calc(var(--fx-size) / -2);
+  width: var(--fx-size); height: var(--fx-size);
+  background: var(--fx-color);
+  animation: touch-particle 0.85s cubic-bezier(0.17, 0.67, 0.35, 1) var(--fx-delay) forwards;
+  opacity: 0;
+}
+@keyframes touch-particle {
+  0% { transform: translate(0, 0) scale(0.4) rotate(0deg); opacity: 0; }
+  18% { opacity: 1; }
+  100% { transform: translate(var(--fx-x), var(--fx-y)) scale(1) rotate(140deg); opacity: 0; }
+}
+.fx-dot { border-radius: 50%; }
+.fx-crumb { border-radius: 22%; }
+.fx-drop { border-radius: 50% 50% 50% 6%; transform-origin: center; }
+.fx-puff { border-radius: 50%; filter: blur(2.5px); }
+.fx-ring { background: transparent; border: 2px solid var(--fx-color); border-radius: 50%; }
+.fx-star { clip-path: polygon(50% 0%, 62% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 38% 35%); }
+.fx-heart { clip-path: polygon(50% 88%, 12% 52%, 4% 30%, 14% 12%, 32% 8%, 50% 22%, 68% 8%, 86% 12%, 96% 30%, 88% 52%); }
+@media (prefers-reduced-motion: reduce) {
+  .touch-effects { display: none; }
+}
