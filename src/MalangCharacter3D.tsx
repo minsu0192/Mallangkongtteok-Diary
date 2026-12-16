@@ -117,7 +117,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
   const isWaterMochi = speciesId === "waterMochi";
   const isCloud = speciesId === "cloud";
   const isSoap = speciesId === "soap";
-  const displayScale = speciesId === "beachBall" ? 0.88 : isWaterMochi ? 0.94 : isCloud ? 0.94 : isSoap ? 0.82 : speciesId === "custard" ? 0.84 : speciesId === "chocolateIceCream" ? 0.86 : speciesId === "donut" ? 0.84 : speciesId === "rocket" ? 0.5 : speciesId === "fullMoon" ? 0.76 : 1;
+  const displayScale = speciesId === "beachBall" ? 0.88 : isWaterMochi ? 0.94 : isCloud ? 0.94 : isSoap ? 0.82 : speciesId === "custard" ? 0.84 : speciesId === "chocolateIceCream" ? 0.88 : speciesId === "donut" ? 0.87 : speciesId === "rocket" ? 0.5 : speciesId === "fullMoon" ? 0.79 : 1;
   const proxySphereRadius = BLOB_RADIUS * 1.06 * Math.max(species.geometryShape.xScale, 1) * displayScale;
   const interaction = species.interaction;
   const arcadeLaunch = species.arcadeLaunch;
