@@ -133,6 +133,10 @@ class SoundEngine {
   // (ad / background), so the bed is rebuilt on resume instead of the
   // previous scene's bed lingering.
   private ambienceDirty = false;
+  // Why audio is suspended. Audio only resumes once every reason is
+  // cleared, so e.g. returning from the background cannot restart BGM
+  // over a rewarded ad that is still playing (and vice versa).
+  private readonly suspendReasons = new Set<"ad" | "visibility">();
   private lastVoiceAt = -Infinity;
 
   async unlock() {
@@ -329,14 +333,37 @@ class SoundEngine {
   }
 
   // Pause app audio while a full-screen ad plays (Apps in Toss policy),
-  // then resume afterwards.
+  // then resume afterwards. Suspension is tracked per reason: clearing
+  // one reason must not resume audio while another still applies.
   suspendForAd() {
+    this.suspendFor("ad");
+  }
+
+  resumeAfterAd() {
+    this.resumeFor("ad");
+  }
+
+  // Pause app audio while the page is backgrounded, then resume on return
+  // (unless an ad is still holding its own suspension).
+  suspendForVisibility() {
+    this.suspendFor("visibility");
+  }
+
+  resumeForVisibility() {
+    this.resumeFor("visibility");
+  }
+
+  private suspendFor(reason: "ad" | "visibility") {
+    this.suspendReasons.add(reason);
     if (this.context && this.context.state === "running") {
       void this.context.suspend().catch(() => undefined);
     }
   }
 
-  resumeAfterAd() {
+  private resumeFor(reason: "ad" | "visibility") {
+    this.suspendReasons.delete(reason);
+    if (this.suspendReasons.size > 0) return;
+    // No SFX-toggle gate: BGM may be on while effects are off.
     if (this.context && this.context.state === "suspended") {
       void this.context.resume().catch(() => undefined);
     }
