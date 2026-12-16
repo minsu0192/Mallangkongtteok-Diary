@@ -1990,3 +1990,36 @@ body {
   text-align: center;
   z-index: 9;
 }
+
+/* 온보딩: 나만의 콩떡이 고르기 */
+.starter-choice-backdrop {
+  position: fixed; z-index: 30; inset: 0; display: grid; place-items: center;
+  padding: 18px; background: rgba(65, 42, 34, 0.22); backdrop-filter: blur(4px);
+}
+.starter-choice {
+  width: min(92vw, 430px); max-height: 88vh; overflow-y: auto;
+  background: #fffaf3; border-radius: 24px; padding: 22px;
+  display: flex; flex-direction: column; gap: 10px; text-align: center;
+}
+.starter-choice-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.starter-choice-grid button {
+  display: flex; flex-direction: column; gap: 6px; align-items: center;
+  padding: 14px 10px; border-radius: 18px; border: 1px solid rgba(196, 137, 82, 0.35);
+  background: #fff; font-size: 12px; line-height: 1.45; cursor: pointer;
+}
+.starter-choice-grid button:active { transform: scale(0.97); }
+/* 미션 완료 토스트: 말풍선을 가리지 않게 하단 */
+.mission-toast {
+  position: fixed; z-index: 12; left: 50%; transform: translateX(-50%);
+  bottom: calc(max(16px, env(safe-area-inset-bottom)) + 132px);
+  display: flex; gap: 8px; align-items: center; max-width: min(88vw, 360px);
+  background: rgba(65, 42, 34, 0.88); color: #fff7ea; border-radius: 999px;
+  padding: 10px 14px; font-size: 13px;
+}
+.mission-toast button { background: none; border: none; color: inherit; font-size: 16px; cursor: pointer; }
+/* 달성도 탭 */
+.mission-panel {
+  display: flex; flex-direction: column; gap: 8px; padding: 14px;
+  border-radius: 18px; background: rgba(255, 250, 243, 0.9); font-size: 13px;
+}
+.mission-row { display: flex; flex-direction: column; gap: 4px; }
