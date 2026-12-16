@@ -5,10 +5,10 @@ import { todayKey } from "./malangProgress";
 // 세계관 연결: 인스타 콩떡마을에서 셋이 함께 모으는 별사탕 병을 앱에서도 모은다.
 // - 별사탕은 화폐가 아니다. 쓰거나 먹지 않고 병에 쌓기만 한다 (세계관 바이블 규칙).
 // - 획득: 일일 미션 완료 1개씩(하루 최대 3개), 새 콩떡이 해금 +2개.
-// - 광고로는 별사탕을 주지 않는다. 랭킹 점수가 광고 시청으로 오르면
+// - 광고로는 별사탕을 주지 않는다. 기록판 위치가 광고 시청으로 오르면
 //   보상형 광고 정책(추가 혜택)과 기록판 공정성이 함께 깨지기 때문이다.
 // - 병 30개가 차면 "소원 병 완성" 후 새 병을 시작하되 누적 총량은 유지한다.
-//   누적 총량이 칭호 등급과 리더보드 점수의 기준이다.
+//   누적 총량이 칭호 등급과 로컬 기록판 위치의 기준이다.
 
 export const STAR_JAR_CAPACITY = 30;
 export const STAR_PER_MISSION = 1;
@@ -131,7 +131,7 @@ export function displayTitle(state: StarCandyState, ownedCount: number): string 
 
 // --- 말랑 기록판 (로컬) ---
 // 실제 사용자 순위를 흉내 내지 않는다. 마을 캐릭터들의 기록을 기준점으로 두고
-// 내 위치를 보여주는 방식이라, 서버/리더보드가 없어도 정직하게 동작한다.
+// 내 위치를 보여주는 방식이라, 서버 없이 정직하게 동작한다. 전체 랭킹(게임센터 리더보드)은 비게임 유지 결정으로 넣지 않는다.
 // 세계관 규칙: 순위는 자랑거리이지 서열이 아니다. 꼴찌도 "끝까지 완주"로 남는다.
 export type RecordBoardEntry = { name: string; candies: number; note: string };
 export const VILLAGE_RECORDS: RecordBoardEntry[] = [
