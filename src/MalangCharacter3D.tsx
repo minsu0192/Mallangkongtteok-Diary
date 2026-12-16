@@ -115,7 +115,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
   const isWaterMochi = speciesId === "waterMochi";
   const isCloud = speciesId === "cloud";
   const isSoap = speciesId === "soap";
-  const displayScale = speciesId === "beachBall" ? 0.88 : isWaterMochi ? 0.94 : isCloud ? 0.94 : isSoap ? 0.82 : speciesId === "custard" ? 0.84 : speciesId === "chocolateIceCream" ? 1.08 : speciesId === "rocket" ? 0.5 : 1;
+  const displayScale = speciesId === "beachBall" ? 0.88 : isWaterMochi ? 0.94 : isCloud ? 0.94 : isSoap ? 0.82 : speciesId === "custard" ? 0.84 : speciesId === "chocolateIceCream" ? 1.08 : speciesId === "rocket" ? 0.5 : speciesId === "fullMoon" ? 0.86 : 1;
   const proxySphereRadius = BLOB_RADIUS * 1.06 * Math.max(species.geometryShape.xScale, 1) * displayScale;
   const interaction = species.interaction;
   const arcadeLaunch = species.arcadeLaunch;
@@ -217,16 +217,16 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     const faceTexture = new MalangFaceTexture(species.facePalette);
     const material = new THREE.MeshPhysicalMaterial({
       vertexColors: true,
-      roughness: isWaterMochi ? 0.08 : isCloud ? 0.68 : speciesId === "beachBall" ? 0.28 : 0.46,
+      roughness: isWaterMochi ? 0.08 : isCloud ? 0.68 : speciesId === "beachBall" ? 0.28 : speciesId === "fullMoon" ? 0.92 : 0.46,
       metalness: 0,
-      clearcoat: isWaterMochi ? 1 : speciesId === "beachBall" ? 0.42 : 0.72,
+      clearcoat: isWaterMochi ? 1 : speciesId === "beachBall" ? 0.42 : speciesId === "fullMoon" ? 0 : 0.72,
       clearcoatRoughness: isWaterMochi ? 0.04 : speciesId === "beachBall" ? 0.16 : 0.24,
       transparent: isWaterMochi,
       opacity: isWaterMochi ? 0.68 : 1,
       transmission: isWaterMochi ? 0.22 : 0,
       thickness: isWaterMochi ? 0.7 : 0,
-      emissive: speciesId === "beachBall" ? "#dffaff" : speciesId === "fullMoon" ? "#ffe9a0" : "#000000",
-      emissiveIntensity: speciesId === "beachBall" ? 0.18 : speciesId === "fullMoon" ? 0.2 : 0,
+      emissive: speciesId === "beachBall" ? "#dffaff" : "#000000",
+      emissiveIntensity: speciesId === "beachBall" ? 0.18 : 0,
       map: faceTexture.texture,
       side: THREE.DoubleSide
     });
@@ -265,6 +265,23 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     let clockHammer: THREE.Mesh | null = null;
     let clockLeftFoot: THREE.Mesh | null = null;
     let clockRightFoot: THREE.Mesh | null = null;
+    let moonLeftEar: THREE.Group | null = null;
+    let moonRightEar: THREE.Group | null = null;
+    let moonCrescent: THREE.Group | null = null;
+    let moonScarf: THREE.Group | null = null;
+    let moonScarfTail: THREE.Group | null = null;
+    let moonLeftArm: THREE.Group | null = null;
+    let moonRightArm: THREE.Group | null = null;
+    let moonLeftFoot: THREE.Group | null = null;
+    let moonRightFoot: THREE.Group | null = null;
+    // Vertices sampled every frame so the scarf ring hugs the deformed body
+    // (center + radii) instead of floating at a fixed size/position.
+    let moonScarfAnchors: number[] = [];
+    let moonScarfRest = { centerY: -0.12, radiusX: 1.35, radiusZ: 1.2 };
+    // Rest-pose extreme vertices: their current spread is the body's actual
+    // squash/stretch, shared by every bunny part so nothing moves separately.
+    let moonExtremeVertices: number[] = [];
+    let moonRestSpread = { width: 1, height: 1 };
     const rabbitParticles: Array<{ object: THREE.Group; born: number; velocity: THREE.Vector3 }> = [];
     const heartParticles: Array<{ sprite: THREE.Sprite; born: number; velocity: THREE.Vector3 }> = [];
     let rabbitCursor = 0;
@@ -398,6 +415,370 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       clockLeftFoot = new THREE.Mesh(footG, metalM);
       clockRightFoot = new THREE.Mesh(footG, metalM);
     }
+    if (speciesId === "fullMoon") {
+      // A bunny, not a moon. Proportions measured off the illustration:
+      // chubby pear body (bunny silhouette), ears about half the body
+      // height and plump rather than stick-like, face in the upper half,
+      // scarf wrapped right under the chin with its tail in front, tiny
+      // arms at the sides, plain oval feet tucked under the belly, and
+      // only a small gold crescent on the forehead.
+      const furM = new THREE.MeshPhysicalMaterial({
+        color: "#fffaf3", roughness: 0.92, clearcoat: 0,
+        sheen: 0.9, sheenRoughness: 0.65, sheenColor: new THREE.Color("#ffe3d9")
+      });
+      const innerEarM = new THREE.MeshPhysicalMaterial({
+        color: "#f5aec0", roughness: 0.9, clearcoat: 0,
+        sheen: 0.7, sheenRoughness: 0.7, sheenColor: new THREE.Color("#ffd9e2")
+      });
+      const innerEarCoreM = new THREE.MeshPhysicalMaterial({ color: "#f9c9d4", roughness: 0.92, clearcoat: 0 });
+      const goldM = new THREE.MeshPhysicalMaterial({ color: "#e9c979", roughness: 0.38, metalness: 0.35, clearcoat: 0.25 });
+      // Knitted scarf: ribbed stripe texture wrapped around the torus so it
+      // reads as yarn, not a plastic ring.
+      const knitCanvas = document.createElement("canvas");
+      knitCanvas.width = 128; knitCanvas.height = 32;
+      const knitCtx = knitCanvas.getContext("2d");
+      if (knitCtx) {
+        knitCtx.fillStyle = "#f0a9ba"; knitCtx.fillRect(0, 0, 128, 32);
+        for (let x = 0; x < 128; x += 8) {
+          knitCtx.fillStyle = "rgba(205,110,140,0.32)"; knitCtx.fillRect(x, 0, 3, 32);
+          knitCtx.fillStyle = "rgba(255,225,233,0.4)"; knitCtx.fillRect(x + 4, 0, 2, 32);
+        }
+      }
+      const knitTexture = new THREE.CanvasTexture(knitCanvas);
+      knitTexture.wrapS = THREE.RepeatWrapping;
+      knitTexture.repeat.set(42, 1);
+      knitTexture.colorSpace = THREE.SRGBColorSpace;
+      const scarfM = new THREE.MeshPhysicalMaterial({
+        map: knitTexture, roughness: 0.96, clearcoat: 0,
+        sheen: 0.8, sheenRoughness: 0.8, sheenColor: new THREE.Color("#ffd3de")
+      });
+      // Same knit for the tail, at tail scale (its UVs run across the width).
+      const tailKnitTexture = knitTexture.clone();
+      tailKnitTexture.repeat.set(0.55, 1);
+      tailKnitTexture.needsUpdate = true;
+      const scarfPlainM = new THREE.MeshPhysicalMaterial({
+        map: tailKnitTexture, roughness: 0.96, clearcoat: 0,
+        sheen: 0.8, sheenRoughness: 0.8, sheenColor: new THREE.Color("#ffd3de")
+      });
+      const scarfDarkM = new THREE.MeshPhysicalMaterial({ color: "#e28ba2", roughness: 0.96, clearcoat: 0 });
+
+      // Plump teardrop ear, extruded with a fat bevel so it is a soft solid,
+      // not a flattened capsule stick. Base is sunk into the crown.
+      const earShape = new THREE.Shape();
+      earShape.moveTo(0, 0);
+      earShape.bezierCurveTo(0.17, 0.04, 0.225, 0.3, 0.21, 0.58);
+      earShape.bezierCurveTo(0.2, 0.84, 0.12, 1.02, 0, 1.04);
+      earShape.bezierCurveTo(-0.12, 1.02, -0.2, 0.84, -0.21, 0.58);
+      earShape.bezierCurveTo(-0.225, 0.3, -0.17, 0.04, 0, 0);
+      const earG = new THREE.ExtrudeGeometry(earShape, {
+        depth: 0.1, steps: 1, bevelEnabled: true,
+        bevelThickness: 0.085, bevelSize: 0.07, bevelSegments: 5, curveSegments: 24
+      });
+      earG.center();
+      earG.translate(0, 0.5, 0);
+      // Inner ear: a smaller, softer teardrop sitting in a shallow dish on
+      // the front face, with a paler core for depth.
+      const innerShape = new THREE.Shape();
+      innerShape.moveTo(0, 0);
+      innerShape.bezierCurveTo(0.085, 0.03, 0.115, 0.24, 0.105, 0.46);
+      innerShape.bezierCurveTo(0.098, 0.66, 0.055, 0.8, 0, 0.82);
+      innerShape.bezierCurveTo(-0.055, 0.8, -0.098, 0.66, -0.105, 0.46);
+      innerShape.bezierCurveTo(-0.115, 0.24, -0.085, 0.03, 0, 0);
+      const innerEarG = new THREE.ExtrudeGeometry(innerShape, {
+        depth: 0.02, steps: 1, bevelEnabled: true,
+        bevelThickness: 0.035, bevelSize: 0.03, bevelSegments: 4, curveSegments: 20
+      });
+      innerEarG.center();
+      innerEarG.translate(0, 0.42, 0);
+
+      // The scarf must wrap OUTSIDE the body, not slice through it. A torus
+      // centred inside the body's cross-section (the old 1.18 ring vs a
+      // ~1.31 body radius at chin height) buries most of the tube in the
+      // body, so only a thin band shows and its ends vanish into the sides.
+      // Instead the ring is a tube whose centreline follows the body's own
+      // cross-section at chin height, offset outward by a third of the tube
+      // radius: soft knit squashes against the fur, the rest of the tube
+      // sits visibly outside the silhouette all the way around.
+      const scarfCenterY = -0.12;
+      const scarfTubeRadius = 0.15;
+      // Body cross-section radii at a given height, mirroring the bunny
+      // silhouette profile in buildMalangGeometry.
+      const bunnySection = (y: number) => {
+        const t = THREE.MathUtils.clamp(y / (BLOB_RADIUS * species.geometryShape.ySquash), -1, 1);
+        const profile =
+          1.05 - 0.19 * THREE.MathUtils.smoothstep(t, -0.1, 1) +
+          0.035 * Math.exp(-Math.pow((t - 0.08) / 0.4, 2)) -
+          0.075 * Math.exp(-Math.pow((t + 0.1) / 0.15, 2)); // neck groove, mirrors buildMalangGeometry
+        const horizontal = Math.sqrt(Math.max(0, 1 - t * t));
+        return {
+          rx: BLOB_RADIUS * species.geometryShape.xScale * profile * horizontal,
+          rz: BLOB_RADIUS * 0.86 * (0.94 + (profile - 0.94) * 0.55) * horizontal
+        };
+      };
+      const bunnySurfaceZ = (x: number, y: number) => {
+        const { rx, rz } = bunnySection(y);
+        return rz * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+      };
+      // Custom tube with a varying radius: full thickness at the front and
+      // back, slimmer where it wraps around the sides, and a centreline
+      // that dips under the chin at the front and rides higher at the
+      // sides/back. A constant-radius horizontal torus reads as a rigid
+      // hoop stuck through the body; this reads as fabric wound around it.
+      const scarfRingG = (() => {
+        const segments = 160;
+        const radialSegments = 20;
+        const centers: THREE.Vector3[] = [];
+        const radii: number[] = [];
+        for (let i = 0; i < segments; i += 1) {
+          const theta = (i / segments) * Math.PI * 2;
+          const cos = Math.cos(theta);
+          const sin = Math.sin(theta); // sin = +1 at the front (+z)
+          const y = scarfCenterY - 0.14 * Math.max(sin, 0) + 0.02 * Math.max(-sin, 0);
+          const tubeRadius = scarfTubeRadius * (0.78 + 0.22 * sin * sin);
+          const { rx, rz } = bunnySection(y);
+          const surfaceRadius = 1 / Math.sqrt((cos / rx) ** 2 + (sin / rz) ** 2);
+          const centerlineRadius = surfaceRadius + tubeRadius * 0.3;
+          centers.push(new THREE.Vector3(cos * centerlineRadius, y - scarfCenterY, sin * centerlineRadius));
+          radii.push(tubeRadius);
+        }
+        const positions: number[] = [];
+        const uvs: number[] = [];
+        const indices: number[] = [];
+        const tangent = new THREE.Vector3();
+        const outward = new THREE.Vector3();
+        const binormal = new THREE.Vector3();
+        for (let i = 0; i <= segments; i += 1) {
+          const index = i % segments;
+          const center = centers[index];
+          tangent.subVectors(centers[(index + 1) % segments], centers[(index + segments - 1) % segments]).normalize();
+          outward.set(center.x, 0, center.z).normalize();
+          binormal.crossVectors(tangent, outward).normalize();
+          // Re-orthogonalise the outward axis against the tangent.
+          outward.crossVectors(binormal, tangent).normalize();
+          for (let j = 0; j <= radialSegments; j += 1) {
+            const phi = (j / radialSegments) * Math.PI * 2;
+            const offset = new THREE.Vector3()
+              .addScaledVector(outward, Math.cos(phi) * radii[index])
+              .addScaledVector(binormal, Math.sin(phi) * radii[index]);
+            // Flatten vertically a little: soft knit pressed to the fur.
+            positions.push(center.x + offset.x, (center.y + offset.y) * 0.82, center.z + offset.z);
+            uvs.push(i / segments, j / radialSegments);
+          }
+        }
+        const stride = radialSegments + 1;
+        for (let i = 0; i < segments; i += 1) {
+          for (let j = 0; j < radialSegments; j += 1) {
+            const a = i * stride + j;
+            const b = a + stride;
+            indices.push(a, b, a + 1, b, b + 1, a + 1);
+          }
+        }
+        const geometry = new THREE.BufferGeometry();
+        geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+        geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+        geometry.setIndex(indices);
+        geometry.computeVertexNormals();
+        return geometry;
+      })();
+
+      // Scarf tail: a ribbon that lies ON the belly. Its vertices are built
+      // in body-local space from the belly surface itself (front face a
+      // little outside the fur, back face just touching it), so it follows
+      // the belly curve instead of hanging as a flat slab that either
+      // floats off the body or stabs into it. The top tucks under the ring.
+      const buildScarfTailRibbon = (vStart: number, vEnd: number, lift: number) => {
+        const rows = 28;
+        const cols = 10;
+        const positions: number[] = [];
+        const uvs: number[] = [];
+        const indices: number[] = [];
+        const pointAt = (u: number, v: number, front: boolean) => {
+          const centerX = 0.44 + 0.05 * v;
+          const y = -0.14 - 0.72 * v;
+          // Rounded bottom corners: narrow the ribbon near the end.
+          const endRound = 1 - 0.55 * THREE.MathUtils.smoothstep(v, 0.88, 1) * Math.abs(u) ** 2;
+          const halfWidth = 0.23 * (1 - 0.14 * v) * endRound;
+          const x = centerX + u * halfWidth;
+          // Slight crown across the width so the tail reads as soft knit,
+          // not a flat board.
+          const crown = (1 - u * u) * 0.022;
+          const z = bunnySurfaceZ(x, y) + (front ? 0.052 + crown : -0.018) + lift;
+          return [x, y, z] as const;
+        };
+        for (const front of [true, false]) {
+          for (let r = 0; r <= rows; r += 1) {
+            const v = vStart + (vEnd - vStart) * (r / rows);
+            for (let c = 0; c <= cols; c += 1) {
+              const u = (c / cols) * 2 - 1;
+              positions.push(...pointAt(u, v, front));
+              uvs.push((u + 1) / 2, v);
+            }
+          }
+        }
+        const rowStride = cols + 1;
+        const backOffset = (rows + 1) * rowStride;
+        for (let r = 0; r < rows; r += 1) {
+          for (let c = 0; c < cols; c += 1) {
+            const a = r * rowStride + c;
+            const b = a + 1;
+            const d = a + rowStride;
+            const e = d + 1;
+            indices.push(a, d, b, b, d, e); // front face
+            indices.push(backOffset + a, backOffset + b, backOffset + d, backOffset + b, backOffset + e, backOffset + d); // back face
+          }
+        }
+        // Side walls around the ribbon edge.
+        const edgeLoop: number[] = [];
+        for (let c = 0; c <= cols; c += 1) edgeLoop.push(c);
+        for (let r = 1; r <= rows; r += 1) edgeLoop.push(r * rowStride + cols);
+        for (let c = cols - 1; c >= 0; c -= 1) edgeLoop.push(rows * rowStride + c);
+        for (let r = rows - 1; r >= 1; r -= 1) edgeLoop.push(r * rowStride);
+        for (let i = 0; i < edgeLoop.length; i += 1) {
+          const a = edgeLoop[i];
+          const b = edgeLoop[(i + 1) % edgeLoop.length];
+          indices.push(a, b, backOffset + a, b, backOffset + b, backOffset + a);
+        }
+        const geometry = new THREE.BufferGeometry();
+        geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+        geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+        geometry.setIndex(indices);
+        geometry.computeVertexNormals();
+        return geometry;
+      };
+      const scarfTailG = buildScarfTailRibbon(0, 1, 0);
+      const scarfTailBandG = buildScarfTailRibbon(0.8, 0.9, 0.014);
+      const fringeG = new THREE.CapsuleGeometry(0.026, 0.1, 4, 8);
+      const armG = new THREE.CapsuleGeometry(0.135, 0.26, 8, 16);
+      const footG = new THREE.SphereGeometry(0.3, 20, 16);
+      const toeG = new THREE.CapsuleGeometry(0.016, 0.09, 4, 8);
+      const toeM = new THREE.MeshPhysicalMaterial({ color: "#e3c4b4", roughness: 0.9, clearcoat: 0 });
+      const crescentShape = new THREE.Shape();
+      crescentShape.absarc(0, 0, 0.16, Math.PI * 0.32, Math.PI * 1.68, false);
+      crescentShape.bezierCurveTo(-0.015, -0.085, -0.015, 0.085, Math.cos(Math.PI * 0.32) * 0.16, Math.sin(Math.PI * 0.32) * 0.16);
+      const crescentG = new THREE.ExtrudeGeometry(crescentShape, { depth: 0.035, steps: 1, bevelEnabled: true, bevelThickness: 0.018, bevelSize: 0.016, bevelSegments: 3, curveSegments: 24 });
+      crescentG.center();
+      accessoryMaterials.push(furM, innerEarM, innerEarCoreM, goldM, scarfM, scarfPlainM, scarfDarkM, toeM);
+      accessoryGeometries.push(earG, innerEarG, scarfRingG, scarfTailG, scarfTailBandG, fringeG, armG, footG, toeG, crescentG);
+
+      const buildEar = (side: number) => {
+        const ear = new THREE.Group();
+        const outer = new THREE.Mesh(earG, furM);
+        const inner = new THREE.Mesh(innerEarG, innerEarM);
+        inner.position.set(0, 0.06, 0.1);
+        const core = new THREE.Mesh(innerEarG, innerEarCoreM);
+        core.position.set(0, 0.1, 0.125);
+        core.scale.set(0.55, 0.78, 0.5);
+        ear.add(outer, inner, core);
+        // Barely-there outward tip, like the illustration — not a flop.
+        ear.rotation.z = side * -0.07;
+        ear.scale.set(1.1, 0.9, 1);
+        ear.rotation.x = -0.05;
+        return ear;
+      };
+      moonLeftEar = buildEar(-1);
+      moonRightEar = buildEar(1);
+
+      moonCrescent = new THREE.Group();
+      const crescent = new THREE.Mesh(crescentG, goldM);
+      crescent.rotation.z = -0.5;
+      crescent.scale.setScalar(0.72);
+      moonCrescent.add(crescent);
+
+      // Scarf sits under the chin (body-local y ≈ -0.12 at the sides) as one wound wrap
+      // outside the body; the tail tucks under it in front and lies on the
+      // belly, like the illustration. Both geometries are already built in
+      // body-local space, so no surface attachment is needed — deformation
+      // is applied by scaling the groups with the body's own spread.
+      moonScarf = new THREE.Group();
+      const scarfRing = new THREE.Mesh(scarfRingG, scarfM);
+      moonScarf.add(scarfRing);
+      moonScarf.position.set(0, scarfCenterY, 0);
+      mesh.add(moonScarf);
+
+      moonScarfTail = new THREE.Group();
+      const scarfTail = new THREE.Mesh(scarfTailG, scarfPlainM);
+      const tailBand = new THREE.Mesh(scarfTailBandG, scarfDarkM);
+      moonScarfTail.add(scarfTail, tailBand);
+      for (let i = -1.5; i <= 1.5; i += 1) {
+        const fringe = new THREE.Mesh(fringeG, scarfDarkM);
+        const fringeX = 0.49 + i * 0.075;
+        const fringeY = -0.91;
+        fringe.position.set(fringeX, fringeY, bunnySurfaceZ(fringeX, fringeY) + 0.035);
+        fringe.rotation.x = 0.42;
+        fringe.rotation.z = i * 0.06;
+        moonScarfTail.add(fringe);
+      }
+      mesh.add(moonScarfTail);
+
+      const buildArm = (side: number) => {
+        const arm = new THREE.Group();
+        const limb = new THREE.Mesh(armG, furM);
+        limb.position.y = -0.16;
+        limb.scale.set(1, 1, 0.78);
+        arm.add(limb);
+        arm.rotation.z = side * 0.42;
+        arm.rotation.x = -0.18;
+        return arm;
+      };
+      moonLeftArm = buildArm(-1);
+      moonRightArm = buildArm(1);
+
+      const buildFoot = () => {
+        const foot = new THREE.Group();
+        const sole = new THREE.Mesh(footG, furM);
+        sole.scale.set(1.05, 0.75, 1.2);
+        foot.add(sole);
+        // Two subtle toe grooves on top; no pink pad (that read as a
+        // fried egg from the front).
+        for (const dx of [-0.11, 0.11]) {
+          const toe = new THREE.Mesh(toeG, toeM);
+          toe.position.set(dx, 0.1, 0.3);
+          toe.rotation.x = Math.PI / 2 - 0.5;
+          foot.add(toe);
+        }
+        return foot;
+      };
+      moonLeftFoot = buildFoot();
+      moonRightFoot = buildFoot();
+
+      // Sample the rest pose: extreme vertices (squash/stretch spread) and
+      // the four scarf-ring anchor vertices (left/right/front/back).
+      const nearestVertex = (x: number, y: number, z: number) => {
+        let closest = 0;
+        let closestDistance = Infinity;
+        for (let i = 0; i < build.vertexCount; i += 1) {
+          const o = i * 3;
+          const d = (build.restPositions[o] - x) ** 2 + (build.restPositions[o + 1] - y) ** 2 + (build.restPositions[o + 2] - z) ** 2;
+          if (d < closestDistance) { closest = i; closestDistance = d; }
+        }
+        return closest;
+      };
+      let leftV = 0, rightV = 0, topV = 0, bottomV = 0;
+      for (let i = 1; i < build.vertexCount; i += 1) {
+        const o = i * 3;
+        if (build.restPositions[o] < build.restPositions[leftV * 3]) leftV = i;
+        if (build.restPositions[o] > build.restPositions[rightV * 3]) rightV = i;
+        if (build.restPositions[o + 1] > build.restPositions[topV * 3 + 1]) topV = i;
+        if (build.restPositions[o + 1] < build.restPositions[bottomV * 3 + 1]) bottomV = i;
+      }
+      moonExtremeVertices = [leftV, rightV, topV, bottomV];
+      moonRestSpread = {
+        width: Math.max(0.001, build.restPositions[rightV * 3] - build.restPositions[leftV * 3]),
+        height: Math.max(0.001, build.restPositions[topV * 3 + 1] - build.restPositions[bottomV * 3 + 1])
+      };
+      moonScarfAnchors = [
+        nearestVertex(-1.35, scarfCenterY, 0),
+        nearestVertex(1.35, scarfCenterY, 0),
+        nearestVertex(0, scarfCenterY - 0.14, 1.2),
+        nearestVertex(0, scarfCenterY + 0.02, -1.2)
+      ];
+      const [sl, sr, sf, sb] = moonScarfAnchors;
+      moonScarfRest = {
+        centerY: (build.restPositions[sl * 3 + 1] + build.restPositions[sr * 3 + 1]) / 2,
+        radiusX: Math.max(0.001, (build.restPositions[sr * 3] - build.restPositions[sl * 3]) / 2),
+        radiusZ: Math.max(0.001, (build.restPositions[sf * 3 + 2] - build.restPositions[sb * 3 + 2]) / 2)
+      };
+    }
     const surfaceAttachments: Array<{ object: THREE.Object3D; vertex: number; lift: number; baseScale: THREE.Vector3; orientationOffset: THREE.Quaternion }> = [];
     const attachToSurface = (object: THREE.Object3D, anchor: THREE.Vector3, lift: number) => {
       let closest = 0;
@@ -424,6 +805,13 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     if (rocketLeftFin) attachToSurface(rocketLeftFin, new THREE.Vector3(-0.64, -0.9, 0), 0.08);
     if (rocketRightFin) attachToSurface(rocketRightFin, new THREE.Vector3(0.64, -0.9, 0), 0.08);
     if (rocketFlame) attachToSurface(rocketFlame, new THREE.Vector3(0, -1.3, 0), 0.42);
+    if (moonLeftEar) attachToSurface(moonLeftEar, new THREE.Vector3(-0.4, 1.16, 0.1), -0.16);
+    if (moonRightEar) attachToSurface(moonRightEar, new THREE.Vector3(0.4, 1.16, 0.1), -0.16);
+    if (moonCrescent) attachToSurface(moonCrescent, new THREE.Vector3(0, 0.94, 0.92), 0.03);
+    if (moonLeftArm) attachToSurface(moonLeftArm, new THREE.Vector3(-1.18, -0.42, 0.34), -0.1);
+    if (moonRightArm) attachToSurface(moonRightArm, new THREE.Vector3(1.18, -0.42, 0.34), -0.1);
+    if (moonLeftFoot) attachToSurface(moonLeftFoot, new THREE.Vector3(-0.5, -0.96, 0.42), -0.08);
+    if (moonRightFoot) attachToSurface(moonRightFoot, new THREE.Vector3(0.5, -0.96, 0.42), -0.08);
     if (species.accessory === "leaf") {
       // Rebuild the peach topper from dedicated beveled shapes instead of a
       // stretched sphere, matching the reference icon silhouette.
@@ -648,6 +1036,57 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
           .multiply(attachment.orientationOffset);
         const pressed = physics.pressDepth[attachment.vertex] / Math.max(0.001, physics.getMaxDeformation());
         attachment.object.scale.copy(attachment.baseScale).multiplyScalar(1 - Math.min(0.16, pressed * 0.16));
+      }
+      if (speciesId === "fullMoon" && moonExtremeVertices.length === 4) {
+        // Every bunny part shares the body's actual deformation: ears shorten
+        // and flop outward as the body squashes (and lengthen when stretched),
+        // the crescent/scarf tail/feet flatten with it, and the scarf ring is
+        // re-fitted to the deformed surface so nothing floats or lags behind.
+        const [leftV, rightV, topV, bottomV] = moonExtremeVertices;
+        const widthRatio = clamp((positions[rightV * 3] - positions[leftV * 3]) / moonRestSpread.width, 0.5, 1.7);
+        const heightRatio = clamp((positions[topV * 3 + 1] - positions[bottomV * 3 + 1]) / moonRestSpread.height, 0.42, 1.6);
+        const squash = clamp(1 - heightRatio, -0.35, 0.6);
+        const fold = new THREE.Quaternion();
+        const zAxis = new THREE.Vector3(0, 0, 1);
+        const applyEar = (ear: THREE.Group | null, side: number) => {
+          if (!ear) return;
+          ear.scale.set(1.1 * Math.pow(widthRatio, 0.4), 0.9 * clamp(Math.pow(heightRatio, 0.9), 0.45, 1.4), 1);
+          fold.setFromAxisAngle(zAxis, -side * squash * 0.5);
+          ear.quaternion.multiply(fold);
+        };
+        applyEar(moonLeftEar, -1);
+        applyEar(moonRightEar, 1);
+        if (moonCrescent) moonCrescent.scale.set(Math.pow(widthRatio, 0.8), Math.pow(heightRatio, 0.8), 1);
+        // The tail ribbon is built in body-local space hugging the belly,
+        // so scaling it by the body's own width/height/depth spread keeps
+        // it lying on the deformed belly instead of floating or sinking in.
+        if (moonScarfTail && moonScarfAnchors.length === 4) {
+          const [sl, sr, sf, sb] = moonScarfAnchors;
+          moonScarfTail.scale.set(
+            clamp(((positions[sr * 3] - positions[sl * 3]) / 2) / moonScarfRest.radiusX, 0.5, 1.8),
+            clamp(heightRatio, 0.5, 1.3),
+            clamp(((positions[sf * 3 + 2] - positions[sb * 3 + 2]) / 2) / moonScarfRest.radiusZ, 0.5, 1.8)
+          );
+        }
+        for (const arm of [moonLeftArm, moonRightArm]) {
+          if (arm) arm.scale.set(Math.pow(widthRatio, 0.5), clamp(Math.pow(heightRatio, 0.75), 0.55, 1.3), 1);
+        }
+        for (const foot of [moonLeftFoot, moonRightFoot]) {
+          if (foot) foot.scale.set(Math.pow(widthRatio, 0.6), clamp(Math.pow(heightRatio, 0.5), 0.55, 1.25), 1);
+        }
+        if (moonScarf && moonScarfAnchors.length === 4) {
+          const [sl, sr, sf, sb] = moonScarfAnchors;
+          const centerX = (positions[sl * 3] + positions[sr * 3]) / 2;
+          const centerY = (positions[sl * 3 + 1] + positions[sr * 3 + 1]) / 2;
+          const centerZ = (positions[sf * 3 + 2] + positions[sb * 3 + 2]) / 2;
+          moonScarf.position.set(centerX, centerY, centerZ);
+          moonScarf.rotation.set(0, 0, Math.atan2(positions[sr * 3 + 1] - positions[sl * 3 + 1], Math.max(0.001, positions[sr * 3] - positions[sl * 3])));
+          moonScarf.scale.set(
+            clamp(((positions[sr * 3] - positions[sl * 3]) / 2) / moonScarfRest.radiusX, 0.5, 1.8),
+            clamp(heightRatio, 0.5, 1.3),
+            clamp(((positions[sf * 3 + 2] - positions[sb * 3 + 2]) / 2) / moonScarfRest.radiusZ, 0.5, 1.8)
+          );
+        }
       }
     };
 
