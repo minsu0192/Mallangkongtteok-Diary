@@ -263,6 +263,32 @@ class SoundEngine {
     }).catch(() => undefined);
   }
 
+
+  // Celebration arpeggio for unlock / mission / ad-boost moments. Notes sit in
+  // the 700-1500Hz band phone speakers reproduce well, with a sparkle tail.
+  playReward(kind: "unlock" | "mission" | "boost" = "mission") {
+    if (!this.enabled) return;
+    void this.unlock().then(() => {
+      const context = this.context;
+      if (!context || context.state !== "running") return;
+      const notes = kind === "unlock"
+        ? [659.25, 783.99, 987.77, 1318.51]
+        : kind === "boost"
+          ? [783.99, 987.77, 1174.66]
+          : [659.25, 987.77, 1318.51];
+      this.voice(1.1, (output, now) => {
+        notes.forEach((freq, i) => {
+          const start = now + i * 0.11;
+          this.tone(output, start, freq, freq * 0.998, 0.42, 0.11, "triangle");
+          this.tone(output, start, freq * 2, freq * 1.996, 0.3, 0.028, "sine");
+        });
+        const tail = now + notes.length * 0.11 + 0.05;
+        this.noiseBurst(output, tail, 0.22, 0.02, 5200);
+        this.tone(output, tail, 1567.98, 1567.98, 0.5, 0.045, "sine");
+      });
+    }).catch(() => undefined);
+  }
+
   play(cue: SoundCue, options: SoundOptions = {}) {
     if (!this.enabled) return;
     void this.unlock().then(() => {
@@ -455,7 +481,19 @@ class SoundEngine {
       definitions.spin = { duration: 0.06, render: (o) => woodTap(o, 146, 0.18) };
     }
     const definition = definitions[cue];
-    this.voice(definition.duration, definition.render);
+    // Slight random detune keeps repeated touches from sounding identical.
+    const detune = 0.985 + Math.random() * 0.03;
+    this.voice(definition.duration, (output) => {
+      definition.render(output);
+      // Bright overtone + transient layer: most cue fundamentals sit below
+      // 300Hz where phone speakers are weak, so this is what actually reads
+      // as "clear" on device without raising overall volume.
+      if (sparkle > 0.05 && cue !== "rocketLaunch") {
+        const base = 720 * pitch * detune;
+        this.tone(output, now + 0.004, base, base * 0.94, 0.09, volume * 0.16 * sparkle, "sine");
+        this.noiseBurst(output, now, 0.035, volume * 0.1 * sparkle, 2600);
+      }
+    });
   }
 }
 

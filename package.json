@@ -7,7 +7,11 @@
     "dev": "vite --host 0.0.0.0",
     "build": "tsc && vite build && ait build",
     "build:web": "tsc && vite build",
-    "preview": "vite preview --host 0.0.0.0"
+    "preview": "vite preview --host 0.0.0.0",
+    "convert:backgrounds": "node scripts/convert-backgrounds.mjs",
+    "prebuild": "npm run convert:backgrounds",
+    "prebuild:web": "npm run convert:backgrounds",
+    "predev": "npm run convert:backgrounds"
   },
   "dependencies": {
     "@granite-js/plugin-sentry": "^1.0.32",
@@ -17,13 +21,14 @@
     "three": "^0.185.1"
   },
   "devDependencies": {
+    "@apps-in-toss/devtools": "^3.13.0",
     "@apps-in-toss/web-framework": "^3.13.0",
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.2.3",
     "@types/three": "^0.185.0",
     "@vitejs/plugin-react": "^6.0.2",
+    "sharp": "^0.35.6",
     "typescript": "^5.9.3",
-    "vite": "^8.0.16",
-    "@apps-in-toss/devtools": "^3.13.0"
+    "vite": "^8.0.16"
   }
 }
