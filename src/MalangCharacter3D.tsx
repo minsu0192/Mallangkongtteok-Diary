@@ -115,7 +115,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
   const isWaterMochi = speciesId === "waterMochi";
   const isCloud = speciesId === "cloud";
   const isSoap = speciesId === "soap";
-  const displayScale = speciesId === "beachBall" ? 0.88 : isWaterMochi ? 0.94 : isCloud ? 0.94 : isSoap ? 0.82 : speciesId === "custard" ? 0.84 : speciesId === "chocolateIceCream" ? 1.08 : speciesId === "rocket" ? 0.5 : 1;
+  const displayScale = speciesId === "beachBall" ? 0.88 : isWaterMochi ? 0.94 : isCloud ? 0.94 : isSoap ? 0.82 : speciesId === "custard" ? 0.84 : speciesId === "chocolateIceCream" ? 1.08 : speciesId === "rocket" ? 0.5 : speciesId === "fullMoon" ? 0.8 : 1;
   const proxySphereRadius = BLOB_RADIUS * 1.06 * Math.max(species.geometryShape.xScale, 1) * displayScale;
   const interaction = species.interaction;
   const arcadeLaunch = species.arcadeLaunch;
@@ -217,16 +217,16 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     const faceTexture = new MalangFaceTexture(species.facePalette);
     const material = new THREE.MeshPhysicalMaterial({
       vertexColors: true,
-      roughness: isWaterMochi ? 0.08 : isCloud ? 0.68 : speciesId === "beachBall" ? 0.28 : 0.46,
+      roughness: isWaterMochi ? 0.08 : isCloud ? 0.68 : speciesId === "beachBall" ? 0.28 : speciesId === "fullMoon" ? 0.62 : 0.46,
       metalness: 0,
-      clearcoat: isWaterMochi ? 1 : speciesId === "beachBall" ? 0.42 : 0.72,
+      clearcoat: isWaterMochi ? 1 : speciesId === "beachBall" ? 0.42 : speciesId === "fullMoon" ? 0.12 : 0.72,
       clearcoatRoughness: isWaterMochi ? 0.04 : speciesId === "beachBall" ? 0.16 : 0.24,
       transparent: isWaterMochi,
       opacity: isWaterMochi ? 0.68 : 1,
       transmission: isWaterMochi ? 0.22 : 0,
       thickness: isWaterMochi ? 0.7 : 0,
-      emissive: speciesId === "beachBall" ? "#dffaff" : speciesId === "fullMoon" ? "#ffe9a0" : "#000000",
-      emissiveIntensity: speciesId === "beachBall" ? 0.18 : speciesId === "fullMoon" ? 0.2 : 0,
+      emissive: speciesId === "beachBall" ? "#dffaff" : "#000000",
+      emissiveIntensity: speciesId === "beachBall" ? 0.18 : 0,
       map: faceTexture.texture,
       side: THREE.DoubleSide
     });
@@ -265,6 +265,9 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     let clockHammer: THREE.Mesh | null = null;
     let clockLeftFoot: THREE.Mesh | null = null;
     let clockRightFoot: THREE.Mesh | null = null;
+    let moonLeftEar: THREE.Group | null = null;
+    let moonRightEar: THREE.Group | null = null;
+    let moonCrescent: THREE.Group | null = null;
     const rabbitParticles: Array<{ object: THREE.Group; born: number; velocity: THREE.Vector3 }> = [];
     const heartParticles: Array<{ sprite: THREE.Sprite; born: number; velocity: THREE.Vector3 }> = [];
     let rabbitCursor = 0;
@@ -398,6 +401,64 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       clockLeftFoot = new THREE.Mesh(footG, metalM);
       clockRightFoot = new THREE.Mesh(footG, metalM);
     }
+    if (speciesId === "fullMoon") {
+      // Illustration-style prototype: white bunny body (see malangSpecies)
+      // with long ears, a small gold crescent on the forehead and a pink
+      // scarf, instead of the old yellow moon ball with craters.
+      const furM = new THREE.MeshPhysicalMaterial({ color: "#fffaf6", roughness: 0.62, clearcoat: 0.12, clearcoatRoughness: 0.5 });
+      const innerEarM = new THREE.MeshPhysicalMaterial({ color: "#f6b8c9", roughness: 0.7, clearcoat: 0.08 });
+      const goldM = new THREE.MeshPhysicalMaterial({ color: "#e9c46a", roughness: 0.35, metalness: 0.35, clearcoat: 0.4, emissive: "#caa64b", emissiveIntensity: 0.12 });
+      const scarfM = new THREE.MeshPhysicalMaterial({ color: "#f4a7bc", roughness: 0.82, clearcoat: 0.04 });
+      const scarfDarkM = new THREE.MeshPhysicalMaterial({ color: "#e88ca6", roughness: 0.82, clearcoat: 0.04 });
+      const earG = new THREE.CapsuleGeometry(0.21, 0.72, 8, 18);
+      const innerEarG = new THREE.CapsuleGeometry(0.11, 0.5, 8, 14);
+      const scarfRingG = new THREE.TorusGeometry(1.12, 0.21, 18, 56);
+      const scarfTailG = new THREE.CapsuleGeometry(0.17, 0.44, 8, 16);
+      const crescentShape = new THREE.Shape();
+      crescentShape.absarc(0, 0, 0.18, Math.PI * 0.35, Math.PI * 1.65, false);
+      crescentShape.bezierCurveTo(-0.03, -0.09, -0.03, 0.09, Math.cos(Math.PI * 0.35) * 0.18, Math.sin(Math.PI * 0.35) * 0.18);
+      const crescentG = new THREE.ExtrudeGeometry(crescentShape, { depth: 0.05, steps: 1, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.02, bevelSegments: 3 });
+      crescentG.center();
+      accessoryMaterials.push(furM, innerEarM, goldM, scarfM, scarfDarkM);
+      accessoryGeometries.push(earG, innerEarG, scarfRingG, scarfTailG, crescentG);
+
+      const buildEar = (side: number) => {
+        const ear = new THREE.Group();
+        const outer = new THREE.Mesh(earG, furM);
+        outer.position.y = 0.46;
+        outer.scale.set(1, 1, 0.55);
+        const inner = new THREE.Mesh(innerEarG, innerEarM);
+        inner.position.set(0, 0.46, 0.1);
+        inner.scale.set(1, 1, 0.32);
+        ear.add(outer, inner);
+        ear.rotation.z = side * -0.14;
+        return ear;
+      };
+      moonLeftEar = buildEar(-1);
+      moonRightEar = buildEar(1);
+
+      moonCrescent = new THREE.Group();
+      const crescent = new THREE.Mesh(crescentG, goldM);
+      crescent.rotation.z = -0.25;
+      crescent.scale.setScalar(1.3);
+      moonCrescent.add(crescent);
+
+      const scarfRing = new THREE.Mesh(scarfRingG, scarfM);
+      scarfRing.position.set(0, -0.62, 0.08);
+      scarfRing.rotation.x = Math.PI / 2 - 0.22;
+      scarfRing.scale.set(1, 1.04, 1);
+      mesh.add(scarfRing);
+      const scarfTail = new THREE.Mesh(scarfTailG, scarfM);
+      scarfTail.position.set(0.6, -0.98, 0.98);
+      scarfTail.rotation.z = 0.22;
+      scarfTail.scale.set(1, 1, 0.55);
+      mesh.add(scarfTail);
+      const scarfTailStripe = new THREE.Mesh(scarfTailG, scarfDarkM);
+      scarfTailStripe.position.set(0.68, -1.22, 0.99);
+      scarfTailStripe.rotation.z = 0.22;
+      scarfTailStripe.scale.set(1.02, 0.32, 0.57);
+      mesh.add(scarfTailStripe);
+    }
     const surfaceAttachments: Array<{ object: THREE.Object3D; vertex: number; lift: number; baseScale: THREE.Vector3; orientationOffset: THREE.Quaternion }> = [];
     const attachToSurface = (object: THREE.Object3D, anchor: THREE.Vector3, lift: number) => {
       let closest = 0;
@@ -424,6 +485,9 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     if (rocketLeftFin) attachToSurface(rocketLeftFin, new THREE.Vector3(-0.64, -0.9, 0), 0.08);
     if (rocketRightFin) attachToSurface(rocketRightFin, new THREE.Vector3(0.64, -0.9, 0), 0.08);
     if (rocketFlame) attachToSurface(rocketFlame, new THREE.Vector3(0, -1.3, 0), 0.42);
+    if (moonLeftEar) attachToSurface(moonLeftEar, new THREE.Vector3(-0.52, 1.22, 0.18), 0.02);
+    if (moonRightEar) attachToSurface(moonRightEar, new THREE.Vector3(0.52, 1.22, 0.18), 0.02);
+    if (moonCrescent) attachToSurface(moonCrescent, new THREE.Vector3(0, 1.02, 0.96), 0.05);
     if (species.accessory === "leaf") {
       // Rebuild the peach topper from dedicated beveled shapes instead of a
       // stretched sphere, matching the reference icon silhouette.
