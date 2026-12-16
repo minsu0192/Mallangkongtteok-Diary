@@ -28,6 +28,18 @@ const MUSIC_ENABLED_KEY = "mallangkong:music-enabled";
 export type AmbienceKind = "sea" | "forest" | "night" | "indoor";
 const MAX_VOICES = 8;
 
+// HQ tuning notes (2026-12-16). Peak budget into the compressor, worst case
+// single cue at intensity 1 (verified by scripts/verify-sound.mjs):
+//   SFX master 0.34 x cue volume <=0.26 x cueGain <=1 x layer sum <=1.35
+//     => <=0.12 peak; character voice <=0.16 x 0.34 = 0.054;
+//   BGM melody 0.048 x musicGain 0.5 x partial sum 1.43 = 0.034;
+//   ambience bed RMS <=0.010. Everything sits under the compressor
+//   threshold (-16dB = 0.158) alone, so the compressor only glues
+//   overlaps instead of pumping on every touch.
+// Phone speakers reproduce little below ~300Hz, so low fundamentals are
+// kept for body/headphones but every cue also carries 2x/4x harmonics or
+// a short transient in the 500Hz-4kHz band that actually reads on device.
+
 const CUE_COOLDOWNS: Record<SoundCue, number> = {
   touch: 55,
   press: 150,
@@ -58,14 +70,16 @@ const SPECIES_SOUND: Record<MalangSpeciesId, SpeciesSoundProfile> = {
   saltBread: { pitch: 1.08, gain: 0.9, sustain: 0.96, sparkle: 0.38 , material: "pastry" },
   beachBall: { pitch: 1, gain: 1, sustain: 0.72, sparkle: 0.24, material: "elasticBall" },
   peach: { pitch: 1.14, gain: 0.8, sustain: 1.02, sparkle: 0.62 },
-  custard: { pitch: 0.86, gain: 0.98, sustain: 1.2, sparkle: 0.16 , material: "pastry" },
+  custard: { pitch: 0.86, gain: 0.98, sustain: 1.2, sparkle: 0.24 , material: "pastry" },
   soap: { pitch: 1.34, gain: 0.68, sustain: 0.76, sparkle: 0.86 , material: "jelly" },
   waterMochi: { pitch: 1.2, gain: 0.76, sustain: 0.94, sparkle: 0.92 , material: "jelly" },
-  cloud: { pitch: 0.82, gain: 0.72, sustain: 1.34, sparkle: 0.12 , material: "airy" },
+  cloud: { pitch: 0.82, gain: 0.72, sustain: 1.34, sparkle: 0.2 , material: "airy" },
   greenApple: { pitch: 1.12, gain: 1.04, sustain: 0.72, sparkle: 0.72, material: "crispy" },
   cottonCandy: { pitch: 0.96, gain: 0.94, sustain: 1.08, sparkle: 0.34 , material: "pastry" },
-  chocolateIceCream: { pitch: 0.9, gain: 0.82, sustain: 0.88, sparkle: 0.12, material: "softBody" },
-  donut: { pitch: 1.02, gain: 0.76, sustain: 0.86, sparkle: 0.18, material: "softBody" },
+  // 곰돌이: lowest, warmest profile — slow sustain, harmonic-rich (see renderCue).
+  chocolateIceCream: { pitch: 0.82, gain: 0.95, sustain: 1.15, sparkle: 0.22, material: "softBody" },
+  // 야옹이: clear, slightly bright so the "냥" cue cuts through BGM.
+  donut: { pitch: 1.04, gain: 0.86, sustain: 0.9, sparkle: 0.3, material: "softBody" },
   crystalBall: { pitch: 1.18, gain: 0.82, sustain: 1.16, sparkle: 0.72 , material: "softBody" },
 
   rocket: { pitch: 0.72, gain: 1.08, sustain: 0.82, sparkle: 0.3 },
@@ -129,30 +143,60 @@ class SoundEngine {
   private bgmStep = 0;
   private ambienceKind: AmbienceKind = "sea";
   private ambienceNodes: { stop: () => void } | null = null;
+  // Set when the ambience kind changed while the context was suspended
+  // (ad / background), so the bed is rebuilt on resume instead of the
+  // previous scene's bed lingering.
+  private ambienceDirty = false;
+  // Why audio is suspended. Audio only resumes once every reason is
+  // cleared, so e.g. returning from the background cannot restart BGM
+  // over a rewarded ad that is still playing (and vice versa).
+  private readonly suspendReasons = new Set<"ad" | "visibility">();
   private lastVoiceAt = -Infinity;
+  private lastRewardAt = -Infinity;
+  private lastCueStreak: { cue: SoundCue; at: number; streak: number } | null = null;
 
   async unlock() {
-    if (!this.enabled || typeof window === "undefined") return;
+    // No `enabled` gate here: the music toggle is independent of the
+    // sound-effects toggle, so BGM/ambience must unlock even when
+    // effects are off. Effect cues guard on `enabled` at their call sites.
+    if (typeof window === "undefined") return;
     const AudioContextClass = window.AudioContext ?? (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AudioContextClass) return;
     if (!this.context) {
       this.context = new AudioContextClass();
       this.compressor = this.context.createDynamicsCompressor();
-      this.compressor.threshold.value = -14;
-      this.compressor.knee.value = 24;
-      this.compressor.ratio.value = 3;
-      this.compressor.attack.value = 0.008;
-      this.compressor.release.value = 0.24;
+      // Gentle glue only: single cues peak below threshold (see budget
+      // above), so this catches cue+BGM overlaps without pumping.
+      this.compressor.threshold.value = -16;
+      this.compressor.knee.value = 18;
+      this.compressor.ratio.value = 2.5;
+      this.compressor.attack.value = 0.004;
+      this.compressor.release.value = 0.18;
       this.master = this.context.createGain();
-      this.master.gain.value = 0.3;
-      this.master.connect(this.compressor);
+      this.master.gain.value = this.enabled ? 0.34 : 0.0001;
+      // SFX tone shaping: cut sub-90Hz energy phone speakers cannot
+      // reproduce (it only eats compressor headroom) and add a mild
+      // presence shelf so transients read at low device volume.
+      const sfxHighpass = this.context.createBiquadFilter();
+      sfxHighpass.type = "highpass";
+      sfxHighpass.frequency.value = 90;
+      sfxHighpass.Q.value = 0.5;
+      const sfxPresence = this.context.createBiquadFilter();
+      sfxPresence.type = "highshelf";
+      sfxPresence.frequency.value = 3400;
+      sfxPresence.gain.value = 2;
+      this.master.connect(sfxHighpass);
+      sfxHighpass.connect(sfxPresence);
+      sfxPresence.connect(this.compressor);
       this.compressor.connect(this.context.destination);
+      // Music/ambience connect straight to the compressor, bypassing the
+      // effects master gain, so turning effects off does not silence BGM.
       this.musicGain = this.context.createGain();
       this.musicGain.gain.value = 0.5;
-      this.musicGain.connect(this.master);
+      this.musicGain.connect(this.compressor);
       this.ambienceGain = this.context.createGain();
       this.ambienceGain.gain.value = 0.6;
-      this.ambienceGain.connect(this.master);
+      this.ambienceGain.connect(this.compressor);
     }
     const resumePromise = this.context.state !== "running"
       ? this.context.resume().catch(() => undefined)
@@ -169,7 +213,7 @@ class SoundEngine {
     this.startScheduler();
     // unlock() runs on every touch cue; only (re)build the ambience bed
     // when none is playing, otherwise beds stack and overlap.
-    if (this.musicEnabled && !this.ambienceNodes) this.applyAmbience();
+    if (this.musicEnabled && (!this.ambienceNodes || this.ambienceDirty)) this.applyAmbience();
   }
 
   setMusicEnabled(enabled: boolean) {
@@ -187,8 +231,17 @@ class SoundEngine {
   }
 
   setAmbience(kind: AmbienceKind) {
-    if (kind === this.ambienceKind && this.ambienceNodes) return;
+    if (kind === this.ambienceKind && this.ambienceNodes && !this.ambienceDirty) return;
     this.ambienceKind = kind;
+    if (!this.context || this.context.state !== "running") {
+      // Suspended (ad/background) or not unlocked yet: drop the old bed
+      // now and rebuild with the new kind when audio resumes, instead
+      // of the previous scene's ambience lingering after resume.
+      this.ambienceNodes?.stop();
+      this.ambienceNodes = null;
+      this.ambienceDirty = true;
+      return;
+    }
     this.applyAmbience();
   }
 
@@ -200,8 +253,9 @@ class SoundEngine {
 
   private scheduleTick() {
     const context = this.context;
-    if (!context || context.state !== "running" || !this.enabled) return;
+    if (!context || context.state !== "running") return;
     if (!this.musicEnabled || !this.musicGain) return;
+    if (this.ambienceDirty) this.applyAmbience();
     // Ambience chirps (birds / crickets) ride the same tick.
     if (this.ambienceKind === "forest" && Math.random() < 0.16) this.birdChirp();
     if (this.ambienceKind === "night" && Math.random() < 0.5) this.cricketChirp();
@@ -211,11 +265,16 @@ class SoundEngine {
     while (this.nextStepTime < context.currentTime + 0.65) {
       const step = this.bgmStep % BGM_MELODY.length;
       const note = BGM_MELODY[step];
-      if (note > 0) this.musicBoxNote(midiToFreq(note), this.nextStepTime, 0.055);
+      if (note > 0) {
+        // Deterministic per-step velocity (+-10%) so the loop breathes
+        // without random drift; downbeats stay a touch stronger.
+        const velocity = 0.92 + ((step * 37) % 5) * 0.04 + (step % 8 === 0 ? 0.06 : 0);
+        this.musicBoxNote(midiToFreq(note), this.nextStepTime, 0.048 * velocity);
+      }
       if (step % 16 === 0) {
         const bass = BGM_BASS[Math.floor(step / 16) % BGM_BASS.length];
-        this.musicBoxNote(midiToFreq(bass + 12), this.nextStepTime, 0.032);
-        this.musicBoxNote(midiToFreq(bass + 19), this.nextStepTime + BGM_STEP_SECONDS * 4, 0.02);
+        this.musicBoxNote(midiToFreq(bass + 12), this.nextStepTime, 0.03);
+        this.musicBoxNote(midiToFreq(bass + 19), this.nextStepTime + BGM_STEP_SECONDS * 4, 0.018);
       }
       this.bgmStep += 1;
       this.nextStepTime += BGM_STEP_SECONDS;
@@ -224,8 +283,13 @@ class SoundEngine {
 
   private musicBoxNote(freq: number, start: number, gainValue: number) {
     if (!this.musicGain) return;
-    this.tone(this.musicGain, start, freq, freq * 0.999, 1.15, gainValue, "sine");
-    this.tone(this.musicGain, start, freq * 3, freq * 2.997, 0.32, gainValue * 0.16, "sine");
+    // Music-box tine: fundamental + 2x body + 3x sheen + a short
+    // inharmonic 4.2x partial for the metallic pluck attack. Partial
+    // sum 1.43x, compensated by the lower 0.048 melody gain.
+    this.tone(this.musicGain, start, freq, freq * 0.999, 1.4, gainValue, "sine", { attack: 0.003 });
+    this.tone(this.musicGain, start, freq * 2, freq * 1.998, 0.7, gainValue * 0.28, "sine", { attack: 0.003 });
+    this.tone(this.musicGain, start, freq * 3, freq * 2.997, 0.32, gainValue * 0.1, "sine", { attack: 0.002 });
+    this.tone(this.musicGain, start, freq * 4.2, freq * 4.18, 0.14, gainValue * 0.05, "sine", { attack: 0.0015 });
   }
 
   private birdChirp() {
@@ -234,7 +298,7 @@ class SoundEngine {
     const base = 2400 + Math.random() * 900;
     const chirps = 2 + Math.floor(Math.random() * 2);
     for (let i = 0; i < chirps; i += 1) {
-      this.tone(this.ambienceGain, now + i * 0.13, base, base * 1.28, 0.09, 0.012, "sine");
+      this.tone(this.ambienceGain, now + i * 0.13, base, base * 1.28, 0.09, 0.02, "sine");
     }
   }
 
@@ -242,13 +306,14 @@ class SoundEngine {
     if (!this.ambienceGain || !this.context) return;
     const now = this.context.currentTime;
     for (let i = 0; i < 3; i += 1) {
-      this.tone(this.ambienceGain, now + i * 0.07, 4300, 4250, 0.045, 0.006, "sine");
+      this.tone(this.ambienceGain, now + i * 0.07, 4300, 4250, 0.045, 0.009, "sine");
     }
   }
 
   private applyAmbience() {
     const context = this.context;
     if (!this.musicEnabled || !context || !this.ambienceGain || context.state !== "running") return;
+    this.ambienceDirty = false;
     this.ambienceNodes?.stop();
     this.ambienceNodes = null;
     // Looping smoothed-noise bed; filter/gain shape it per scene.
@@ -273,10 +338,10 @@ class SoundEngine {
     const gain = context.createGain();
     const now = context.currentTime;
     const presets: Record<AmbienceKind, { type: BiquadFilterType; freq: number; level: number; lfoHz: number; lfoDepth: number }> = {
-      sea: { type: "lowpass", freq: 520, level: 0.055, lfoHz: 0.09, lfoDepth: 0.032 },
-      forest: { type: "bandpass", freq: 900, level: 0.012, lfoHz: 0.05, lfoDepth: 0.005 },
-      night: { type: "lowpass", freq: 380, level: 0.014, lfoHz: 0.04, lfoDepth: 0.005 },
-      indoor: { type: "lowpass", freq: 300, level: 0.008, lfoHz: 0.03, lfoDepth: 0.002 },
+      sea: { type: "lowpass", freq: 520, level: 0.05, lfoHz: 0.09, lfoDepth: 0.026 },
+      forest: { type: "bandpass", freq: 900, level: 0.02, lfoHz: 0.05, lfoDepth: 0.007 },
+      night: { type: "lowpass", freq: 380, level: 0.018, lfoHz: 0.04, lfoDepth: 0.005 },
+      indoor: { type: "lowpass", freq: 300, level: 0.011, lfoHz: 0.03, lfoDepth: 0.002 },
     };
     const preset = presets[this.ambienceKind];
     filter.type = preset.type;
@@ -289,7 +354,12 @@ class SoundEngine {
     lfoGain.gain.value = preset.lfoDepth;
     lfo.connect(lfoGain);
     lfoGain.connect(gain.gain);
-    source.connect(filter);
+    const bedHighpass = context.createBiquadFilter();
+    bedHighpass.type = "highpass";
+    bedHighpass.frequency.value = 70;
+    bedHighpass.Q.value = 0.5;
+    source.connect(bedHighpass);
+    bedHighpass.connect(filter);
     filter.connect(gain);
     gain.connect(this.ambienceGain);
     source.start();
@@ -309,53 +379,116 @@ class SoundEngine {
   }
 
   // Pause app audio while a full-screen ad plays (Apps in Toss policy),
-  // then resume afterwards.
+  // then resume afterwards. Suspension is tracked per reason: clearing
+  // one reason must not resume audio while another still applies.
   suspendForAd() {
+    this.suspendFor("ad");
+  }
+
+  resumeAfterAd() {
+    this.resumeFor("ad");
+  }
+
+  // Pause app audio while the page is backgrounded, then resume on return
+  // (unless an ad is still holding its own suspension).
+  suspendForVisibility() {
+    this.suspendFor("visibility");
+  }
+
+  resumeForVisibility() {
+    this.resumeFor("visibility");
+  }
+
+  private suspendFor(reason: "ad" | "visibility") {
+    this.suspendReasons.add(reason);
     if (this.context && this.context.state === "running") {
       void this.context.suspend().catch(() => undefined);
     }
   }
 
-  resumeAfterAd() {
-    if (this.enabled && this.context && this.context.state === "suspended") {
+  private resumeFor(reason: "ad" | "visibility") {
+    this.suspendReasons.delete(reason);
+    if (this.suspendReasons.size > 0) return;
+    // No SFX-toggle gate: BGM may be on while effects are off.
+    if (this.context && this.context.state === "suspended") {
       void this.context.resume().catch(() => undefined);
     }
   }
 
   setEnabled(enabled: boolean) {
     this.enabled = enabled;
+    if (enabled) void this.unlock().catch(() => undefined);
     if (!enabled && typeof window !== "undefined" && "speechSynthesis" in window) {
       window.speechSynthesis.cancel();
     }
     if (!this.master || !this.context) return;
     const now = this.context.currentTime;
     this.master.gain.cancelScheduledValues(now);
-    this.master.gain.setTargetAtTime(enabled ? 0.3 : 0.0001, now, enabled ? 0.02 : 0.012);
+    this.master.gain.setTargetAtTime(enabled ? 0.34 : 0.0001, now, enabled ? 0.02 : 0.012);
   }
 
   playCharacterVoice(speciesId: MalangSpeciesId, strong = false) {
     if (!this.enabled || typeof window === "undefined") return;
     const voiceNowMs = performance.now();
-    if (voiceNowMs - this.lastVoiceAt < 850) return;
+    // Strong (hard-press) cues may answer sooner; normal cues keep a
+    // relaxed gap so voices never machine-gun while stroking.
+    if (voiceNowMs - this.lastVoiceAt < (strong ? 500 : 900)) return;
     this.lastVoiceAt = voiceNowMs;
     if (speciesId === "donut") {
       void this.unlock().then(() => {
         const context = this.context;
         if (!context || context.state !== "running" || this.voiceCount >= MAX_VOICES) return;
         const now = context.currentTime;
-        this.voice(0.34, (output) => {
-          // A warm, slightly varied two-syllable meow without metallic overtones.
-          const meowPitch = 0.96 + Math.random() * 0.08;
-          this.tone(output, now, (strong ? 470 : 430) * meowPitch, (strong ? 650 : 590) * meowPitch, 0.22, strong ? 0.095 : 0.075, "sine");
-          this.tone(output, now + 0.14, (strong ? 700 : 650) * meowPitch, (strong ? 350 : 320) * meowPitch, 0.38, strong ? 0.13 : 0.105, "sine");
-          this.tone(output, now + 0.18, (strong ? 880 : 820) * meowPitch, (strong ? 520 : 470) * meowPitch, 0.28, strong ? 0.018 : 0.014, "sine");
+        this.voice(0.62, (output) => {
+          // 야옹이 "냥~": a clear rising-then-falling meow. The 2x/3x
+          // harmonics (formant-ish, ~1-2kHz) are what make it read as a
+          // cat on a phone speaker; fundamental alone sounds like a beep.
+          // Peak sum <= 0.15 pre-master, in line with other voices.
+          const meowPitch = 0.97 + Math.random() * 0.06;
+          const g = strong ? 1.18 : 1;
+          const f0 = (strong ? 500 : 460) * meowPitch;
+          const f1 = (strong ? 740 : 680) * meowPitch;
+          const f2 = (strong ? 380 : 350) * meowPitch;
+          this.tone(output, now, f0, f1, 0.2, 0.07 * g, "sine", { attack: 0.025 });
+          this.tone(output, now, f0 * 2, f1 * 2, 0.18, 0.026 * g, "sine", { attack: 0.03 });
+          this.tone(output, now + 0.15, f1, f2, 0.4, 0.1 * g, "sine", { attack: 0.02 });
+          this.tone(output, now + 0.15, f1 * 2, f2 * 2, 0.34, 0.038 * g, "sine", { attack: 0.025 });
+          this.tone(output, now + 0.17, f1 * 3, f2 * 3, 0.22, 0.012 * g, "sine", { attack: 0.03 });
+          // Tiny breath transient at the onset, like a real "ㄴ" attack.
+          this.noiseBand(output, now, 0.05, 0.008 * g, "bandpass", 1800, 1.2);
+        });
+      }).catch(() => undefined);
+      return;
+    }
+    if (speciesId === "chocolateIceCream") {
+      void this.unlock().then(() => {
+        const context = this.context;
+        if (!context || context.state !== "running" || this.voiceCount >= MAX_VOICES) return;
+        const now = context.currentTime;
+        this.voice(0.85, (output) => {
+          // 곰돌이 "곰~": low, slow, chesty. Fundamental ~185Hz is weak
+          // on phone speakers, so the 2x (0.42x) and 3x (0.14x) harmonics
+          // carry the warmth while the fundamental gives headphone body.
+          // Slow 45ms attack = 든든하고 느긋한 형, no sharp onset.
+          const bearPitch = 0.97 + Math.random() * 0.05;
+          const g = strong ? 1.2 : 1;
+          const f0 = (strong ? 208 : 196) * bearPitch;
+          const f1 = (strong ? 175 : 165) * bearPitch;
+          this.tone(output, now, f0, f0 * 1.04, 0.3, 0.085 * g, "sine", { attack: 0.045 });
+          this.tone(output, now, f0 * 2, f0 * 2.08, 0.3, 0.036 * g, "sine", { attack: 0.05 });
+          this.tone(output, now, f0 * 3, f0 * 3.1, 0.22, 0.012 * g, "sine", { attack: 0.055 });
+          this.tone(output, now + 0.26, f0 * 1.02, f1, 0.5, 0.1 * g, "sine", { attack: 0.04 });
+          this.tone(output, now + 0.26, f0 * 2.04, f1 * 2, 0.46, 0.042 * g, "sine", { attack: 0.045 });
+          this.tone(output, now + 0.26, f0 * 3.06, f1 * 3, 0.34, 0.014 * g, "sine", { attack: 0.05 });
+          // Soft breath under the second syllable.
+          this.noiseBand(output, now + 0.24, 0.4, 0.006 * g, "lowpass", 600, 0.5);
         });
       }).catch(() => undefined);
       return;
     }
     // Short synthesized voice cue per species: base pitch, syllable contour
     // (frequency multipliers), wave shape and loudness. Zero bundle cost.
-    const VOICES: Record<Exclude<MalangSpeciesId, "donut">, { base: number; contour: number[]; wave: OscillatorType; gain: number; gap: number }> = {
+    const VOICES: Record<Exclude<MalangSpeciesId, "donut" | "chocolateIceCream">, { base: number; contour: number[]; wave: OscillatorType; gain: number; gap: number }> = {
       potato: { base: 392, contour: [1, 0.92], wave: "sine", gain: 0.07, gap: 0.16 },
       saltBread: { base: 523, contour: [1, 1.26, 0.94], wave: "triangle", gain: 0.065, gap: 0.11 },
       beachBall: { base: 587, contour: [1, 1.34, 1.5], wave: "sine", gain: 0.08, gap: 0.1 },
@@ -366,7 +499,6 @@ class SoundEngine {
       cloud: { base: 349, contour: [1, 1.06], wave: "sine", gain: 0.045, gap: 0.22 },
       greenApple: { base: 494, contour: [1, 1.5, 1.26], wave: "triangle", gain: 0.075, gap: 0.09 },
       cottonCandy: { base: 466, contour: [1, 1.12, 1.06], wave: "sine", gain: 0.06, gap: 0.15 },
-      chocolateIceCream: { base: 415, contour: [1, 1.26, 1.12], wave: "triangle", gain: 0.075, gap: 0.12 },
       crystalBall: { base: 622, contour: [1, 0.94, 1.12], wave: "sine", gain: 0.055, gap: 0.14 },
       rocket: { base: 330, contour: [1, 1.5, 2], wave: "triangle", gain: 0.07, gap: 0.1 },
       fullMoon: { base: 740, contour: [1, 1.12, 1.26], wave: "sine", gain: 0.045, gap: 0.16 },
@@ -377,13 +509,19 @@ class SoundEngine {
       const context = this.context;
       if (!context || context.state !== "running" || this.voiceCount >= MAX_VOICES) return;
       const lift = strong ? 1.12 : 1;
-      const wobble = 0.97 + Math.random() * 0.06;
+      const wobble = 0.975 + Math.random() * 0.05;
+      const gapJitter = 0.92 + Math.random() * 0.16;
       this.voice(0.9, (output, now) => {
         voiceProfile.contour.forEach((mult, i) => {
           const freq = voiceProfile.base * mult * lift * wobble;
-          const start = now + i * voiceProfile.gap;
-          this.tone(output, start, freq, freq * (i === voiceProfile.contour.length - 1 ? 0.9 : 1.05), 0.17, voiceProfile.gain * (strong ? 1.25 : 1), voiceProfile.wave);
-          this.tone(output, start, freq * 2, freq * 1.9, 0.12, voiceProfile.gain * 0.18, "sine");
+          const start = now + i * voiceProfile.gap * gapJitter;
+          const last = i === voiceProfile.contour.length - 1;
+          // Syllables taper like speech instead of equal beeps.
+          const taper = last ? 0.85 : 1;
+          const g = voiceProfile.gain * (strong ? 1.2 : 1) * taper;
+          this.tone(output, start, freq, freq * (last ? 0.9 : 1.05), 0.19, g, voiceProfile.wave, { attack: 0.018 });
+          this.tone(output, start, freq * 2, freq * 1.9, 0.13, g * 0.2, "sine", { attack: 0.02 });
+          this.tone(output, start, freq * 3, freq * 2.85, 0.08, g * 0.06, "sine", { attack: 0.022 });
         });
       });
     }).catch(() => undefined);
@@ -499,6 +637,9 @@ class SoundEngine {
   // the 700-1500Hz band phone speakers reproduce well, with a sparkle tail.
   playReward(kind: "unlock" | "mission" | "boost" = "mission") {
     if (!this.enabled) return;
+    const rewardNowMs = performance.now();
+    if (rewardNowMs - this.lastRewardAt < 600) return;
+    this.lastRewardAt = rewardNowMs;
     void this.unlock().then(() => {
       const context = this.context;
       if (!context || context.state !== "running") return;
@@ -508,14 +649,19 @@ class SoundEngine {
           ? [783.99, 987.77, 1174.66]
           : [659.25, 987.77, 1318.51];
       this.voice(1.1, (output, now) => {
+        // Low root under the arpeggio gives body on headphones; the
+        // arpeggio itself stays in the phone-friendly 650-1350Hz band.
+        this.tone(output, now, 523.25, 523.25, 0.6, 0.045, "sine", { attack: 0.01 });
         notes.forEach((freq, i) => {
           const start = now + i * 0.11;
-          this.tone(output, start, freq, freq * 0.998, 0.42, 0.11, "triangle");
-          this.tone(output, start, freq * 2, freq * 1.996, 0.3, 0.028, "sine");
+          const accent = i === notes.length - 1 ? 1 : 0.88;
+          this.tone(output, start, freq, freq * 0.998, 0.42, 0.1 * accent, "triangle", { attack: 0.004 });
+          this.tone(output, start, freq * 2, freq * 1.996, 0.3, 0.026 * accent, "sine", { attack: 0.004 });
+          this.tone(output, start, freq * 3, freq * 2.994, 0.16, 0.008 * accent, "sine", { attack: 0.003 });
         });
         const tail = now + notes.length * 0.11 + 0.05;
-        this.noiseBurst(output, tail, 0.22, 0.02, 5200);
-        this.tone(output, tail, 1567.98, 1567.98, 0.5, 0.045, "sine");
+        this.noiseBurst(output, tail, 0.22, 0.015, 5200);
+        this.tone(output, tail, 1567.98, 1567.98, 0.5, 0.04, "sine", { attack: 0.006 });
       });
     }).catch(() => undefined);
   }
@@ -555,15 +701,21 @@ class SoundEngine {
     }, duration * 1000 + 80);
   }
 
-  private tone(output: AudioNode, now: number, frequency: number, endFrequency: number, duration: number, gainValue: number, type: OscillatorType = "sine") {
+  private tone(output: AudioNode, now: number, frequency: number, endFrequency: number, duration: number, gainValue: number, type: OscillatorType = "sine", options: { attack?: number } = {}) {
     const context = this.context!;
     const oscillator = context.createOscillator();
     const gain = context.createGain();
     oscillator.type = type;
     oscillator.frequency.setValueAtTime(Math.max(35, frequency), now);
     oscillator.frequency.exponentialRampToValueAtTime(Math.max(35, endFrequency), now + duration);
+    // Two-stage decay: hold 38% of peak at 35% of the duration, then
+    // fall away. A single exponential is -27dB by its midpoint and
+    // sounds like a thin blip; this keeps the same peak (balance
+    // unchanged) with roughly +4dB more body energy.
+    const attack = Math.min(options.attack ?? 0.006, duration * 0.4);
     gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, gainValue), now + 0.009);
+    gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, gainValue), now + attack);
+    gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, gainValue * 0.38), now + attack + duration * 0.35);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
     oscillator.connect(gain);
     gain.connect(output);
@@ -572,6 +724,13 @@ class SoundEngine {
   }
 
   private noiseBurst(output: AudioNode, now: number, duration: number, gainValue: number, highpass = 700) {
+    this.noiseBand(output, now, duration, gainValue, "highpass", highpass, 0.7);
+  }
+
+  // Filtered noise for material transients (crisp, wood tick, breath,
+  // rocket rumble). Envelope decays in the buffer itself so the onset
+  // transient is immediate; gain only sets the peak.
+  private noiseBand(output: AudioNode, now: number, duration: number, gainValue: number, type: BiquadFilterType, frequency: number, q = 0.7, endFrequency?: number) {
     const context = this.context!;
     const frames = Math.max(1, Math.floor(context.sampleRate * duration));
     const buffer = context.createBuffer(1, frames, context.sampleRate);
@@ -580,7 +739,8 @@ class SoundEngine {
     const source = context.createBufferSource();
     const filter = context.createBiquadFilter();
     const gain = context.createGain();
-    filter.type = "highpass"; filter.frequency.value = highpass; filter.Q.value = 0.7;
+    filter.type = type; filter.frequency.setValueAtTime(frequency, now); filter.Q.value = q;
+    if (endFrequency) filter.frequency.exponentialRampToValueAtTime(endFrequency, now + duration);
     gain.gain.setValueAtTime(Math.max(0.0001, gainValue), now);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
     source.buffer = buffer; source.connect(filter); filter.connect(gain); gain.connect(output);
@@ -596,28 +756,49 @@ class SoundEngine {
     };
     // Quiet touches stay tiny while hard throws grow noticeably. Each character
     // applies its own loudness, tail length, pitch, and bright overtone mix.
-    const volume = (0.035 + Math.pow(intensity, 1.55) * 0.22) * profile.gain * cueGain[cue];
+    // Micro-variation against repetition fatigue: +-1% pitch (about
+    // +-17 cents, inaudible as "wrong note", audible as "not a loop")
+    // and +-7% gain on every cue.
+    pitch *= 0.99 + Math.random() * 0.02;
+    const gainJitter = 0.93 + Math.random() * 0.14;
+    // Rapid repeats of the same cue step down 12% each (max 3 steps,
+    // -32%) so stroking/bouncing does not get harsh; a 280ms pause
+    // resets to full level.
+    const nowMs = performance.now();
+    const prev = this.lastCueStreak;
+    const streak = prev && prev.cue === cue && nowMs - prev.at < 280 ? Math.min(prev.streak + 1, 3) : 0;
+    this.lastCueStreak = { cue, at: nowMs, streak };
+    const volume = (0.032 + Math.pow(intensity, 1.45) * 0.228) * profile.gain * cueGain[cue]
+      * gainJitter * Math.pow(0.88, streak);
     const d = profile.sustain;
     const sparkle = profile.sparkle;
     const definitions: Record<SoundCue, { duration: number; render: (output: GainNode) => void }> = {
       touch: { duration: 0.07 * d, render: (o) => this.tone(o, now, 150 * pitch, 158 * pitch, 0.06 * d, volume * 0.52, "sine") },
-      press: { duration: 0.11 * d, render: (o) => this.tone(o, now, 128 * pitch, 96 * pitch, 0.1 * d, volume * 0.7, "sine") },
-      pull: { duration: 0.12 * d, render: (o) => this.tone(o, now, 132 * pitch, 148 * pitch, 0.11 * d, volume * 0.42, "sine") },
+      press: { duration: 0.11 * d, render: (o) => this.tone(o, now, 136 * pitch, 104 * pitch, 0.1 * d, volume * 0.7, "sine") },
+      pull: { duration: 0.12 * d, render: (o) => {
+        this.tone(o, now, 140 * pitch, 164 * pitch, 0.11 * d, volume * 0.42, "sine", { attack: 0.02 });
+        this.tone(o, now, 280 * pitch, 328 * pitch, 0.1 * d, volume * 0.14, "sine", { attack: 0.025 });
+      } },
       release: { duration: 0.15 * d, render: (o) => {
-        this.tone(o, now, 158 * pitch, 118 * pitch, 0.13 * d, volume * 0.78, "sine");
-        this.tone(o, now + 0.018, 92 * pitch, 78 * pitch, 0.105 * d, volume * 0.28, "sine");
+        this.tone(o, now, 164 * pitch, 124 * pitch, 0.13 * d, volume * 0.78, "sine");
+        this.tone(o, now + 0.018, 98 * pitch, 84 * pitch, 0.105 * d, volume * 0.28, "sine");
+        // Elastic "boing" harmonic that survives phone speakers.
+        this.tone(o, now, 328 * pitch, 248 * pitch, 0.1 * d, volume * 0.2, "sine");
       } },
       spin: { duration: 0.09 * d, render: (o) => this.tone(o, now, 142 * pitch, 156 * pitch, 0.075 * d, volume * 0.24, "sine") },
-      wall: { duration: 0.12 * d, render: (o) => this.tone(o, now, 112 * pitch, 76 * pitch, 0.105 * d, volume * 0.76, "sine") },
-      floor: { duration: 0.15 * d, render: (o) => this.tone(o, now, 96 * pitch, 62 * pitch, 0.135 * d, volume * 0.86, "sine") },
-      compressed: { duration: 0.1 * d, render: (o) => this.tone(o, now, 116 * pitch, 86 * pitch, 0.085 * d, volume * 0.6, "sine") },
+      wall: { duration: 0.12 * d, render: (o) => this.tone(o, now, 118 * pitch, 84 * pitch, 0.105 * d, volume * 0.76, "sine") },
+      floor: { duration: 0.15 * d, render: (o) => this.tone(o, now, 104 * pitch, 72 * pitch, 0.135 * d, volume * 0.86, "sine") },
+      compressed: { duration: 0.1 * d, render: (o) => this.tone(o, now, 124 * pitch, 94 * pitch, 0.085 * d, volume * 0.6, "sine") },
       soapBubble: { duration: 0.15 * d, render: (o) => this.tone(o, now, 310 * pitch, 390 * pitch, 0.12 * d, volume * 0.42, "sine") },
       custardSqueeze: { duration: 0.2 * d, render: (o) => this.tone(o, now, 118 * pitch, 72 * pitch, 0.18 * d, volume * 0.66, "sine") },
       custardRetract: { duration: 0.13 * d, render: (o) => this.tone(o, now, 108 * pitch, 138 * pitch, 0.115 * d, volume * 0.38, "sine") },
       tongue: { duration: 0.11 * d, render: (o) => this.tone(o, now, 176 * pitch, 138 * pitch, 0.095 * d, volume * 0.42, "sine") },
       rocketLaunch: { duration: 0.48 * d, render: (o) => {
-        this.tone(o, now, 68 * pitch, 102 * pitch, 0.4 * d, volume * 0.5, "sine");
-        this.tone(o, now + 0.025, 102 * pitch, 138 * pitch, 0.38 * d, volume * 0.22, "sine");
+        this.tone(o, now, 76 * pitch, 110 * pitch, 0.4 * d, volume * 0.5, "sine");
+        this.tone(o, now + 0.025, 110 * pitch, 148 * pitch, 0.38 * d, volume * 0.22, "sine");
+        this.tone(o, now + 0.04, 220 * pitch, 296 * pitch, 0.34 * d, volume * 0.1, "sine");
+        // Exhaust rumble sweeping up through the audible band.
+        this.noiseBand(o, now, 0.42 * d, volume * 0.3, "bandpass", 320, 0.8, 900);
       } }
     };
     if (profile.material === "elasticBall") {
@@ -626,20 +807,26 @@ class SoundEngine {
       // 205Hz) reads as a laser/missile blip. Keep the pitch dip narrow and
       // lean on a short low-passed noise transient for the "boink" impact.
       const rubberThump = (o: GainNode, start: number, duration: number, amount = 1) => {
-        this.tone(o, now, start, start * 0.8, duration, volume * amount, "sine");
+        this.tone(o, now, start * pitch, start * pitch * 0.8, duration, volume * amount, "sine");
+        this.tone(o, now, start * pitch * 2, start * pitch * 1.7, duration * 0.6, volume * amount * 0.16, "sine");
+        this.noiseBand(o, now, 0.03, volume * amount * 0.08, "bandpass", 900, 1);
       };
       definitions.touch = { duration: 0.07, render: (o) => rubberThump(o, 300, 0.06, 0.6) };
       definitions.press = { duration: 0.1, render: (o) => rubberThump(o, 235, 0.09, 0.85) };
-      definitions.pull = { duration: 0.12, render: (o) => this.tone(o, now, 205, 250 + intensity * 20, 0.11, volume * 0.6, "sine") };
+      definitions.pull = { duration: 0.12, render: (o) => this.tone(o, now, 205 * pitch, (250 + intensity * 20) * pitch, 0.11, volume * 0.6, "sine", { attack: 0.02 }) };
       definitions.release = { duration: 0.15, render: (o) => rubberThump(o, 260, 0.13, 1.05) };
       definitions.wall = { duration: 0.12, render: (o) => rubberThump(o, 210, 0.1, 1.0) };
       definitions.floor = { duration: 0.15, render: (o) => rubberThump(o, 175, 0.13, 1.08) };
       definitions.compressed = { duration: 0.09, render: (o) => rubberThump(o, 165, 0.08, 0.8) };
-      definitions.spin = { duration: 0.08, render: (o) => this.tone(o, now, 176, 188, 0.07, volume * 0.2, "sine") };
+      definitions.spin = { duration: 0.08, render: (o) => this.tone(o, now, 176 * pitch, 188 * pitch, 0.07, volume * 0.2, "sine") };
     }
     if (profile.material === "softBody") {
       const softThump = (o: GainNode, start: number, duration: number, amount = 1) => {
-        this.tone(o, now, start * pitch, start * pitch * 0.88, duration, volume * amount, "sine");
+        this.tone(o, now, start * pitch, start * pitch * 0.88, duration, volume * amount, "sine", { attack: 0.012 });
+        // Warm 2x/3x body: for 곰돌이 (pitch 0.82) this puts energy at
+        // ~270/405Hz where phone speakers actually reproduce it.
+        this.tone(o, now, start * pitch * 2, start * pitch * 1.76, duration * 0.85, volume * amount * 0.34, "sine", { attack: 0.014 });
+        this.tone(o, now, start * pitch * 3, start * pitch * 2.64, duration * 0.55, volume * amount * 0.11, "sine", { attack: 0.016 });
       };
       definitions.touch = { duration: 0.065, render: (o) => softThump(o, 245, 0.055, 0.48) };
       definitions.press = { duration: 0.11, render: (o) => softThump(o, 205, 0.095, 0.72) };
@@ -662,6 +849,7 @@ class SoundEngine {
       const pastryPuff = (o: GainNode, start: number, duration: number, amount: number) => {
         this.tone(o, now, start * pitch, start * pitch * 0.82, duration, volume * amount, "sine");
         this.tone(o, now + 0.006, start * pitch * 1.18, start * pitch, duration * 0.38, volume * amount * 0.08, "sine");
+        this.noiseBand(o, now, 0.045, volume * amount * 0.07, "lowpass", 900, 0.5);
       };
       definitions.touch = { duration: 0.065, render: (o) => pastryPuff(o, 172, 0.055, 0.42) };
       definitions.press = { duration: 0.115, render: (o) => pastryPuff(o, 148, 0.1, 0.66) };
@@ -675,6 +863,9 @@ class SoundEngine {
         const base = low * 0.22;
         this.tone(o, now, base * pitch, base * pitch * 0.9, 0.075, volume * amount * 0.42, "sine");
         this.tone(o, now + 0.025, base * pitch * 1.36, base * pitch * 1.22, 0.065, volume * amount * 0.16, "sine");
+        // Actual crunch transient — tones alone never read as "crispy".
+        this.noiseBurst(o, now, 0.04, volume * amount * 0.16, 3200);
+        this.noiseBurst(o, now + 0.028, 0.035, volume * amount * 0.09, 3800);
       };
       definitions.touch = { duration: 0.09, render: (o) => crisp(o, 0.52, 2100) };
       definitions.press = { duration: 0.11, render: (o) => crisp(o, 0.82, 1650) };
@@ -702,7 +893,11 @@ class SoundEngine {
       definitions.floor = { duration: 0.19, render: (o) => this.tone(o, now, 96 * pitch, 68 * pitch, 0.17, volume * 0.44, "sine") };
     }
     if (profile.material === "wooden") {
-      const woodTap = (o: GainNode, start: number, amount: number) => this.tone(o, now, start * pitch, start * pitch * 0.72, 0.055, volume * amount, "triangle");
+      const woodTap = (o: GainNode, start: number, amount: number) => {
+        this.tone(o, now, start * pitch, start * pitch * 0.72, 0.055, volume * amount, "triangle", { attack: 0.002 });
+        this.tone(o, now, start * pitch * 2.76, start * pitch * 2.4, 0.035, volume * amount * 0.22, "sine", { attack: 0.0015 });
+        this.noiseBand(o, now, 0.025, volume * amount * 0.12, "bandpass", 1900, 1.4);
+      };
       definitions.touch = { duration: 0.065, render: (o) => woodTap(o, 154, 0.32) };
       definitions.press = { duration: 0.085, render: (o) => woodTap(o, 138, 0.5) };
       definitions.pull = { duration: 0.09, render: (o) => this.tone(o, now, 122 * pitch, 130 * pitch, 0.075, volume * 0.22, "sine") };
@@ -712,17 +907,24 @@ class SoundEngine {
       definitions.spin = { duration: 0.06, render: (o) => woodTap(o, 146, 0.18) };
     }
     const definition = definitions[cue];
-    // Slight random detune keeps repeated touches from sounding identical.
-    const detune = 0.985 + Math.random() * 0.03;
     this.voice(definition.duration, (output) => {
       definition.render(output);
-      // Bright overtone + transient layer: most cue fundamentals sit below
-      // 300Hz where phone speakers are weak, so this is what actually reads
-      // as "clear" on device without raising overall volume.
+      // Bright overtone + transient layer: most cue fundamentals sit
+      // below 300Hz where phone speakers are weak, so this is what
+      // actually reads as "clear" on device without raising overall
+      // volume. The overtone is the cue fundamental's 4th harmonic
+      // (not a fixed 720Hz ping), so it fuses with the body tone
+      // instead of sounding like a separate UI blip.
       if (sparkle > 0.05 && cue !== "rocketLaunch") {
-        const base = 720 * pitch * detune;
-        this.tone(output, now + 0.004, base, base * 0.94, 0.09, volume * 0.16 * sparkle, "sine");
-        this.noiseBurst(output, now, 0.035, volume * 0.1 * sparkle, 2600);
+        const cueBase: Record<SoundCue, number> = {
+          touch: 150, press: 136, pull: 140, release: 164, spin: 142,
+          wall: 118, floor: 104, compressed: 124, soapBubble: 310,
+          custardSqueeze: 118, custardRetract: 108, tongue: 176,
+          rocketLaunch: 76,
+        };
+        const base = cueBase[cue] * pitch * 4;
+        this.tone(output, now + 0.004, base, base * 0.94, 0.075, volume * 0.2 * sparkle, "sine", { attack: 0.003 });
+        this.noiseBurst(output, now, 0.03, volume * 0.09 * sparkle, 2600);
       }
     });
   }
