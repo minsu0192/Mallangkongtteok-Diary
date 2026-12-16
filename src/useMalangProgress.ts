@@ -33,7 +33,6 @@ import {
   unlockedAchievements,
   type StarCandyState
 } from "./starCandy";
-import { submitStarCandyScore } from "./leaderboardBridge";
 
 export function useMalangProgress() {
   const [ownedSpecies, setOwnedSpecies] = useState<MalangSpeciesId[]>(() => loadOwnedSpecies());
@@ -49,10 +48,9 @@ export function useMalangProgress() {
   const [starToast, setStarToast] = useState<string | null>(null);
   const starRef = useRef(starCandy);
   useEffect(() => { starRef.current = starCandy; }, [starCandy]);
-  // 첫 진입 시 방문일 기록 저장 + 현재 누적 별사탕을 리더보드에 제출(실패해도 무시)
+  // 첫 진입 시 방문일 기록 저장
   useEffect(() => {
     saveStarCandyState(starRef.current);
-    void submitStarCandyScore(starRef.current.totalCandies);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -69,9 +67,6 @@ export function useMalangProgress() {
     saveStarCandyState(finalState);
     starRef.current = finalState;
     setStarCandy(finalState);
-    if (finalState.totalCandies !== prev.totalCandies) {
-      void submitStarCandyScore(finalState.totalCandies);
-    }
     if (newlyUnlocked.length > 0) {
       setStarToast(`업적 달성! 칭호 「${newlyUnlocked[newlyUnlocked.length - 1].title}」을 얻었어요.`);
     } else if (toast) {
