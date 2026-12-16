@@ -129,14 +129,21 @@ class SoundEngine {
   private bgmStep = 0;
   private ambienceKind: AmbienceKind = "sea";
   private ambienceNodes: { stop: () => void } | null = null;
-  private lastVoiceAt = -Infinity;
+  // Set when the ambience kind changed while the context was suspended
+  // (ad / background), so the bed is rebuilt on resume instead of the
+  // previous scene's bed lingering.
+  private ambienceDirty = false;
   // Why audio is suspended. Audio only resumes once every reason is
   // cleared, so e.g. returning from the background cannot restart BGM
   // over a rewarded ad that is still playing (and vice versa).
   private readonly suspendReasons = new Set<"ad" | "visibility">();
+  private lastVoiceAt = -Infinity;
 
   async unlock() {
-    if (!this.enabled || typeof window === "undefined") return;
+    // No `enabled` gate here: the music toggle is independent of the
+    // sound-effects toggle, so BGM/ambience must unlock even when
+    // effects are off. Effect cues guard on `enabled` at their call sites.
+    if (typeof window === "undefined") return;
     const AudioContextClass = window.AudioContext ?? (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AudioContextClass) return;
     if (!this.context) {
@@ -148,15 +155,17 @@ class SoundEngine {
       this.compressor.attack.value = 0.008;
       this.compressor.release.value = 0.24;
       this.master = this.context.createGain();
-      this.master.gain.value = 0.3;
+      this.master.gain.value = this.enabled ? 0.3 : 0.0001;
       this.master.connect(this.compressor);
       this.compressor.connect(this.context.destination);
+      // Music/ambience connect straight to the compressor, bypassing the
+      // effects master gain, so turning effects off does not silence BGM.
       this.musicGain = this.context.createGain();
       this.musicGain.gain.value = 0.5;
-      this.musicGain.connect(this.master);
+      this.musicGain.connect(this.compressor);
       this.ambienceGain = this.context.createGain();
       this.ambienceGain.gain.value = 0.6;
-      this.ambienceGain.connect(this.master);
+      this.ambienceGain.connect(this.compressor);
     }
     const resumePromise = this.context.state !== "running"
       ? this.context.resume().catch(() => undefined)
@@ -173,7 +182,7 @@ class SoundEngine {
     this.startScheduler();
     // unlock() runs on every touch cue; only (re)build the ambience bed
     // when none is playing, otherwise beds stack and overlap.
-    if (this.musicEnabled && !this.ambienceNodes) this.applyAmbience();
+    if (this.musicEnabled && (!this.ambienceNodes || this.ambienceDirty)) this.applyAmbience();
   }
 
   setMusicEnabled(enabled: boolean) {
@@ -191,8 +200,17 @@ class SoundEngine {
   }
 
   setAmbience(kind: AmbienceKind) {
-    if (kind === this.ambienceKind && this.ambienceNodes) return;
+    if (kind === this.ambienceKind && this.ambienceNodes && !this.ambienceDirty) return;
     this.ambienceKind = kind;
+    if (!this.context || this.context.state !== "running") {
+      // Suspended (ad/background) or not unlocked yet: drop the old bed
+      // now and rebuild with the new kind when audio resumes, instead
+      // of the previous scene's ambience lingering after resume.
+      this.ambienceNodes?.stop();
+      this.ambienceNodes = null;
+      this.ambienceDirty = true;
+      return;
+    }
     this.applyAmbience();
   }
 
@@ -204,8 +222,9 @@ class SoundEngine {
 
   private scheduleTick() {
     const context = this.context;
-    if (!context || context.state !== "running" || !this.enabled) return;
+    if (!context || context.state !== "running") return;
     if (!this.musicEnabled || !this.musicGain) return;
+    if (this.ambienceDirty) this.applyAmbience();
     // Ambience chirps (birds / crickets) ride the same tick.
     if (this.ambienceKind === "forest" && Math.random() < 0.16) this.birdChirp();
     if (this.ambienceKind === "night" && Math.random() < 0.5) this.cricketChirp();
@@ -253,6 +272,7 @@ class SoundEngine {
   private applyAmbience() {
     const context = this.context;
     if (!this.musicEnabled || !context || !this.ambienceGain || context.state !== "running") return;
+    this.ambienceDirty = false;
     this.ambienceNodes?.stop();
     this.ambienceNodes = null;
     // Looping smoothed-noise bed; filter/gain shape it per scene.
@@ -351,6 +371,7 @@ class SoundEngine {
 
   setEnabled(enabled: boolean) {
     this.enabled = enabled;
+    if (enabled) void this.unlock().catch(() => undefined);
     if (!enabled && typeof window !== "undefined" && "speechSynthesis" in window) {
       window.speechSynthesis.cancel();
     }
