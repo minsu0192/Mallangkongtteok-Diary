@@ -343,7 +343,8 @@ class SoundEngine {
   private resumeFor(reason: "ad" | "visibility") {
     this.suspendReasons.delete(reason);
     if (this.suspendReasons.size > 0) return;
-    if (this.enabled && this.context && this.context.state === "suspended") {
+    // No SFX-toggle gate: BGM may be on while effects are off.
+    if (this.context && this.context.state === "suspended") {
       void this.context.resume().catch(() => undefined);
     }
   }
