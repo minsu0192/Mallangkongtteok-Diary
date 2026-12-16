@@ -2089,3 +2089,16 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .touch-effects { display: none; }
 }
+
+/* Accessibility: honor reduced-motion for speech bubble and reward burst,
+   and give the keyboard-focusable canvas a visible focus ring. */
+@media (prefers-reduced-motion: reduce) {
+  .malang-bubble,
+  .reward-burst span {
+    animation: none;
+  }
+}
+.softbody-canvas:focus-visible {
+  outline: 3px solid rgba(255, 138, 61, 0.85);
+  outline-offset: -3px;
+}

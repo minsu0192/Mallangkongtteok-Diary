@@ -489,7 +489,21 @@ export default function App() {
         <span className="sea-sparkle sparkle-a" />
         <span className="sea-sparkle sparkle-b" />
       </div>
-      <MalangCharacter3D key={activeSpeciesId} speciesId={activeSpeciesId} onAffectionTick={registerAffectionTick} />
+      <MalangCharacter3D
+        key={activeSpeciesId}
+        speciesId={activeSpeciesId}
+        onAffectionTick={registerAffectionTick}
+        paused={
+          menuOpen ||
+          needsStarterChoice ||
+          updateNoticeOpen ||
+          hapticNoticeOpen ||
+          affectionIntroOpen ||
+          previewItem !== null ||
+          bgSuggestion !== null ||
+          justUnlocked !== null
+        }
+      />
       <TouchEffects speciesId={activeSpeciesId} />
       {needsStarterChoice && (
         <div className="starter-choice-backdrop" role="dialog" aria-modal="true" aria-label="나만의 콩떡이 고르기">

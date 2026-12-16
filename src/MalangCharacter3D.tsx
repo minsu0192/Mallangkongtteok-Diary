@@ -25,6 +25,7 @@ const IDLE_SPEECH_MAX_INTERVAL_MS = 32000;
 type Speech = {
   id: number;
   text: string;
+  durationMs: number;
 };
 
 type PerfSnapshot = {
@@ -89,11 +90,19 @@ function timeGreetingMood(): SpeechMood {
 interface MalangCharacter3DProps {
   speciesId?: MalangSpeciesId;
   onAffectionTick?: (deltaMs: number) => void;
+  /** Pause physics/rendering while a menu or dialog covers the character. */
+  paused?: boolean;
 }
 
-export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAffectionTick }: MalangCharacter3DProps) {
+export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAffectionTick, paused = false }: MalangCharacter3DProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const onAffectionTickRef = useRef(onAffectionTick);
+  const pausedRef = useRef(paused);
+  const resumeLoopRef = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    pausedRef.current = paused;
+    if (!paused) resumeLoopRef.current?.();
+  }, [paused]);
   useEffect(() => {
     onAffectionTickRef.current = onAffectionTick;
   }, [onAffectionTick]);
@@ -102,6 +111,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
   const [webglFailed, setWebglFailed] = useState(false);
   const [retryNonce, setRetryNonce] = useState(0);
   const [perfSnapshot, setPerfSnapshot] = useState<PerfSnapshot | null>(null);
+  const keyboardPressRef = useRef<(() => void) | null>(null);
   const species = MALANG_SPECIES[speciesId];
   const isWaterMochi = speciesId === "waterMochi";
   const isCloud = speciesId === "cloud";
@@ -146,9 +156,13 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       if (!force && now - lastSpeechAt < 1200) return;
       lastSpeechAt = now;
       speechId += 1;
-      setSpeech({ id: speechId, text });
+      // Longer lines stay up long enough to read (approx. 90ms per character).
+      // The bubble animation must run for the same duration, otherwise its
+      // final keyframe (opacity: 0, fill both) hides the text early.
+      const durationMs = clamp(1400 + text.length * 90, 1800, 4200);
+      setSpeech({ id: speechId, text, durationMs });
       if (speechTimer !== null) window.clearTimeout(speechTimer);
-      speechTimer = window.setTimeout(() => setSpeech(null), 1450);
+      speechTimer = window.setTimeout(() => setSpeech(null), durationMs);
     };
     const showSpeech = (mood: SpeechMood, now = performance.now(), force = false) => {
       repeatedSpeechMoodCount = lastSpeechMood === mood ? repeatedSpeechMoodCount + 1 : 1;
@@ -164,7 +178,8 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       showSpeechText(text, now, force);
     };
 
-    window.setTimeout(() => showSpeech(timeGreetingMood(), performance.now(), true), 420);
+    const greetingTimer = window.setTimeout(() => showSpeech(timeGreetingMood(), performance.now(), true), 420);
+    keyboardPressRef.current = () => showSpeech("press", performance.now(), true);
 
     const renderer = (() => {
       try {
@@ -861,6 +876,14 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     let lastTime = 0;
 
     const tick = (now: number) => {
+      if (pausedRef.current || document.hidden) {
+        // Menu/dialog open or app backgrounded: stop the loop entirely
+        // (physics + vertex normals + render) to save battery and heat.
+        // resumeLoop / visibilitychange restarts it; dt is clamped on resume.
+        frameHandle = null;
+        lastTickAt = null;
+        return;
+      }
       const frameStart = performance.now();
       const dt = clamp((now - lastTime) / 1000 || 0.016, 0.001, 0.022);
       lastTime = now;
@@ -1369,6 +1392,26 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       frameHandle = requestAnimationFrame(tick);
     };
 
+    const resumeLoop = () => {
+      if (frameHandle === null && !pausedRef.current && !document.hidden) {
+        lastTime = performance.now();
+        frameHandle = requestAnimationFrame(tick);
+      }
+    };
+    resumeLoopRef.current = resumeLoop;
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        // Silence BGM/ambience while backgrounded. Use the visibility
+        // reason (not the ad one) so returning to the foreground does not
+        // resume audio over a rewarded ad that is still playing.
+        soundEngine.suspendForVisibility();
+      } else {
+        soundEngine.resumeForVisibility();
+        resumeLoop();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+
     resize();
     window.addEventListener("resize", resize);
     canvas.addEventListener("pointerdown", pointerDown);
@@ -1385,6 +1428,10 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         onAffectionTickRef.current?.(engagementAccumMs);
         engagementAccumMs = 0;
       }
+      window.clearTimeout(greetingTimer);
+      keyboardPressRef.current = null;
+      resumeLoopRef.current = null;
+      document.removeEventListener("visibilitychange", onVisibilityChange);
       canvas.removeEventListener("webglcontextlost", onWebglContextLost);
       window.removeEventListener("resize", resize);
       canvas.removeEventListener("pointerdown", pointerDown);
@@ -1418,7 +1465,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     <>
       <div className="softbody-contact-shadow" aria-hidden="true" />
       {speech && (
-        <div className="malang-bubble" key={speech.id} aria-live="polite">
+        <div className="malang-bubble" key={speech.id} aria-live="polite" style={{ animationDuration: `${speech.durationMs}ms` }}>
           {speech.text}
         </div>
       )}
@@ -1434,7 +1481,16 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       <canvas
         ref={canvasRef}
         className="softbody-canvas"
-        aria-label="꾹 누르고 쭈우욱 잡아당기고 두 손가락으로 돌릴 수 있는 말랑말랑 콩떡이"
+        tabIndex={0}
+        role="button"
+        aria-label="말랑말랑 콩떡이. 꾹 누르고 쭈우욱 잡아당기고 두 손가락으로 돌릴 수 있어요. 스페이스 키를 눌러도 반응해요"
+        onKeyDown={(event) => {
+          if (event.repeat || (event.key !== " " && event.key !== "Enter")) return;
+          event.preventDefault();
+          platformBridge.haptic?.("medium");
+          soundEngine.play("press", { intensity: 0.7, speciesId });
+          keyboardPressRef.current?.();
+        }}
       />
     </>
   );
