@@ -172,6 +172,7 @@ export default function App() {
     rental,
     justUnlocked,
     completedMissionTitles,
+    completedMissionRewardSpecies,
     needsStarterChoice,
     nextUnlockTarget,
     registerAffectionTick,
@@ -585,7 +586,7 @@ export default function App() {
       )}
       {completedMissionTitles.length > 0 && (
         <div className="mission-toast" role="status" aria-live="polite">
-          <span>미션 완료! {completedMissionTitles.join(", ")}{focusSpecies ? ` · ${MALANG_SPECIES[focusSpecies].displayName} 달성도가 올랐어요.` : " 달성도가 올랐어요."}</span>
+          <span>미션 완료! {completedMissionTitles.join(", ")}{completedMissionRewardSpecies ? ` · ${MALANG_SPECIES[completedMissionRewardSpecies].displayName} 달성도가 올랐어요.` : " 달성도가 올랐어요."}</span>
           <button type="button" onClick={dismissMissionToast} aria-label="미션 알림 닫기">×</button>
         </div>
       )}

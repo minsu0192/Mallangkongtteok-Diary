@@ -34,6 +34,9 @@ export function useMalangProgress() {
   const [justUnlocked, setJustUnlocked] = useState<MalangSpeciesId | null>(null);
   // 미션 달성 토스트용: 방금 완료된 미션 제목들
   const [completedMissionTitles, setCompletedMissionTitles] = useState<string[]>([]);
+  // 토스트용: 미션 보상을 받은 종. 보상 지급으로 포커스 종이 해금되면
+  // focusSpecies가 다음 종으로 넘어가므로, 완료 시점의 포커스를 캡처해 둔다.
+  const [completedMissionRewardSpecies, setCompletedMissionRewardSpecies] = useState<MalangSpeciesId | null>(null);
 
   const stateRef = useRef({ ownedSpecies, progressMap, focusSpecies, daily });
   useEffect(() => { stateRef.current = { ownedSpecies, progressMap, focusSpecies, daily }; }, [ownedSpecies, progressMap, focusSpecies, daily]);
@@ -87,6 +90,8 @@ export function useMalangProgress() {
     if (newlyCompleted.length > 0) {
       nextDaily.claimedMissionIds = [...nextDaily.claimedMissionIds, ...newlyCompleted.map((m) => m.id)];
       setCompletedMissionTitles(newlyCompleted.map((m) => m.title));
+      // 보상이 지급되기 전(applyGain이 포커스를 넘기기 전)의 포커스 종을 캡처한다.
+      setCompletedMissionRewardSpecies(focus);
     }
     saveDailyState(nextDaily);
     setDaily(nextDaily);
@@ -135,7 +140,10 @@ export function useMalangProgress() {
   const refreshRental = useCallback(() => { setRental(getActiveRental()); }, []);
   const grantRental = useCallback((speciesId: MalangSpeciesId) => { setRental(startRental(speciesId)); }, []);
   const dismissUnlockAnnouncement = useCallback(() => { setJustUnlocked(null); }, []);
-  const dismissMissionToast = useCallback(() => { setCompletedMissionTitles([]); }, []);
+  const dismissMissionToast = useCallback(() => {
+    setCompletedMissionTitles([]);
+    setCompletedMissionRewardSpecies(null);
+  }, []);
 
   return {
     ownedSpecies,
@@ -145,6 +153,7 @@ export function useMalangProgress() {
     rental,
     justUnlocked,
     completedMissionTitles,
+    completedMissionRewardSpecies,
     needsStarterChoice: needsStarterChoice(ownedSpecies),
     nextUnlockTarget: focusSpecies,
     registerAffectionTick,
