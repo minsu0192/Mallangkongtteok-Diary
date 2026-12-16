@@ -189,6 +189,12 @@ export default function App() {
     refreshRental();
   }, [refreshRental]);
 
+  // 앱인토스 규정: 인앱 광고는 미리 로드해 둔다.
+  useEffect(() => {
+    const timer = window.setTimeout(() => adsBridge.preload(), 1200);
+    return () => window.clearTimeout(timer);
+  }, []);
+
   // Preload the current and recommended backgrounds while idle so switching
   // paints instantly instead of decoding on tap.
   useEffect(() => {

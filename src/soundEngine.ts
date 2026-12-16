@@ -128,6 +128,20 @@ class SoundEngine {
     await resumePromise;
   }
 
+  // Pause app audio while a full-screen ad plays (Apps in Toss policy),
+  // then resume afterwards.
+  suspendForAd() {
+    if (this.context && this.context.state === "running") {
+      void this.context.suspend().catch(() => undefined);
+    }
+  }
+
+  resumeAfterAd() {
+    if (this.enabled && this.context && this.context.state === "suspended") {
+      void this.context.resume().catch(() => undefined);
+    }
+  }
+
   setEnabled(enabled: boolean) {
     this.enabled = enabled;
     if (!enabled && typeof window !== "undefined" && "speechSynthesis" in window) {
