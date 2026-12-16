@@ -15,7 +15,7 @@ export const STAR_PER_MISSION = 1;
 export const STAR_PER_UNLOCK = 2;
 
 export type StarCandyState = {
-  totalCandies: number; // 누적 총량 (리더보드 점수)
+  totalCandies: number; // 누적 총량 (칭호·로컬 기록판 기준)
   totalMissions: number;
   totalUnlocks: number;
   totalPlayMs: number;
