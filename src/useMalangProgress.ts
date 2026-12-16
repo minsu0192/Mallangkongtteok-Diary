@@ -19,6 +19,7 @@ import {
   saveOwnedSpecies,
   saveProgressMap,
   startRental,
+  todayKey,
   type DailyState,
   type ProgressMap,
   type RentalState
@@ -39,6 +40,14 @@ export function useMalangProgress() {
   // 놀아주기 달성도는 소수점으로 누적하다가 정수 % 단위로 반영해 저장 빈도를 줄인다
   const playPercentCarryRef = useRef(0);
 
+  // 일일 상태는 메모리 값을 기준으로 삼는다. 저장(localStorage)이 실패해도
+  // 놀이 시간·미션·광고 부스트 한도가 세션 안에서 계속 누적되게 하기 위함이다.
+  // 날짜가 바뀐 경우에만 저장본을 다시 읽어 새 날짜로 초기화한다.
+  const currentDailyState = useCallback((): DailyState => {
+    const inMemory = stateRef.current.daily;
+    return inMemory.date === todayKey() ? inMemory : loadDailyState();
+  }, []);
+
   const applyGain = useCallback((speciesId: MalangSpeciesId, percent: number) => {
     const { ownedSpecies: owned, progressMap: map } = stateRef.current;
     const result = addProgress(owned, map, speciesId, percent);
@@ -50,10 +59,17 @@ export function useMalangProgress() {
       const nextOwned = [...owned, result.unlocked];
       saveOwnedSpecies(nextOwned);
       setOwnedSpecies(nextOwned);
-      const nextFocus = getNextUnlockTarget(nextOwned);
-      saveFocusSpecies(nextFocus);
-      setFocusSpecies(nextFocus);
-      stateRef.current = { ...stateRef.current, ownedSpecies: nextOwned, focusSpecies: nextFocus };
+      // 포커스 종이 해금됐을 때만 다음 목표로 넘긴다. 다른 종을 해금했다고
+      // 사용자가 골라 둔 포커스를 멋대로 바꾸지 않는다.
+      const currentFocus = stateRef.current.focusSpecies;
+      if (!currentFocus || currentFocus === result.unlocked) {
+        const nextFocus = getNextUnlockTarget(nextOwned);
+        saveFocusSpecies(nextFocus);
+        setFocusSpecies(nextFocus);
+        stateRef.current = { ...stateRef.current, ownedSpecies: nextOwned, focusSpecies: nextFocus };
+      } else {
+        stateRef.current = { ...stateRef.current, ownedSpecies: nextOwned };
+      }
       setJustUnlocked(result.unlocked);
     }
   }, []);
@@ -62,7 +78,7 @@ export function useMalangProgress() {
   const registerAffectionTick = useCallback((deltaMs: number) => {
     if (deltaMs <= 0) return;
     const { focusSpecies: focus } = stateRef.current;
-    const currentDaily = loadDailyState();
+    const currentDaily = currentDailyState();
     const nextDaily: DailyState = { ...currentDaily, playMs: currentDaily.playMs + deltaMs, claimedMissionIds: [...currentDaily.claimedMissionIds], adBoosts: { ...currentDaily.adBoosts } };
     // 미션 자동 완료: 달성 즉시 포커스 종에 보상 지급
     const newlyCompleted = DAILY_MISSIONS.filter(
@@ -83,7 +99,7 @@ export function useMalangProgress() {
       playPercentCarryRef.current -= wholePercent;
       applyGain(stateRef.current.focusSpecies ?? focus, wholePercent);
     }
-  }, [applyGain]);
+  }, [applyGain, currentDailyState]);
 
   const chooseStarterSpecies = useCallback((speciesId: MalangSpeciesId) => {
     const owned = chooseStarter(speciesId);
@@ -103,7 +119,7 @@ export function useMalangProgress() {
 
   // 광고 부스트는 시청 완료(earned) 후에만 호출한다. 하루 한도 초과 시 false.
   const grantAdBoost = useCallback((speciesId: MalangSpeciesId): boolean => {
-    const currentDaily = loadDailyState();
+    const currentDaily = currentDailyState();
     if (!canAdBoost(currentDaily, speciesId)) return false;
     const nextDaily: DailyState = {
       ...currentDaily,
@@ -114,7 +130,7 @@ export function useMalangProgress() {
     stateRef.current = { ...stateRef.current, daily: nextDaily };
     applyGain(speciesId, AD_BOOST_PERCENT);
     return true;
-  }, [applyGain]);
+  }, [applyGain, currentDailyState]);
 
   const refreshRental = useCallback(() => { setRental(getActiveRental()); }, []);
   const grantRental = useCallback((speciesId: MalangSpeciesId) => { setRental(startRental(speciesId)); }, []);
