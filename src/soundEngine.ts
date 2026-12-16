@@ -167,12 +167,23 @@ class SoundEngine {
     unlockSource.start();
     await resumePromise;
     this.startScheduler();
-    this.applyAmbience();
+    // unlock() runs on every touch cue; only (re)build the ambience bed
+    // when none is playing, otherwise beds stack and overlap.
+    if (this.musicEnabled && !this.ambienceNodes) this.applyAmbience();
   }
 
   setMusicEnabled(enabled: boolean) {
     this.musicEnabled = enabled;
-    if (enabled) void this.unlock().catch(() => undefined);
+    if (enabled) {
+      // Skip any steps that elapsed while music was off so notes don't
+      // burst-play in a backlog when re-enabled.
+      if (this.context) this.nextStepTime = Math.max(this.nextStepTime, this.context.currentTime + 0.1);
+      void this.unlock().catch(() => undefined);
+    } else {
+      // The toggle covers BGM + ambience, so stop the ambience bed too.
+      this.ambienceNodes?.stop();
+      this.ambienceNodes = null;
+    }
   }
 
   setAmbience(kind: AmbienceKind) {
@@ -190,10 +201,13 @@ class SoundEngine {
   private scheduleTick() {
     const context = this.context;
     if (!context || context.state !== "running" || !this.enabled) return;
+    if (!this.musicEnabled || !this.musicGain) return;
     // Ambience chirps (birds / crickets) ride the same tick.
     if (this.ambienceKind === "forest" && Math.random() < 0.16) this.birdChirp();
     if (this.ambienceKind === "night" && Math.random() < 0.5) this.cricketChirp();
-    if (!this.musicEnabled || !this.musicGain) return;
+    // If the scheduler fell behind (tab hidden, music toggled, ad pause),
+    // jump to now instead of burst-scheduling every missed step.
+    if (this.nextStepTime < context.currentTime) this.nextStepTime = context.currentTime + 0.1;
     while (this.nextStepTime < context.currentTime + 0.65) {
       const step = this.bgmStep % BGM_MELODY.length;
       const note = BGM_MELODY[step];
@@ -234,7 +248,7 @@ class SoundEngine {
 
   private applyAmbience() {
     const context = this.context;
-    if (!context || !this.ambienceGain || context.state !== "running") return;
+    if (!this.musicEnabled || !context || !this.ambienceGain || context.state !== "running") return;
     this.ambienceNodes?.stop();
     this.ambienceNodes = null;
     // Looping smoothed-noise bed; filter/gain shape it per scene.
