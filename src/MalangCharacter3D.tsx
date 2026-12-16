@@ -25,6 +25,7 @@ const IDLE_SPEECH_MAX_INTERVAL_MS = 32000;
 type Speech = {
   id: number;
   text: string;
+  durationMs: number;
 };
 
 type PerfSnapshot = {
@@ -155,10 +156,13 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       if (!force && now - lastSpeechAt < 1200) return;
       lastSpeechAt = now;
       speechId += 1;
-      setSpeech({ id: speechId, text });
-      if (speechTimer !== null) window.clearTimeout(speechTimer);
       // Longer lines stay up long enough to read (approx. 90ms per character).
-    speechTimer = window.setTimeout(() => setSpeech(null), clamp(1400 + text.length * 90, 1800, 4200));
+      // The bubble animation must run for the same duration, otherwise its
+      // final keyframe (opacity: 0, fill both) hides the text early.
+      const durationMs = clamp(1400 + text.length * 90, 1800, 4200);
+      setSpeech({ id: speechId, text, durationMs });
+      if (speechTimer !== null) window.clearTimeout(speechTimer);
+      speechTimer = window.setTimeout(() => setSpeech(null), durationMs);
     };
     const showSpeech = (mood: SpeechMood, now = performance.now(), force = false) => {
       repeatedSpeechMoodCount = lastSpeechMood === mood ? repeatedSpeechMoodCount + 1 : 1;
@@ -1397,11 +1401,12 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     resumeLoopRef.current = resumeLoop;
     const onVisibilityChange = () => {
       if (document.hidden) {
-        // Silence BGM/ambience while backgrounded; unlock() on next touch
-        // (or resumeAfterAd) brings audio back.
-        soundEngine.suspendForAd();
+        // Silence BGM/ambience while backgrounded. Use the visibility
+        // reason (not the ad one) so returning to the foreground does not
+        // resume audio over a rewarded ad that is still playing.
+        soundEngine.suspendForVisibility();
       } else {
-        soundEngine.resumeAfterAd();
+        soundEngine.resumeForVisibility();
         resumeLoop();
       }
     };
@@ -1460,7 +1465,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     <>
       <div className="softbody-contact-shadow" aria-hidden="true" />
       {speech && (
-        <div className="malang-bubble" key={speech.id} aria-live="polite">
+        <div className="malang-bubble" key={speech.id} aria-live="polite" style={{ animationDuration: `${speech.durationMs}ms` }}>
           {speech.text}
         </div>
       )}
