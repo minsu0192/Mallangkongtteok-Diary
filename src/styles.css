@@ -2056,7 +2056,8 @@ body {
 }
 
 /* Touch ripple + species signature particles (CSS shapes only) */
-.touch-effects { position: fixed; inset: 0; pointer-events: none; z-index: 40; overflow: hidden; }
+/* Below menu sheet (20) and dialogs (24+) so bursts never draw over UI. */
+.touch-effects { position: fixed; inset: 0; pointer-events: none; z-index: 15; overflow: hidden; }
 .touch-burst { position: absolute; width: 0; height: 0; }
 .touch-ripple {
   position: absolute; left: -34px; top: -34px; width: 68px; height: 68px;
@@ -2176,3 +2177,30 @@ body {
   transform: translateY(-50%); font-size: 11px; letter-spacing: 0.4px;
 }
 .toggle-button.on span { right: auto; left: 12px; }
+
+/* 콩떡마을 배경 v2 + 해금 스토리 (스킵/다시보기) */
+.background-scene.painted::before,
+.background-scene.painted::after { display: none !important; }
+.background-scene.painted > span { display: none !important; }
+.story-modal { position: relative; max-height: min(88dvh, 720px); overflow-y: auto; }
+.story-skip {
+  position: absolute; top: 12px; right: 12px; z-index: 1;
+  min-height: 36px; padding: 0 14px; border: 0; border-radius: 999px;
+  background: rgba(196, 137, 82, 0.16); color: #7a5546;
+  font: inherit; font-size: 13px; font-weight: 900;
+}
+.story-kicker { color: #b04e77 !important; font-size: 12px !important; letter-spacing: .02em; }
+.story-role { color: #a07a63 !important; font-size: 12px !important; }
+.story-page {
+  margin: 2px 0; color: #5a4038; font-size: 15px; font-weight: 700;
+  line-height: 1.55; word-break: keep-all; overflow-wrap: anywhere;
+}
+.story-quote {
+  margin: 0; padding: 10px 12px; border-radius: 12px;
+  background: rgba(255, 240, 246, 0.9); color: #8a4a63;
+  font-size: 14px; font-weight: 900; line-height: 1.4; word-break: keep-all;
+}
+.story-dots { display: flex; gap: 6px; justify-content: center; padding: 2px 0; }
+.story-dots span { width: 7px; height: 7px; border-radius: 50%; background: rgba(150, 110, 90, 0.28); }
+.story-dots span.active { background: #b04e77; transform: scale(1.25); }
+.unlock-announcement-actions button { min-height: 40px; }

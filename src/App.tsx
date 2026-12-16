@@ -10,7 +10,8 @@ import { getMusicEnabled, getSoundEnabled, setMusicEnabled, setSoundEnabled, sou
 import TouchEffects from "./TouchEffects";
 import SpeciesThumbnail from "./SpeciesThumbnail";
 import { getNotificationConsent, isNotificationConfigured, requestNotificationConsent } from "./notificationBridge";
-import { preloadBackground, preloadBackgroundsWhenIdle } from "./backgrounds";
+import { BACKGROUND_IMAGES, preloadBackground, preloadBackgroundsWhenIdle } from "./backgrounds";
+import { SPECIES_STORIES } from "./speciesStories";
 
 type MenuSection = "collection" | "shop" | "progress" | "settings";
 type ItemSort = "mbti" | "name" | "owned";
@@ -68,15 +69,15 @@ const RECOMMENDED_BACKGROUND: Record<MalangSpeciesId, string> = {
 };
 
 const backgroundOptions: BackgroundOption[] = [
-  { id: "basic", name: "기본", value: "linear-gradient(135deg, #fff8f0 0%, #f4d6bf 52%, #ddeee4 100%)" },
+  { id: "basic", name: "콩떡마을", value: "linear-gradient(135deg, #fff8f0 0%, #f4d6bf 52%, #ddeee4 100%)" },
   { id: "space", name: "우주", value: "linear-gradient(180deg, #17192d 0%, #2d2a59 48%, #70517b 100%)" },
-  { id: "meadow", name: "메론메론", value: "linear-gradient(180deg, #dff7ff 0%, #f8fff1 46%, #a9dc88 47%, #6fbf67 100%)" },
+  { id: "meadow", name: "메론밭", value: "linear-gradient(180deg, #dff7ff 0%, #f8fff1 46%, #a9dc88 47%, #6fbf67 100%)" },
   { id: "sea", name: "바다", value: "linear-gradient(180deg, #dff8ff 0%, #a9e3f3 42%, #59b7db 43%, #2479b9 100%)" },
   { id: "potatoField", name: "감자밭", value: "linear-gradient(180deg, #cfeaf5 0%, #eef2c9 42%, #c9a86a 43%, #8a6a3f 100%)" },
   { id: "peachOrchard", name: "복숭아밭", value: "linear-gradient(180deg, #bfe6f7 0%, #ffe8d8 45%, #8fbd69 100%)" },
   { id: "bakery", name: "빵집", value: "linear-gradient(180deg, #ffe8b7, #c48142)" },
-  { id: "sauna", name: "사우나", value: "linear-gradient(180deg, #e8fff9, #efc49d)" },
-  { id: "japan", name: "일본 정원", value: "linear-gradient(180deg, #dff6ff, #9cc49b)" },
+  { id: "sauna", name: "거품 목욕탕", value: "linear-gradient(180deg, #e8fff9, #efc49d)" },
+  { id: "japan", name: "정원 개울", value: "linear-gradient(180deg, #dff6ff, #9cc49b)" },
   { id: "sky", name: "하늘", value: "linear-gradient(180deg, #5da8f4, #dff5ff)" },
   { id: "donutShop", name: "도넛가게", value: "linear-gradient(180deg, #ffd8c3, #db8c69)" },
   { id: "outdoorPool", name: "야외수영장", value: "linear-gradient(180deg, #6bdcf3, #fff1cf)" },
@@ -84,7 +85,7 @@ const backgroundOptions: BackgroundOption[] = [
   { id: "gyozaKitchen", name: "따끈한 만두 가게", value: "linear-gradient(180deg, #f5c879, #9b542e)" },
   { id: "bearAurora", name: "곰돌이 오로라", value: "linear-gradient(180deg, #657bdd, #dff6ff)" },
   { id: "kittyRoom", name: "야옹이 방", value: "linear-gradient(180deg, #ffd9af, #f6edc9)" },
-  { id: "fryingPanKitchen", name: "따끈 프라이팬", value: "linear-gradient(180deg, #f5d79c, #4b3a31)" },
+  { id: "fryingPanKitchen", name: "아침 주방", value: "linear-gradient(180deg, #f5d79c, #4b3a31)" },
   { id: "hotteokStall", name: "달콤한 꿀호떡 가게", value: "linear-gradient(180deg, #f3ba5e, #713716)" },
   { id: "crystalSanctum", name: "새벽 토스트 주방", value: "linear-gradient(180deg, #f9dfbf, #d6a66d)" },
   { id: "launchPad", name: "발사대", value: "linear-gradient(180deg, #152748 0%, #5688ae 58%, #344356 59%, #151b25 100%)" },
@@ -152,8 +153,13 @@ export default function App() {
   const [backgroundId, setBackgroundId] = useState(readStoredBackground);
   const [activeSpeciesId, setActiveSpeciesId] = useState<MalangSpeciesId>(readStoredActiveSpecies);
   const [bgSuggestion, setBgSuggestion] = useState<{ speciesId: MalangSpeciesId; backgroundId: string } | null>(null);
+  // 해금 스토리: 페이지 넘김 + 스킵, 도감에서 다시보기 가능
+  const [storySpeciesId, setStorySpeciesId] = useState<MalangSpeciesId | null>(null);
+  const [storyPage, setStoryPage] = useState(0);
   const [affectionIntroOpen, setAffectionIntroOpen] = useState(false);
   const [adLoadingSpeciesId, setAdLoadingSpeciesId] = useState<MalangSpeciesId | null>(null);
+  // 앱인토스 정책: 광고 제한(1005) 상태에서는 광고 버튼을 숨긴다.
+  const [adRestricted, setAdRestricted] = useState(() => adsBridge.isRestricted());
   const [adNotice, setAdNotice] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const [notificationOn, setNotificationOn] = useState(() => getNotificationConsent());
@@ -218,6 +224,16 @@ export default function App() {
   useEffect(() => {
     const timer = window.setTimeout(() => adsBridge.preload(), 1200);
     return () => window.clearTimeout(timer);
+  }, []);
+
+  useEffect(() => adsBridge.subscribeRestricted(setAdRestricted), []);
+
+  // BGM/ambience start on the first touch even when the effects toggle
+  // is off (the two toggles are independent).
+  useEffect(() => {
+    const unlockAudio = () => { void soundEngine.unlock().catch(() => undefined); };
+    window.addEventListener("pointerdown", unlockAudio, { once: true, passive: true });
+    return () => window.removeEventListener("pointerdown", unlockAudio);
   }, []);
 
   // Preload the current and recommended backgrounds while idle so switching
@@ -465,6 +481,22 @@ export default function App() {
     safeStorageSet(BACKGROUND_KEY, id);
   };
 
+  const openStory = (speciesId: MalangSpeciesId) => {
+    playSoftTap();
+    setStoryPage(0);
+    setStorySpeciesId(speciesId);
+  };
+
+  const closeStory = () => {
+    playSoftTap();
+    setStorySpeciesId(null);
+    setStoryPage(0);
+  };
+
+  useEffect(() => {
+    if (justUnlocked) setStoryPage(0);
+  }, [justUnlocked]);
+
   const selectSpecies = (speciesId: MalangSpeciesId) => {
     playSoftTap();
     setActiveSpeciesId(speciesId);
@@ -501,6 +533,8 @@ export default function App() {
     ? "starter"
     : justUnlocked
       ? "unlock"
+      : storySpeciesId
+        ? "story"
       : updateNoticeOpen
         ? "update"
         : affectionIntroOpen
@@ -513,11 +547,53 @@ export default function App() {
                 ? "bg"
                 : null;
 
+  // Modal focus trap: move focus into the dialog when it opens and keep
+  // Tab cycling inside it, so keyboard users cannot operate the canvas
+  // or menu behind the modal. Focus returns to the previous element on
+  // close.
+  useEffect(() => {
+    if (!activeModal) return;
+    const dialog = document.querySelector<HTMLElement>("[role='dialog']");
+    if (!dialog) return;
+    const previouslyFocused = document.activeElement as HTMLElement | null;
+    const focusables = () =>
+      Array.from(dialog.querySelectorAll<HTMLElement>("button:not([disabled]), [href], input, summary, [tabindex]:not([tabindex='-1'])"))
+        .filter((element) => element.offsetParent !== null);
+    const initial = focusables()[0];
+    initial?.focus();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Tab") return;
+      const items = focusables();
+      if (items.length === 0) { event.preventDefault(); return; }
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      } else if (!dialog.contains(document.activeElement)) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", onKeyDown, true);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown, true);
+      previouslyFocused?.focus?.();
+    };
+  }, [activeModal]);
+
   const activeTitle = activeSection === "collection" ? "보관함" : activeSection === "shop" ? "도감" : activeSection === "progress" ? "달성도" : activeSection === "settings" ? "설정" : "메뉴";
 
   return (
     <main className="softbody-app" data-background={background.id} style={{ "--softbody-bg": background.value } as CSSProperties}>
-      <div className="background-scene" aria-hidden="true">
+      <div
+        className={BACKGROUND_IMAGES[background.id] ? "background-scene painted" : "background-scene"}
+        aria-hidden="true"
+        style={BACKGROUND_IMAGES[background.id] ? { backgroundImage: `url(${BACKGROUND_IMAGES[background.id]})`, backgroundPosition: "center", backgroundSize: "cover", backgroundRepeat: "no-repeat" } : undefined}
+      >
         <span className="space-moon" />
         <span className="space-star star-a" />
         <span className="space-star star-b" />
@@ -676,24 +752,75 @@ export default function App() {
         </div>
       )}
       {activeModal === "unlock" && justUnlocked && (
-        <div className="unlock-announcement-backdrop" role="dialog" aria-modal="true" aria-label="새로운 콩떡이 안내">
-          <section className="unlock-announcement">
+        <div className="unlock-announcement-backdrop" role="dialog" aria-modal="true" aria-label="새로운 콩떡이 이야기">
+          <section className="unlock-announcement story-modal">
+            <button type="button" className="story-skip" onClick={() => { playSoftTap(); dismissUnlockAnnouncement(); }}>스킵</button>
             <SpeciesThumbnail speciesId={justUnlocked} className="modal-thumbnail" />
-            <strong>새로운 말랑이가 나타났어요!</strong>
-            <span>{MALANG_SPECIES[justUnlocked].displayName}와 친해졌어요.</span>
+            <span className="story-kicker">새로운 말랑이가 나타났어요!</span>
+            <strong>{MALANG_SPECIES[justUnlocked].displayName} · {SPECIES_STORIES[justUnlocked].title}</strong>
+            <span className="story-role">{SPECIES_STORIES[justUnlocked].role} · 추천 배경 {backgroundOptions.find((option) => option.id === RECOMMENDED_BACKGROUND[justUnlocked])?.name}</span>
+            <p className="story-page">{SPECIES_STORIES[justUnlocked].pages[storyPage]}</p>
+            {storyPage === SPECIES_STORIES[justUnlocked].pages.length - 1 && (
+              <blockquote className="story-quote">“{SPECIES_STORIES[justUnlocked].quote}”</blockquote>
+            )}
+            <div className="story-dots" aria-hidden="true">
+              {SPECIES_STORIES[justUnlocked].pages.map((_, index) => (
+                <span key={index} className={index === storyPage ? "active" : ""} />
+              ))}
+            </div>
             <div className="unlock-announcement-actions">
-              <button type="button" onClick={() => { playSoftTap(); dismissUnlockAnnouncement(); }}>알겠어요</button>
-              <button
-                type="button"
-                onClick={() => {
-                  playSoftTap();
-                  setActiveSpeciesId(justUnlocked);
-                  closeMenu();
-                  dismissUnlockAnnouncement();
-                }}
-              >
-                지금 만나기
-              </button>
+              {storyPage > 0 && (
+                <button type="button" onClick={() => { playSoftTap(); setStoryPage(storyPage - 1); }}>이전</button>
+              )}
+              {storyPage < SPECIES_STORIES[justUnlocked].pages.length - 1 ? (
+                <button type="button" onClick={() => { playSoftTap(); setStoryPage(storyPage + 1); }}>다음 이야기</button>
+              ) : (
+                <>
+                  <button type="button" onClick={() => { playSoftTap(); dismissUnlockAnnouncement(); }}>알겠어요</button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playSoftTap();
+                      setActiveSpeciesId(justUnlocked);
+                      chooseBackground(RECOMMENDED_BACKGROUND[justUnlocked]);
+                      closeMenu();
+                      dismissUnlockAnnouncement();
+                    }}
+                  >
+                    추천 배경에서 지금 만나기
+                  </button>
+                </>
+              )}
+            </div>
+          </section>
+        </div>
+      )}
+      {activeModal === "story" && storySpeciesId && (
+        <div className="unlock-announcement-backdrop" role="dialog" aria-modal="true" aria-label="콩떡이 이야기 다시보기">
+          <section className="unlock-announcement story-modal">
+            <button type="button" className="story-skip" onClick={closeStory}>스킵</button>
+            <SpeciesThumbnail speciesId={storySpeciesId} className="modal-thumbnail" />
+            <span className="story-kicker">이야기 다시보기</span>
+            <strong>{MALANG_SPECIES[storySpeciesId].displayName} · {SPECIES_STORIES[storySpeciesId].title}</strong>
+            <span className="story-role">{SPECIES_STORIES[storySpeciesId].role} · 추천 배경 {backgroundOptions.find((option) => option.id === RECOMMENDED_BACKGROUND[storySpeciesId])?.name}</span>
+            <p className="story-page">{SPECIES_STORIES[storySpeciesId].pages[storyPage]}</p>
+            {storyPage === SPECIES_STORIES[storySpeciesId].pages.length - 1 && (
+              <blockquote className="story-quote">“{SPECIES_STORIES[storySpeciesId].quote}”</blockquote>
+            )}
+            <div className="story-dots" aria-hidden="true">
+              {SPECIES_STORIES[storySpeciesId].pages.map((_, index) => (
+                <span key={index} className={index === storyPage ? "active" : ""} />
+              ))}
+            </div>
+            <div className="unlock-announcement-actions">
+              {storyPage > 0 && (
+                <button type="button" onClick={() => { playSoftTap(); setStoryPage(storyPage - 1); }}>이전</button>
+              )}
+              {storyPage < SPECIES_STORIES[storySpeciesId].pages.length - 1 ? (
+                <button type="button" onClick={() => { playSoftTap(); setStoryPage(storyPage + 1); }}>다음 이야기</button>
+              ) : (
+                <button type="button" onClick={closeStory}>닫기</button>
+              )}
             </div>
           </section>
         </div>
@@ -790,6 +917,7 @@ export default function App() {
                         <button type="button" disabled={item.speciesId === activeSpeciesId} onClick={() => selectSpecies(item.speciesId!)}>
                           {item.speciesId === activeSpeciesId ? "만지는 중" : "이 콩떡이 만지기"}
                         </button>
+                        {item.speciesId && <button type="button" onClick={() => openStory(item.speciesId!)}>스토리 다시보기</button>}
                       </div>
                     </article>
                   );
@@ -852,7 +980,7 @@ export default function App() {
                       onClick={() => chooseBackground(option.id)}
                       onPointerDown={() => preloadBackground(option.id)}
                       onMouseEnter={() => preloadBackground(option.id)}
-                      style={{ "--background-preview": option.value } as CSSProperties}
+                      style={{ "--background-preview": option.value, ...(BACKGROUND_IMAGES[option.id] ? { backgroundImage: `url(${BACKGROUND_IMAGES[option.id]})` } : {}) } as CSSProperties}
                       aria-label={option.name + " 배경"}
                       aria-pressed={option.id === backgroundId}
                     >
@@ -914,6 +1042,7 @@ export default function App() {
                 <span>{ownedSpecies.length}종과 함께하고 있어요 · 미션과 놀이로 채우면 해금돼요</span>
               </div>
               {adNotice && <p className="ad-notice" role="status" aria-live="polite">{adNotice}</p>}
+              {adRestricted && <p className="ad-notice" role="status">광고는 아직 준비 중이에요. 미션과 놀이로도 모든 콩떡이를 만날 수 있어요.</p>}
               <section className="mission-panel" aria-label="오늘의 미션">
                 <strong>오늘의 미션</strong>
                 <span>오늘 놀아준 시간 {Math.floor(daily.playMs / 60_000)}분 {Math.floor((daily.playMs % 60_000) / 1000)}초 · 보상은 집중 중인 콩떡이에게 가요</span>
@@ -949,12 +1078,16 @@ export default function App() {
                         <button type="button" disabled={focusSpecies === speciesId} onClick={() => { playSoftTap(); selectFocusSpecies(speciesId); }}>
                           {focusSpecies === speciesId ? "집중 중" : "이 콩떡이에 집중"}
                         </button>
-                        <button type="button" disabled={adLoadingSpeciesId !== null || boostsLeft <= 0} onClick={() => handleAdBoost(speciesId)}>
-                          {adLoadingSpeciesId === speciesId ? "광고 불러오는 중…" : boostsLeft > 0 ? `광고 보고 +${AD_BOOST_PERCENT}% (오늘 ${boostsLeft}번 남음)` : "오늘 광고 부스트 완료"}
-                        </button>
-                        <button type="button" disabled={adLoadingSpeciesId !== null} onClick={() => item && handleWatchAd(item)}>
-                          광고 보고 5분 체험하기
-                        </button>
+                        {!adRestricted && (
+                          <>
+                            <button type="button" disabled={adLoadingSpeciesId !== null || boostsLeft <= 0} onClick={() => handleAdBoost(speciesId)}>
+                              {adLoadingSpeciesId === speciesId ? "광고 불러오는 중…" : boostsLeft > 0 ? `광고 보고 +${AD_BOOST_PERCENT}% (오늘 ${boostsLeft}번 남음)` : "오늘 광고 부스트 완료"}
+                            </button>
+                            <button type="button" disabled={adLoadingSpeciesId !== null} onClick={() => item && handleWatchAd(item)}>
+                              광고 보고 5분 체험하기
+                            </button>
+                          </>
+                        )}
                       </div>
                     </article>
                   );
@@ -973,6 +1106,7 @@ export default function App() {
               {adNotice && (
                 <p className="ad-notice" role="status" aria-live="polite">{adNotice}</p>
               )}
+              {adRestricted && <p className="ad-notice" role="status">광고 체험은 아직 준비 중이에요. 달성도를 채우면 광고 없이도 만날 수 있어요.</p>}
               <div className="item-sort" role="group" aria-label="도감 정렬">
                 <span>정렬</span>
                 <button type="button" className={itemSort === "mbti" ? "selected" : ""} aria-pressed={itemSort === "mbti"} onClick={() => { playSoftTap(); setItemSort("mbti"); }}>IN · EN · IS · ES</button>
@@ -1001,7 +1135,10 @@ export default function App() {
                       </div>
                       <div className="shop-preview-actions">
                         <button type="button" disabled>{label}</button>
-                        {status === "locked" && (
+                        {item.speciesId && status !== "locked" && (
+                          <button type="button" onClick={() => openStory(item.speciesId!)}>스토리 다시보기</button>
+                        )}
+                        {status === "locked" && !adRestricted && (
                           <button
                             type="button"
                             disabled={adLoadingSpeciesId !== null}
