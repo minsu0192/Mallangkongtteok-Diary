@@ -8,11 +8,15 @@ import { safeStorageGet, safeStorageSet } from "./safeStorage";
 // - 광고는 추가 혜택이다: 광고 없이도 미션+놀이만으로 해금 가능하고, 보상은 시청 완료 시에만 지급된다.
 // - 광고 5분 미리체험(대여)은 기존 흐름 그대로 유지한다.
 // - 기존 사용자(전부 보유/시작 4종 보유)는 보유 상태가 그대로 유지되고 온보딩을 다시 보지 않는다.
-export const STARTER_CHOICES: MalangSpeciesId[] = ["potato", "saltBread", "beachBall", "peach"];
+// 스타터는 인스타 메인 3인방(감자·메론빵·야옹이)+복숭아. 비치볼은 달성도 해금 종으로 이동.
+export const STARTER_CHOICES: MalangSpeciesId[] = ["potato", "saltBread", "donut", "peach"];
 export const UNLOCK_ORDER: MalangSpeciesId[] = [
   "custard", "soap", "waterMochi", "cloud", "cottonCandy", "greenApple",
-  "chocolateIceCream", "donut", "crystalBall", "rocket", "fullMoon", "clock"
+  "chocolateIceCream", "beachBall", "crystalBall", "rocket", "fullMoon", "clock"
 ];
+// v2 시절 시작 4종. v2 마이그레이션에서만 쓴다 — 새 STARTER_CHOICES를 쓰면
+// 기존 v2 사용자에게 야옹이(donut)가 공짜 지급되므로 옛 목록으로 고정한다.
+const LEGACY_V2_STARTER_CHOICES: MalangSpeciesId[] = ["potato", "saltBread", "beachBall", "peach"];
 const ALL_SPECIES: MalangSpeciesId[] = [...STARTER_CHOICES, ...UNLOCK_ORDER];
 
 // 밸런스 (출시 후 조정 대상)
@@ -21,6 +25,8 @@ export const PLAY_MS_PER_PERCENT = 20_000;
 // 광고 부스트: 1회 +15%, 종별 하루 최대 2회. 광고만으로 하루에 해금해 버리지 않게 막는다.
 export const AD_BOOST_PERCENT = 15;
 export const AD_BOOST_DAILY_LIMIT = 2;
+export const AD_BOOST_GLOBAL_DAILY_LIMIT = 6;
+export const AD_TRIAL_DAILY_LIMIT = 3;
 // 일일 미션: 오늘 놀아준 시간 기준. 전부 깨면 하루 +45%.
 export type MissionDefinition = { id: string; title: string; goalPlayMs: number; rewardPercent: number };
 export const DAILY_MISSIONS: MissionDefinition[] = [
@@ -36,6 +42,7 @@ export type DailyState = {
   playMs: number;
   claimedMissionIds: string[];
   adBoosts: Partial<Record<MalangSpeciesId, number>>;
+  adTrials?: number;
 };
 
 const OWNED_KEY = "mallangkong:owned-species";
@@ -49,11 +56,7 @@ const OWNED_SCHEMA_VERSION = "3";
 // 이전 스키마(v2) 친밀도 키. 달성도 맵으로 마이그레이션할 때만 읽는다.
 const LEGACY_AFFECTION_KEY = "mallangkong:affection";
 const LEGACY_AFFECTION_TIER_MAX = 50;
-const LEGACY_USAGE_KEYS = [
-  OWNED_KEY, LEGACY_AFFECTION_KEY, "mallangkong:affection-intro-seen", RENTAL_KEY,
-  "mallangkong:background", "mallangkong:first-guide:controls-v1",
-  "mallangkong:haptic-enabled", "mallangkong:sound-enabled"
-];
+const LEGACY_USAGE_KEYS = [OWNED_KEY, LEGACY_AFFECTION_KEY, RENTAL_KEY];
 
 function isMalangSpeciesId(value: unknown): value is MalangSpeciesId {
   return typeof value === "string" && Object.prototype.hasOwnProperty.call(MALANG_SPECIES, value);
@@ -77,9 +80,10 @@ export function loadOwnedSpecies(): MalangSpeciesId[] {
   const validStored = Array.isArray(stored) ? [...new Set(stored.filter(isMalangSpeciesId))] : [];
   const schema = safeStorageGet(OWNED_SCHEMA_KEY);
   if (schema === OWNED_SCHEMA_VERSION) return validStored; // 비어 있으면 온보딩 선택 대기 상태
+  if (schema && Number(schema) > Number(OWNED_SCHEMA_VERSION)) return validStored; // 미래 스키마는 덮어쓰지 않는다
   if (schema === "2") {
     // v2 사용자: 보유 목록 그대로 유지 (시작 4종 보장 포함), 온보딩 없음
-    const migrated = [...new Set([...STARTER_CHOICES, ...validStored])];
+    const migrated = [...new Set([...LEGACY_V2_STARTER_CHOICES, ...validStored])];
     saveOwnedSpecies(migrated);
     safeStorageSet(OWNED_SCHEMA_KEY, OWNED_SCHEMA_VERSION);
     return migrated;
@@ -118,6 +122,7 @@ export function loadProgressMap(owned: MalangSpeciesId[]): ProgressMap {
   if (target && legacy && typeof legacy.progress === "number") {
     const map: ProgressMap = { [target]: clampPercent((legacy.progress / LEGACY_AFFECTION_TIER_MAX) * 100) };
     saveProgressMap(map);
+    try { window.localStorage.removeItem(LEGACY_AFFECTION_KEY); } catch {}
     return map;
   }
   return {};
@@ -163,13 +168,16 @@ export function loadDailyState(now = new Date()): DailyState {
   const stored = readJson<DailyState>(DAILY_KEY);
   const today = todayKey(now);
   if (!stored || stored.date !== today) {
-    return { date: today, playMs: 0, claimedMissionIds: [], adBoosts: {} };
+    return { date: today, playMs: 0, claimedMissionIds: [], adBoosts: {}, adTrials: 0 };
   }
   return {
     date: today,
     playMs: typeof stored.playMs === "number" ? stored.playMs : 0,
     claimedMissionIds: Array.isArray(stored.claimedMissionIds) ? stored.claimedMissionIds.filter((v) => typeof v === "string") : [],
-    adBoosts: stored.adBoosts && typeof stored.adBoosts === "object" ? stored.adBoosts : {}
+    adBoosts: stored.adBoosts && typeof stored.adBoosts === "object"
+      ? Object.fromEntries(Object.entries(stored.adBoosts).filter(([id, v]) => isMalangSpeciesId(id) && typeof v === "number" && Number.isFinite(v) && v >= 0).map(([id, v]) => [id, Math.min(AD_BOOST_DAILY_LIMIT, Math.floor(v as number))]))
+      : {},
+    adTrials: typeof stored.adTrials === "number" && Number.isFinite(stored.adTrials) ? Math.max(0, Math.min(AD_TRIAL_DAILY_LIMIT, Math.floor(stored.adTrials))) : 0
   };
 }
 export function saveDailyState(state: DailyState): void { writeJson(DAILY_KEY, state); }
@@ -177,7 +185,11 @@ export function adBoostsUsedToday(daily: DailyState, speciesId: MalangSpeciesId)
   return daily.adBoosts[speciesId] ?? 0;
 }
 export function canAdBoost(daily: DailyState, speciesId: MalangSpeciesId): boolean {
-  return adBoostsUsedToday(daily, speciesId) < AD_BOOST_DAILY_LIMIT;
+  const globalUsed = Object.values(daily.adBoosts).reduce((sum, v) => sum + (v ?? 0), 0);
+  return adBoostsUsedToday(daily, speciesId) < AD_BOOST_DAILY_LIMIT && globalUsed < AD_BOOST_GLOBAL_DAILY_LIMIT;
+}
+export function canAdTrial(daily: DailyState): boolean {
+  return (daily.adTrials ?? 0) < AD_TRIAL_DAILY_LIMIT;
 }
 
 // --- 광고 5분 미리체험 (기존 흐름 유지) ---

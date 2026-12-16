@@ -6,6 +6,7 @@ import {
   PLAY_MS_PER_PERCENT,
   addProgress,
   canAdBoost,
+  canAdTrial,
   chooseStarter,
   getActiveRental,
   getNextUnlockTarget,
@@ -24,6 +25,21 @@ import {
   type ProgressMap,
   type RentalState
 } from "./malangProgress";
+import { MALANG_SPECIES } from "./malangSpecies";
+import {
+  LUCKY_PLAY_MULTIPLIER,
+  STAR_JAR_CAPACITY,
+  STAR_PER_MISSION,
+  STAR_PER_STAMP_BOARD,
+  STAR_PER_UNLOCK,
+  claimDailyStamp,
+  loadStarCandyState,
+  luckySpeciesIndex,
+  saveStarCandyState,
+  touchVisitDay,
+  unlockedAchievements,
+  type StarCandyState
+} from "./starCandy";
 
 export function useMalangProgress() {
   const [ownedSpecies, setOwnedSpecies] = useState<MalangSpeciesId[]>(() => loadOwnedSpecies());
@@ -31,14 +47,48 @@ export function useMalangProgress() {
   const [focusSpecies, setFocusSpecies] = useState<MalangSpeciesId | null>(() => loadFocusSpecies(loadOwnedSpecies()));
   const [daily, setDaily] = useState<DailyState>(() => loadDailyState());
   const [rental, setRental] = useState<RentalState>(() => getActiveRental());
-  const [justUnlocked, setJustUnlocked] = useState<MalangSpeciesId | null>(null);
+  const [unlockQueue, setUnlockQueue] = useState<MalangSpeciesId[]>([]);
+  const justUnlocked = unlockQueue[0] ?? null;
   // 미션 달성 토스트용: 방금 완료된 미션 제목들
   const [completedMissionTitles, setCompletedMissionTitles] = useState<string[]>([]);
+  const [starCandy, setStarCandy] = useState<StarCandyState>(() => touchVisitDay(loadStarCandyState(loadOwnedSpecies().length)));
+  // 별사탕 획득/업적 토스트용
+  const [starToast, setStarToast] = useState<string | null>(null);
+  const starRef = useRef(starCandy);
+  useEffect(() => { starRef.current = starCandy; }, [starCandy]);
+  // 첫 진입 시 방문일 기록 저장
+  useEffect(() => {
+    saveStarCandyState(starRef.current);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const updateStarCandy = useCallback((mutate: (prev: StarCandyState) => StarCandyState, toast?: string) => {
+    const prev = starRef.current;
+    const next = touchVisitDay(mutate(prev));
+    const ownedCount = stateRef.current.ownedSpecies.length;
+    const newlyUnlocked = unlockedAchievements(next, ownedCount).filter(
+      (a) => !prev.seenAchievementIds.includes(a.id) && !unlockedAchievements(prev, ownedCount).some((b) => b.id === a.id)
+    );
+    const finalState = newlyUnlocked.length > 0
+      ? { ...next, seenAchievementIds: [...next.seenAchievementIds, ...newlyUnlocked.map((a) => a.id)] }
+      : next;
+    saveStarCandyState(finalState);
+    starRef.current = finalState;
+    setStarCandy(finalState);
+    if (Math.floor(finalState.totalCandies / STAR_JAR_CAPACITY) > Math.floor(prev.totalCandies / STAR_JAR_CAPACITY)) {
+      setStarToast("소원 병 완성! 소원 카드 한 장을 모았어요. 새 병을 시작해요.");
+    } else if (newlyUnlocked.length > 0) {
+      setStarToast(`업적 달성! 칭호 「${newlyUnlocked[newlyUnlocked.length - 1].title}」을 얻었어요.`);
+    } else if (toast) {
+      setStarToast(toast);
+    }
+  }, []);
 
   const stateRef = useRef({ ownedSpecies, progressMap, focusSpecies, daily });
   useEffect(() => { stateRef.current = { ownedSpecies, progressMap, focusSpecies, daily }; }, [ownedSpecies, progressMap, focusSpecies, daily]);
   // 놀아주기 달성도는 소수점으로 누적하다가 정수 % 단위로 반영해 저장 빈도를 줄인다
   const playPercentCarryRef = useRef(0);
+  const playMsCarryRef = useRef(0);
 
   // 일일 상태는 메모리 값을 기준으로 삼는다. 저장(localStorage)이 실패해도
   // 놀이 시간·미션·광고 부스트 한도가 세션 안에서 계속 누적되게 하기 위함이다.
@@ -70,14 +120,22 @@ export function useMalangProgress() {
       } else {
         stateRef.current = { ...stateRef.current, ownedSpecies: nextOwned };
       }
-      setJustUnlocked(result.unlocked);
+      setUnlockQueue((q) => q.includes(result.unlocked!) ? q : [...q, result.unlocked!]);
+      updateStarCandy(
+        (prev) => ({ ...prev, totalCandies: prev.totalCandies + STAR_PER_UNLOCK, totalUnlocks: prev.totalUnlocks + 1 }),
+        `별사탕 ${STAR_PER_UNLOCK}개를 병에 넣었어요.`
+      );
     }
-  }, []);
+  }, [updateStarCandy]);
 
-  // 캐릭터를 만지는 동안 호출된다. 오늘 놀이 시간(미션)과 포커스 종 달성도를 함께 올린다.
-  const registerAffectionTick = useCallback((deltaMs: number) => {
+  // 캐릭터를 만지는 동안 호출된다. 오늘 놀이 시간(미션)과 달성도를 함께 올린다.
+  // 광고 체험 중인 친구를 만지면 그 친구의 달성도가 오른다. 체험 자체(광고 보상)는
+  // 접근권뿐이고, 달성도는 놀아준 시간만큼만 쌓인다.
+  const registerAffectionTick = useCallback((deltaMs: number, activeSpeciesId?: MalangSpeciesId) => {
     if (deltaMs <= 0) return;
     const { focusSpecies: focus } = stateRef.current;
+    const activeRental = getActiveRental();
+    const target = activeRental && activeSpeciesId === activeRental.speciesId ? activeRental.speciesId : focus;
     const currentDaily = currentDailyState();
     const nextDaily: DailyState = { ...currentDaily, playMs: currentDaily.playMs + deltaMs, claimedMissionIds: [...currentDaily.claimedMissionIds], adBoosts: { ...currentDaily.adBoosts } };
     // 미션 자동 완료: 달성 즉시 포커스 종에 보상 지급
@@ -87,19 +145,33 @@ export function useMalangProgress() {
     if (newlyCompleted.length > 0) {
       nextDaily.claimedMissionIds = [...nextDaily.claimedMissionIds, ...newlyCompleted.map((m) => m.id)];
       setCompletedMissionTitles(newlyCompleted.map((m) => m.title));
+      const gained = newlyCompleted.length * STAR_PER_MISSION;
+      updateStarCandy(
+        (prev) => ({ ...prev, totalCandies: prev.totalCandies + gained, totalMissions: prev.totalMissions + newlyCompleted.length }),
+        `별사탕 ${gained}개를 병에 넣었어요.`
+      );
+    }
+    // 누적 놀이 시간은 10초 단위로 모아 저장한다 (업적 판정용)
+    playMsCarryRef.current += deltaMs;
+    if (playMsCarryRef.current >= 10_000) {
+      const flushed = playMsCarryRef.current;
+      playMsCarryRef.current = 0;
+      updateStarCandy((prev) => ({ ...prev, totalPlayMs: prev.totalPlayMs + flushed }));
     }
     saveDailyState(nextDaily);
     setDaily(nextDaily);
     stateRef.current = { ...stateRef.current, daily: nextDaily };
-    if (!focus) return;
-    for (const mission of newlyCompleted) applyGain(focus, mission.rewardPercent);
-    playPercentCarryRef.current += deltaMs / PLAY_MS_PER_PERCENT;
+    if (!target) return;
+    for (const mission of newlyCompleted) { const t = stateRef.current.focusSpecies ?? target; if (!stateRef.current.ownedSpecies.includes(t)) applyGain(t, mission.rewardPercent); }
+    const luckyId = Object.keys(MALANG_SPECIES)[luckySpeciesIndex()] as MalangSpeciesId;
+    const multiplier = activeSpeciesId === luckyId ? LUCKY_PLAY_MULTIPLIER : 1;
+    playPercentCarryRef.current += (deltaMs / PLAY_MS_PER_PERCENT) * multiplier;
     const wholePercent = Math.floor(playPercentCarryRef.current);
     if (wholePercent >= 1) {
       playPercentCarryRef.current -= wholePercent;
-      applyGain(stateRef.current.focusSpecies ?? focus, wholePercent);
+      applyGain(target, wholePercent);
     }
-  }, [applyGain, currentDailyState]);
+  }, [applyGain, currentDailyState, updateStarCandy]);
 
   const chooseStarterSpecies = useCallback((speciesId: MalangSpeciesId) => {
     const owned = chooseStarter(speciesId);
@@ -130,12 +202,36 @@ export function useMalangProgress() {
     stateRef.current = { ...stateRef.current, daily: nextDaily };
     applyGain(speciesId, AD_BOOST_PERCENT);
     return true;
-  }, [applyGain, currentDailyState]);
+  }, [applyGain, currentDailyState, updateStarCandy]);
 
   const refreshRental = useCallback(() => { setRental(getActiveRental()); }, []);
-  const grantRental = useCallback((speciesId: MalangSpeciesId) => { setRental(startRental(speciesId)); }, []);
-  const dismissUnlockAnnouncement = useCallback(() => { setJustUnlocked(null); }, []);
+  const grantRental = useCallback((speciesId: MalangSpeciesId): boolean => {
+    const currentDaily = currentDailyState();
+    if (!canAdTrial(currentDaily)) return false;
+    const nextDaily: DailyState = { ...currentDaily, adTrials: (currentDaily.adTrials ?? 0) + 1 };
+    saveDailyState(nextDaily); setDaily(nextDaily); stateRef.current = { ...stateRef.current, daily: nextDaily };
+    setRental(startRental(speciesId));
+    return true;
+  }, [currentDailyState]);
+  const dismissUnlockAnnouncement = useCallback(() => { setUnlockQueue((q) => q.slice(1)); }, []);
   const dismissMissionToast = useCallback(() => { setCompletedMissionTitles([]); }, []);
+  const dismissStarToast = useCallback(() => { setStarToast(null); }, []);
+  const claimStamp = useCallback((): boolean => {
+    const result = claimDailyStamp(starRef.current);
+    if (!result) return false;
+    updateStarCandy(
+      () => result.state,
+      result.boardCompleted
+        ? `도장판 완성! 별사탕 ${STAR_PER_STAMP_BOARD + (result.sparkle ? 1 : 0)}개를 병에 넣었어요.`
+        : result.sparkle
+          ? "반짝 도장! 별사탕 1개를 덤으로 병에 넣었어요."
+          : "오늘 도장을 받았어요. 내일 또 만나요."
+    );
+    return true;
+  }, [updateStarCandy]);
+  const equipTitle = useCallback((achievementId: string | null) => {
+    updateStarCandy((prev) => ({ ...prev, equippedTitleId: achievementId }));
+  }, [updateStarCandy]);
 
   return {
     ownedSpecies,
@@ -145,6 +241,8 @@ export function useMalangProgress() {
     rental,
     justUnlocked,
     completedMissionTitles,
+    starCandy,
+    starToast,
     needsStarterChoice: needsStarterChoice(ownedSpecies),
     nextUnlockTarget: focusSpecies,
     registerAffectionTick,
@@ -154,6 +252,9 @@ export function useMalangProgress() {
     refreshRental,
     grantRental,
     dismissUnlockAnnouncement,
-    dismissMissionToast
+    dismissMissionToast,
+    dismissStarToast,
+    equipTitle,
+    claimStamp
   };
 }
