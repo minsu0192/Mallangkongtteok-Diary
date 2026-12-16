@@ -8,7 +8,8 @@ import "./styles.css";
 Sentry.init({
   dsn: import.meta.env.VITE_SENTRY_DSN ?? "",
   enabled: import.meta.env.PROD && !!import.meta.env.VITE_SENTRY_DSN,
-  tracesSampleRate: 1.0
+  tracesSampleRate: 0.1,
+  sendDefaultPii: false
 });
 
 createRoot(document.getElementById("root")!).render(

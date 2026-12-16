@@ -1,4 +1,5 @@
 import { loadFullScreenAd, showFullScreenAd } from "@apps-in-toss/web-framework";
+import { soundEngine } from "./soundEngine";
 
 // 앱인토스 콘솔에서 생성한 말랑말랑콩떡이 "보상형" 광고 그룹 ID.
 // 개발 중에는 앱인토스가 제공하는 테스트 ID를 그대로 써도 된다.
@@ -16,9 +17,51 @@ const SHOW_TIMEOUT_MS = 120_000;
 
 // 광고 요청이 진행 중인지 여부. 중복 요청을 막는다.
 let adRequestInFlight = false;
+// 앱인토스 규정: 인앱 광고는 미리 로드해 둬야 한다(보여주는 시점에 실시간 로드 금지).
+let adPreloaded = false;
+let adPreloading = false;
+// 자연 유입 500명 미달 등으로 광고가 제한되면 에러 1005가 온다.
+let adRestricted = false;
 
 export function isRewardAdInFlight() {
   return adRequestInFlight;
+}
+
+export function isRewardAdRestricted() {
+  return adRestricted;
+}
+
+function noteAdError(error: unknown) {
+  const message = error instanceof Error ? error.message : String(error ?? "");
+  if (message.includes("1005")) adRestricted = true;
+}
+
+export function preloadRewardedAd() {
+  if (adPreloaded || adPreloading || adRequestInFlight || adRestricted) return;
+  if (!IS_AD_GROUP_CONFIGURED && !import.meta.env.DEV) return;
+  if (!isRealAdSupported()) return;
+  adPreloading = true;
+  const timer = window.setTimeout(() => { adPreloading = false; }, LOAD_TIMEOUT_MS);
+  try {
+    loadFullScreenAd({
+      options: { adGroupId: AD_GROUP_ID },
+      onEvent: (event) => {
+        if (event.type === "loaded") {
+          window.clearTimeout(timer);
+          adPreloading = false;
+          adPreloaded = true;
+        }
+      },
+      onError: (error) => {
+        window.clearTimeout(timer);
+        adPreloading = false;
+        noteAdError(error);
+      }
+    });
+  } catch {
+    window.clearTimeout(timer);
+    adPreloading = false;
+  }
 }
 
 function isRealAdSupported() {
@@ -41,11 +84,42 @@ function requestRealRewardedAd(onResult: (result: RewardAdResult) => void) {
     if (loadTimer !== undefined) window.clearTimeout(loadTimer);
     if (showTimer !== undefined) window.clearTimeout(showTimer);
     adRequestInFlight = false;
+    adPreloaded = false;
+    // 규정: 광고가 끝나면 앱 음악을 다시 재생한다.
+    soundEngine.resumeAfterAd();
     onResult(result);
+    preloadRewardedAd();
   };
 
-  loadTimer = window.setTimeout(() => settle("failed"), LOAD_TIMEOUT_MS);
+  const show = () => {
+    showTimer = window.setTimeout(() => settle(earned ? "earned" : "failed"), SHOW_TIMEOUT_MS);
+    // 규정: 광고 재생 중에는 앱 음악을 일시 정지한다.
+    soundEngine.suspendForAd();
+    try {
+      showFullScreenAd({
+        options: { adGroupId: AD_GROUP_ID },
+        onEvent: (showEvent) => {
+          if (showEvent.type === "userEarnedReward") {
+            earned = true;
+          } else if (showEvent.type === "dismissed") {
+            settle(earned ? "earned" : "no-reward");
+          } else if (showEvent.type === "failedToShow") {
+            settle("failed");
+          }
+        },
+        onError: (error) => { noteAdError(error); settle("failed"); }
+      });
+    } catch {
+      settle("failed");
+    }
+  };
 
+  if (adPreloaded) {
+    show();
+    return;
+  }
+
+  loadTimer = window.setTimeout(() => settle("failed"), LOAD_TIMEOUT_MS);
   try {
     loadFullScreenAd({
       options: { adGroupId: AD_GROUP_ID },
@@ -53,27 +127,10 @@ function requestRealRewardedAd(onResult: (result: RewardAdResult) => void) {
         if (settled) return;
         if (event.type === "loaded") {
           if (loadTimer !== undefined) window.clearTimeout(loadTimer);
-          showTimer = window.setTimeout(() => settle(earned ? "earned" : "failed"), SHOW_TIMEOUT_MS);
-          try {
-            showFullScreenAd({
-              options: { adGroupId: AD_GROUP_ID },
-              onEvent: (showEvent) => {
-                if (showEvent.type === "userEarnedReward") {
-                  earned = true;
-                } else if (showEvent.type === "dismissed") {
-                  settle(earned ? "earned" : "no-reward");
-                } else if (showEvent.type === "failedToShow") {
-                  settle("failed");
-                }
-              },
-              onError: () => settle("failed")
-            });
-          } catch {
-            settle("failed");
-          }
+          show();
         }
       },
-      onError: () => settle("failed")
+      onError: (error) => { noteAdError(error); settle("failed"); }
     });
   } catch {
     settle("failed");
@@ -90,9 +147,15 @@ function requestDevSimulatedRewardedAd(onResult: (result: RewardAdResult) => voi
 export const adsBridge = {
   isSupported: isRealAdSupported,
   isInFlight: isRewardAdInFlight,
+  isRestricted: isRewardAdRestricted,
+  preload: preloadRewardedAd,
   requestRewardedAd(onResult: (result: RewardAdResult) => void) {
     if (adRequestInFlight) {
       onResult("failed");
+      return;
+    }
+    if (adRestricted) {
+      onResult("unsupported");
       return;
     }
     if (!IS_AD_GROUP_CONFIGURED && !import.meta.env.DEV) {

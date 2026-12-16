@@ -1,0 +1,76 @@
+// Full-size background images (WebP, ~30-150KB each). The settings previews
+// use the small thumbnails in assets/thumbs via CSS, so opening settings no
+// longer decodes tens of MB of PNGs. These imports exist so the app can
+// preload a background before the user switches to it; Vite dedupes them
+// with the CSS url() references to the same files.
+import amusementPark from "./assets/amusement-park-background-painted.webp";
+import bakery from "./assets/bakery-background-painted.webp";
+import sea from "./assets/beach-background-painted.webp";
+import bearAurora from "./assets/bear-aurora-background-v1.webp";
+import clockWorkshop from "./assets/clock-workshop-background-painted.webp";
+import donutShop from "./assets/donut-shop-background-v2.webp";
+import fishBreadStall from "./assets/fish-bread-stall-background-painted.webp";
+import fryingPanKitchen from "./assets/frying-pan-kitchen-background-v1.webp";
+import gyozaKitchen from "./assets/gyoza-kitchen-background-v1.webp";
+import hotteokStall from "./assets/honey-hotteok-stall-background-v2.webp";
+import japan from "./assets/japan-background-painted.webp";
+import kittyRoom from "./assets/kitty-cat-tower-background-v2.webp";
+import launchPad from "./assets/launch-pad-background-v2.webp";
+import meadow from "./assets/melon-field-painted.webp";
+import moonNight from "./assets/moon-night-background-painted.webp";
+import outdoorPool from "./assets/outdoor-pool-background-painted.webp";
+import peachOrchard from "./assets/peach-orchard-background-v1.webp";
+import potatoField from "./assets/potato-field-painted.webp";
+import sauna from "./assets/sauna-background-painted.webp";
+import sky from "./assets/sky-background-painted.webp";
+import crystalSanctum from "./assets/toast-kitchen-background-painted.webp";
+
+export const BACKGROUND_IMAGES: Record<string, string> = {
+  amusementPark,
+  bakery,
+  sea,
+  bearAurora,
+  clockWorkshop,
+  donutShop,
+  fishBreadStall,
+  fryingPanKitchen,
+  gyozaKitchen,
+  hotteokStall,
+  japan,
+  kittyRoom,
+  launchPad,
+  meadow,
+  moonNight,
+  outdoorPool,
+  peachOrchard,
+  potatoField,
+  sauna,
+  sky,
+  crystalSanctum,
+};
+
+const preloaded = new Set<string>();
+
+export function preloadBackground(id: string) {
+  const src = BACKGROUND_IMAGES[id];
+  if (!src || preloaded.has(id) || typeof window === "undefined") return;
+  preloaded.add(id);
+  const image = new Image();
+  image.decoding = "async";
+  image.src = src;
+  // Decode off the critical path so the first switch paints immediately.
+  void image.decode?.().catch(() => undefined);
+}
+
+export function preloadBackgroundsWhenIdle(ids: string[]) {
+  if (typeof window === "undefined") return;
+  const run = () => ids.forEach(preloadBackground);
+  const idleWindow = window as Window & {
+    requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number;
+  };
+  if (idleWindow.requestIdleCallback) {
+    idleWindow.requestIdleCallback(run, { timeout: 3000 });
+  } else {
+    window.setTimeout(run, 600);
+  }
+}

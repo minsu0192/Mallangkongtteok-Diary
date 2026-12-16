@@ -3,3 +3,7 @@ dist/
 .granite/
 .DS_Store
 *.log
+
+# Generated at build time by scripts/convert-backgrounds.mjs
+src/assets/*.webp
+src/assets/thumbs/

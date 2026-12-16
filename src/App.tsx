@@ -8,6 +8,7 @@ import { adsBridge, type RewardAdResult } from "./adsBridge";
 import { safeStorageGet, safeStorageSet } from "./safeStorage";
 import { getSoundEnabled, setSoundEnabled, soundEngine } from "./soundEngine";
 import { getNotificationConsent, isNotificationConfigured, requestNotificationConsent } from "./notificationBridge";
+import { preloadBackground, preloadBackgroundsWhenIdle } from "./backgrounds";
 
 type MenuSection = "collection" | "shop" | "progress" | "settings";
 type ItemSort = "mbti" | "name" | "owned";
@@ -144,6 +145,7 @@ export default function App() {
   const [now, setNow] = useState(() => Date.now());
   const [notificationOn, setNotificationOn] = useState(() => getNotificationConsent());
   const [notificationNotice, setNotificationNotice] = useState<string | null>(null);
+  const [rewardBurst, setRewardBurst] = useState(0);
   const background =
     backgroundOptions.find((option) => option.id === backgroundId) ??
     backgroundOptions.find((option) => option.id === DEFAULT_BACKGROUND_ID) ??
@@ -186,6 +188,34 @@ export default function App() {
   useEffect(() => {
     refreshRental();
   }, [refreshRental]);
+
+  // 앱인토스 규정: 인앱 광고는 미리 로드해 둔다.
+  useEffect(() => {
+    const timer = window.setTimeout(() => adsBridge.preload(), 1200);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  // Preload the current and recommended backgrounds while idle so switching
+  // paints instantly instead of decoding on tap.
+  useEffect(() => {
+    preloadBackgroundsWhenIdle([backgroundId, RECOMMENDED_BACKGROUND[activeSpeciesId]]);
+  }, [backgroundId, activeSpeciesId]);
+
+  const celebrate = (kind: "unlock" | "mission" | "boost") => {
+    soundEngine.playReward(kind);
+    platformBridge.haptic?.(kind === "unlock" ? "heavy" : "medium");
+    setRewardBurst((value) => value + 1);
+  };
+
+  useEffect(() => {
+    if (justUnlocked) celebrate("unlock");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [justUnlocked]);
+
+  useEffect(() => {
+    if (completedMissionTitles.length > 0) celebrate("mission");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [completedMissionTitles]);
 
   useEffect(() => {
     if (!rental) return;
@@ -272,7 +302,7 @@ export default function App() {
     adsBridge.requestRewardedAd((result: RewardAdResult) => {
       setAdLoadingSpeciesId(null);
       if (result === "earned") {
-        playSoftTap();
+        celebrate("boost");
         grantRental(speciesId);
         setAdNotice("광고 시청 완료! 5분 동안 체험할 수 있어요. 보관함에서 만나보세요.");
       } else if (result === "no-reward") {
@@ -293,8 +323,8 @@ export default function App() {
     adsBridge.requestRewardedAd((result: RewardAdResult) => {
       setAdLoadingSpeciesId(null);
       if (result === "earned") {
-        playSoftTap();
         const granted = grantAdBoost(speciesId);
+        if (granted) celebrate("boost");
         setAdNotice(granted
           ? `광고 시청 완료! ${MALANG_SPECIES[speciesId].displayName} 달성도 +${AD_BOOST_PERCENT}%`
           : "오늘은 이 콩떡이 광고 부스트를 다 썼어요. 미션으로 채워보세요.");
@@ -460,6 +490,13 @@ export default function App() {
               })}
             </div>
           </section>
+        </div>
+      )}
+      {rewardBurst > 0 && (
+        <div className="reward-burst" key={rewardBurst} aria-hidden="true">
+          {Array.from({ length: 14 }, (_, i) => (
+            <span key={i} style={{ "--burst-angle": `${(360 / 14) * i}deg`, "--burst-delay": `${(i % 5) * 28}ms` } as CSSProperties} />
+          ))}
         </div>
       )}
       {completedMissionTitles.length > 0 && (
@@ -696,6 +733,8 @@ export default function App() {
                       key={option.id}
                       type="button"
                       onClick={() => chooseBackground(option.id)}
+                      onPointerDown={() => preloadBackground(option.id)}
+                      onMouseEnter={() => preloadBackground(option.id)}
                       style={{ "--background-preview": option.value } as CSSProperties}
                       aria-label={option.name + " 배경"}
                       aria-pressed={option.id === backgroundId}

@@ -1,4 +1,5 @@
 :root {
+  color-scheme: light;
   color: #352724;
   background: #fff7f2;
   font-family:
@@ -1122,31 +1123,31 @@ body {
 }
 
 .background-option[data-background-preview="meadow"] {
-  background-image: url("./assets/melon-field-painted.png");
+  background-image: url("./assets/thumbs/melon-field-painted.webp");
 }
 
 .background-option[data-background-preview="sea"] {
-  background-image: url("./assets/beach-background-painted.png");
+  background-image: url("./assets/thumbs/beach-background-painted.webp");
 }
 
 .background-option[data-background-preview="potatoField"] {
-  background-image: url("./assets/potato-field-painted.png");
+  background-image: url("./assets/thumbs/potato-field-painted.webp");
 }
 
 .background-option[data-background-preview="bakery"] {
-  background-image: url("./assets/bakery-background-painted.png");
+  background-image: url("./assets/thumbs/bakery-background-painted.webp");
 }
 
 .background-option[data-background-preview="sauna"] {
-  background-image: url("./assets/sauna-background-painted.png");
+  background-image: url("./assets/thumbs/sauna-background-painted.webp");
 }
 
 .background-option[data-background-preview="japan"] {
-  background-image: url("./assets/japan-background-painted.png");
+  background-image: url("./assets/thumbs/japan-background-painted.webp");
 }
 
 .background-option[data-background-preview="sky"] {
-  background-image: url("./assets/sky-background-painted.png");
+  background-image: url("./assets/thumbs/sky-background-painted.webp");
 }
 
 @media (max-width: 380px) {
@@ -1779,7 +1780,7 @@ body {
 
 /* Painted sea asset replaces procedural foam and graphic wave shapes. */
 .softbody-app[data-background="sea"] .background-scene {
-  background: #a5e0ea url("./assets/beach-background-painted.png") center center / cover no-repeat;
+  background: #a5e0ea url("./assets/beach-background-painted.webp") center center / cover no-repeat;
 }
 .softbody-app[data-background="sea"] .background-scene::before,
 .softbody-app[data-background="sea"] .background-scene::after { display: none; }
@@ -1787,7 +1788,7 @@ body {
 
 /* Painted potato-field asset for the potatoField background. */
 .softbody-app[data-background="potatoField"] .background-scene {
-  background: #b99a63 url("./assets/potato-field-painted.png") center center / cover no-repeat;
+  background: #b99a63 url("./assets/potato-field-painted.webp") center center / cover no-repeat;
 }
 .softbody-app[data-background="potatoField"] .background-scene::before,
 .softbody-app[data-background="potatoField"] .background-scene::after { display: none; }
@@ -1795,7 +1796,7 @@ body {
 
 /* Painted melon-field asset for the meadow (메론메론) background. */
 .softbody-app[data-background="meadow"] .background-scene {
-  background: #dff0a8 url("./assets/melon-field-painted.png") center center / cover no-repeat;
+  background: #dff0a8 url("./assets/melon-field-painted.webp") center center / cover no-repeat;
 }
 .softbody-app[data-background="meadow"] .background-scene::before,
 .softbody-app[data-background="meadow"] .background-scene::after { display: none; }
@@ -1804,16 +1805,16 @@ body {
 
 /* Painted scenes generated for the four reference-led species. */
 .softbody-app[data-background="bakery"] .background-scene {
-  background: #d89b55 url("./assets/bakery-background-painted.png") center center / cover no-repeat;
+  background: #d89b55 url("./assets/bakery-background-painted.webp") center center / cover no-repeat;
 }
 .softbody-app[data-background="sauna"] .background-scene {
-  background: #dff6ee url("./assets/sauna-background-painted.png") center center / cover no-repeat;
+  background: #dff6ee url("./assets/sauna-background-painted.webp") center center / cover no-repeat;
 }
 .softbody-app[data-background="japan"] .background-scene {
-  background: #bfd9bf url("./assets/japan-background-painted.png") center center / cover no-repeat;
+  background: #bfd9bf url("./assets/japan-background-painted.webp") center center / cover no-repeat;
 }
 .softbody-app[data-background="sky"] .background-scene {
-  background: #79baf3 url("./assets/sky-background-painted.png") center center / cover no-repeat;
+  background: #79baf3 url("./assets/sky-background-painted.webp") center center / cover no-repeat;
 }
 .softbody-app[data-background="bakery"] .background-scene::before,
 .softbody-app[data-background="bakery"] .background-scene::after,
@@ -1830,10 +1831,9 @@ body {
 
 
 /* Painted signature backgrounds for the four wax-shell characters. */
-.softbody-app[data-background="fishBreadStall"] .background-scene { background: #7894b2 url("./assets/fish-bread-stall-background-painted.png") center center / cover no-repeat; }
-.softbody-app[data-background="donutShop"] .background-scene { background: #efb08c url("./assets/donut-shop-background-painted.png") center center / cover no-repeat; }
-.softbody-app[data-background="outdoorPool"] .background-scene { background: #7adff0 url("./assets/outdoor-pool-background-painted.png") center center / cover no-repeat; }
-.softbody-app[data-background="amusementPark"] .background-scene { background: #efc8ee url("./assets/amusement-park-background-painted.png") center center / cover no-repeat; }
+.softbody-app[data-background="fishBreadStall"] .background-scene { background: #7894b2 url("./assets/fish-bread-stall-background-painted.webp") center center / cover no-repeat; }
+.softbody-app[data-background="outdoorPool"] .background-scene { background: #7adff0 url("./assets/outdoor-pool-background-painted.webp") center center / cover no-repeat; }
+.softbody-app[data-background="amusementPark"] .background-scene { background: #efc8ee url("./assets/amusement-park-background-painted.webp") center center / cover no-repeat; }
 .softbody-app:is([data-background="fishBreadStall"], [data-background="donutShop"], [data-background="outdoorPool"], [data-background="amusementPark"]) .background-scene::before,
 .softbody-app:is([data-background="fishBreadStall"], [data-background="donutShop"], [data-background="outdoorPool"], [data-background="amusementPark"]) .background-scene::after { display: none; }
 .softbody-app:is([data-background="fishBreadStall"], [data-background="donutShop"], [data-background="outdoorPool"], [data-background="amusementPark"]) .background-scene > span { display: none !important; }
@@ -1854,72 +1854,72 @@ body {
 
 /* Rebuilt signature scenes: character remains the clear focal point. */
 .softbody-app[data-background="moonNight"] .background-scene {
-  background: #899fe4 url("./assets/moon-night-background-painted.png") center center / cover no-repeat;
+  background: #899fe4 url("./assets/moon-night-background-painted.webp") center center / cover no-repeat;
 }
 .softbody-app[data-background="clockWorkshop"] .background-scene {
-  background: #a66d3d url("./assets/clock-workshop-background-painted.png") center center / cover no-repeat;
+  background: #a66d3d url("./assets/clock-workshop-background-painted.webp") center center / cover no-repeat;
 }
 .softbody-app:is([data-background="moonNight"], [data-background="clockWorkshop"]) .background-scene::before,
 .softbody-app:is([data-background="moonNight"], [data-background="clockWorkshop"]) .background-scene::after { display: none; }
 .softbody-app:is([data-background="moonNight"], [data-background="clockWorkshop"]) .background-scene > span { display: none !important; }
-.background-option[data-background-preview="moonNight"] { background-image: url("./assets/moon-night-background-painted.png"); }
-.background-option[data-background-preview="clockWorkshop"] { background-image: url("./assets/clock-workshop-background-painted.png"); }
+.background-option[data-background-preview="moonNight"] { background-image: url("./assets/thumbs/moon-night-background-painted.webp"); }
+.background-option[data-background-preview="clockWorkshop"] { background-image: url("./assets/thumbs/clock-workshop-background-painted.webp"); }
 
 /* Rebuilt character-matched scenes. */
-.softbody-app[data-background="donutShop"] .background-scene { background: #f1c2a8 url("./assets/donut-shop-background-v2.png") center / cover no-repeat; }
-.softbody-app[data-background="launchPad"] .background-scene { background: #315fb3 url("./assets/launch-pad-background-v2.png") center / cover no-repeat; }
-.softbody-app[data-background="crystalSanctum"] .background-scene { background: #efd1a5 url("./assets/toast-kitchen-background-painted.png") center / cover no-repeat; }
+.softbody-app[data-background="donutShop"] .background-scene { background: #f1c2a8 url("./assets/donut-shop-background-v2.webp") center / cover no-repeat; }
+.softbody-app[data-background="launchPad"] .background-scene { background: #315fb3 url("./assets/launch-pad-background-v2.webp") center / cover no-repeat; }
+.softbody-app[data-background="crystalSanctum"] .background-scene { background: #efd1a5 url("./assets/toast-kitchen-background-painted.webp") center / cover no-repeat; }
 .softbody-app:is([data-background="donutShop"], [data-background="launchPad"], [data-background="crystalSanctum"]) .background-scene::before,
 .softbody-app:is([data-background="donutShop"], [data-background="launchPad"], [data-background="crystalSanctum"]) .background-scene::after { display: none; }
 .softbody-app:is([data-background="donutShop"], [data-background="launchPad"], [data-background="crystalSanctum"]) .background-scene > span { display: none !important; }
-.background-option[data-background-preview="donutShop"] { background-image: url("./assets/donut-shop-background-v2.png"); }
-.background-option[data-background-preview="launchPad"] { background-image: url("./assets/launch-pad-background-v2.png"); }
-.background-option[data-background-preview="crystalSanctum"] { background-image: url("./assets/toast-kitchen-background-painted.png"); }
+.background-option[data-background-preview="donutShop"] { background-image: url("./assets/thumbs/donut-shop-background-v2.webp"); }
+.background-option[data-background-preview="launchPad"] { background-image: url("./assets/thumbs/launch-pad-background-v2.webp"); }
+.background-option[data-background-preview="crystalSanctum"] { background-image: url("./assets/thumbs/toast-kitchen-background-painted.webp"); }
 
 /* Shared cooking scene for the hotteok and fried-egg characters. */
 .softbody-app[data-background="fryingPanKitchen"] .background-scene {
-  background: #8f623d url("./assets/frying-pan-kitchen-background-v1.png") center 58% / cover no-repeat;
+  background: #8f623d url("./assets/frying-pan-kitchen-background-v1.webp") center 58% / cover no-repeat;
 }
 .softbody-app[data-background="fryingPanKitchen"] .background-scene::before,
 .softbody-app[data-background="fryingPanKitchen"] .background-scene::after { display: none; }
 .softbody-app[data-background="fryingPanKitchen"] .background-scene > span { display: none !important; }
 .background-option[data-background-preview="fryingPanKitchen"] {
-  background-image: url("./assets/frying-pan-kitchen-background-v1.png");
+  background-image: url("./assets/thumbs/frying-pan-kitchen-background-v1.webp");
   background-position: center 58%;
   background-size: cover;
 }
 
 /* Dedicated honey-hotteok street stall. */
 .softbody-app[data-background="hotteokStall"] .background-scene {
-  background: #9a4e22 url("./assets/honey-hotteok-stall-background-v2.png") center / cover no-repeat;
+  background: #9a4e22 url("./assets/honey-hotteok-stall-background-v2.webp") center / cover no-repeat;
 }
 .softbody-app[data-background="hotteokStall"] .background-scene::before,
 .softbody-app[data-background="hotteokStall"] .background-scene::after { display: none; }
 .softbody-app[data-background="hotteokStall"] .background-scene > span { display: none !important; }
 .background-option[data-background-preview="hotteokStall"] {
-  background-image: url("./assets/honey-hotteok-stall-background-v2.png");
+  background-image: url("./assets/thumbs/honey-hotteok-stall-background-v2.webp");
   background-position: center;
   background-size: cover;
 }
 
 
 /* Character-specific scenes for gyoza, bear, and kitty. */
-.softbody-app[data-background="gyozaKitchen"] .background-scene { background: #b8733f url("./assets/gyoza-kitchen-background-v1.png") center / cover no-repeat; }
-.softbody-app[data-background="bearAurora"] .background-scene { background: #8ea9eb url("./assets/bear-aurora-background-v1.png") center / cover no-repeat; }
-.softbody-app[data-background="kittyRoom"] .background-scene { background: #f4cc9e url("./assets/kitty-cat-tower-background-v2.png") center / cover no-repeat; }
+.softbody-app[data-background="gyozaKitchen"] .background-scene { background: #b8733f url("./assets/gyoza-kitchen-background-v1.webp") center / cover no-repeat; }
+.softbody-app[data-background="bearAurora"] .background-scene { background: #8ea9eb url("./assets/bear-aurora-background-v1.webp") center / cover no-repeat; }
+.softbody-app[data-background="kittyRoom"] .background-scene { background: #f4cc9e url("./assets/kitty-cat-tower-background-v2.webp") center / cover no-repeat; }
 .softbody-app:is([data-background="gyozaKitchen"], [data-background="bearAurora"], [data-background="kittyRoom"]) .background-scene::before,
 .softbody-app:is([data-background="gyozaKitchen"], [data-background="bearAurora"], [data-background="kittyRoom"]) .background-scene::after { display: none; }
 .softbody-app:is([data-background="gyozaKitchen"], [data-background="bearAurora"], [data-background="kittyRoom"]) .background-scene > span { display: none !important; }
-.background-option[data-background-preview="gyozaKitchen"] { background-image: url("./assets/gyoza-kitchen-background-v1.png"); background-size: cover; }
-.background-option[data-background-preview="bearAurora"] { background-image: url("./assets/bear-aurora-background-v1.png"); background-size: cover; }
-.background-option[data-background-preview="kittyRoom"] { background-image: url("./assets/kitty-cat-tower-background-v2.png"); background-size: cover; }
+.background-option[data-background-preview="gyozaKitchen"] { background-image: url("./assets/thumbs/gyoza-kitchen-background-v1.webp"); background-size: cover; }
+.background-option[data-background-preview="bearAurora"] { background-image: url("./assets/thumbs/bear-aurora-background-v1.webp"); background-size: cover; }
+.background-option[data-background-preview="kittyRoom"] { background-image: url("./assets/thumbs/kitty-cat-tower-background-v2.webp"); background-size: cover; }
 
 /* Dedicated sunlit orchard for the peach character. */
-.softbody-app[data-background="peachOrchard"] .background-scene { background: #f7cfb7 url("./assets/peach-orchard-background-v1.png") center center / cover no-repeat; }
+.softbody-app[data-background="peachOrchard"] .background-scene { background: #f7cfb7 url("./assets/peach-orchard-background-v1.webp") center center / cover no-repeat; }
 .softbody-app[data-background="peachOrchard"] .background-scene::before,
 .softbody-app[data-background="peachOrchard"] .background-scene::after { display: none; }
 .softbody-app[data-background="peachOrchard"] .background-scene > span { display: none !important; }
-.background-option[data-background-preview="peachOrchard"] { background-image: url("./assets/peach-orchard-background-v1.png"); background-position: center; background-size: cover; }
+.background-option[data-background-preview="peachOrchard"] { background-image: url("./assets/thumbs/peach-orchard-background-v1.webp"); background-position: center; background-size: cover; }
 
 
 /* Stable Korean wrapping and compact labels. */
@@ -2023,3 +2023,32 @@ body {
   border-radius: 18px; background: rgba(255, 250, 243, 0.9); font-size: 13px;
 }
 .mission-row { display: flex; flex-direction: column; gap: 4px; }
+
+/* Reward celebration: star burst on unlock / mission / ad boost */
+.reward-burst {
+  position: fixed;
+  left: 50%;
+  top: 42%;
+  width: 0;
+  height: 0;
+  z-index: 60;
+  pointer-events: none;
+}
+.reward-burst span {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  margin: -7px;
+  background: #ffd94d;
+  clip-path: polygon(50% 0%, 62% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 38% 35%);
+  opacity: 0;
+  animation: reward-burst-fly 900ms ease-out var(--burst-delay, 0ms) forwards;
+}
+@keyframes reward-burst-fly {
+  0% { opacity: 0; transform: rotate(var(--burst-angle)) translateY(0) scale(0.4); }
+  18% { opacity: 1; }
+  100% { opacity: 0; transform: rotate(var(--burst-angle)) translateY(-150px) scale(1.15) rotate(140deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reward-burst { display: none; }
+}
