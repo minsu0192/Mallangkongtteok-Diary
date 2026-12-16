@@ -39,7 +39,7 @@ export interface MalangGeometryShape {
   /** 표면 wobble(감자 특유의 울퉁불퉁함) 강도 배율. 0에 가까울수록 매끈한 반죽 표면이 된다. */
   wobbleScale: number;
   /** 종 전용 실루엣. */
-  silhouette?: "round" | "croissant" | "peach" | "choux" | "creamPuff" | "soap" | "raindropCake" | "cloud" | "apple" | "cottonCandy" | "donut" | "dog" | "cat" | "gyoza" | "friedEgg" | "hotteok" | "bunny";
+  silhouette?: "round" | "croissant" | "peach" | "choux" | "creamPuff" | "soap" | "raindropCake" | "cloud" | "apple" | "cottonCandy" | "donut" | "dog" | "cat" | "bear" | "gyoza" | "friedEgg" | "hotteok" | "bunny";
   /** surface pattern baked into the deforming mesh. */
   surfacePattern?: "melonBread" | "chouxCracks";
 }
@@ -294,12 +294,12 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
       newX = horizontal * radius * xScale;
       newY = THREE.MathUtils.lerp(sealedBottom, archedTop, verticalT) * radius * ySquash + pleatFold * radius;
       newZ = (z / radius) * radius * (0.34 + fillingBulge * 0.56 + ridgeMask * 0.09) * endPinch;
-    } else if (silhouette === "dog" || silhouette === "cat") {
+    } else if (silhouette === "dog") {
       const earSide = Math.sign(normalizedX || 1);
-      const earCenterX = silhouette === "dog" ? 0.62 : 0.57;
-      const earCenterY = silhouette === "dog" ? 0.58 : 0.56;
-      const earWidth = silhouette === "dog" ? 0.3 : 0.34;
-      const earHeight = silhouette === "dog" ? 0.3 : 0.35;
+      const earCenterX = 0.62;
+      const earCenterY = 0.58;
+      const earWidth = 0.3;
+      const earHeight = 0.3;
       const earInfluence = Math.exp(
         -Math.pow((Math.abs(normalizedX) - earCenterX) / earWidth, 2)
         -Math.pow((normalizedY - earCenterY) / earHeight, 2)
@@ -307,14 +307,11 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
       // Keep the compact X axis, but avoid a narrow side bulge that reads as
       // protruding cheekbones. A tiny, broad lower-face easing preserves a
       // round silhouette without creating visible lobes on either side.
-      const cheekAmount = silhouette === "dog" ? 0.018 : 0.024;
+      const cheekAmount = 0.018;
       const cheek = 1 + cheekAmount * Math.exp(-Math.pow((normalizedY + 0.12) / 0.58, 2));
-      const crownDip = silhouette === "cat"
-        ? Math.exp(-Math.pow(normalizedX / 0.38, 2)) * THREE.MathUtils.smoothstep(normalizedY, 0.3, 0.9) * 0.22
-        : 0;
-      newX = normalizedX * radius * xScale * cheek + earSide * radius * earInfluence * (silhouette === "dog" ? 0.12 : 0.18);
-      newY = (normalizedY - crownDip) * radius * ySquash + earInfluence * radius * (silhouette === "dog" ? 0.34 : 0.38);
-      newZ = (z / radius) * radius * ((silhouette === "dog" ? 0.84 : 0.95) - earInfluence * 0.06);
+      newX = normalizedX * radius * xScale * cheek + earSide * radius * earInfluence * 0.12;
+      newY = normalizedY * radius * ySquash + earInfluence * radius * 0.34;
+      newZ = (z / radius) * radius * (0.84 - earInfluence * 0.06);
     } else if (silhouette === "friedEgg") {
       const planarRadius = Math.hypot(normalizedX, normalizedY);
       const yolkDome = Math.exp(-Math.pow(planarRadius / 0.46, 4));
@@ -330,24 +327,47 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
       newX = normalizedX * radius * xScale * roundOutline;
       newY = normalizedY * radius * ySquash * roundOutline;
       newZ = (z / radius) * radius * (0.39 + broadPuff * 0.035 - edge * 0.075 + griddleRelief);
+    } else if (silhouette === "bear" || silhouette === "cat") {
+      // Illustration plush bodies (ears/arms/feet/tail are separate parts):
+      // bear = chubby caramel blob, widest at the low belly, flattened seat;
+      // cat = sitting pear with wide cheeks, narrower crown, flat base.
+      const t = normalizedY;
+      // Taller than wide like the illustrations (the old profile + heavy
+      // seat/crown flattening read as a squashed pancake, "짜부").
+      const profile = silhouette === "bear"
+        ? 0.985 - 0.055 * THREE.MathUtils.smoothstep(t, -0.1, 1)
+          + 0.018 * Math.exp(-Math.pow((t + 0.3) / 0.5, 2))
+        : 0.92 + 0.02 * Math.exp(-Math.pow((t - 0.14) / 0.46, 2))
+          - 0.075 * THREE.MathUtils.smoothstep(t, 0.35, 1)
+          + 0.012 * Math.exp(-Math.pow((t + 0.4) / 0.46, 2));
+      let bodyY = t;
+      if (bodyY < -0.82) bodyY = -0.82 + (bodyY + 0.82) * 0.55;
+      if (bodyY > 0.88) bodyY = 0.88 + (bodyY - 0.88) * 0.88;
+      // Fuller cheeks/crown: compensate the sphere's taper so the body
+      // reads as a chubby pear, not an egg.
+      const fullness = Math.min(1.16, Math.sqrt(Math.max(0.14, 1 - 0.58 * t * t)) / Math.sqrt(Math.max(0.14, 1 - t * t)));
+      newX = normalizedX * radius * xScale * profile * fullness * wobble;
+      newY = bodyY * radius * ySquash;
+      newZ = (z / radius) * radius * 0.92 * (0.94 + (profile - 0.94) * 0.5) * Math.min(1.18, fullness) * wobble;
     } else if (silhouette === "bunny") {
       // Illustration bunny: a chubby pear, not an egg and not a moon.
       // Narrower crown, full cheeks, widest low belly, flattened seat so
       // it sits like a plush instead of rolling like a ball.
       const t = normalizedY;
+      // One continuous pear curve. No neck groove: the earlier groove +
+      // cheek/belly bumps stacked into visible horizontal tiers
+      // ("울퉁불퉁") once the scarf sat in the groove. The scarf now
+      // simply rests on the smooth body.
       const profile =
-        1.05 - 0.19 * THREE.MathUtils.smoothstep(t, -0.1, 1) +
-        0.035 * Math.exp(-Math.pow((t - 0.08) / 0.4, 2)) -
-        // Shallow neck groove under the chin: the scarf sits in it, so the
-        // wrap hugs the body instead of sticking out past the silhouette
-        // like a hoop, with cheek and belly bulging gently over/under it.
-        0.075 * Math.exp(-Math.pow((t + 0.1) / 0.15, 2));
+        0.99 - 0.11 * THREE.MathUtils.smoothstep(t, -0.1, 1) +
+        0.012 * Math.exp(-Math.pow((t - 0.08) / 0.5, 2));
       let bunnyY = t;
-      if (bunnyY < -0.7) bunnyY = -0.7 + (bunnyY + 0.7) * 0.42;
-      if (bunnyY > 0.82) bunnyY = 0.82 + (bunnyY - 0.82) * 0.8;
-      newX = normalizedX * radius * xScale * profile * wobble;
+      if (bunnyY < -0.82) bunnyY = -0.82 + (bunnyY + 0.82) * 0.55;
+      if (bunnyY > 0.88) bunnyY = 0.88 + (bunnyY - 0.88) * 0.88;
+      const fullness = Math.min(1.15, Math.sqrt(Math.max(0.14, 1 - 0.56 * t * t)) / Math.sqrt(Math.max(0.14, 1 - t * t)));
+      newX = normalizedX * radius * xScale * profile * fullness * wobble;
       newY = bunnyY * radius * ySquash;
-      newZ = (z / radius) * radius * 0.86 * (0.94 + (profile - 0.94) * 0.55) * wobble;
+      newZ = (z / radius) * radius * 0.92 * (0.94 + (profile - 0.94) * 0.55) * Math.min(1.18, fullness) * wobble;
     } else if (silhouette === "cloud" || silhouette === "peach") {
       const planarRadius = Math.hypot(normalizedX, normalizedY);
       const outlineAngle = Math.atan2(normalizedY, normalizedX);
