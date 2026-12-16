@@ -337,7 +337,11 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
       const t = normalizedY;
       const profile =
         1.05 - 0.19 * THREE.MathUtils.smoothstep(t, -0.1, 1) +
-        0.035 * Math.exp(-Math.pow((t - 0.08) / 0.4, 2));
+        0.035 * Math.exp(-Math.pow((t - 0.08) / 0.4, 2)) -
+        // Shallow neck groove under the chin: the scarf sits in it, so the
+        // wrap hugs the body instead of sticking out past the silhouette
+        // like a hoop, with cheek and belly bulging gently over/under it.
+        0.075 * Math.exp(-Math.pow((t + 0.1) / 0.15, 2));
       let bunnyY = t;
       if (bunnyY < -0.7) bunnyY = -0.7 + (bunnyY + 0.7) * 0.42;
       if (bunnyY > 0.82) bunnyY = 0.82 + (bunnyY - 0.82) * 0.8;
