@@ -45,7 +45,9 @@ export default function TouchEffects({ speciesId }: { speciesId: MalangSpeciesId
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target as Element | null;
       if (!target?.closest?.(".softbody-app")) return;
-      if (target.closest("button, a, input, summary, [role='dialog']")) return;
+      // Menu sheet has no dialog role, so exclude it (and the dock/chip
+      // chrome) explicitly: particles must not burst inside menus.
+      if (target.closest("button, a, input, summary, [role='dialog'], .menu-sheet, .quick-dock, .progress-chip, .mission-toast")) return;
       const id = ++idRef.current;
       const burst: Burst = {
         id,

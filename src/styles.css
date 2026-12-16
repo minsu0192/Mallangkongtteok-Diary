@@ -2054,7 +2054,8 @@ body {
 }
 
 /* Touch ripple + species signature particles (CSS shapes only) */
-.touch-effects { position: fixed; inset: 0; pointer-events: none; z-index: 40; overflow: hidden; }
+/* Below menu sheet (20) and dialogs (24+) so bursts never draw over UI. */
+.touch-effects { position: fixed; inset: 0; pointer-events: none; z-index: 15; overflow: hidden; }
 .touch-burst { position: absolute; width: 0; height: 0; }
 .touch-ripple {
   position: absolute; left: -34px; top: -34px; width: 68px; height: 68px;

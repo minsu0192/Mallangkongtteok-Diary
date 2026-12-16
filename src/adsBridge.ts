@@ -21,7 +21,14 @@ let adRequestInFlight = false;
 let adPreloaded = false;
 let adPreloading = false;
 // 자연 유입 500명 미달 등으로 광고가 제한되면 에러 1005가 온다.
+// 앱인토스 정책: 1005 제한 상태에서는 광고 버튼을 숨겨야 한다.
 let adRestricted = false;
+const restrictedListeners = new Set<(restricted: boolean) => void>();
+
+export function subscribeRewardAdRestricted(listener: (restricted: boolean) => void) {
+  restrictedListeners.add(listener);
+  return () => { restrictedListeners.delete(listener); };
+}
 
 export function isRewardAdInFlight() {
   return adRequestInFlight;
@@ -32,8 +39,14 @@ export function isRewardAdRestricted() {
 }
 
 function noteAdError(error: unknown) {
+  // 문서 기준 감지: error.code === 1005. 코드가 문자열로 오는 경우와
+  // 메시지에만 담긴 경우도 함께 본다.
+  const code = (error as { code?: unknown } | null)?.code;
   const message = error instanceof Error ? error.message : String(error ?? "");
-  if (message.includes("1005")) adRestricted = true;
+  if ((code === 1005 || code === "1005" || message.includes("1005")) && !adRestricted) {
+    adRestricted = true;
+    restrictedListeners.forEach((listener) => listener(true));
+  }
 }
 
 export function preloadRewardedAd() {
@@ -148,6 +161,7 @@ export const adsBridge = {
   isSupported: isRealAdSupported,
   isInFlight: isRewardAdInFlight,
   isRestricted: isRewardAdRestricted,
+  subscribeRestricted: subscribeRewardAdRestricted,
   preload: preloadRewardedAd,
   requestRewardedAd(onResult: (result: RewardAdResult) => void) {
     if (adRequestInFlight) {
