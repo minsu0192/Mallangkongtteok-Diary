@@ -281,51 +281,51 @@ export class MalangFaceTexture {
       const strongPullP = activeStretch && strain > 0.72;
       ctx.save();
       // Soft belly patch.
-      const bellyY = cy + rx * (isBear ? 0.52 : 0.56);
+      const bellyY = cy + rx * (isBear ? 0.56 : 0.6);
       const belly = ctx.createRadialGradient(cx, bellyY, rx * 0.04, cx, bellyY, rx * 0.52);
       belly.addColorStop(0, isBear ? "rgba(250,232,200,0.7)" : "rgba(255,253,248,0.8)");
       belly.addColorStop(0.72, isBear ? "rgba(248,226,188,0.38)" : "rgba(255,250,240,0.45)");
       belly.addColorStop(1, "rgba(255,250,240,0)");
       ctx.fillStyle = belly;
       ctx.beginPath();
-      ctx.ellipse(cx, bellyY, rx * 0.5, rx * 0.47, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx, bellyY, rx * 0.42, rx * 0.44, 0, 0, Math.PI * 2);
       ctx.fill();
       // Diffuse blush.
       for (const side of [-1, 1]) {
-        const bx = cx + side * rx * (isBear ? 0.56 : 0.58);
-        const by = cy - rx * (isBear ? 0.16 : 0.06);
-        const blush = ctx.createRadialGradient(bx, by, 0, bx, by, rx * 0.23);
-        const strength = (isBear ? 0.55 : 0.6) + Math.min(0.25, pressMood * 0.18 + strain * 0.05);
+        const bx = cx + side * rx * (isBear ? 0.44 : 0.42);
+        const by = cy - rx * (isBear ? 0.24 : 0.2);
+        const blush = ctx.createRadialGradient(bx, by, 0, bx, by, rx * 0.145);
+        const strength = (isBear ? 0.42 : 0.45) + Math.min(0.2, pressMood * 0.15 + strain * 0.04);
         blush.addColorStop(0, `rgba(242,140,130,${strength})`);
         blush.addColorStop(1, "rgba(242,140,130,0)");
         ctx.fillStyle = blush;
         ctx.beginPath();
-        ctx.ellipse(bx, by, rx * 0.23, rx * 0.135, side * 0.08, 0, Math.PI * 2);
+        ctx.ellipse(bx, by, rx * 0.145, rx * 0.085, side * 0.08, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.lineCap = "round";
       if (isBear) {
         // Cream muzzle, soft-edged so it melts into the fur.
-        const muzzleY = cy - rx * 0.1;
+        const muzzleY = cy - rx * 0.18;
         for (const [scale, alpha] of [[1.14, 0.35], [1.05, 0.55], [1, 0.97]] as const) {
           ctx.fillStyle = `rgba(253,240,214,${alpha})`;
           ctx.beginPath();
-          ctx.ellipse(cx, muzzleY, rx * 0.335 * scale, rx * 0.245 * scale, 0, 0, Math.PI * 2);
+          ctx.ellipse(cx, muzzleY, rx * 0.26 * scale, rx * 0.195 * scale, 0, 0, Math.PI * 2);
           ctx.fill();
         }
         // Eyes: closed happy arcs; pop open round when stretched.
-        const eyeY = cy - rx * 0.38;
+        const eyeY = cy - rx * 0.42;
         ctx.strokeStyle = this.palette.eyeColor;
         ctx.fillStyle = this.palette.eyeColor;
         if (pullingP || strongPullP) {
           ctx.beginPath();
-          ctx.ellipse(cx - rx * 0.37, eyeY, rx * 0.05, rx * (strongPullP ? 0.082 : 0.07), 0, 0, Math.PI * 2);
-          ctx.ellipse(cx + rx * 0.37, eyeY, rx * 0.05, rx * (strongPullP ? 0.082 : 0.07), 0, 0, Math.PI * 2);
+          ctx.ellipse(cx - rx * 0.28, eyeY, rx * 0.05, rx * (strongPullP ? 0.082 : 0.07), 0, 0, Math.PI * 2);
+          ctx.ellipse(cx + rx * 0.28, eyeY, rx * 0.05, rx * (strongPullP ? 0.082 : 0.07), 0, 0, Math.PI * 2);
           ctx.fill();
           ctx.fillStyle = "rgba(255,255,255,0.9)";
           ctx.beginPath();
-          ctx.arc(cx - rx * 0.387, eyeY - rx * 0.026, rx * 0.015, 0, Math.PI * 2);
-          ctx.arc(cx + rx * 0.353, eyeY - rx * 0.026, rx * 0.015, 0, Math.PI * 2);
+          ctx.arc(cx - rx * 0.297, eyeY - rx * 0.026, rx * 0.015, 0, Math.PI * 2);
+          ctx.arc(cx + rx * 0.263, eyeY - rx * 0.026, rx * 0.015, 0, Math.PI * 2);
           ctx.fill();
         } else {
           const half = deepPressP ? 0.08 : 0.092;
@@ -333,7 +333,7 @@ export class MalangFaceTexture {
           ctx.lineWidth = Math.max(3, rx * 0.025);
           ctx.beginPath();
           for (const side of [-1, 1]) {
-            const ex = cx + side * rx * 0.37;
+            const ex = cx + side * rx * 0.28;
             ctx.moveTo(ex - rx * half, eyeY + rx * 0.01);
             ctx.quadraticCurveTo(ex, eyeY - rx * lift, ex + rx * half, eyeY + rx * 0.01);
           }
@@ -342,29 +342,29 @@ export class MalangFaceTexture {
         // Small brown nose on top of the muzzle.
         ctx.fillStyle = "#6b4230";
         ctx.beginPath();
-        ctx.ellipse(cx, cy - rx * 0.205, rx * 0.062, rx * 0.045, 0, 0, Math.PI * 2);
+        ctx.ellipse(cx, cy - rx * 0.27, rx * 0.05, rx * 0.037, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = "rgba(255,255,255,0.55)";
         ctx.beginPath();
-        ctx.ellipse(cx - rx * 0.02, cy - rx * 0.22, rx * 0.018, rx * 0.011, -0.4, 0, Math.PI * 2);
+        ctx.ellipse(cx - rx * 0.016, cy - rx * 0.283, rx * 0.015, rx * 0.009, -0.4, 0, Math.PI * 2);
         ctx.fill();
         if (!hideMouth) {
           if (strongPullP) {
             // Stretched hard: round surprised "o" inside the muzzle.
             ctx.fillStyle = "#7a3b32";
             ctx.beginPath();
-            ctx.ellipse(cx, cy - rx * 0.045, rx * 0.055, rx * 0.072, 0, 0, Math.PI * 2);
+            ctx.ellipse(cx, cy - rx * 0.13, rx * 0.045, rx * 0.06, 0, 0, Math.PI * 2);
             ctx.fill();
             ctx.fillStyle = "#f2a0a0";
             ctx.beginPath();
-            ctx.ellipse(cx, cy - rx * 0.012, rx * 0.036, rx * 0.03, 0, 0, Math.PI * 2);
+            ctx.ellipse(cx, cy - rx * 0.098, rx * 0.03, rx * 0.025, 0, 0, Math.PI * 2);
             ctx.fill();
           } else {
             // Open laughing mouth: dark crescent with a pink tongue,
             // narrower when pressed, wider when pulled.
-            const mouthW = (deepPressP ? 0.105 : pullingP ? 0.135 : 0.12) * rx;
-            const mouthTop = cy - rx * 0.125;
-            const mouthDepth = (deepPressP ? 0.1 : 0.125) * rx;
+            const mouthW = (deepPressP ? 0.085 : pullingP ? 0.11 : 0.098) * rx;
+            const mouthTop = cy - rx * 0.2;
+            const mouthDepth = (deepPressP ? 0.085 : 0.105) * rx;
             ctx.fillStyle = "#7a3b32";
             ctx.beginPath();
             ctx.moveTo(cx - mouthW, mouthTop);
@@ -382,64 +382,68 @@ export class MalangFaceTexture {
         // Cat eyes: half-lidded and a little annoyed — a slanted upper lid
         // dropping toward the nose over a narrow dark almond. Pressed they
         // squeeze shut; stretched they pop open round.
-        const eyeY = cy - rx * 0.24;
+        const eyeY = cy - rx * 0.31;
         ctx.strokeStyle = this.palette.eyeColor;
         ctx.fillStyle = this.palette.eyeColor;
         if (pullingP || strongPullP) {
           ctx.beginPath();
-          ctx.ellipse(cx - rx * 0.35, eyeY, rx * 0.052, rx * (strongPullP ? 0.085 : 0.072), 0, 0, Math.PI * 2);
-          ctx.ellipse(cx + rx * 0.35, eyeY, rx * 0.052, rx * (strongPullP ? 0.085 : 0.072), 0, 0, Math.PI * 2);
+          ctx.ellipse(cx - rx * 0.26, eyeY, rx * 0.042, rx * (strongPullP ? 0.07 : 0.058), 0, 0, Math.PI * 2);
+          ctx.ellipse(cx + rx * 0.26, eyeY, rx * 0.042, rx * (strongPullP ? 0.07 : 0.058), 0, 0, Math.PI * 2);
           ctx.fill();
           ctx.fillStyle = "rgba(255,255,255,0.9)";
           ctx.beginPath();
-          ctx.arc(cx - rx * 0.367, eyeY - rx * 0.028, rx * 0.016, 0, Math.PI * 2);
-          ctx.arc(cx + rx * 0.333, eyeY - rx * 0.028, rx * 0.016, 0, Math.PI * 2);
+          ctx.arc(cx - rx * 0.274, eyeY - rx * 0.023, rx * 0.013, 0, Math.PI * 2);
+          ctx.arc(cx + rx * 0.246, eyeY - rx * 0.023, rx * 0.013, 0, Math.PI * 2);
           ctx.fill();
         } else if (deepPressP) {
-          ctx.lineWidth = Math.max(3, rx * 0.024);
+          ctx.lineWidth = Math.max(3, rx * 0.02);
           ctx.beginPath();
           for (const side of [-1, 1]) {
-            const ex = cx + side * rx * 0.35;
-            ctx.moveTo(ex - rx * 0.09, eyeY - rx * 0.02);
-            ctx.quadraticCurveTo(ex, eyeY + rx * 0.055, ex + rx * 0.09, eyeY - rx * 0.02);
+            const ex = cx + side * rx * 0.26;
+            ctx.moveTo(ex - rx * 0.07, eyeY - rx * 0.015);
+            ctx.quadraticCurveTo(ex, eyeY + rx * 0.045, ex + rx * 0.07, eyeY - rx * 0.015);
           }
           ctx.stroke();
         } else {
+          // Illustration eyes: small soft-brown half-lidded crescents —
+          // a thin almond slanted gently down toward the nose, filled
+          // between the lid line and a shallow lower curve. Sleepy and
+          // a little annoyed, but cute (not thick black villain slits).
           for (const side of [-1, 1]) {
-            const ex = cx + side * rx * 0.35;
-            // Narrow almond of the visible eye under the lid.
+            const ex = cx + side * rx * 0.26;
+            const innerX = ex - side * rx * 0.08;
+            const outerX = ex + side * rx * 0.08;
             ctx.beginPath();
-            ctx.moveTo(ex - rx * 0.105, eyeY - rx * 0.012 - side * rx * 0.0);
-            ctx.quadraticCurveTo(ex, eyeY + rx * 0.095, ex + rx * 0.105, eyeY - rx * 0.012);
-            ctx.quadraticCurveTo(ex, eyeY + rx * 0.018, ex - rx * 0.105, eyeY - rx * 0.012);
+            ctx.moveTo(innerX, eyeY - rx * 0.004);
+            ctx.quadraticCurveTo(ex, eyeY - rx * 0.04, outerX, eyeY - rx * 0.02);
+            ctx.quadraticCurveTo(ex, eyeY + rx * 0.038, innerX, eyeY - rx * 0.004);
             ctx.fill();
-            // Slanted upper lid, dropping toward the centre (annoyed).
-            ctx.lineWidth = Math.max(3, rx * 0.027);
+            ctx.fillStyle = "rgba(255,255,255,0.8)";
             ctx.beginPath();
-            ctx.moveTo(ex - side * rx * 0.115, eyeY - rx * 0.002);
-            ctx.quadraticCurveTo(ex, eyeY - rx * 0.05, ex + side * rx * 0.115, eyeY - rx * 0.03);
-            ctx.stroke();
+            ctx.arc(ex - rx * 0.012, eyeY - rx * 0.006, rx * 0.008, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = this.palette.eyeColor;
           }
         }
         // Whiskers: three fine lines a side, fanning from the cheeks.
-        ctx.strokeStyle = "rgba(120,100,95,0.75)";
-        ctx.lineWidth = Math.max(1.6, rx * 0.008);
+        ctx.strokeStyle = "rgba(150,125,115,0.5)";
+        ctx.lineWidth = Math.max(1.4, rx * 0.006);
         for (const side of [-1, 1]) {
           for (let i = 0; i < 3; i += 1) {
-            const startY = cy - rx * (0.06 - i * 0.055);
-            const endY = cy - rx * (0.1 - i * 0.085);
+            const startY = cy - rx * (0.19 - i * 0.04);
+            const endY = cy - rx * (0.23 - i * 0.065);
             ctx.beginPath();
-            ctx.moveTo(cx + side * rx * 0.3, startY);
-            ctx.quadraticCurveTo(cx + side * rx * 0.55, (startY + endY) / 2 - rx * 0.012, cx + side * rx * 0.78, endY);
+            ctx.moveTo(cx + side * rx * 0.22, startY);
+            ctx.quadraticCurveTo(cx + side * rx * 0.4, (startY + endY) / 2 - rx * 0.01, cx + side * rx * 0.58, endY);
             ctx.stroke();
           }
         }
         // Tiny pink-brown nose and small "w" mouth.
         ctx.fillStyle = "#d98a94";
         ctx.beginPath();
-        ctx.moveTo(cx - rx * 0.034, cy - rx * 0.085);
-        ctx.quadraticCurveTo(cx, cy - rx * 0.11, cx + rx * 0.034, cy - rx * 0.085);
-        ctx.quadraticCurveTo(cx, cy - rx * 0.04, cx - rx * 0.034, cy - rx * 0.085);
+        ctx.moveTo(cx - rx * 0.026, cy - rx * 0.215);
+        ctx.quadraticCurveTo(cx, cy - rx * 0.235, cx + rx * 0.026, cy - rx * 0.215);
+        ctx.quadraticCurveTo(cx, cy - rx * 0.18, cx - rx * 0.026, cy - rx * 0.215);
         ctx.fill();
         if (!hideMouth) {
           ctx.strokeStyle = this.palette.mouthColor;
@@ -447,12 +451,12 @@ export class MalangFaceTexture {
           ctx.lineWidth = Math.max(2.5, rx * 0.014);
           ctx.beginPath();
           if (strongPullP) {
-            ctx.ellipse(cx, cy + rx * 0.015, rx * 0.038, rx * 0.052, 0, 0, Math.PI * 2);
+            ctx.ellipse(cx, cy - rx * 0.12, rx * 0.032, rx * 0.045, 0, 0, Math.PI * 2);
             ctx.fill();
           } else {
-            ctx.moveTo(cx - rx * 0.082, cy - rx * 0.018);
-            ctx.quadraticCurveTo(cx - rx * 0.042, cy + rx * 0.032, cx, cy - rx * 0.004);
-            ctx.quadraticCurveTo(cx + rx * 0.042, cy + rx * 0.032, cx + rx * 0.082, cy - rx * 0.018);
+            ctx.moveTo(cx - rx * 0.062, cy - rx * 0.155);
+            ctx.quadraticCurveTo(cx - rx * 0.032, cy - rx * 0.115, cx, cy - rx * 0.14);
+            ctx.quadraticCurveTo(cx + rx * 0.032, cy - rx * 0.115, cx + rx * 0.062, cy - rx * 0.155);
             ctx.stroke();
           }
         }
@@ -482,7 +486,7 @@ export class MalangFaceTexture {
       ctx.fill();
       // Diffuse blush, wider and softer than the generic dots.
       for (const side of [-1, 1]) {
-        const bx = cx + side * rx * 0.54;
+        const bx = cx + side * rx * 0.44;
         const by = cy - rx * 0.3;
         const blush = ctx.createRadialGradient(bx, by, 0, bx, by, rx * 0.24);
         const strength = 0.62 + Math.min(0.25, pressMood * 0.18 + strain * 0.05);
@@ -501,13 +505,13 @@ export class MalangFaceTexture {
         // Stretched: eyes pop open, round and surprised.
         const tall = strongPullB ? 0.085 : 0.072;
         ctx.beginPath();
-        ctx.ellipse(cx - rx * 0.36, eyeY, rx * 0.052, rx * tall, 0, 0, Math.PI * 2);
-        ctx.ellipse(cx + rx * 0.36, eyeY, rx * 0.052, rx * tall, 0, 0, Math.PI * 2);
+        ctx.ellipse(cx - rx * 0.29, eyeY, rx * 0.052, rx * tall, 0, 0, Math.PI * 2);
+        ctx.ellipse(cx + rx * 0.29, eyeY, rx * 0.052, rx * tall, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = "rgba(255,255,255,0.9)";
         ctx.beginPath();
-        ctx.arc(cx - rx * 0.378, eyeY - rx * 0.028, rx * 0.016, 0, Math.PI * 2);
-        ctx.arc(cx + rx * 0.342, eyeY - rx * 0.028, rx * 0.016, 0, Math.PI * 2);
+        ctx.arc(cx - rx * 0.308, eyeY - rx * 0.028, rx * 0.016, 0, Math.PI * 2);
+        ctx.arc(cx + rx * 0.272, eyeY - rx * 0.028, rx * 0.016, 0, Math.PI * 2);
         ctx.fill();
       } else {
         // Resting / pressed: closed happy arcs, tighter when squished.
@@ -516,7 +520,7 @@ export class MalangFaceTexture {
         ctx.lineWidth = Math.max(3, rx * 0.026);
         ctx.beginPath();
         for (const side of [-1, 1]) {
-          const ex = cx + side * rx * 0.36;
+          const ex = cx + side * rx * 0.29;
           ctx.moveTo(ex - rx * half, eyeY + rx * 0.012);
           ctx.quadraticCurveTo(ex, eyeY - rx * lift, ex + rx * half, eyeY + rx * 0.012);
         }

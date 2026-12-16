@@ -332,36 +332,42 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
       // bear = chubby caramel blob, widest at the low belly, flattened seat;
       // cat = sitting pear with wide cheeks, narrower crown, flat base.
       const t = normalizedY;
+      // Taller than wide like the illustrations (the old profile + heavy
+      // seat/crown flattening read as a squashed pancake, "짜부").
       const profile = silhouette === "bear"
-        ? 1.03 - 0.11 * THREE.MathUtils.smoothstep(t, -0.15, 1)
-          + 0.045 * Math.exp(-Math.pow((t + 0.32) / 0.42, 2))
-        : 0.99 + 0.075 * Math.exp(-Math.pow((t - 0.16) / 0.4, 2))
-          - 0.14 * THREE.MathUtils.smoothstep(t, 0.35, 1)
-          + 0.03 * Math.exp(-Math.pow((t + 0.38) / 0.4, 2));
+        ? 1.0 - 0.07 * THREE.MathUtils.smoothstep(t, -0.1, 1)
+          + 0.03 * Math.exp(-Math.pow((t + 0.3) / 0.42, 2))
+        : 0.96 + 0.045 * Math.exp(-Math.pow((t - 0.14) / 0.4, 2))
+          - 0.1 * THREE.MathUtils.smoothstep(t, 0.35, 1)
+          + 0.035 * Math.exp(-Math.pow((t + 0.4) / 0.4, 2));
       let bodyY = t;
-      if (bodyY < -0.72) bodyY = -0.72 + (bodyY + 0.72) * 0.4;
-      if (bodyY > 0.84) bodyY = 0.84 + (bodyY - 0.84) * 0.78;
-      newX = normalizedX * radius * xScale * profile * wobble;
+      if (bodyY < -0.82) bodyY = -0.82 + (bodyY + 0.82) * 0.55;
+      if (bodyY > 0.88) bodyY = 0.88 + (bodyY - 0.88) * 0.88;
+      // Fuller cheeks/crown: compensate the sphere's taper so the body
+      // reads as a chubby pear, not an egg.
+      const fullness = Math.min(1.24, Math.sqrt(Math.max(0.14, 1 - 0.68 * t * t)) / Math.sqrt(Math.max(0.14, 1 - t * t)));
+      newX = normalizedX * radius * xScale * profile * fullness * wobble;
       newY = bodyY * radius * ySquash;
-      newZ = (z / radius) * radius * 0.87 * (0.94 + (profile - 0.94) * 0.5) * wobble;
+      newZ = (z / radius) * radius * 0.92 * (0.94 + (profile - 0.94) * 0.5) * Math.min(1.18, fullness) * wobble;
     } else if (silhouette === "bunny") {
       // Illustration bunny: a chubby pear, not an egg and not a moon.
       // Narrower crown, full cheeks, widest low belly, flattened seat so
       // it sits like a plush instead of rolling like a ball.
       const t = normalizedY;
       const profile =
-        1.05 - 0.19 * THREE.MathUtils.smoothstep(t, -0.1, 1) +
+        1.0 - 0.15 * THREE.MathUtils.smoothstep(t, -0.1, 1) +
         0.035 * Math.exp(-Math.pow((t - 0.08) / 0.4, 2)) -
         // Shallow neck groove under the chin: the scarf sits in it, so the
         // wrap hugs the body instead of sticking out past the silhouette
         // like a hoop, with cheek and belly bulging gently over/under it.
         0.075 * Math.exp(-Math.pow((t + 0.1) / 0.15, 2));
       let bunnyY = t;
-      if (bunnyY < -0.7) bunnyY = -0.7 + (bunnyY + 0.7) * 0.42;
-      if (bunnyY > 0.82) bunnyY = 0.82 + (bunnyY - 0.82) * 0.8;
-      newX = normalizedX * radius * xScale * profile * wobble;
+      if (bunnyY < -0.82) bunnyY = -0.82 + (bunnyY + 0.82) * 0.55;
+      if (bunnyY > 0.88) bunnyY = 0.88 + (bunnyY - 0.88) * 0.88;
+      const fullness = Math.min(1.24, Math.sqrt(Math.max(0.14, 1 - 0.68 * t * t)) / Math.sqrt(Math.max(0.14, 1 - t * t)));
+      newX = normalizedX * radius * xScale * profile * fullness * wobble;
       newY = bunnyY * radius * ySquash;
-      newZ = (z / radius) * radius * 0.86 * (0.94 + (profile - 0.94) * 0.55) * wobble;
+      newZ = (z / radius) * radius * 0.92 * (0.94 + (profile - 0.94) * 0.55) * Math.min(1.18, fullness) * wobble;
     } else if (silhouette === "cloud" || silhouette === "peach") {
       const planarRadius = Math.hypot(normalizedX, normalizedY);
       const outlineAngle = Math.atan2(normalizedY, normalizedX);

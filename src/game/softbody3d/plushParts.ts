@@ -120,17 +120,17 @@ export function applyPlushDeformation(
     const base = object.userData.baseScale as THREE.Vector3;
     object.scale.set(
       base.x * Math.pow(widthRatio, 0.4),
-      base.y * clamp(Math.pow(heightRatio, 0.72), 0.55, 1.35),
+      base.y * clamp(Math.pow(heightRatio, 0.6), 0.7, 1.3),
       base.z
     );
-    fold.setFromAxisAngle(zAxis, -side * squash * 0.22);
+    fold.setFromAxisAngle(zAxis, -side * squash * 0.14);
     object.quaternion.multiply(fold);
   }
   for (const arm of parts.arms) {
     const base = arm.userData.baseScale as THREE.Vector3;
     arm.scale.set(
       base.x * Math.pow(widthRatio, 0.5),
-      base.y * clamp(Math.pow(heightRatio, 0.75), 0.55, 1.3),
+      base.y * clamp(Math.pow(heightRatio, 0.65), 0.68, 1.28),
       base.z
     );
   }
@@ -147,7 +147,7 @@ export function applyPlushDeformation(
     // 스케일해야 몸 표면에 붙은 채 따라간다(뚫거나 뜨지 않는다).
     local.scale.set(
       clamp(widthRatio, 0.55, 1.7),
-      clamp(heightRatio, 0.5, 1.45),
+      clamp(heightRatio, 0.65, 1.4),
       clamp(depthRatio, 0.6, 1.6)
     );
   }
@@ -160,11 +160,11 @@ export function buildBearParts(): PlushParts {
   const innerEarCoreM = plushMaterial("#e8a58e", "#f6c4b2");
   const padM = plushMaterial("#f6e3c2", "#fbeed3");
 
-  const earG = new THREE.SphereGeometry(0.345, 24, 18);
+  const earG = new THREE.SphereGeometry(0.37, 24, 18);
   const innerEarG = new THREE.SphereGeometry(0.205, 20, 14);
-  const coreG = new THREE.SphereGeometry(0.105, 16, 12);
-  const armG = new THREE.CapsuleGeometry(0.225, 0.18, 8, 18);
-  const footG = new THREE.SphereGeometry(0.35, 24, 18);
+  const coreG = new THREE.SphereGeometry(0.08, 16, 12);
+  const armG = new THREE.CapsuleGeometry(0.2, 0.16, 8, 18);
+  const footG = new THREE.SphereGeometry(0.32, 24, 18);
   const padG = new THREE.SphereGeometry(0.165, 20, 14);
 
   const buildEar = (side: number) => {
@@ -214,12 +214,12 @@ export function buildBearParts(): PlushParts {
 
   return {
     anchors: [
-      { object: leftEar, anchor: new THREE.Vector3(-0.88, 1.08, 0.02), lift: -0.05 },
-      { object: rightEar, anchor: new THREE.Vector3(0.88, 1.08, 0.02), lift: -0.05 },
-      { object: leftArm, anchor: new THREE.Vector3(-1.18, -0.3, 0.45), lift: -0.12 },
-      { object: rightArm, anchor: new THREE.Vector3(1.18, -0.3, 0.45), lift: -0.12 },
-      { object: leftFoot, anchor: new THREE.Vector3(-0.6, -1.0, 0.42), lift: -0.1 },
-      { object: rightFoot, anchor: new THREE.Vector3(0.6, -1.0, 0.42), lift: -0.1 }
+      { object: leftEar, anchor: new THREE.Vector3(-0.8, 1.26, 0.02), lift: -0.05 },
+      { object: rightEar, anchor: new THREE.Vector3(0.8, 1.26, 0.02), lift: -0.05 },
+      { object: leftArm, anchor: new THREE.Vector3(-1.1, -0.42, 0.42), lift: -0.12 },
+      { object: rightArm, anchor: new THREE.Vector3(1.1, -0.42, 0.42), lift: -0.12 },
+      { object: leftFoot, anchor: new THREE.Vector3(-0.55, -1.16, 0.42), lift: -0.1 },
+      { object: rightFoot, anchor: new THREE.Vector3(0.55, -1.16, 0.42), lift: -0.1 }
     ],
     bodyLocal: [],
     ears: [
@@ -245,10 +245,11 @@ export function buildCatParts(): PlushParts {
 
   // 둥근 삼각 귀: 뾰족하지 않게 베벨을 두껍게 준 압출 솔리드.
   const earShape = new THREE.Shape();
-  earShape.moveTo(-0.3, 0);
-  earShape.bezierCurveTo(-0.31, 0.3, -0.16, 0.52, 0, 0.62);
-  earShape.bezierCurveTo(0.16, 0.52, 0.31, 0.3, 0.3, 0);
-  earShape.bezierCurveTo(0.14, -0.07, -0.14, -0.07, -0.3, 0);
+  earShape.moveTo(-0.27, 0);
+  earShape.bezierCurveTo(-0.29, 0.24, -0.18, 0.42, -0.05, 0.5);
+  earShape.bezierCurveTo(0.02, 0.54, 0.1, 0.52, 0.16, 0.42);
+  earShape.bezierCurveTo(0.26, 0.26, 0.28, 0.12, 0.27, 0);
+  earShape.bezierCurveTo(0.13, -0.06, -0.13, -0.06, -0.27, 0);
   const earG = new THREE.ExtrudeGeometry(earShape, {
     depth: 0.08,
     steps: 1,
@@ -259,13 +260,13 @@ export function buildCatParts(): PlushParts {
     curveSegments: 20
   });
   earG.center();
-  earG.translate(0, 0.28, 0);
+  earG.translate(0, 0.23, 0);
 
   const innerShape = new THREE.Shape();
-  innerShape.moveTo(-0.16, 0);
-  innerShape.bezierCurveTo(-0.17, 0.18, -0.08, 0.34, 0, 0.4);
-  innerShape.bezierCurveTo(0.08, 0.34, 0.17, 0.18, 0.16, 0);
-  innerShape.bezierCurveTo(0.07, -0.04, -0.07, -0.04, -0.16, 0);
+  innerShape.moveTo(-0.13, 0);
+  innerShape.bezierCurveTo(-0.14, 0.14, -0.07, 0.27, 0, 0.32);
+  innerShape.bezierCurveTo(0.07, 0.27, 0.14, 0.14, 0.13, 0);
+  innerShape.bezierCurveTo(0.06, -0.03, -0.06, -0.03, -0.13, 0);
   const innerEarG = new THREE.ExtrudeGeometry(innerShape, {
     depth: 0.02,
     steps: 1,
@@ -276,11 +277,11 @@ export function buildCatParts(): PlushParts {
     curveSegments: 16
   });
   innerEarG.center();
-  innerEarG.translate(0, 0.2, 0);
+  innerEarG.translate(0, 0.16, 0);
 
-  const capG = new THREE.SphereGeometry(0.44, 24, 16);
-  const armG = new THREE.CapsuleGeometry(0.165, 0.24, 8, 16);
-  const footG = new THREE.SphereGeometry(0.3, 22, 16);
+  const capG = new THREE.SphereGeometry(0.36, 24, 16);
+  const armG = new THREE.CapsuleGeometry(0.12, 0.14, 8, 16);
+  const footG = new THREE.SphereGeometry(0.27, 22, 16);
   const toeG = new THREE.CapsuleGeometry(0.015, 0.085, 4, 8);
 
   const buildEar = (side: number) => {
@@ -295,12 +296,12 @@ export function buildCatParts(): PlushParts {
       // 반점이 정수리까지 살짝 번지는 일러스트 표현: 크라운에 묻힌
       // 납작한 검은 캡이 귀 베이스와 이어져 보이게 한다.
       const cap = new THREE.Mesh(capG, blackM);
-      cap.position.set(-0.24, -0.16, -0.06);
-      cap.scale.set(1.15, 0.52, 0.95);
+      cap.position.set(-0.2, -0.14, -0.08);
+      cap.scale.set(1.05, 0.45, 0.9);
       cap.rotation.z = 0.35;
       ear.add(cap);
     }
-    ear.rotation.z = side * -0.13;
+    ear.rotation.z = side * -0.1;
     rememberBase(ear);
     return ear;
   };
@@ -317,7 +318,7 @@ export function buildCatParts(): PlushParts {
       arm.add(toe);
     }
     // 앞발은 몸 앞쪽에서 안쪽으로 살짝 모인다.
-    arm.rotation.z = side * 0.5;
+    arm.rotation.z = side * 0.32;
     arm.rotation.x = -0.3;
     rememberBase(arm);
     return arm;
@@ -347,16 +348,16 @@ export function buildCatParts(): PlushParts {
   // 꼬리: 몸 왼쪽 뒤에서 나와 실루엣 바깥으로 감아 올라오고 끝만 검다.
   // 곡선 전체가 몸 표면 바깥(x < -1.25 구간)에 있어 몸을 뚫지 않는다.
   const tailCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(-0.8, -0.98, -0.55),
-    new THREE.Vector3(-1.26, -0.94, -0.32),
-    new THREE.Vector3(-1.52, -0.64, -0.04),
-    new THREE.Vector3(-1.57, -0.26, 0.1),
-    new THREE.Vector3(-1.49, 0.1, 0.15)
+    new THREE.Vector3(-0.72, -1.08, -0.5),
+    new THREE.Vector3(-1.14, -1.04, -0.3),
+    new THREE.Vector3(-1.36, -0.72, -0.04),
+    new THREE.Vector3(-1.4, -0.34, 0.08),
+    new THREE.Vector3(-1.34, 0.02, 0.12)
   ]);
-  const tailRadius = (t: number) => 0.185 - 0.04 * t + 0.02 * Math.sin(t * Math.PI);
-  const tailWhiteG = taperedTube(tailCurve, 0, 0.7, tailRadius);
-  const tailBlackG = taperedTube(tailCurve, 0.68, 1, tailRadius);
-  const tailTipG = new THREE.SphereGeometry(0.148, 18, 14);
+  const tailRadius = (t: number) => 0.15 - 0.03 * t + 0.015 * Math.sin(t * Math.PI);
+  const tailWhiteG = taperedTube(tailCurve, 0, 0.78, tailRadius);
+  const tailBlackG = taperedTube(tailCurve, 0.76, 1, tailRadius);
+  const tailTipG = new THREE.SphereGeometry(0.122, 18, 14);
   const tail = new THREE.Group();
   const tailWhite = new THREE.Mesh(tailWhiteG, furM);
   const tailBlack = new THREE.Mesh(tailBlackG, blackM);
@@ -366,12 +367,12 @@ export function buildCatParts(): PlushParts {
 
   return {
     anchors: [
-      { object: leftEar, anchor: new THREE.Vector3(-0.68, 1.12, 0), lift: -0.14 },
-      { object: rightEar, anchor: new THREE.Vector3(0.68, 1.12, 0), lift: -0.14 },
-      { object: leftArm, anchor: new THREE.Vector3(-0.92, -0.52, 0.72), lift: -0.08 },
-      { object: rightArm, anchor: new THREE.Vector3(0.92, -0.52, 0.72), lift: -0.08 },
-      { object: leftFoot, anchor: new THREE.Vector3(-0.56, -1.02, 0.42), lift: -0.1 },
-      { object: rightFoot, anchor: new THREE.Vector3(0.56, -1.02, 0.42), lift: -0.1 }
+      { object: leftEar, anchor: new THREE.Vector3(-0.58, 1.28, 0), lift: -0.14 },
+      { object: rightEar, anchor: new THREE.Vector3(0.58, 1.28, 0), lift: -0.14 },
+      { object: leftArm, anchor: new THREE.Vector3(-0.78, -0.58, 0.68), lift: -0.1 },
+      { object: rightArm, anchor: new THREE.Vector3(0.78, -0.58, 0.68), lift: -0.1 },
+      { object: leftFoot, anchor: new THREE.Vector3(-0.5, -1.16, 0.42), lift: -0.1 },
+      { object: rightFoot, anchor: new THREE.Vector3(0.5, -1.16, 0.42), lift: -0.1 }
     ],
     bodyLocal: [tail],
     ears: [

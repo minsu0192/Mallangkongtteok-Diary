@@ -116,7 +116,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
   const isWaterMochi = speciesId === "waterMochi";
   const isCloud = speciesId === "cloud";
   const isSoap = speciesId === "soap";
-  const displayScale = speciesId === "beachBall" ? 0.88 : isWaterMochi ? 0.94 : isCloud ? 0.94 : isSoap ? 0.82 : speciesId === "custard" ? 0.84 : speciesId === "chocolateIceCream" ? 0.94 : speciesId === "donut" ? 0.92 : speciesId === "rocket" ? 0.5 : speciesId === "fullMoon" ? 0.86 : 1;
+  const displayScale = speciesId === "beachBall" ? 0.88 : isWaterMochi ? 0.94 : isCloud ? 0.94 : isSoap ? 0.82 : speciesId === "custard" ? 0.84 : speciesId === "chocolateIceCream" ? 0.87 : speciesId === "donut" ? 0.85 : speciesId === "rocket" ? 0.5 : speciesId === "fullMoon" ? 0.8 : 1;
   const proxySphereRadius = BLOB_RADIUS * 1.06 * Math.max(species.geometryShape.xScale, 1) * displayScale;
   const interaction = species.interaction;
   const arcadeLaunch = species.arcadeLaunch;
@@ -512,13 +512,13 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       const bunnySection = (y: number) => {
         const t = THREE.MathUtils.clamp(y / (BLOB_RADIUS * species.geometryShape.ySquash), -1, 1);
         const profile =
-          1.05 - 0.19 * THREE.MathUtils.smoothstep(t, -0.1, 1) +
+          1.0 - 0.15 * THREE.MathUtils.smoothstep(t, -0.1, 1) +
           0.035 * Math.exp(-Math.pow((t - 0.08) / 0.4, 2)) -
           0.075 * Math.exp(-Math.pow((t + 0.1) / 0.15, 2)); // neck groove, mirrors buildMalangGeometry
         const horizontal = Math.sqrt(Math.max(0, 1 - t * t));
         return {
           rx: BLOB_RADIUS * species.geometryShape.xScale * profile * horizontal,
-          rz: BLOB_RADIUS * 0.86 * (0.94 + (profile - 0.94) * 0.55) * horizontal
+          rz: BLOB_RADIUS * 0.92 * (0.94 + (profile - 0.94) * 0.55) * horizontal
         };
       };
       const bunnySurfaceZ = (x: number, y: number) => {
@@ -833,13 +833,13 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     if (rocketLeftFin) attachToSurface(rocketLeftFin, new THREE.Vector3(-0.64, -0.9, 0), 0.08);
     if (rocketRightFin) attachToSurface(rocketRightFin, new THREE.Vector3(0.64, -0.9, 0), 0.08);
     if (rocketFlame) attachToSurface(rocketFlame, new THREE.Vector3(0, -1.3, 0), 0.42);
-    if (moonLeftEar) attachToSurface(moonLeftEar, new THREE.Vector3(-0.4, 1.16, 0.1), -0.16);
-    if (moonRightEar) attachToSurface(moonRightEar, new THREE.Vector3(0.4, 1.16, 0.1), -0.16);
-    if (moonCrescent) attachToSurface(moonCrescent, new THREE.Vector3(0, 0.94, 0.92), 0.03);
-    if (moonLeftArm) attachToSurface(moonLeftArm, new THREE.Vector3(-1.18, -0.42, 0.34), -0.1);
-    if (moonRightArm) attachToSurface(moonRightArm, new THREE.Vector3(1.18, -0.42, 0.34), -0.1);
-    if (moonLeftFoot) attachToSurface(moonLeftFoot, new THREE.Vector3(-0.5, -0.96, 0.42), -0.08);
-    if (moonRightFoot) attachToSurface(moonRightFoot, new THREE.Vector3(0.5, -0.96, 0.42), -0.08);
+    if (moonLeftEar) attachToSurface(moonLeftEar, new THREE.Vector3(-0.38, 1.3, 0.1), -0.16);
+    if (moonRightEar) attachToSurface(moonRightEar, new THREE.Vector3(0.38, 1.3, 0.1), -0.16);
+    if (moonCrescent) attachToSurface(moonCrescent, new THREE.Vector3(0, 1.06, 0.9), 0.03);
+    if (moonLeftArm) attachToSurface(moonLeftArm, new THREE.Vector3(-1.08, -0.5, 0.34), -0.1);
+    if (moonRightArm) attachToSurface(moonRightArm, new THREE.Vector3(1.08, -0.5, 0.34), -0.1);
+    if (moonLeftFoot) attachToSurface(moonLeftFoot, new THREE.Vector3(-0.48, -1.12, 0.42), -0.08);
+    if (moonRightFoot) attachToSurface(moonRightFoot, new THREE.Vector3(0.48, -1.12, 0.42), -0.08);
     if (plushParts) {
       for (const part of plushParts.anchors) attachToSurface(part.object, part.anchor, part.lift);
     }
