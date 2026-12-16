@@ -227,7 +227,7 @@ function buildBody(kind: DedicatedKind): MalangGeometryBuild {
     if (kind === "cat") {
       // 캐릭터 왼쪽(정면 기준 오른쪽) 귀에서 정수리까지 번지는 검은 반점.
       // 경계를 또렷하게(시안의 쐐기 모양).
-      const capDist = Math.hypot((x - 0.87) / 0.85, (y - 1.51) / 0.53, (z - 0.02) / 1.12);
+      const capDist = Math.hypot((x - 0.95) / 0.55, (y - 1.58) / 0.38, (z - 0.02) / 0.9);
       c.lerp(capBlack, 1 - smooth(capDist, 0.9, 1.0));
     }
     color[i * 3] = c.r;
@@ -782,28 +782,28 @@ export function buildDedicatedModel(kind: DedicatedKind): DedicatedModel {
     materials.push(blackM);
     // 크고 뾰족한 삼각 귀: 베벨을 두껍게 준 압출 솔리드라 매끈하다.
     const earShape = new THREE.Shape();
-    earShape.moveTo(-0.34, 0);
-    earShape.bezierCurveTo(-0.37, 0.3, -0.22, 0.58, -0.06, 0.74);
-    earShape.bezierCurveTo(0.0, 0.8, 0.08, 0.79, 0.15, 0.66);
-    earShape.bezierCurveTo(0.28, 0.44, 0.35, 0.2, 0.34, 0);
-    earShape.bezierCurveTo(0.16, -0.08, -0.16, -0.08, -0.34, 0);
+    earShape.moveTo(-0.27, 0);
+    earShape.bezierCurveTo(-0.29, 0.22, -0.17, 0.42, -0.05, 0.54);
+    earShape.bezierCurveTo(0.0, 0.58, 0.06, 0.57, 0.12, 0.48);
+    earShape.bezierCurveTo(0.22, 0.32, 0.28, 0.15, 0.27, 0);
+    earShape.bezierCurveTo(0.13, -0.06, -0.13, -0.06, -0.27, 0);
     const earG = new THREE.ExtrudeGeometry(earShape, {
       depth: 0.07, steps: 1, bevelEnabled: true,
       bevelThickness: 0.09, bevelSize: 0.075, bevelSegments: 6, curveSegments: 24
     });
     earG.center();
-    earG.translate(0, 0.34, 0);
+    earG.translate(0, 0.24, 0);
     const innerShape = new THREE.Shape();
-    innerShape.moveTo(-0.18, 0);
-    innerShape.bezierCurveTo(-0.19, 0.2, -0.1, 0.4, 0, 0.5);
-    innerShape.bezierCurveTo(0.1, 0.4, 0.19, 0.2, 0.18, 0);
-    innerShape.bezierCurveTo(0.08, -0.05, -0.08, -0.05, -0.18, 0);
+    innerShape.moveTo(-0.12, 0);
+    innerShape.bezierCurveTo(-0.13, 0.14, -0.07, 0.28, 0, 0.35);
+    innerShape.bezierCurveTo(0.07, 0.28, 0.13, 0.14, 0.12, 0);
+    innerShape.bezierCurveTo(0.05, -0.04, -0.05, -0.04, -0.12, 0);
     const innerG = new THREE.ExtrudeGeometry(innerShape, {
       depth: 0.02, steps: 1, bevelEnabled: true,
       bevelThickness: 0.035, bevelSize: 0.032, bevelSegments: 5, curveSegments: 20
     });
     innerG.center();
-    innerG.translate(0, 0.24, 0);
+    innerG.translate(0, 0.16, 0);
     geometries.push(earG, innerG);
     for (const side of [-1, 1]) {
       const ear = new THREE.Group();
@@ -812,8 +812,8 @@ export function buildDedicatedModel(kind: DedicatedKind): DedicatedModel {
       const inner = new THREE.Mesh(innerG, innerEarM);
       inner.position.set(0, 0.02, 0.11);
       ear.add(outer, inner);
-      ear.rotation.z = -side * 0.13;
-      addAnchor(ear, side * 0.8, 1.28, surfaceZ(kind, side * 0.8, 1.28) * 0.3, -0.26);
+      ear.rotation.z = -side * 0.18;
+      addAnchor(ear, side * 0.72, 1.16, surfaceZ(kind, side * 0.72, 1.16) * 0.3, -0.3);
       ears.push({ object: ear, side });
     }
     // 가늘고 몸 뒤에서 살짝 나오는 꼬리, 끝만 검다. 파이프처럼 꺾이지 않게
