@@ -2132,3 +2132,47 @@ body {
 @media (max-width: 380px) {
   .species-thumbnail { width: 76px; height: 76px; }
 }
+
+/* 메인 달성도 칩 + 상승 피드백 */
+.progress-chip {
+  position: fixed; z-index: 10;
+  top: calc(max(14px, env(safe-area-inset-top)) + 4px);
+  left: max(14px, env(safe-area-inset-left));
+  display: flex; align-items: center; gap: 8px;
+  padding: 7px 12px 7px 7px; border-radius: 999px;
+  border: 2px solid rgba(96, 69, 61, 0.18);
+  background: rgba(255, 248, 235, 0.92); color: #5a4038;
+  font: inherit; font-size: 12px; font-weight: 900; cursor: pointer;
+  box-shadow: 0 8px 22px rgba(102, 67, 55, 0.16); backdrop-filter: blur(14px);
+}
+.progress-chip-thumbnail { width: 34px; height: 34px; flex: none; margin: 0; }
+.progress-chip-copy { display: flex; flex-direction: column; gap: 3px; min-width: 86px; text-align: left; }
+.progress-chip .affection-bar { width: 100%; }
+.percent-gain {
+  position: absolute; right: 6px; top: -14px; color: #d96f32; font-size: 14px;
+  animation: percent-gain-float 1.6s ease-out forwards; pointer-events: none;
+}
+@keyframes percent-gain-float {
+  0% { opacity: 0; transform: translateY(6px); }
+  20% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-16px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .percent-gain { animation: none; }
+}
+
+/* 설정 토글: 터치 영역(48px)과 원 위치를 정확히 맞춘다 */
+.toggle-button {
+  width: 80px; min-width: 80px; height: 48px; min-height: 48px;
+  flex: none; padding: 0;
+}
+.toggle-button::before {
+  top: 50%; left: 6px; width: 36px; height: 36px;
+  transform: translateY(-50%);
+}
+.toggle-button.on::before { transform: translate(32px, -50%); }
+.toggle-button span {
+  position: absolute; top: 50%; right: 10px; margin: 0;
+  transform: translateY(-50%); font-size: 11px; letter-spacing: 0.4px;
+}
+.toggle-button.on span { right: auto; left: 12px; }
