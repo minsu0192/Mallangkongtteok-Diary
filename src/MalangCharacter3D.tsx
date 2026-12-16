@@ -444,7 +444,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       knitCanvas.width = 128; knitCanvas.height = 32;
       const knitCtx = knitCanvas.getContext("2d");
       if (knitCtx) {
-        knitCtx.fillStyle = "#f0a9ba"; knitCtx.fillRect(0, 0, 128, 32);
+        knitCtx.fillStyle = "#f4bcc7"; knitCtx.fillRect(0, 0, 128, 32);
         for (let x = 0; x < 128; x += 8) {
           knitCtx.fillStyle = "rgba(205,110,140,0.32)"; knitCtx.fillRect(x, 0, 3, 32);
           knitCtx.fillStyle = "rgba(255,225,233,0.4)"; knitCtx.fillRect(x + 4, 0, 2, 32);
@@ -505,16 +505,15 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       // cross-section at chin height, offset outward by a third of the tube
       // radius: soft knit squashes against the fur, the rest of the tube
       // sits visibly outside the silhouette all the way around.
-      const scarfCenterY = 0.16;
-      const scarfTubeRadius = 0.155;
+      const scarfCenterY = 0.0;
+      const scarfTubeRadius = 0.17;
       // Body cross-section radii at a given height, mirroring the bunny
       // silhouette profile in buildMalangGeometry.
       const bunnySection = (y: number) => {
         const t = THREE.MathUtils.clamp(y / (BLOB_RADIUS * species.geometryShape.ySquash), -1, 1);
         const profile =
-          1.0 - 0.15 * THREE.MathUtils.smoothstep(t, -0.1, 1) +
-          0.035 * Math.exp(-Math.pow((t - 0.08) / 0.4, 2)) -
-          0.11 * Math.exp(-Math.pow((t - 0.1) / 0.13, 2)); // neck groove, mirrors buildMalangGeometry
+          0.99 - 0.11 * THREE.MathUtils.smoothstep(t, -0.1, 1) +
+          0.012 * Math.exp(-Math.pow((t - 0.08) / 0.5, 2)); // smooth pear, mirrors buildMalangGeometry
         const horizontal = Math.sqrt(Math.max(0, 1 - t * t));
         return {
           rx: BLOB_RADIUS * species.geometryShape.xScale * profile * horizontal,
@@ -539,11 +538,11 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
           const theta = (i / segments) * Math.PI * 2;
           const cos = Math.cos(theta);
           const sin = Math.sin(theta); // sin = +1 at the front (+z)
-          const y = scarfCenterY - 0.08 * Math.max(sin, 0) + 0.03 * Math.max(-sin, 0) - 0.055 * cos * Math.max(sin, 0);
-          const tubeRadius = scarfTubeRadius * (0.68 + 0.32 * sin * sin);
+          const y = scarfCenterY - 0.045 * Math.max(sin, 0) + 0.018 * Math.max(-sin, 0) - 0.02 * cos * Math.max(sin, 0);
+          const tubeRadius = scarfTubeRadius * (0.86 + 0.14 * sin * sin);
           const { rx, rz } = bunnySection(y);
           const surfaceRadius = 1 / Math.sqrt((cos / rx) ** 2 + (sin / rz) ** 2);
-          const centerlineRadius = surfaceRadius + tubeRadius * 0.18;
+          const centerlineRadius = surfaceRadius - 0.03;
           centers.push(new THREE.Vector3(cos * centerlineRadius, y - scarfCenterY, sin * centerlineRadius));
           radii.push(tubeRadius);
         }
@@ -563,11 +562,13 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
           outward.crossVectors(binormal, tangent).normalize();
           for (let j = 0; j <= radialSegments; j += 1) {
             const phi = (j / radialSegments) * Math.PI * 2;
+            // Elliptical cross-section: tall and thin, like a flat knitted
+            // band hugging the neck — a round tube read as a hula hoop
+            // floating around the body, nothing like the illustration.
             const offset = new THREE.Vector3()
-              .addScaledVector(outward, Math.cos(phi) * radii[index])
-              .addScaledVector(binormal, Math.sin(phi) * radii[index]);
-            // Flatten vertically a little: soft knit pressed to the fur.
-            positions.push(center.x + offset.x, (center.y + offset.y) * 0.8, center.z + offset.z);
+              .addScaledVector(outward, Math.cos(phi) * radii[index] * 0.62)
+              .addScaledVector(binormal, Math.sin(phi) * radii[index] * 1.22);
+            positions.push(center.x + offset.x, center.y + offset.y, center.z + offset.z);
             uvs.push(i / segments, j / radialSegments);
           }
         }
@@ -600,10 +601,10 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         const indices: number[] = [];
         const pointAt = (u: number, v: number, front: boolean) => {
           const centerX = 0.44 + 0.05 * v;
-          const y = 0.14 - 0.72 * v;
+          const y = 0.14 - 0.64 * v;
           // Rounded bottom corners: narrow the ribbon near the end.
           const endRound = 1 - 0.55 * THREE.MathUtils.smoothstep(v, 0.88, 1) * Math.abs(u) ** 2;
-          const halfWidth = 0.23 * (1 - 0.14 * v) * endRound;
+          const halfWidth = 0.27 * (1 - 0.14 * v) * endRound;
           const x = centerX + u * halfWidth;
           // Slight crown across the width so the tail reads as soft knit,
           // not a flat board.
@@ -654,14 +655,18 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       const scarfTailG = buildScarfTailRibbon(0, 1, 0);
       const scarfTailBandG = buildScarfTailRibbon(0.8, 0.9, 0.014);
       const fringeG = new THREE.CapsuleGeometry(0.026, 0.1, 4, 8);
-      const armG = new THREE.CapsuleGeometry(0.135, 0.26, 8, 16);
+      const armG = new THREE.CapsuleGeometry(0.16, 0.18, 8, 16);
       const footG = new THREE.SphereGeometry(0.3, 20, 16);
       const toeG = new THREE.CapsuleGeometry(0.016, 0.09, 4, 8);
       const toeM = new THREE.MeshPhysicalMaterial({ color: "#e3c4b4", roughness: 0.9, clearcoat: 0 });
+      // A real crescent, not a gold blob: outer arc on the left, inner
+      // arc bowing back toward it so the band stays thin with two clear
+      // horns. (The old inner curve bowed the other way and filled the
+      // shape into a teardrop.)
       const crescentShape = new THREE.Shape();
-      crescentShape.absarc(0, 0, 0.16, Math.PI * 0.32, Math.PI * 1.68, false);
-      crescentShape.bezierCurveTo(0.055, -0.085, 0.055, 0.085, Math.cos(Math.PI * 0.32) * 0.16, Math.sin(Math.PI * 0.32) * 0.16);
-      const crescentG = new THREE.ExtrudeGeometry(crescentShape, { depth: 0.035, steps: 1, bevelEnabled: true, bevelThickness: 0.018, bevelSize: 0.016, bevelSegments: 3, curveSegments: 24 });
+      crescentShape.absarc(0, 0, 0.17, Math.PI * 0.36, Math.PI * 1.64, false);
+      crescentShape.bezierCurveTo(-0.115, -0.1, -0.115, 0.1, Math.cos(Math.PI * 0.36) * 0.17, Math.sin(Math.PI * 0.36) * 0.17);
+      const crescentG = new THREE.ExtrudeGeometry(crescentShape, { depth: 0.028, steps: 1, bevelEnabled: true, bevelThickness: 0.01, bevelSize: 0.009, bevelSegments: 3, curveSegments: 32 });
       crescentG.center();
       accessoryMaterials.push(furM, innerEarM, innerEarCoreM, goldM, scarfM, scarfPlainM, scarfDarkM, toeM);
       accessoryGeometries.push(earG, innerEarG, scarfRingG, scarfTailG, scarfTailBandG, fringeG, armG, footG, toeG, crescentG);
@@ -686,9 +691,11 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
 
       moonCrescent = new THREE.Group();
       const crescent = new THREE.Mesh(crescentG, goldM);
-      crescent.rotation.z = 0.55;
-      crescent.rotation.x = -0.38;
-      crescent.scale.setScalar(0.8);
+      // Horns up, opening toward the upper right, lying almost flat on
+      // the forehead like the illustration mark.
+      crescent.rotation.z = 1.05;
+      crescent.rotation.x = -0.22;
+      crescent.scale.setScalar(0.68);
       moonCrescent.add(crescent);
 
       // Scarf sits under the chin (body-local y ≈ -0.12 at the sides) as one wound wrap

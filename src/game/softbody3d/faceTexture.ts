@@ -283,8 +283,8 @@ export class MalangFaceTexture {
       // Soft belly patch.
       const bellyY = cy + rx * (isBear ? 0.56 : 0.6);
       const belly = ctx.createRadialGradient(cx, bellyY, rx * 0.04, cx, bellyY, rx * 0.52);
-      belly.addColorStop(0, isBear ? "rgba(250,232,200,0.5)" : "rgba(255,253,248,0.45)");
-      belly.addColorStop(0.72, isBear ? "rgba(248,226,188,0.22)" : "rgba(255,250,240,0.2)");
+      belly.addColorStop(0, isBear ? "rgba(250,232,200,0.16)" : "rgba(255,253,248,0.45)");
+      belly.addColorStop(0.72, isBear ? "rgba(248,226,188,0.07)" : "rgba(255,250,240,0.2)");
       belly.addColorStop(1, "rgba(255,250,240,0)");
       ctx.fillStyle = belly;
       ctx.beginPath();
@@ -295,7 +295,7 @@ export class MalangFaceTexture {
         const bx = cx + side * rx * (isBear ? 0.44 : 0.42);
         const by = cy - rx * (isBear ? 0.24 : 0.2);
         const blush = ctx.createRadialGradient(bx, by, 0, bx, by, rx * 0.145);
-        const strength = (isBear ? 0.4 : 0.36) + Math.min(0.2, pressMood * 0.15 + strain * 0.04);
+        const strength = (isBear ? 0.4 : 0.3) + Math.min(0.2, pressMood * 0.15 + strain * 0.04);
         blush.addColorStop(0, `rgba(242,140,130,${strength})`);
         blush.addColorStop(1, "rgba(242,140,130,0)");
         ctx.fillStyle = blush;
@@ -379,75 +379,65 @@ export class MalangFaceTexture {
           }
         }
       } else {
-        // Cat eyes, measured off the illustration thumbnail: NOT a pointed
-        // almond/diamond. Each eye is a small dark-brown half-disc (flat
-        // top, round bottom) hanging under a straight, thick upper-lid
-        // line. The lid slants gently down toward the nose (the annoyed
-        // look) and flicks a touch past the outer corner. Pressed, the
-        // lid drops and the half-disc shallows, then squeezes shut;
-        // stretched, the eye pops open round under the same lid line.
+        // Cat eyes: sleepy and soft, never sinister. The old thick lid
+        // slanted down toward the nose like angry brows ("음험해").
+        // Illustration look instead: a thin, nearly level lid with a
+        // gentle downward bow, a round half-oval iris under it in warm
+        // brown, and a clear highlight. Annoyed-cute, not villain.
         const eyeY = cy - rx * 0.31;
-        ctx.strokeStyle = this.palette.eyeColor;
-        ctx.fillStyle = this.palette.eyeColor;
+        const catEye = "#6b4a3f";
+        ctx.strokeStyle = catEye;
+        ctx.fillStyle = catEye;
         if (pullingP || strongPullP) {
           for (const side of [-1, 1]) {
-            const ex = cx + side * rx * 0.26;
+            const ex = cx + side * rx * 0.25;
             ctx.beginPath();
-            ctx.ellipse(ex, eyeY + rx * 0.008, rx * 0.04, rx * (strongPullP ? 0.068 : 0.056), 0, 0, Math.PI * 2);
+            ctx.ellipse(ex, eyeY + rx * 0.01, rx * 0.042, rx * (strongPullP ? 0.07 : 0.058), 0, 0, Math.PI * 2);
             ctx.fill();
-            ctx.fillStyle = "rgba(255,255,255,0.9)";
+            ctx.fillStyle = "rgba(255,255,255,0.92)";
             ctx.beginPath();
-            ctx.arc(ex - rx * 0.014, eyeY - rx * 0.02, rx * 0.012, 0, Math.PI * 2);
+            ctx.arc(ex - rx * 0.015, eyeY - rx * 0.018, rx * 0.014, 0, Math.PI * 2);
             ctx.fill();
-            ctx.fillStyle = this.palette.eyeColor;
-            // Lid line stays across the top so it still reads as the cat.
-            ctx.lineWidth = Math.max(3, rx * 0.02);
+            ctx.fillStyle = catEye;
+            ctx.lineWidth = Math.max(2.5, rx * 0.016);
             ctx.beginPath();
-            ctx.moveTo(ex + side * rx * 0.062, eyeY - rx * 0.052);
-            ctx.lineTo(ex - side * rx * 0.055, eyeY - rx * 0.034);
+            ctx.moveTo(ex - rx * 0.058, eyeY - rx * 0.045);
+            ctx.quadraticCurveTo(ex, eyeY - rx * 0.062, ex + rx * 0.058, eyeY - rx * 0.045);
             ctx.stroke();
           }
         } else if (deepPressP) {
-          // Squeezed shut: the straight lid line with a shallow sag,
-          // still slanting down toward the nose.
-          ctx.lineWidth = Math.max(3.5, rx * 0.024);
+          // Squeezed shut: soft downward-bowing arcs, like the bear/bunny
+          // happy-closed eyes but flatter — content, not angry.
+          ctx.lineWidth = Math.max(3, rx * 0.02);
           ctx.beginPath();
           for (const side of [-1, 1]) {
-            const ex = cx + side * rx * 0.26;
-            ctx.moveTo(ex + side * rx * 0.09, eyeY - rx * 0.02);
-            ctx.quadraticCurveTo(ex, eyeY + rx * 0.028, ex - side * rx * 0.078, eyeY + rx * 0.012);
+            const ex = cx + side * rx * 0.25;
+            ctx.moveTo(ex - rx * 0.075, eyeY - rx * 0.01);
+            ctx.quadraticCurveTo(ex, eyeY + rx * 0.035, ex + rx * 0.075, eyeY - rx * 0.01);
           }
           ctx.stroke();
         } else {
-          const lidDrop = lightPressP ? 0.014 : 0;
-          const irisDepth = lightPressP ? 0.034 : 0.052;
+          const lidDrop = lightPressP ? 0.012 : 0;
+          const irisDepth = lightPressP ? 0.042 : 0.062;
           for (const side of [-1, 1]) {
-            const ex = cx + side * rx * 0.26;
-            const outerX = ex + side * rx * 0.098;
-            const outerY = eyeY - rx * (0.034 - lidDrop);
-            const innerX = ex - side * rx * 0.08;
-            const innerY = eyeY - rx * (0.01 - lidDrop);
-            // Iris: half-disc below the lid, nudged toward the nose,
-            // flat where the lid cuts it and round underneath.
-            const irisX = ex - side * rx * 0.008;
-            const irisTopY = eyeY - rx * (0.022 - lidDrop);
+            const ex = cx + side * rx * 0.25;
+            const lidY = eyeY - rx * (0.028 - lidDrop);
+            // Round oval iris clipped by the lid line, with NO drawn lid
+            // stroke: any dark line over the eye read as an angry brow
+            // ("음험해"). The soft cut edge alone says sleepy.
+            ctx.save();
             ctx.beginPath();
-            ctx.moveTo(irisX - rx * 0.044, irisTopY);
-            ctx.lineTo(irisX + rx * 0.044, irisTopY);
-            ctx.ellipse(irisX, irisTopY, rx * 0.044, rx * irisDepth, 0, 0, Math.PI);
-            ctx.closePath();
+            ctx.rect(ex - rx * 0.09, lidY, rx * 0.18, rx * 0.12);
+            ctx.clip();
+            ctx.beginPath();
+            ctx.ellipse(ex, lidY + rx * 0.004, rx * 0.062, rx * irisDepth, 0, 0, Math.PI * 2);
             ctx.fill();
-            ctx.fillStyle = "rgba(255,255,255,0.85)";
+            ctx.restore();
+            ctx.fillStyle = "rgba(255,255,255,0.9)";
             ctx.beginPath();
-            ctx.arc(irisX - rx * 0.015, irisTopY + rx * irisDepth * 0.38, rx * 0.009, 0, Math.PI * 2);
+            ctx.arc(ex - rx * 0.015, lidY + rx * irisDepth * 0.42, rx * 0.012, 0, Math.PI * 2);
             ctx.fill();
-            ctx.fillStyle = this.palette.eyeColor;
-            // Straight upper lid over the iris, flicking past the corner.
-            ctx.lineWidth = Math.max(3.5, rx * 0.026);
-            ctx.beginPath();
-            ctx.moveTo(outerX, outerY);
-            ctx.lineTo(innerX, innerY);
-            ctx.stroke();
+            ctx.fillStyle = catEye;
           }
         }
         // Whiskers: three fine lines a side, fanning from the cheeks.
@@ -502,8 +492,8 @@ export class MalangFaceTexture {
       ctx.save();
       // Belly patch, soft-edged.
       const belly = ctx.createRadialGradient(cx, cy + rx * 0.52, rx * 0.05, cx, cy + rx * 0.52, rx * 0.5);
-      belly.addColorStop(0, "rgba(255,253,248,0.75)");
-      belly.addColorStop(0.75, "rgba(255,250,240,0.45)");
+      belly.addColorStop(0, "rgba(255,253,248,0.5)");
+      belly.addColorStop(0.75, "rgba(255,250,240,0.28)");
       belly.addColorStop(1, "rgba(255,250,240,0)");
       ctx.fillStyle = belly;
       ctx.beginPath();

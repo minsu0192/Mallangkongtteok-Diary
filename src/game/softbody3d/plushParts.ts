@@ -296,12 +296,13 @@ export function buildCatParts(): PlushParts {
       // 반점이 정수리까지 살짝 번지는 일러스트 표현: 크라운에 묻힌
       // 납작한 검은 캡이 귀 베이스와 이어져 보이게 한다.
       const cap = new THREE.Mesh(capG, blackM);
-      cap.position.set(-0.2, -0.14, -0.08);
-      cap.scale.set(1.05, 0.45, 0.9);
+      cap.position.set(-0.34, -0.02, 0.12);
+      cap.scale.set(1.5, 0.62, 1.1);
       cap.rotation.z = 0.35;
       ear.add(cap);
     }
-    ear.rotation.z = side * -0.1;
+    ear.rotation.z = side * -0.14;
+    ear.scale.set(1.08, 0.86, 1);
     rememberBase(ear);
     return ear;
   };
@@ -358,10 +359,10 @@ export function buildCatParts(): PlushParts {
     new THREE.Vector3(-1.58, -0.68, -0.02),
     new THREE.Vector3(-1.55, -0.42, 0.02)
   ]);
-  const tailRadius = (t: number) => 0.17 - 0.035 * t + 0.01 * Math.sin(t * Math.PI);
+  const tailRadius = (t: number) => 0.145 - 0.03 * t + 0.01 * Math.sin(t * Math.PI);
   const tailWhiteG = taperedTube(tailCurve, 0, 0.7, tailRadius);
   const tailBlackG = taperedTube(tailCurve, 0.68, 1, tailRadius);
-  const tailTipG = new THREE.SphereGeometry(0.136, 18, 14);
+  const tailTipG = new THREE.SphereGeometry(0.116, 18, 14);
   const tail = new THREE.Group();
   const tailWhite = new THREE.Mesh(tailWhiteG, tailFurM);
   const tailBlack = new THREE.Mesh(tailBlackG, blackM);
@@ -372,8 +373,8 @@ export function buildCatParts(): PlushParts {
 
   return {
     anchors: [
-      { object: leftEar, anchor: new THREE.Vector3(-0.58, 1.28, 0), lift: -0.14 },
-      { object: rightEar, anchor: new THREE.Vector3(0.58, 1.28, 0), lift: -0.14 },
+      { object: leftEar, anchor: new THREE.Vector3(-0.68, 1.24, 0), lift: -0.16 },
+      { object: rightEar, anchor: new THREE.Vector3(0.68, 1.24, 0), lift: -0.16 },
       { object: leftArm, anchor: new THREE.Vector3(-0.78, -0.58, 0.68), lift: -0.1 },
       { object: rightArm, anchor: new THREE.Vector3(0.78, -0.58, 0.68), lift: -0.1 },
       { object: leftFoot, anchor: new THREE.Vector3(-0.5, -1.16, 0.42), lift: -0.1 },

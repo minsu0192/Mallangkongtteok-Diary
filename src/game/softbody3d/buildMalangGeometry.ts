@@ -335,17 +335,17 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
       // Taller than wide like the illustrations (the old profile + heavy
       // seat/crown flattening read as a squashed pancake, "짜부").
       const profile = silhouette === "bear"
-        ? 1.0 - 0.07 * THREE.MathUtils.smoothstep(t, -0.1, 1)
-          + 0.03 * Math.exp(-Math.pow((t + 0.3) / 0.42, 2))
-        : 0.96 + 0.045 * Math.exp(-Math.pow((t - 0.14) / 0.4, 2))
-          - 0.1 * THREE.MathUtils.smoothstep(t, 0.35, 1)
-          + 0.035 * Math.exp(-Math.pow((t + 0.4) / 0.4, 2));
+        ? 0.985 - 0.055 * THREE.MathUtils.smoothstep(t, -0.1, 1)
+          + 0.018 * Math.exp(-Math.pow((t + 0.3) / 0.5, 2))
+        : 0.92 + 0.02 * Math.exp(-Math.pow((t - 0.14) / 0.46, 2))
+          - 0.075 * THREE.MathUtils.smoothstep(t, 0.35, 1)
+          + 0.012 * Math.exp(-Math.pow((t + 0.4) / 0.46, 2));
       let bodyY = t;
       if (bodyY < -0.82) bodyY = -0.82 + (bodyY + 0.82) * 0.55;
       if (bodyY > 0.88) bodyY = 0.88 + (bodyY - 0.88) * 0.88;
       // Fuller cheeks/crown: compensate the sphere's taper so the body
       // reads as a chubby pear, not an egg.
-      const fullness = Math.min(1.24, Math.sqrt(Math.max(0.14, 1 - 0.68 * t * t)) / Math.sqrt(Math.max(0.14, 1 - t * t)));
+      const fullness = Math.min(1.16, Math.sqrt(Math.max(0.14, 1 - 0.58 * t * t)) / Math.sqrt(Math.max(0.14, 1 - t * t)));
       newX = normalizedX * radius * xScale * profile * fullness * wobble;
       newY = bodyY * radius * ySquash;
       newZ = (z / radius) * radius * 0.92 * (0.94 + (profile - 0.94) * 0.5) * Math.min(1.18, fullness) * wobble;
@@ -354,17 +354,17 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
       // Narrower crown, full cheeks, widest low belly, flattened seat so
       // it sits like a plush instead of rolling like a ball.
       const t = normalizedY;
+      // One continuous pear curve. No neck groove: the earlier groove +
+      // cheek/belly bumps stacked into visible horizontal tiers
+      // ("울퉁불퉁") once the scarf sat in the groove. The scarf now
+      // simply rests on the smooth body.
       const profile =
-        1.0 - 0.15 * THREE.MathUtils.smoothstep(t, -0.1, 1) +
-        0.035 * Math.exp(-Math.pow((t - 0.08) / 0.4, 2)) -
-        // Shallow neck groove under the chin: the scarf sits in it, so the
-        // wrap hugs the body instead of sticking out past the silhouette
-        // like a hoop, with cheek and belly bulging gently over/under it.
-        0.11 * Math.exp(-Math.pow((t - 0.1) / 0.13, 2));
+        0.99 - 0.11 * THREE.MathUtils.smoothstep(t, -0.1, 1) +
+        0.012 * Math.exp(-Math.pow((t - 0.08) / 0.5, 2));
       let bunnyY = t;
       if (bunnyY < -0.82) bunnyY = -0.82 + (bunnyY + 0.82) * 0.55;
       if (bunnyY > 0.88) bunnyY = 0.88 + (bunnyY - 0.88) * 0.88;
-      const fullness = Math.min(1.24, Math.sqrt(Math.max(0.14, 1 - 0.68 * t * t)) / Math.sqrt(Math.max(0.14, 1 - t * t)));
+      const fullness = Math.min(1.15, Math.sqrt(Math.max(0.14, 1 - 0.56 * t * t)) / Math.sqrt(Math.max(0.14, 1 - t * t)));
       newX = normalizedX * radius * xScale * profile * fullness * wobble;
       newY = bunnyY * radius * ySquash;
       newZ = (z / radius) * radius * 0.92 * (0.94 + (profile - 0.94) * 0.55) * Math.min(1.18, fullness) * wobble;
