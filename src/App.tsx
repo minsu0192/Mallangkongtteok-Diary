@@ -8,6 +8,7 @@ import { adsBridge, type RewardAdResult } from "./adsBridge";
 import { safeStorageGet, safeStorageSet } from "./safeStorage";
 import { getMusicEnabled, getSoundEnabled, setMusicEnabled, setSoundEnabled, soundEngine, type AmbienceKind } from "./soundEngine";
 import TouchEffects from "./TouchEffects";
+import SpeciesThumbnail from "./SpeciesThumbnail";
 import { getNotificationConsent, isNotificationConfigured, requestNotificationConsent } from "./notificationBridge";
 import { preloadBackground, preloadBackgroundsWhenIdle } from "./backgrounds";
 
@@ -516,6 +517,7 @@ export default function App() {
                 const item = shopItems.find((entry) => entry.speciesId === speciesId);
                 return (
                   <button type="button" key={speciesId} onClick={() => { playSoftTap(); chooseStarterSpecies(speciesId); setActiveSpeciesId(speciesId); }}>
+                    <SpeciesThumbnail speciesId={speciesId} className="starter-thumbnail" />
                     <span className="mbti-tag">{item?.mbti}</span>
                     <strong>{MALANG_SPECIES[speciesId].displayName}</strong>
                     <span>{item?.description}</span>
@@ -596,6 +598,7 @@ export default function App() {
       {previewItem && (
         <div className="preview-info-backdrop" role="dialog" aria-modal="true" aria-label="광고 체험 안내">
           <section className="preview-info">
+            {previewItem.speciesId && <SpeciesThumbnail speciesId={previewItem.speciesId} className="modal-thumbnail" />}
             <strong>{previewItem.name} 광고 체험</strong>
             <span>광고를 끝까지 보면 5분 동안 미리 만져볼 수 있어요.</span>
             <p>달성도를 채우면 광고 없이도 만날 수 있어요.</p>
@@ -627,6 +630,7 @@ export default function App() {
       {justUnlocked && (
         <div className="unlock-announcement-backdrop" role="dialog" aria-modal="true" aria-label="새로운 콩떡이 안내">
           <section className="unlock-announcement">
+            <SpeciesThumbnail speciesId={justUnlocked} className="modal-thumbnail" />
             <strong>새로운 말랑이가 나타났어요!</strong>
             <span>{MALANG_SPECIES[justUnlocked].displayName}와 친해졌어요.</span>
             <div className="unlock-announcement-actions">
@@ -701,6 +705,7 @@ export default function App() {
                   const label = item.speciesId === activeSpeciesId ? "만지는 중" : status === "rented" ? "체험 " + rentalRemainingLabel + " 남음" : "보유중";
                   return (
                     <article className={status === "rented" ? "shop-preview-card rented" : "shop-preview-card owned"} key={item.name}>
+                      {item.speciesId && <SpeciesThumbnail speciesId={item.speciesId} />}
                       <div className="shop-preview-copy">
                         <div className="shop-preview-meta">
                           <div className="shop-preview-tags">
@@ -861,6 +866,7 @@ export default function App() {
                   const item = shopItems.find((entry) => entry.speciesId === speciesId);
                   return (
                     <article className={focusSpecies === speciesId ? "shop-preview-card rented" : "shop-preview-card"} key={speciesId}>
+                      <SpeciesThumbnail speciesId={speciesId} />
                       <div className="shop-preview-copy">
                         <div className="shop-preview-meta">
                           <div className="shop-preview-tags"><span className="mbti-tag">{item?.mbti}</span></div>
@@ -912,6 +918,7 @@ export default function App() {
                     status === "owned" ? "shop-preview-card owned" : status === "rented" ? "shop-preview-card rented" : "shop-preview-card";
                   return (
                     <article className={cardClassName} key={item.name}>
+                      {item.speciesId && <SpeciesThumbnail speciesId={item.speciesId} locked={status === "locked"} />}
                       <div className="shop-preview-copy">
                         <div className="shop-preview-meta">
                           <div className="shop-preview-tags">
