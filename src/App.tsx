@@ -154,6 +154,8 @@ export default function App() {
   const [bgSuggestion, setBgSuggestion] = useState<{ speciesId: MalangSpeciesId; backgroundId: string } | null>(null);
   const [affectionIntroOpen, setAffectionIntroOpen] = useState(false);
   const [adLoadingSpeciesId, setAdLoadingSpeciesId] = useState<MalangSpeciesId | null>(null);
+  // 앱인토스 정책: 광고 제한(1005) 상태에서는 광고 버튼을 숨긴다.
+  const [adRestricted, setAdRestricted] = useState(() => adsBridge.isRestricted());
   const [adNotice, setAdNotice] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const [notificationOn, setNotificationOn] = useState(() => getNotificationConsent());
@@ -219,6 +221,16 @@ export default function App() {
   useEffect(() => {
     const timer = window.setTimeout(() => adsBridge.preload(), 1200);
     return () => window.clearTimeout(timer);
+  }, []);
+
+  useEffect(() => adsBridge.subscribeRestricted(setAdRestricted), []);
+
+  // BGM/ambience start on the first touch even when the effects toggle
+  // is off (the two toggles are independent).
+  useEffect(() => {
+    const unlockAudio = () => { void soundEngine.unlock().catch(() => undefined); };
+    window.addEventListener("pointerdown", unlockAudio, { once: true, passive: true });
+    return () => window.removeEventListener("pointerdown", unlockAudio);
   }, []);
 
   // Preload the current and recommended backgrounds while idle so switching
@@ -513,6 +525,44 @@ export default function App() {
               : bgSuggestion
                 ? "bg"
                 : null;
+
+  // Modal focus trap: move focus into the dialog when it opens and keep
+  // Tab cycling inside it, so keyboard users cannot operate the canvas
+  // or menu behind the modal. Focus returns to the previous element on
+  // close.
+  useEffect(() => {
+    if (!activeModal) return;
+    const dialog = document.querySelector<HTMLElement>("[role='dialog']");
+    if (!dialog) return;
+    const previouslyFocused = document.activeElement as HTMLElement | null;
+    const focusables = () =>
+      Array.from(dialog.querySelectorAll<HTMLElement>("button:not([disabled]), [href], input, summary, [tabindex]:not([tabindex='-1'])"))
+        .filter((element) => element.offsetParent !== null);
+    const initial = focusables()[0];
+    initial?.focus();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Tab") return;
+      const items = focusables();
+      if (items.length === 0) { event.preventDefault(); return; }
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      } else if (!dialog.contains(document.activeElement)) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", onKeyDown, true);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown, true);
+      previouslyFocused?.focus?.();
+    };
+  }, [activeModal]);
 
   const activeTitle = activeSection === "collection" ? "보관함" : activeSection === "shop" ? "도감" : activeSection === "progress" ? "달성도" : activeSection === "settings" ? "설정" : "메뉴";
 
@@ -915,6 +965,7 @@ export default function App() {
                 <span>{ownedSpecies.length}종과 함께하고 있어요 · 미션과 놀이로 채우면 해금돼요</span>
               </div>
               {adNotice && <p className="ad-notice" role="status" aria-live="polite">{adNotice}</p>}
+              {adRestricted && <p className="ad-notice" role="status">광고는 아직 준비 중이에요. 미션과 놀이로도 모든 콩떡이를 만날 수 있어요.</p>}
               <section className="mission-panel" aria-label="오늘의 미션">
                 <strong>오늘의 미션</strong>
                 <span>오늘 놀아준 시간 {Math.floor(daily.playMs / 60_000)}분 {Math.floor((daily.playMs % 60_000) / 1000)}초 · 보상은 집중 중인 콩떡이에게 가요</span>
@@ -950,12 +1001,16 @@ export default function App() {
                         <button type="button" disabled={focusSpecies === speciesId} onClick={() => { playSoftTap(); selectFocusSpecies(speciesId); }}>
                           {focusSpecies === speciesId ? "집중 중" : "이 콩떡이에 집중"}
                         </button>
-                        <button type="button" disabled={adLoadingSpeciesId !== null || boostsLeft <= 0} onClick={() => handleAdBoost(speciesId)}>
-                          {adLoadingSpeciesId === speciesId ? "광고 불러오는 중…" : boostsLeft > 0 ? `광고 보고 +${AD_BOOST_PERCENT}% (오늘 ${boostsLeft}번 남음)` : "오늘 광고 부스트 완료"}
-                        </button>
-                        <button type="button" disabled={adLoadingSpeciesId !== null} onClick={() => item && handleWatchAd(item)}>
-                          광고 보고 5분 체험하기
-                        </button>
+                        {!adRestricted && (
+                          <>
+                            <button type="button" disabled={adLoadingSpeciesId !== null || boostsLeft <= 0} onClick={() => handleAdBoost(speciesId)}>
+                              {adLoadingSpeciesId === speciesId ? "광고 불러오는 중…" : boostsLeft > 0 ? `광고 보고 +${AD_BOOST_PERCENT}% (오늘 ${boostsLeft}번 남음)` : "오늘 광고 부스트 완료"}
+                            </button>
+                            <button type="button" disabled={adLoadingSpeciesId !== null} onClick={() => item && handleWatchAd(item)}>
+                              광고 보고 5분 체험하기
+                            </button>
+                          </>
+                        )}
                       </div>
                     </article>
                   );
@@ -974,6 +1029,7 @@ export default function App() {
               {adNotice && (
                 <p className="ad-notice" role="status" aria-live="polite">{adNotice}</p>
               )}
+              {adRestricted && <p className="ad-notice" role="status">광고 체험은 아직 준비 중이에요. 달성도를 채우면 광고 없이도 만날 수 있어요.</p>}
               <div className="item-sort" role="group" aria-label="도감 정렬">
                 <span>정렬</span>
                 <button type="button" className={itemSort === "mbti" ? "selected" : ""} aria-pressed={itemSort === "mbti"} onClick={() => { playSoftTap(); setItemSort("mbti"); }}>IN · EN · IS · ES</button>
@@ -1002,7 +1058,7 @@ export default function App() {
                       </div>
                       <div className="shop-preview-actions">
                         <button type="button" disabled>{label}</button>
-                        {status === "locked" && (
+                        {status === "locked" && !adRestricted && (
                           <button
                             type="button"
                             disabled={adLoadingSpeciesId !== null}
