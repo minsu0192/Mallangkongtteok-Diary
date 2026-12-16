@@ -33,7 +33,7 @@ export interface MalangFacePalette {
   mouthColor: string;
   spots: readonly (readonly [number, number, number, string?])[];
   spotOpacity?: number;
-  surfacePattern?: "beachBall" | "clock" | "hotteok" | "friedEgg" | "gyoza" | "cat" | "dog";
+  surfacePattern?: "beachBall" | "clock" | "hotteok" | "friedEgg" | "gyoza" | "cat" | "dog" | "bunny";
   expression?: "curious" | "gentle" | "excited" | "dreamy";
   /** Only the melon-bread character uses the pull-to-blep mouth. */
   tongueOnPull?: boolean;
@@ -304,6 +304,93 @@ export class MalangFaceTexture {
       ctx.ellipse(cx, cy + rx * 0.082, rx * 0.072, rx * 0.052, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
+    }
+
+    if (this.palette.surfacePattern === "bunny") {
+      // The illustration face sits in the upper half: closed happy arc eyes,
+      // a tiny pink nose, a small "w" mouth and big diffuse blush. The
+      // scarf (a real 3D part) wraps below the chin, so the belly patch
+      // below it stays plain cream.
+      const lightPressB = pressMood > 0.18 && !activeStretch;
+      const deepPressB = pressMood > 0.55 && !activeStretch;
+      const pullingB = activeStretch && strain <= 0.72;
+      const strongPullB = activeStretch && strain > 0.72;
+      ctx.save();
+      // Belly patch, soft-edged.
+      const belly = ctx.createRadialGradient(cx, cy + rx * 0.52, rx * 0.05, cx, cy + rx * 0.52, rx * 0.5);
+      belly.addColorStop(0, "rgba(255,253,248,0.75)");
+      belly.addColorStop(0.75, "rgba(255,250,240,0.45)");
+      belly.addColorStop(1, "rgba(255,250,240,0)");
+      ctx.fillStyle = belly;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy + rx * 0.52, rx * 0.48, rx * 0.46, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Diffuse blush, wider and softer than the generic dots.
+      for (const side of [-1, 1]) {
+        const bx = cx + side * rx * 0.54;
+        const by = cy - rx * 0.3;
+        const blush = ctx.createRadialGradient(bx, by, 0, bx, by, rx * 0.24);
+        const strength = 0.62 + Math.min(0.25, pressMood * 0.18 + strain * 0.05);
+        blush.addColorStop(0, `rgba(244,150,165,${strength})`);
+        blush.addColorStop(1, "rgba(244,150,165,0)");
+        ctx.fillStyle = blush;
+        ctx.beginPath();
+        ctx.ellipse(bx, by, rx * 0.24, rx * 0.14, side * 0.1, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      const eyeY = cy - rx * 0.4;
+      ctx.strokeStyle = this.palette.eyeColor;
+      ctx.fillStyle = this.palette.eyeColor;
+      ctx.lineCap = "round";
+      if (pullingB || strongPullB) {
+        // Stretched: eyes pop open, round and surprised.
+        const tall = strongPullB ? 0.085 : 0.072;
+        ctx.beginPath();
+        ctx.ellipse(cx - rx * 0.36, eyeY, rx * 0.052, rx * tall, 0, 0, Math.PI * 2);
+        ctx.ellipse(cx + rx * 0.36, eyeY, rx * 0.052, rx * tall, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "rgba(255,255,255,0.9)";
+        ctx.beginPath();
+        ctx.arc(cx - rx * 0.378, eyeY - rx * 0.028, rx * 0.016, 0, Math.PI * 2);
+        ctx.arc(cx + rx * 0.342, eyeY - rx * 0.028, rx * 0.016, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        // Resting / pressed: closed happy arcs, tighter when squished.
+        const half = deepPressB ? 0.082 : 0.095;
+        const lift = deepPressB ? 0.08 : lightPressB ? 0.07 : 0.06;
+        ctx.lineWidth = Math.max(3, rx * 0.026);
+        ctx.beginPath();
+        for (const side of [-1, 1]) {
+          const ex = cx + side * rx * 0.36;
+          ctx.moveTo(ex - rx * half, eyeY + rx * 0.012);
+          ctx.quadraticCurveTo(ex, eyeY - rx * lift, ex + rx * half, eyeY + rx * 0.012);
+        }
+        ctx.stroke();
+      }
+      // Tiny pink nose.
+      ctx.fillStyle = "#ef93a8";
+      ctx.beginPath();
+      ctx.moveTo(cx - rx * 0.038, cy - rx * 0.315);
+      ctx.quadraticCurveTo(cx, cy - rx * 0.345, cx + rx * 0.038, cy - rx * 0.315);
+      ctx.quadraticCurveTo(cx, cy - rx * 0.265, cx - rx * 0.038, cy - rx * 0.315);
+      ctx.fill();
+      // Small "w" mouth under the nose; an open oval when stretched hard.
+      ctx.strokeStyle = this.palette.mouthColor;
+      ctx.fillStyle = this.palette.mouthColor;
+      ctx.lineWidth = Math.max(2.5, rx * 0.015);
+      ctx.beginPath();
+      if (strongPullB) {
+        ctx.ellipse(cx, cy - rx * 0.235, rx * 0.04, rx * 0.055, 0, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (!hideMouth) {
+        ctx.moveTo(cx - rx * 0.09, cy - rx * 0.255);
+        ctx.quadraticCurveTo(cx - rx * 0.046, cy - rx * 0.205, cx, cy - rx * 0.242);
+        ctx.quadraticCurveTo(cx + rx * 0.046, cy - rx * 0.205, cx + rx * 0.09, cy - rx * 0.255);
+        ctx.stroke();
+      }
+      ctx.restore();
+      ctx.restore(); // balance the face-centering save above
+      return;
     }
 
     const blushAlpha = 0.2 + Math.min(0.2, pressMood * 0.16 + strain * 0.05);

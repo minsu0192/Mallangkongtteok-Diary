@@ -39,7 +39,7 @@ export interface MalangGeometryShape {
   /** 표면 wobble(감자 특유의 울퉁불퉁함) 강도 배율. 0에 가까울수록 매끈한 반죽 표면이 된다. */
   wobbleScale: number;
   /** 종 전용 실루엣. */
-  silhouette?: "round" | "croissant" | "peach" | "choux" | "creamPuff" | "soap" | "raindropCake" | "cloud" | "apple" | "cottonCandy" | "donut" | "dog" | "cat" | "gyoza" | "friedEgg" | "hotteok";
+  silhouette?: "round" | "croissant" | "peach" | "choux" | "creamPuff" | "soap" | "raindropCake" | "cloud" | "apple" | "cottonCandy" | "donut" | "dog" | "cat" | "gyoza" | "friedEgg" | "hotteok" | "bunny";
   /** surface pattern baked into the deforming mesh. */
   surfacePattern?: "melonBread" | "chouxCracks";
 }
@@ -330,6 +330,20 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
       newX = normalizedX * radius * xScale * roundOutline;
       newY = normalizedY * radius * ySquash * roundOutline;
       newZ = (z / radius) * radius * (0.39 + broadPuff * 0.035 - edge * 0.075 + griddleRelief);
+    } else if (silhouette === "bunny") {
+      // Illustration bunny: a chubby pear, not an egg and not a moon.
+      // Narrower crown, full cheeks, widest low belly, flattened seat so
+      // it sits like a plush instead of rolling like a ball.
+      const t = normalizedY;
+      const profile =
+        1.05 - 0.19 * THREE.MathUtils.smoothstep(t, -0.1, 1) +
+        0.035 * Math.exp(-Math.pow((t - 0.08) / 0.4, 2));
+      let bunnyY = t;
+      if (bunnyY < -0.7) bunnyY = -0.7 + (bunnyY + 0.7) * 0.42;
+      if (bunnyY > 0.82) bunnyY = 0.82 + (bunnyY - 0.82) * 0.8;
+      newX = normalizedX * radius * xScale * profile * wobble;
+      newY = bunnyY * radius * ySquash;
+      newZ = (z / radius) * radius * 0.86 * (0.94 + (profile - 0.94) * 0.55) * wobble;
     } else if (silhouette === "cloud" || silhouette === "peach") {
       const planarRadius = Math.hypot(normalizedX, normalizedY);
       const outlineAngle = Math.atan2(normalizedY, normalizedX);
