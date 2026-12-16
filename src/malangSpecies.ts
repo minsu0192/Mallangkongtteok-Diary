@@ -189,15 +189,15 @@ const greenApple: MalangSpeciesDefinition = {
 
 const chocolateIceCream: MalangSpeciesDefinition = {
   id: "chocolateIceCream", displayName: "곰돌이콩떡이", mbti: "ESFP", profile: MALANG_3D_PROFILE_PRESETS.bear,
-  geometryColors: { inner: "#ffffff", mid: "#f5f8fb", outer: "#dce6ed" }, geometryShape: { xScale: 0.94, ySquash: 0.95, wobbleScale: 0, silhouette: "dog" },
+  geometryColors: { inner: "#eec08c", mid: "#dda468", outer: "#c0854c" }, geometryShape: { xScale: 1.0, ySquash: 0.96, wobbleScale: 0.012, silhouette: "bear" },
   interaction: { pressLimit: 0.75, pullLimit: 1.55, throwMultiplier: 0.38, collisionRestitution: 0.2, movementDrag: 0.955, returnForce: 3.8 },
-  facePalette: { expression: "gentle", surfacePattern: "dog", spotColor: "#ffffff", blushColor: "#efa3a1", eyeColor: "#3f3633", mouthColor: "#51413c", spots: [] }, speechLines: malangSpeech("곰돌이", "포근한 눈밭처럼 안아줄곰!", { press: ["볼이 포옥 눌렸곰!"], pull: ["빙하처럼 쭈욱 늘어났곰!"], spin: ["눈송이처럼 빙글곰!"], bounce: ["폭신하게 착지했곰!"], idle: ["같이 눈밭에서 놀곰?", "포근하게 곁에 있을곰!"], hold: ["따뜻하게 안아줘서 좋곰!"], morning: ["하얀 아침이 반갑곰!"], lunch: ["달콤한 간식 먹을곰?"], night: ["포근한 꿈 꿀곰~"] })
+  facePalette: { expression: "gentle", surfacePattern: "bear", spotColor: "#b97a42", blushColor: "#f28c82", eyeColor: "#4a2f22", mouthColor: "#7a3b32", spots: [] }, speechLines: malangSpeech("곰돌이", "포근한 눈밭처럼 안아줄곰!", { press: ["볼이 포옥 눌렸곰!"], pull: ["빙하처럼 쭈욱 늘어났곰!"], spin: ["눈송이처럼 빙글곰!"], bounce: ["폭신하게 착지했곰!"], idle: ["같이 눈밭에서 놀곰?", "포근하게 곁에 있을곰!"], hold: ["따뜻하게 안아줘서 좋곰!"], morning: ["하얀 아침이 반갑곰!"], lunch: ["달콤한 간식 먹을곰?"], night: ["포근한 꿈 꿀곰~"] })
 };
 const donut: MalangSpeciesDefinition = {
   id: "donut", displayName: "야옹이콩떡이", mbti: "ESFJ", profile: MALANG_3D_PROFILE_PRESETS.saltBread,
-  geometryColors: { inner: "#fffdf8", mid: "#f7f3ea", outer: "#e7dfd2" }, geometryShape: { xScale: 1.01, ySquash: 1.02, wobbleScale: 0, silhouette: "cat" },
+  geometryColors: { inner: "#fffdf8", mid: "#faf3e8", outer: "#e9dbc8" }, geometryShape: { xScale: 0.91, ySquash: 1.0, wobbleScale: 0.012, silhouette: "cat" },
   interaction: { pressLimit: 0.68, pullLimit: 1.4, throwMultiplier: 0.42, collisionRestitution: 0.28, movementDrag: 0.96, returnForce: 4.1 },
-  facePalette: { expression: "gentle", surfacePattern: "cat", spotColor: "#242126", blushColor: "#ef879f", eyeColor: "#242126", mouthColor: "#4e4045", spots: [] }, speechLines: malangSpeech("야옹이", "다 챙겼는지 확인할게냥!", { press: ["포근하게 눌렸냥!"], pull: ["도와주러 쭈욱냥!"], spin: ["빙글빙글 돌아간다냥!"], bounce: ["사뿐 착지냥!"], idle: ["오늘 기분은 어때냥?", "내가 옆에 있어줄게냥!"], hold: ["꼬옥 챙겨줄게냥!"], morning: ["모두 좋은 아침냥!"], lunch: ["간식 나눠먹자냥!"], night: ["이불 덮어줄게냥~"] })
+  facePalette: { expression: "gentle", surfacePattern: "cat", spotColor: "#35302f", blushColor: "#f28c96", eyeColor: "#35302f", mouthColor: "#6b4a4a", spots: [] }, speechLines: malangSpeech("야옹이", "다 챙겼는지 확인할게냥!", { press: ["포근하게 눌렸냥!"], pull: ["도와주러 쭈욱냥!"], spin: ["빙글빙글 돌아간다냥!"], bounce: ["사뿐 착지냥!"], idle: ["오늘 기분은 어때냥?", "내가 옆에 있어줄게냥!"], hold: ["꼬옥 챙겨줄게냥!"], morning: ["모두 좋은 아침냥!"], lunch: ["간식 나눠먹자냥!"], night: ["이불 덮어줄게냥~"] })
 };
 
 const applySpeechStyles = () => {

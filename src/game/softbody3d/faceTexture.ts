@@ -33,7 +33,7 @@ export interface MalangFacePalette {
   mouthColor: string;
   spots: readonly (readonly [number, number, number, string?])[];
   spotOpacity?: number;
-  surfacePattern?: "beachBall" | "clock" | "hotteok" | "friedEgg" | "gyoza" | "cat" | "dog" | "bunny";
+  surfacePattern?: "beachBall" | "clock" | "hotteok" | "friedEgg" | "gyoza" | "cat" | "dog" | "bunny" | "bear";
   expression?: "curious" | "gentle" | "excited" | "dreamy";
   /** Only the melon-bread character uses the pull-to-blep mouth. */
   tongueOnPull?: boolean;
@@ -246,50 +246,11 @@ export class MalangFaceTexture {
 
     // Keep the dumpling face centered so its features read symmetrically.
     ctx.save();
-    if (this.palette.surfacePattern === "cat" || this.palette.surfacePattern === "dog") {
+    if (this.palette.surfacePattern === "dog") {
       ctx.translate(cx, cy);
-      const faceScale = this.palette.surfacePattern === "cat" ? 1.34 : 1.18;
+      const faceScale = 1.18;
       ctx.scale(faceScale, faceScale);
       ctx.translate(-cx, -cy);
-    }
-
-    if (this.palette.surfacePattern === "cat") {
-      ctx.save();
-      ctx.fillStyle = "#29252a";
-      ctx.globalAlpha = 0.72;
-      ctx.beginPath();
-      ctx.ellipse(cx - rx * 0.3, cy - rx * 0.34, rx * 0.16, rx * 0.19, -0.35, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "#d67c43";
-      ctx.beginPath();
-      ctx.ellipse(cx + rx * 0.31, cy - rx * 0.33, rx * 0.15, rx * 0.18, 0.35, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = this.palette.mouthColor;
-      ctx.globalAlpha = 0.8;
-      ctx.lineWidth = rx * 0.014;
-      ctx.lineCap = "round";
-      for (const side of [-1, 1]) {
-        for (const offset of [-0.045, 0.045]) {
-          ctx.beginPath();
-          ctx.moveTo(cx + side * rx * 0.13, cy + rx * (0.12 + offset * 0.3));
-          ctx.quadraticCurveTo(
-            cx + side * rx * 0.27,
-            cy + rx * (0.12 + offset),
-            cx + side * rx * 0.4,
-            cy + rx * (0.105 + offset * 1.15)
-          );
-          ctx.stroke();
-        }
-      }
-      ctx.fillStyle = "#d7838f";
-      ctx.globalAlpha = 0.96;
-      ctx.beginPath();
-      ctx.moveTo(cx - rx * 0.052, cy + rx * 0.052);
-      ctx.quadraticCurveTo(cx, cy + rx * 0.038, cx + rx * 0.052, cy + rx * 0.052);
-      ctx.quadraticCurveTo(cx + rx * 0.032, cy + rx * 0.105, cx, cy + rx * 0.112);
-      ctx.quadraticCurveTo(cx - rx * 0.032, cy + rx * 0.105, cx - rx * 0.052, cy + rx * 0.052);
-      ctx.fill();
-      ctx.restore();
     }
 
     if (this.palette.surfacePattern === "dog") {
@@ -306,6 +267,200 @@ export class MalangFaceTexture {
       ctx.restore();
     }
 
+    if (this.palette.surfacePattern === "bear" || this.palette.surfacePattern === "cat") {
+      // Illustration faces, measured off the species thumbnails:
+      // bear — closed happy arc eyes high on the face, big cream muzzle with
+      // a small brown nose and an open laughing mouth, diffuse blush, soft
+      // cream belly patch low on the body, nothing on the head.
+      // cat — half-lidded annoyed eyes (slanted upper lids), tiny nose,
+      // small "w" mouth, three whiskers a side, blush, pale belly.
+      const isBear = this.palette.surfacePattern === "bear";
+      const lightPressP = pressMood > 0.18 && !activeStretch;
+      const deepPressP = pressMood > 0.55 && !activeStretch;
+      const pullingP = activeStretch && strain <= 0.72;
+      const strongPullP = activeStretch && strain > 0.72;
+      ctx.save();
+      // Soft belly patch.
+      const bellyY = cy + rx * (isBear ? 0.52 : 0.56);
+      const belly = ctx.createRadialGradient(cx, bellyY, rx * 0.04, cx, bellyY, rx * 0.52);
+      belly.addColorStop(0, isBear ? "rgba(250,232,200,0.7)" : "rgba(255,253,248,0.8)");
+      belly.addColorStop(0.72, isBear ? "rgba(248,226,188,0.38)" : "rgba(255,250,240,0.45)");
+      belly.addColorStop(1, "rgba(255,250,240,0)");
+      ctx.fillStyle = belly;
+      ctx.beginPath();
+      ctx.ellipse(cx, bellyY, rx * 0.5, rx * 0.47, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Diffuse blush.
+      for (const side of [-1, 1]) {
+        const bx = cx + side * rx * (isBear ? 0.56 : 0.58);
+        const by = cy - rx * (isBear ? 0.16 : 0.06);
+        const blush = ctx.createRadialGradient(bx, by, 0, bx, by, rx * 0.23);
+        const strength = (isBear ? 0.55 : 0.6) + Math.min(0.25, pressMood * 0.18 + strain * 0.05);
+        blush.addColorStop(0, `rgba(242,140,130,${strength})`);
+        blush.addColorStop(1, "rgba(242,140,130,0)");
+        ctx.fillStyle = blush;
+        ctx.beginPath();
+        ctx.ellipse(bx, by, rx * 0.23, rx * 0.135, side * 0.08, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.lineCap = "round";
+      if (isBear) {
+        // Cream muzzle, soft-edged so it melts into the fur.
+        const muzzleY = cy - rx * 0.1;
+        for (const [scale, alpha] of [[1.14, 0.35], [1.05, 0.55], [1, 0.97]] as const) {
+          ctx.fillStyle = `rgba(253,240,214,${alpha})`;
+          ctx.beginPath();
+          ctx.ellipse(cx, muzzleY, rx * 0.335 * scale, rx * 0.245 * scale, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        // Eyes: closed happy arcs; pop open round when stretched.
+        const eyeY = cy - rx * 0.38;
+        ctx.strokeStyle = this.palette.eyeColor;
+        ctx.fillStyle = this.palette.eyeColor;
+        if (pullingP || strongPullP) {
+          ctx.beginPath();
+          ctx.ellipse(cx - rx * 0.37, eyeY, rx * 0.05, rx * (strongPullP ? 0.082 : 0.07), 0, 0, Math.PI * 2);
+          ctx.ellipse(cx + rx * 0.37, eyeY, rx * 0.05, rx * (strongPullP ? 0.082 : 0.07), 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "rgba(255,255,255,0.9)";
+          ctx.beginPath();
+          ctx.arc(cx - rx * 0.387, eyeY - rx * 0.026, rx * 0.015, 0, Math.PI * 2);
+          ctx.arc(cx + rx * 0.353, eyeY - rx * 0.026, rx * 0.015, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          const half = deepPressP ? 0.08 : 0.092;
+          const lift = deepPressP ? 0.078 : lightPressP ? 0.068 : 0.058;
+          ctx.lineWidth = Math.max(3, rx * 0.025);
+          ctx.beginPath();
+          for (const side of [-1, 1]) {
+            const ex = cx + side * rx * 0.37;
+            ctx.moveTo(ex - rx * half, eyeY + rx * 0.01);
+            ctx.quadraticCurveTo(ex, eyeY - rx * lift, ex + rx * half, eyeY + rx * 0.01);
+          }
+          ctx.stroke();
+        }
+        // Small brown nose on top of the muzzle.
+        ctx.fillStyle = "#6b4230";
+        ctx.beginPath();
+        ctx.ellipse(cx, cy - rx * 0.205, rx * 0.062, rx * 0.045, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "rgba(255,255,255,0.55)";
+        ctx.beginPath();
+        ctx.ellipse(cx - rx * 0.02, cy - rx * 0.22, rx * 0.018, rx * 0.011, -0.4, 0, Math.PI * 2);
+        ctx.fill();
+        if (!hideMouth) {
+          if (strongPullP) {
+            // Stretched hard: round surprised "o" inside the muzzle.
+            ctx.fillStyle = "#7a3b32";
+            ctx.beginPath();
+            ctx.ellipse(cx, cy - rx * 0.045, rx * 0.055, rx * 0.072, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = "#f2a0a0";
+            ctx.beginPath();
+            ctx.ellipse(cx, cy - rx * 0.012, rx * 0.036, rx * 0.03, 0, 0, Math.PI * 2);
+            ctx.fill();
+          } else {
+            // Open laughing mouth: dark crescent with a pink tongue,
+            // narrower when pressed, wider when pulled.
+            const mouthW = (deepPressP ? 0.105 : pullingP ? 0.135 : 0.12) * rx;
+            const mouthTop = cy - rx * 0.125;
+            const mouthDepth = (deepPressP ? 0.1 : 0.125) * rx;
+            ctx.fillStyle = "#7a3b32";
+            ctx.beginPath();
+            ctx.moveTo(cx - mouthW, mouthTop);
+            ctx.quadraticCurveTo(cx, mouthTop + rx * 0.045, cx + mouthW, mouthTop);
+            ctx.quadraticCurveTo(cx + mouthW * 0.82, mouthTop + mouthDepth, cx, mouthTop + mouthDepth * 1.08);
+            ctx.quadraticCurveTo(cx - mouthW * 0.82, mouthTop + mouthDepth, cx - mouthW, mouthTop);
+            ctx.fill();
+            ctx.fillStyle = "#f49bab";
+            ctx.beginPath();
+            ctx.ellipse(cx, mouthTop + mouthDepth * 0.82, mouthW * 0.58, mouthDepth * 0.34, 0, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      } else {
+        // Cat eyes: half-lidded and a little annoyed — a slanted upper lid
+        // dropping toward the nose over a narrow dark almond. Pressed they
+        // squeeze shut; stretched they pop open round.
+        const eyeY = cy - rx * 0.24;
+        ctx.strokeStyle = this.palette.eyeColor;
+        ctx.fillStyle = this.palette.eyeColor;
+        if (pullingP || strongPullP) {
+          ctx.beginPath();
+          ctx.ellipse(cx - rx * 0.35, eyeY, rx * 0.052, rx * (strongPullP ? 0.085 : 0.072), 0, 0, Math.PI * 2);
+          ctx.ellipse(cx + rx * 0.35, eyeY, rx * 0.052, rx * (strongPullP ? 0.085 : 0.072), 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "rgba(255,255,255,0.9)";
+          ctx.beginPath();
+          ctx.arc(cx - rx * 0.367, eyeY - rx * 0.028, rx * 0.016, 0, Math.PI * 2);
+          ctx.arc(cx + rx * 0.333, eyeY - rx * 0.028, rx * 0.016, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (deepPressP) {
+          ctx.lineWidth = Math.max(3, rx * 0.024);
+          ctx.beginPath();
+          for (const side of [-1, 1]) {
+            const ex = cx + side * rx * 0.35;
+            ctx.moveTo(ex - rx * 0.09, eyeY - rx * 0.02);
+            ctx.quadraticCurveTo(ex, eyeY + rx * 0.055, ex + rx * 0.09, eyeY - rx * 0.02);
+          }
+          ctx.stroke();
+        } else {
+          for (const side of [-1, 1]) {
+            const ex = cx + side * rx * 0.35;
+            // Narrow almond of the visible eye under the lid.
+            ctx.beginPath();
+            ctx.moveTo(ex - rx * 0.105, eyeY - rx * 0.012 - side * rx * 0.0);
+            ctx.quadraticCurveTo(ex, eyeY + rx * 0.095, ex + rx * 0.105, eyeY - rx * 0.012);
+            ctx.quadraticCurveTo(ex, eyeY + rx * 0.018, ex - rx * 0.105, eyeY - rx * 0.012);
+            ctx.fill();
+            // Slanted upper lid, dropping toward the centre (annoyed).
+            ctx.lineWidth = Math.max(3, rx * 0.027);
+            ctx.beginPath();
+            ctx.moveTo(ex - side * rx * 0.115, eyeY - rx * 0.002);
+            ctx.quadraticCurveTo(ex, eyeY - rx * 0.05, ex + side * rx * 0.115, eyeY - rx * 0.03);
+            ctx.stroke();
+          }
+        }
+        // Whiskers: three fine lines a side, fanning from the cheeks.
+        ctx.strokeStyle = "rgba(120,100,95,0.75)";
+        ctx.lineWidth = Math.max(1.6, rx * 0.008);
+        for (const side of [-1, 1]) {
+          for (let i = 0; i < 3; i += 1) {
+            const startY = cy - rx * (0.06 - i * 0.055);
+            const endY = cy - rx * (0.1 - i * 0.085);
+            ctx.beginPath();
+            ctx.moveTo(cx + side * rx * 0.3, startY);
+            ctx.quadraticCurveTo(cx + side * rx * 0.55, (startY + endY) / 2 - rx * 0.012, cx + side * rx * 0.78, endY);
+            ctx.stroke();
+          }
+        }
+        // Tiny pink-brown nose and small "w" mouth.
+        ctx.fillStyle = "#d98a94";
+        ctx.beginPath();
+        ctx.moveTo(cx - rx * 0.034, cy - rx * 0.085);
+        ctx.quadraticCurveTo(cx, cy - rx * 0.11, cx + rx * 0.034, cy - rx * 0.085);
+        ctx.quadraticCurveTo(cx, cy - rx * 0.04, cx - rx * 0.034, cy - rx * 0.085);
+        ctx.fill();
+        if (!hideMouth) {
+          ctx.strokeStyle = this.palette.mouthColor;
+          ctx.fillStyle = this.palette.mouthColor;
+          ctx.lineWidth = Math.max(2.5, rx * 0.014);
+          ctx.beginPath();
+          if (strongPullP) {
+            ctx.ellipse(cx, cy + rx * 0.015, rx * 0.038, rx * 0.052, 0, 0, Math.PI * 2);
+            ctx.fill();
+          } else {
+            ctx.moveTo(cx - rx * 0.082, cy - rx * 0.018);
+            ctx.quadraticCurveTo(cx - rx * 0.042, cy + rx * 0.032, cx, cy - rx * 0.004);
+            ctx.quadraticCurveTo(cx + rx * 0.042, cy + rx * 0.032, cx + rx * 0.082, cy - rx * 0.018);
+            ctx.stroke();
+          }
+        }
+      }
+      ctx.restore();
+      ctx.restore(); // balance the face-centering save above
+      return;
+    }
     if (this.palette.surfacePattern === "bunny") {
       // The illustration face sits in the upper half: closed happy arc eyes,
       // a tiny pink nose, a small "w" mouth and big diffuse blush. The
@@ -438,20 +593,9 @@ export class MalangFaceTexture {
       ctx.moveTo(cx + rx * 0.145, eyeY); ctx.lineTo(cx + rx * 0.265, eyeY);
       ctx.stroke();
     };
-    const catSquintEyes = () => {
-      ctx.beginPath();
-      ctx.moveTo(cx - rx * 0.265, eyeY + rx * 0.012);
-      ctx.quadraticCurveTo(cx - rx * 0.18, eyeY - rx * 0.038, cx - rx * 0.095, eyeY + rx * 0.012);
-      ctx.moveTo(cx + rx * 0.095, eyeY + rx * 0.012);
-      ctx.quadraticCurveTo(cx + rx * 0.18, eyeY - rx * 0.038, cx + rx * 0.265, eyeY + rx * 0.012);
-      ctx.stroke();
-    };
 
     if (this.palette.surfacePattern === "dog" && (lightPress || deepPress || pulling || strongPull)) {
       flatBearEyes();
-    } else if (this.palette.surfacePattern === "cat") {
-      if (pulling || strongPull || deepPress) squeezedEyes();
-      else catSquintEyes();
     } else if (expression === "excited") {
       // ENFP: base → sparkling press → delighted squish → >.< pull → >O< strong pull.
       if (strongPull || pulling || deepPress) squeezedEyes();
@@ -490,25 +634,14 @@ export class MalangFaceTexture {
     }
 
     ctx.save();
-    if (this.palette.surfacePattern === "cat" || this.palette.surfacePattern === "dog") ctx.translate(0, rx * 0.075);
+    if (this.palette.surfacePattern === "dog") ctx.translate(0, rx * 0.075);
     if (this.palette.surfacePattern === "dog") ctx.translate(0, rx * 0.1);
     if (!hideMouth) {
       ctx.strokeStyle = this.palette.mouthColor;
       ctx.fillStyle = this.palette.mouthColor;
       ctx.lineWidth = Math.max(3, rx * 0.018);
       ctx.beginPath();
-    if (this.palette.surfacePattern === "cat" && strongPull) {
-      // Keep the open mouth clearly below the nose instead of letting its
-      // upper edge cover the lower half of the nose.
-      ctx.ellipse(cx, cy + rx * 0.155, rx * 0.052, rx * 0.062, 0, 0, Math.PI * 2);
-      ctx.fill();
-    } else if (this.palette.surfacePattern === "cat") {
-      // A round, readable cat mouth: two soft lobes meeting in the middle ("w").
-      ctx.moveTo(cx - rx * 0.095, cy + rx * 0.075);
-      ctx.quadraticCurveTo(cx - rx * 0.05, cy + rx * 0.135, cx, cy + rx * 0.09);
-      ctx.quadraticCurveTo(cx + rx * 0.05, cy + rx * 0.135, cx + rx * 0.095, cy + rx * 0.075);
-      ctx.stroke();
-    } else if (expression === "excited" && strongPull) {
+    if (expression === "excited" && strongPull) {
       ctx.ellipse(cx, cy + rx * 0.08, rx * 0.065, rx * 0.086, 0, 0, Math.PI * 2);
       ctx.fill();
     } else if (expression === "excited" && (pulling || deepPress)) {

@@ -5,6 +5,7 @@ import { buildMalangGeometry } from "./game/softbody3d/buildMalangGeometry";
 import { MalangSoftBody3D } from "./game/softbody3d/MalangSoftBody3D";
 import { pointerToWorldRay, raycastProxySphere, intersectPlaneZ, type Ray } from "./game/softbody3d/proxyRaycast";
 import { MalangFaceTexture } from "./game/softbody3d/faceTexture";
+import { buildBearParts, buildCatParts, applyPlushDeformation, type PlushParts } from "./game/softbody3d/plushParts";
 import { platformBridge, type HapticStyle } from "./platformBridge";
 import { MALANG_SPECIES, DEFAULT_SPECIES_ID, type MalangSpeciesId, type SpeechMood, REPEAT_REACTIONS } from "./malangSpecies";
 import { soundEngine, type SoundCue } from "./soundEngine";
@@ -115,7 +116,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
   const isWaterMochi = speciesId === "waterMochi";
   const isCloud = speciesId === "cloud";
   const isSoap = speciesId === "soap";
-  const displayScale = speciesId === "beachBall" ? 0.88 : isWaterMochi ? 0.94 : isCloud ? 0.94 : isSoap ? 0.82 : speciesId === "custard" ? 0.84 : speciesId === "chocolateIceCream" ? 1.08 : speciesId === "rocket" ? 0.5 : speciesId === "fullMoon" ? 0.86 : 1;
+  const displayScale = speciesId === "beachBall" ? 0.88 : isWaterMochi ? 0.94 : isCloud ? 0.94 : isSoap ? 0.82 : speciesId === "custard" ? 0.84 : speciesId === "chocolateIceCream" ? 0.94 : speciesId === "donut" ? 0.92 : speciesId === "rocket" ? 0.5 : speciesId === "fullMoon" ? 0.86 : 1;
   const proxySphereRadius = BLOB_RADIUS * 1.06 * Math.max(species.geometryShape.xScale, 1) * displayScale;
   const interaction = species.interaction;
   const arcadeLaunch = species.arcadeLaunch;
@@ -217,9 +218,9 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     const faceTexture = new MalangFaceTexture(species.facePalette);
     const material = new THREE.MeshPhysicalMaterial({
       vertexColors: true,
-      roughness: isWaterMochi ? 0.08 : isCloud ? 0.68 : speciesId === "beachBall" ? 0.28 : speciesId === "fullMoon" ? 0.92 : 0.46,
+      roughness: isWaterMochi ? 0.08 : isCloud ? 0.68 : speciesId === "beachBall" ? 0.28 : (speciesId === "fullMoon" || speciesId === "chocolateIceCream" || speciesId === "donut") ? 0.92 : 0.46,
       metalness: 0,
-      clearcoat: isWaterMochi ? 1 : speciesId === "beachBall" ? 0.42 : speciesId === "fullMoon" ? 0 : 0.72,
+      clearcoat: isWaterMochi ? 1 : speciesId === "beachBall" ? 0.42 : (speciesId === "fullMoon" || speciesId === "chocolateIceCream" || speciesId === "donut") ? 0 : 0.72,
       clearcoatRoughness: isWaterMochi ? 0.04 : speciesId === "beachBall" ? 0.16 : 0.24,
       transparent: isWaterMochi,
       opacity: isWaterMochi ? 0.68 : 1,
@@ -282,6 +283,11 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     // squash/stretch, shared by every bunny part so nothing moves separately.
     let moonExtremeVertices: number[] = [];
     let moonRestSpread = { width: 1, height: 1 };
+    // Bear/cat plush parts share the body's deformation ratios exactly
+    // like the bunny parts (see applyPlushDeformation).
+    let plushParts: PlushParts | null = null;
+    let plushExtremeVertices: number[] = [];
+    let plushRestSpread = { width: 1, height: 1, depth: 1 };
     const rabbitParticles: Array<{ object: THREE.Group; born: number; velocity: THREE.Vector3 }> = [];
     const heartParticles: Array<{ sprite: THREE.Sprite; born: number; velocity: THREE.Vector3 }> = [];
     let rabbitCursor = 0;
@@ -779,6 +785,28 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         radiusZ: Math.max(0.001, (build.restPositions[sf * 3 + 2] - build.restPositions[sb * 3 + 2]) / 2)
       };
     }
+    if (speciesId === "chocolateIceCream" || speciesId === "donut") {
+      plushParts = speciesId === "chocolateIceCream" ? buildBearParts() : buildCatParts();
+      accessoryGeometries.push(...plushParts.geometries);
+      accessoryMaterials.push(...plushParts.materials);
+      for (const local of plushParts.bodyLocal) mesh.add(local);
+      let leftV = 0, rightV = 0, topV = 0, bottomV = 0, frontV = 0, backV = 0;
+      for (let i = 1; i < build.vertexCount; i += 1) {
+        const o = i * 3;
+        if (build.restPositions[o] < build.restPositions[leftV * 3]) leftV = i;
+        if (build.restPositions[o] > build.restPositions[rightV * 3]) rightV = i;
+        if (build.restPositions[o + 1] > build.restPositions[topV * 3 + 1]) topV = i;
+        if (build.restPositions[o + 1] < build.restPositions[bottomV * 3 + 1]) bottomV = i;
+        if (build.restPositions[o + 2] > build.restPositions[frontV * 3 + 2]) frontV = i;
+        if (build.restPositions[o + 2] < build.restPositions[backV * 3 + 2]) backV = i;
+      }
+      plushExtremeVertices = [leftV, rightV, topV, bottomV, frontV, backV];
+      plushRestSpread = {
+        width: Math.max(0.001, build.restPositions[rightV * 3] - build.restPositions[leftV * 3]),
+        height: Math.max(0.001, build.restPositions[topV * 3 + 1] - build.restPositions[bottomV * 3 + 1]),
+        depth: Math.max(0.001, build.restPositions[frontV * 3 + 2] - build.restPositions[backV * 3 + 2])
+      };
+    }
     const surfaceAttachments: Array<{ object: THREE.Object3D; vertex: number; lift: number; baseScale: THREE.Vector3; orientationOffset: THREE.Quaternion }> = [];
     const attachToSurface = (object: THREE.Object3D, anchor: THREE.Vector3, lift: number) => {
       let closest = 0;
@@ -812,6 +840,9 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     if (moonRightArm) attachToSurface(moonRightArm, new THREE.Vector3(1.18, -0.42, 0.34), -0.1);
     if (moonLeftFoot) attachToSurface(moonLeftFoot, new THREE.Vector3(-0.5, -0.96, 0.42), -0.08);
     if (moonRightFoot) attachToSurface(moonRightFoot, new THREE.Vector3(0.5, -0.96, 0.42), -0.08);
+    if (plushParts) {
+      for (const part of plushParts.anchors) attachToSurface(part.object, part.anchor, part.lift);
+    }
     if (species.accessory === "leaf") {
       // Rebuild the peach topper from dedicated beveled shapes instead of a
       // stretched sphere, matching the reference icon silhouette.
@@ -1087,6 +1118,13 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
             clamp(((positions[sf * 3 + 2] - positions[sb * 3 + 2]) / 2) / moonScarfRest.radiusZ, 0.5, 1.8)
           );
         }
+      }
+      if (plushParts && plushExtremeVertices.length === 6) {
+        const [leftV, rightV, topV, bottomV, frontV, backV] = plushExtremeVertices;
+        const widthRatio = clamp((positions[rightV * 3] - positions[leftV * 3]) / plushRestSpread.width, 0.5, 1.7);
+        const heightRatio = clamp((positions[topV * 3 + 1] - positions[bottomV * 3 + 1]) / plushRestSpread.height, 0.42, 1.6);
+        const depthRatio = clamp((positions[frontV * 3 + 2] - positions[backV * 3 + 2]) / plushRestSpread.depth, 0.5, 1.7);
+        applyPlushDeformation(plushParts, widthRatio, heightRatio, depthRatio);
       }
     };
 
