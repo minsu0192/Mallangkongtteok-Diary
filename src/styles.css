@@ -2176,3 +2176,43 @@ body {
   transform: translateY(-50%); font-size: 11px; letter-spacing: 0.4px;
 }
 .toggle-button.on span { right: auto; left: 12px; }
+
+/* 별사탕 병 · 업적 칭호 · 말랑 기록판 */
+.star-jar-panel {
+  display: flex; flex-direction: column; gap: 8px; padding: 14px;
+  border-radius: 18px; background: rgba(255, 250, 243, 0.9); font-size: 13px;
+}
+.star-jar-panel p { margin: 0; line-height: 1.5; }
+.star-jar-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.title-badge {
+  padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700;
+  background: #ffe9a8; color: #7a5410; border: 1px solid #e8c877;
+}
+.star-jar {
+  display: grid; grid-template-columns: repeat(10, 1fr); gap: 6px;
+  padding: 12px; border-radius: 14px;
+  background: linear-gradient(180deg, rgba(214, 235, 245, 0.55), rgba(255, 246, 224, 0.75));
+  border: 2px solid rgba(160, 190, 205, 0.6);
+}
+.star-candy {
+  aspect-ratio: 1; border-radius: 50%;
+  background: rgba(255, 255, 255, 0.35);
+  border: 1px dashed rgba(160, 140, 110, 0.45);
+  clip-path: polygon(50% 0%, 62% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 38% 35%);
+}
+.star-candy.filled {
+  background: radial-gradient(circle at 40% 35%, #fff3b0, #ffc93c 70%, #f0a830);
+  border: none;
+}
+.star-jar-count { font-weight: 700; }
+.achievement-row { flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; }
+.achievement-row button {
+  flex: none; padding: 6px 12px; border-radius: 999px; border: 1px solid #d8b98a;
+  background: #fff8ec; font: inherit; font-size: 12px; font-weight: 700;
+}
+.achievement-row button:disabled { opacity: 0.55; }
+.record-row { flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; }
+.record-row em { font-style: normal; opacity: 0.65; font-size: 12px; text-align: right; }
+.record-row.mine {
+  padding: 6px 8px; border-radius: 10px; background: #ffe9a8; font-weight: 700;
+}

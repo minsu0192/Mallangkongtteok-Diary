@@ -11,6 +11,8 @@ import TouchEffects from "./TouchEffects";
 import SpeciesThumbnail from "./SpeciesThumbnail";
 import { getNotificationConsent, isNotificationConfigured, requestNotificationConsent } from "./notificationBridge";
 import { preloadBackground, preloadBackgroundsWhenIdle } from "./backgrounds";
+import { ACHIEVEMENTS, VILLAGE_RECORDS, displayTitle, jarProgress, myRecordRank } from "./starCandy";
+import { openStarCandyLeaderboard } from "./leaderboardBridge";
 
 type MenuSection = "collection" | "shop" | "progress" | "settings";
 type ItemSort = "mbti" | "name" | "owned";
@@ -181,8 +183,13 @@ export default function App() {
     refreshRental,
     grantRental,
     dismissUnlockAnnouncement,
-    dismissMissionToast
+    dismissMissionToast,
+    starCandy,
+    starToast,
+    dismissStarToast,
+    equipTitle
   } = useMalangProgress();
+  const [leaderboardNotice, setLeaderboardNotice] = useState<string | null>(null);
 
   useEffect(() => {
     if (updateNoticeOpen || needsStarterChoice) return;
@@ -583,6 +590,12 @@ export default function App() {
           ))}
         </div>
       )}
+      {starToast && completedMissionTitles.length === 0 && (
+        <div className="mission-toast star-toast" role="status" aria-live="polite">
+          <span>{starToast}</span>
+          <button type="button" onClick={dismissStarToast} aria-label="별사탕 알림 닫기">×</button>
+        </div>
+      )}
       {completedMissionTitles.length > 0 && (
         <div className="mission-toast" role="status" aria-live="polite">
           <span>미션 완료! {completedMissionTitles.join(", ")}{focusSpecies ? ` · ${MALANG_SPECIES[focusSpecies].displayName} 달성도가 올랐어요.` : " 달성도가 올랐어요."}</span>
@@ -922,11 +935,74 @@ export default function App() {
                   const percent = Math.min(100, Math.round((daily.playMs / mission.goalPlayMs) * 100));
                   return (
                     <div className="mission-row" key={mission.id}>
-                      <span>{done ? "완료" : "진행 중"} · {mission.title} (+{mission.rewardPercent}%)</span>
+                      <span>{done ? "완료" : "진행 중"} · {mission.title} (+{mission.rewardPercent}% · 별사탕 1개)</span>
                       <span className="affection-bar" aria-hidden="true"><span style={{ width: percent + "%" }} /></span>
                     </div>
                   );
                 })}
+              </section>
+              <section className="star-jar-panel" aria-label="별사탕 병">
+                <div className="star-jar-head">
+                  <strong>별사탕 병</strong>
+                  <span className="title-badge">{displayTitle(starCandy, ownedSpecies.length)}</span>
+                </div>
+                <p>콩떡마을 셋이 함께 모으는 병이에요. 미션을 깨면 별사탕 1개, 새 친구를 만나면 2개를 넣어요. 병이 가득 차면 소원이 이뤄진대요.</p>
+                <div className="star-jar" aria-label={`별사탕 ${jarProgress(starCandy.totalCandies).inJar}개, 병 ${jarProgress(starCandy.totalCandies).capacity}개 중`}>
+                  {Array.from({ length: jarProgress(starCandy.totalCandies).capacity }, (_, i) => (
+                    <span key={i} className={i < jarProgress(starCandy.totalCandies).inJar ? "star-candy filled" : "star-candy"} aria-hidden="true" />
+                  ))}
+                </div>
+                <span className="star-jar-count">
+                  {jarProgress(starCandy.totalCandies).jarNumber}번째 병 · {jarProgress(starCandy.totalCandies).inJar}/{jarProgress(starCandy.totalCandies).capacity}개 · 누적 {starCandy.totalCandies}개
+                </span>
+              </section>
+              <section className="mission-panel" aria-label="업적과 칭호">
+                <strong>업적과 칭호</strong>
+                <span>달성한 업적의 칭호를 눌러 장착할 수 있어요</span>
+                {ACHIEVEMENTS.map((achievement) => {
+                  const current = achievement.current(starCandy, ownedSpecies.length);
+                  const done = current >= achievement.goal;
+                  const equipped = displayTitle(starCandy, ownedSpecies.length) === achievement.title;
+                  return (
+                    <div className="mission-row achievement-row" key={achievement.id}>
+                      <span>{done ? "달성" : `${Math.min(current, achievement.goal)}/${achievement.goal}${achievement.unit}`} · {achievement.description} → 「{achievement.title}」</span>
+                      {done && (
+                        <button type="button" disabled={equipped} onClick={() => { playSoftTap(); equipTitle(achievement.id); }}>
+                          {equipped ? "장착 중" : "칭호 장착"}
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </section>
+              <section className="mission-panel" aria-label="말랑 기록판">
+                <strong>말랑 기록판</strong>
+                <span>마을 회관 앞 기록판이에요. 순위는 자랑거리이지 서열이 아니에요. 끝까지 모으는 모두가 완주예요.</span>
+                {[...VILLAGE_RECORDS, { name: "나", candies: starCandy.totalCandies, note: displayTitle(starCandy, ownedSpecies.length) }]
+                  .sort((a, b) => b.candies - a.candies)
+                  .map((entry, index) => (
+                    <div className={entry.name === "나" ? "mission-row record-row mine" : "mission-row record-row"} key={entry.name}>
+                      <span>{index + 1}위 · {entry.name} · 별사탕 {entry.candies}개</span>
+                      <em>{entry.note}</em>
+                    </div>
+                  ))}
+                <span>
+                  지금 {myRecordRank(starCandy.totalCandies).rank}위예요.
+                  {myRecordRank(starCandy.totalCandies).next
+                    ? ` ${myRecordRank(starCandy.totalCandies).next!.name}까지 별사탕 ${myRecordRank(starCandy.totalCandies).next!.candies - starCandy.totalCandies + 1}개 남았어요.`
+                    : " 마을 기록판 맨 위예요!"}
+                </span>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    playSoftTap();
+                    const opened = await openStarCandyLeaderboard();
+                    if (!opened) setLeaderboardNotice("전체 순위는 아직 준비 중이에요. 마을 기록판에서 먼저 모아봐요.");
+                  }}
+                >
+                  전체 순위 보기
+                </button>
+                {leaderboardNotice && <p className="ad-notice" role="status">{leaderboardNotice}</p>}
               </section>
               <div className="shop-preview-list">
                 {getUnlockQueue(ownedSpecies).map((speciesId) => {
