@@ -1,71 +1,143 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { MalangSpeciesId } from "./malangSpecies";
 import {
-  AFFECTION_TIER_MAX,
-  applyAffectionTick,
+  AD_BOOST_PERCENT,
+  DAILY_MISSIONS,
+  PLAY_MS_PER_PERCENT,
+  addProgress,
+  canAdBoost,
+  chooseStarter,
   getActiveRental,
-  getCurrentUnlockTarget,
-  loadAffection,
+  getNextUnlockTarget,
+  loadDailyState,
+  loadFocusSpecies,
   loadOwnedSpecies,
-  saveAffection,
+  loadProgressMap,
+  needsStarterChoice,
+  saveDailyState,
+  saveFocusSpecies,
   saveOwnedSpecies,
+  saveProgressMap,
   startRental,
-  type AffectionState,
+  type DailyState,
+  type ProgressMap,
   type RentalState
 } from "./malangProgress";
 
 export function useMalangProgress() {
   const [ownedSpecies, setOwnedSpecies] = useState<MalangSpeciesId[]>(() => loadOwnedSpecies());
-  const [affection, setAffection] = useState<AffectionState>(() => loadAffection());
+  const [progressMap, setProgressMap] = useState<ProgressMap>(() => loadProgressMap(loadOwnedSpecies()));
+  const [focusSpecies, setFocusSpecies] = useState<MalangSpeciesId | null>(() => loadFocusSpecies(loadOwnedSpecies()));
+  const [daily, setDaily] = useState<DailyState>(() => loadDailyState());
   const [rental, setRental] = useState<RentalState>(() => getActiveRental());
   const [justUnlocked, setJustUnlocked] = useState<MalangSpeciesId | null>(null);
+  // 미션 달성 토스트용: 방금 완료된 미션 제목들
+  const [completedMissionTitles, setCompletedMissionTitles] = useState<string[]>([]);
 
-  const ownedRef = useRef(ownedSpecies);
-  useEffect(() => {
-    ownedRef.current = ownedSpecies;
-  }, [ownedSpecies]);
+  const stateRef = useRef({ ownedSpecies, progressMap, focusSpecies, daily });
+  useEffect(() => { stateRef.current = { ownedSpecies, progressMap, focusSpecies, daily }; }, [ownedSpecies, progressMap, focusSpecies, daily]);
+  // 놀아주기 달성도는 소수점으로 누적하다가 정수 % 단위로 반영해 저장 빈도를 줄인다
+  const playPercentCarryRef = useRef(0);
 
+  const applyGain = useCallback((speciesId: MalangSpeciesId, percent: number) => {
+    const { ownedSpecies: owned, progressMap: map } = stateRef.current;
+    const result = addProgress(owned, map, speciesId, percent);
+    if (result.map === map && !result.unlocked) return;
+    saveProgressMap(result.map);
+    setProgressMap(result.map);
+    stateRef.current = { ...stateRef.current, progressMap: result.map };
+    if (result.unlocked) {
+      const nextOwned = [...owned, result.unlocked];
+      saveOwnedSpecies(nextOwned);
+      setOwnedSpecies(nextOwned);
+      const nextFocus = getNextUnlockTarget(nextOwned);
+      saveFocusSpecies(nextFocus);
+      setFocusSpecies(nextFocus);
+      stateRef.current = { ...stateRef.current, ownedSpecies: nextOwned, focusSpecies: nextFocus };
+      setJustUnlocked(result.unlocked);
+    }
+  }, []);
+
+  // 캐릭터를 만지는 동안 호출된다. 오늘 놀이 시간(미션)과 포커스 종 달성도를 함께 올린다.
   const registerAffectionTick = useCallback((deltaMs: number) => {
-    setAffection((prevAffection) => {
-      const { affection: nextAffection, unlocked } = applyAffectionTick(ownedRef.current, prevAffection, deltaMs);
-      saveAffection(nextAffection);
-      if (unlocked) {
-        setOwnedSpecies((prevOwned) => {
-          const next = [...prevOwned, unlocked];
-          saveOwnedSpecies(next);
-          return next;
-        });
-        setJustUnlocked(unlocked);
-      }
-      return nextAffection;
-    });
+    if (deltaMs <= 0) return;
+    const { focusSpecies: focus } = stateRef.current;
+    const currentDaily = loadDailyState();
+    const nextDaily: DailyState = { ...currentDaily, playMs: currentDaily.playMs + deltaMs, claimedMissionIds: [...currentDaily.claimedMissionIds], adBoosts: { ...currentDaily.adBoosts } };
+    // 미션 자동 완료: 달성 즉시 포커스 종에 보상 지급
+    const newlyCompleted = DAILY_MISSIONS.filter(
+      (mission) => nextDaily.playMs >= mission.goalPlayMs && !nextDaily.claimedMissionIds.includes(mission.id)
+    );
+    if (newlyCompleted.length > 0) {
+      nextDaily.claimedMissionIds = [...nextDaily.claimedMissionIds, ...newlyCompleted.map((m) => m.id)];
+      setCompletedMissionTitles(newlyCompleted.map((m) => m.title));
+    }
+    saveDailyState(nextDaily);
+    setDaily(nextDaily);
+    stateRef.current = { ...stateRef.current, daily: nextDaily };
+    if (!focus) return;
+    for (const mission of newlyCompleted) applyGain(focus, mission.rewardPercent);
+    playPercentCarryRef.current += deltaMs / PLAY_MS_PER_PERCENT;
+    const wholePercent = Math.floor(playPercentCarryRef.current);
+    if (wholePercent >= 1) {
+      playPercentCarryRef.current -= wholePercent;
+      applyGain(stateRef.current.focusSpecies ?? focus, wholePercent);
+    }
+  }, [applyGain]);
+
+  const chooseStarterSpecies = useCallback((speciesId: MalangSpeciesId) => {
+    const owned = chooseStarter(speciesId);
+    const focus = getNextUnlockTarget(owned);
+    saveFocusSpecies(focus);
+    setOwnedSpecies(owned);
+    setFocusSpecies(focus);
+    stateRef.current = { ...stateRef.current, ownedSpecies: owned, focusSpecies: focus };
   }, []);
 
-  const refreshRental = useCallback(() => {
-    setRental(getActiveRental());
+  const selectFocusSpecies = useCallback((speciesId: MalangSpeciesId) => {
+    if (stateRef.current.ownedSpecies.includes(speciesId)) return;
+    saveFocusSpecies(speciesId);
+    setFocusSpecies(speciesId);
+    stateRef.current = { ...stateRef.current, focusSpecies: speciesId };
   }, []);
 
-  const grantRental = useCallback((speciesId: MalangSpeciesId) => {
-    setRental(startRental(speciesId));
-  }, []);
+  // 광고 부스트는 시청 완료(earned) 후에만 호출한다. 하루 한도 초과 시 false.
+  const grantAdBoost = useCallback((speciesId: MalangSpeciesId): boolean => {
+    const currentDaily = loadDailyState();
+    if (!canAdBoost(currentDaily, speciesId)) return false;
+    const nextDaily: DailyState = {
+      ...currentDaily,
+      adBoosts: { ...currentDaily.adBoosts, [speciesId]: (currentDaily.adBoosts[speciesId] ?? 0) + 1 }
+    };
+    saveDailyState(nextDaily);
+    setDaily(nextDaily);
+    stateRef.current = { ...stateRef.current, daily: nextDaily };
+    applyGain(speciesId, AD_BOOST_PERCENT);
+    return true;
+  }, [applyGain]);
 
-  const dismissUnlockAnnouncement = useCallback(() => {
-    setJustUnlocked(null);
-  }, []);
-
-  const nextUnlockTarget = getCurrentUnlockTarget(ownedSpecies);
-  const affectionPercent = Math.round((affection.progress / AFFECTION_TIER_MAX) * 100);
+  const refreshRental = useCallback(() => { setRental(getActiveRental()); }, []);
+  const grantRental = useCallback((speciesId: MalangSpeciesId) => { setRental(startRental(speciesId)); }, []);
+  const dismissUnlockAnnouncement = useCallback(() => { setJustUnlocked(null); }, []);
+  const dismissMissionToast = useCallback(() => { setCompletedMissionTitles([]); }, []);
 
   return {
     ownedSpecies,
-    affection,
+    progressMap,
+    focusSpecies,
+    daily,
     rental,
     justUnlocked,
-    nextUnlockTarget,
-    affectionPercent,
+    completedMissionTitles,
+    needsStarterChoice: needsStarterChoice(ownedSpecies),
+    nextUnlockTarget: focusSpecies,
     registerAffectionTick,
+    chooseStarterSpecies,
+    selectFocusSpecies,
+    grantAdBoost,
     refreshRental,
     grantRental,
-    dismissUnlockAnnouncement
+    dismissUnlockAnnouncement,
+    dismissMissionToast
   };
 }

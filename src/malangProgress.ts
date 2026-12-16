@@ -1,125 +1,186 @@
 import { MALANG_SPECIES, type MalangSpeciesId } from "./malangSpecies";
 import { safeStorageGet, safeStorageSet } from "./safeStorage";
 
-// 수익화 해금 순서: 신규 사용자는 STARTER_SPECIES만 보유한 채 시작하고,
-// 나머지는 친밀도로 순서대로 해금하거나 광고를 보고 5분 체험(대여)할 수 있다.
-// 기존 사용자(아래 마이그레이션 참고)는 16종 전부 보유 상태가 그대로 유지된다.
-export const UNLOCK_ORDER: MalangSpeciesId[] = ["custard", "soap", "waterMochi", "cloud", "cottonCandy", "greenApple", "chocolateIceCream", "donut", "crystalBall", "rocket", "fullMoon", "clock"];
-// 각 해금 단계에 필요한 친밀도 누적 시간(ms). 뒤로 갈수록 길어진다. 밸런스는 출시 후 조정 대상.
-const TIER_DURATIONS_MS: number[] = [3, 4, 5, 6, 8, 10, 12, 15, 18, 22, 26, 30].map((minutes) => minutes * 60_000);
-const DEFAULT_FUTURE_TIER_DURATION_MS = 10 * 60_000;
-export const AFFECTION_TIER_MAX = 50;
+// 해금 설계 (2026-12-16 사용자 아이디어 디벨롭)
+// - 신규 사용자는 STARTER_CHOICES 중 "나만의 콩떡이" 1종을 골라 시작한다.
+// - 나머지 15종은 종별 달성도(%)를 100까지 채우면 해금된다. 달성도는 달성도 탭에서만 본다.
+// - 달성도는 (1) 놀아주기(활성 터치 시간), (2) 일일 미션, (3) 보상형 광고 부스트로 오른다.
+// - 광고는 추가 혜택이다: 광고 없이도 미션+놀이만으로 해금 가능하고, 보상은 시청 완료 시에만 지급된다.
+// - 광고 5분 미리체험(대여)은 기존 흐름 그대로 유지한다.
+// - 기존 사용자(전부 보유/시작 4종 보유)는 보유 상태가 그대로 유지되고 온보딩을 다시 보지 않는다.
+export const STARTER_CHOICES: MalangSpeciesId[] = ["potato", "saltBread", "beachBall", "peach"];
+export const UNLOCK_ORDER: MalangSpeciesId[] = [
+  "custard", "soap", "waterMochi", "cloud", "cottonCandy", "greenApple",
+  "chocolateIceCream", "donut", "crystalBall", "rocket", "fullMoon", "clock"
+];
+const ALL_SPECIES: MalangSpeciesId[] = [...STARTER_CHOICES, ...UNLOCK_ORDER];
 
-export function tierDurationMs(tierIndex: number): number {
-  return TIER_DURATIONS_MS[tierIndex] ?? DEFAULT_FUTURE_TIER_DURATION_MS;
-}
+// 밸런스 (출시 후 조정 대상)
+// 놀아주기: 활성 터치 20초당 +1% (분당 3%). 순수 놀이만으로는 약 33분.
+export const PLAY_MS_PER_PERCENT = 20_000;
+// 광고 부스트: 1회 +15%, 종별 하루 최대 2회. 광고만으로 하루에 해금해 버리지 않게 막는다.
+export const AD_BOOST_PERCENT = 15;
+export const AD_BOOST_DAILY_LIMIT = 2;
+// 일일 미션: 오늘 놀아준 시간 기준. 전부 깨면 하루 +45%.
+export type MissionDefinition = { id: string; title: string; goalPlayMs: number; rewardPercent: number };
+export const DAILY_MISSIONS: MissionDefinition[] = [
+  { id: "play-1m", title: "오늘 1분 놀아주기", goalPlayMs: 60_000, rewardPercent: 10 },
+  { id: "play-3m", title: "오늘 3분 놀아주기", goalPlayMs: 180_000, rewardPercent: 15 },
+  { id: "play-5m", title: "오늘 5분 놀아주기", goalPlayMs: 300_000, rewardPercent: 20 }
+];
 
-export type AffectionState = { tierIndex: number; progress: number };
 export type RentalState = { speciesId: MalangSpeciesId; expiresAt: number } | null;
+export type ProgressMap = Partial<Record<MalangSpeciesId, number>>;
+export type DailyState = {
+  date: string; // YYYY-MM-DD (로컬)
+  playMs: number;
+  claimedMissionIds: string[];
+  adBoosts: Partial<Record<MalangSpeciesId, number>>;
+};
 
 const OWNED_KEY = "mallangkong:owned-species";
-const AFFECTION_KEY = "mallangkong:affection";
-const AFFECTION_INTRO_SEEN_KEY = "mallangkong:affection-intro-seen";
+const PROGRESS_KEY = "mallangkong:species-progress";
+const FOCUS_KEY = "mallangkong:focus-species";
+const DAILY_KEY = "mallangkong:daily-missions";
 const RENTAL_KEY = "mallangkong:rental";
 const RENTAL_DURATION_MS = 5 * 60_000;
-// 신규 사용자 기본 보유 종. 나머지는 UNLOCK_ORDER 순서로 해금된다.
-const STARTER_SPECIES: MalangSpeciesId[] = ["potato", "saltBread", "beachBall", "peach"];
-// 수익화 이전 버전에서 전부 보유였던 기존 사용자를 위한 전체 목록.
-const ALL_SPECIES: MalangSpeciesId[] = [...STARTER_SPECIES, ...UNLOCK_ORDER];
-// 보유 상태 스키마 버전. 이 키가 없고 이전 사용 흔적이 있으면 기존 사용자로 보고 전부 보유로 마이그레이션한다.
 const OWNED_SCHEMA_KEY = "mallangkong:owned-schema-version";
-const OWNED_SCHEMA_VERSION = "2";
-// 이전 버전 사용 흔적 키들. 하나라도 있으면 기존 사용자로 판단한다.
+const OWNED_SCHEMA_VERSION = "3";
+// 이전 스키마(v2) 친밀도 키. 달성도 맵으로 마이그레이션할 때만 읽는다.
+const LEGACY_AFFECTION_KEY = "mallangkong:affection";
+const LEGACY_AFFECTION_TIER_MAX = 50;
 const LEGACY_USAGE_KEYS = [
-  OWNED_KEY,
-  AFFECTION_KEY,
-  AFFECTION_INTRO_SEEN_KEY,
-  RENTAL_KEY,
-  "mallangkong:background",
-  "mallangkong:first-guide:controls-v1",
-  "mallangkong:haptic-enabled",
-  "mallangkong:sound-enabled"
+  OWNED_KEY, LEGACY_AFFECTION_KEY, "mallangkong:affection-intro-seen", RENTAL_KEY,
+  "mallangkong:background", "mallangkong:first-guide:controls-v1",
+  "mallangkong:haptic-enabled", "mallangkong:sound-enabled"
 ];
 
 function isMalangSpeciesId(value: unknown): value is MalangSpeciesId {
   return typeof value === "string" && Object.prototype.hasOwnProperty.call(MALANG_SPECIES, value);
 }
-
 function readJson<T>(key: string): T | null {
   if (typeof window === "undefined") return null;
   const raw = safeStorageGet(key);
   if (!raw) return null;
-  try {
-    return JSON.parse(raw) as T;
-  } catch {
-    return null;
-  }
+  try { return JSON.parse(raw) as T; } catch { return null; }
 }
-
-function writeJson(key: string, value: unknown) {
-  safeStorageSet(key, JSON.stringify(value));
+function writeJson(key: string, value: unknown) { safeStorageSet(key, JSON.stringify(value)); }
+export function todayKey(now = new Date()): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
+const clampPercent = (value: number) => Math.max(0, Math.min(100, value));
 
+// --- 보유 / 온보딩 ---
 export function loadOwnedSpecies(): MalangSpeciesId[] {
   const stored = readJson<MalangSpeciesId[]>(OWNED_KEY);
-  const validStored = Array.isArray(stored) ? stored.filter(isMalangSpeciesId) : [];
-  if (safeStorageGet(OWNED_SCHEMA_KEY) === OWNED_SCHEMA_VERSION) {
-    // 신규 스키마: 저장된 보유 목록을 그대로 쓰되, 시작 종은 항상 보장한다.
-    return [...new Set([...STARTER_SPECIES, ...validStored])];
+  const validStored = Array.isArray(stored) ? [...new Set(stored.filter(isMalangSpeciesId))] : [];
+  const schema = safeStorageGet(OWNED_SCHEMA_KEY);
+  if (schema === OWNED_SCHEMA_VERSION) return validStored; // 비어 있으면 온보딩 선택 대기 상태
+  if (schema === "2") {
+    // v2 사용자: 보유 목록 그대로 유지 (시작 4종 보장 포함), 온보딩 없음
+    const migrated = [...new Set([...STARTER_CHOICES, ...validStored])];
+    saveOwnedSpecies(migrated);
+    safeStorageSet(OWNED_SCHEMA_KEY, OWNED_SCHEMA_VERSION);
+    return migrated;
   }
   const isLegacyUser = LEGACY_USAGE_KEYS.some((key) => safeStorageGet(key) !== null);
-  // 기존 사용자는 전부 보유였던 상태를 깨지 않도록 전체 보유로 마이그레이션하고,
-  // 신규 사용자는 시작 종만 보유한 채 해금/광고 체험 흐름을 탄다.
-  const migrated = isLegacyUser ? [...ALL_SPECIES] : [...STARTER_SPECIES];
+  // 수익화 이전 기존 사용자는 전부 보유 유지, 진짜 신규는 빈 목록으로 온보딩 선택부터
+  const migrated = isLegacyUser ? [...ALL_SPECIES] : [];
   saveOwnedSpecies(migrated);
   safeStorageSet(OWNED_SCHEMA_KEY, OWNED_SCHEMA_VERSION);
   return migrated;
 }
-
-export function saveOwnedSpecies(list: MalangSpeciesId[]): void {
-  writeJson(OWNED_KEY, list);
+export function saveOwnedSpecies(list: MalangSpeciesId[]): void { writeJson(OWNED_KEY, list); }
+export function needsStarterChoice(owned: MalangSpeciesId[]): boolean { return owned.length === 0; }
+export function chooseStarter(speciesId: MalangSpeciesId): MalangSpeciesId[] {
+  const owned = [speciesId];
+  saveOwnedSpecies(owned);
+  safeStorageSet(OWNED_SCHEMA_KEY, OWNED_SCHEMA_VERSION);
+  return owned;
 }
 
-export function loadAffection(): AffectionState {
-  const stored = readJson<AffectionState>(AFFECTION_KEY);
-  if (!stored || typeof stored.tierIndex !== "number" || typeof stored.progress !== "number") {
-    return { tierIndex: 0, progress: 0 };
+// --- 종별 달성도 ---
+export function loadProgressMap(owned: MalangSpeciesId[]): ProgressMap {
+  const stored = readJson<ProgressMap>(PROGRESS_KEY);
+  if (stored && typeof stored === "object") {
+    const map: ProgressMap = {};
+    for (const [id, value] of Object.entries(stored)) {
+      if (isMalangSpeciesId(id) && typeof value === "number" && !owned.includes(id)) {
+        map[id] = clampPercent(value);
+      }
+    }
+    return map;
   }
-  return stored;
+  // v2 친밀도 마이그레이션: 당시 해금 목표 종에 진행률을 그대로 옮긴다
+  const legacy = readJson<{ progress?: unknown }>(LEGACY_AFFECTION_KEY);
+  const target = getNextUnlockTarget(owned);
+  if (target && legacy && typeof legacy.progress === "number") {
+    const map: ProgressMap = { [target]: clampPercent((legacy.progress / LEGACY_AFFECTION_TIER_MAX) * 100) };
+    saveProgressMap(map);
+    return map;
+  }
+  return {};
+}
+export function saveProgressMap(map: ProgressMap): void { writeJson(PROGRESS_KEY, map); }
+
+// 해금 순서: 고르지 않은 시작 후보 먼저, 그다음 UNLOCK_ORDER
+export function getUnlockQueue(owned: MalangSpeciesId[]): MalangSpeciesId[] {
+  return ALL_SPECIES.filter((id) => !owned.includes(id));
+}
+export function getNextUnlockTarget(owned: MalangSpeciesId[]): MalangSpeciesId | null {
+  return getUnlockQueue(owned)[0] ?? null;
+}
+export function loadFocusSpecies(owned: MalangSpeciesId[]): MalangSpeciesId | null {
+  const stored = safeStorageGet(FOCUS_KEY);
+  if (isMalangSpeciesId(stored) && !owned.includes(stored)) return stored;
+  return getNextUnlockTarget(owned);
+}
+export function saveFocusSpecies(speciesId: MalangSpeciesId | null): void {
+  if (speciesId) safeStorageSet(FOCUS_KEY, speciesId);
 }
 
-export function saveAffection(state: AffectionState): void {
-  writeJson(AFFECTION_KEY, state);
-}
-
-export function getCurrentUnlockTarget(owned: MalangSpeciesId[]): MalangSpeciesId | null {
-  return UNLOCK_ORDER.find((id) => !owned.includes(id)) ?? null;
-}
-
-export function applyAffectionTick(
+// 달성도 가산. 100 도달 시 해금 대상을 반환하고 맵에서 제거한다.
+export function addProgress(
   owned: MalangSpeciesId[],
-  affection: AffectionState,
-  deltaMs: number
-): { affection: AffectionState; unlocked: MalangSpeciesId | null } {
-  const target = getCurrentUnlockTarget(owned);
-  if (!target) return { affection, unlocked: null };
-  const duration = tierDurationMs(UNLOCK_ORDER.indexOf(target));
-  const nextProgress = affection.progress + deltaMs * (AFFECTION_TIER_MAX / duration);
-  if (nextProgress >= AFFECTION_TIER_MAX) {
-    return { affection: { tierIndex: affection.tierIndex + 1, progress: 0 }, unlocked: target };
+  map: ProgressMap,
+  speciesId: MalangSpeciesId,
+  percent: number
+): { map: ProgressMap; unlocked: MalangSpeciesId | null } {
+  if (owned.includes(speciesId) || percent <= 0) return { map, unlocked: null };
+  const next = clampPercent((map[speciesId] ?? 0) + percent);
+  const nextMap = { ...map };
+  if (next >= 100) {
+    delete nextMap[speciesId];
+    return { map: nextMap, unlocked: speciesId };
   }
-  return { affection: { tierIndex: affection.tierIndex, progress: nextProgress }, unlocked: null };
+  nextMap[speciesId] = next;
+  return { map: nextMap, unlocked: null };
 }
 
-export function hasSeenAffectionIntro(): boolean {
-  if (typeof window === "undefined") return true;
-  return safeStorageGet(AFFECTION_INTRO_SEEN_KEY) === "true";
+// --- 일일 미션 / 광고 부스트 카운터 ---
+export function loadDailyState(now = new Date()): DailyState {
+  const stored = readJson<DailyState>(DAILY_KEY);
+  const today = todayKey(now);
+  if (!stored || stored.date !== today) {
+    return { date: today, playMs: 0, claimedMissionIds: [], adBoosts: {} };
+  }
+  return {
+    date: today,
+    playMs: typeof stored.playMs === "number" ? stored.playMs : 0,
+    claimedMissionIds: Array.isArray(stored.claimedMissionIds) ? stored.claimedMissionIds.filter((v) => typeof v === "string") : [],
+    adBoosts: stored.adBoosts && typeof stored.adBoosts === "object" ? stored.adBoosts : {}
+  };
+}
+export function saveDailyState(state: DailyState): void { writeJson(DAILY_KEY, state); }
+export function adBoostsUsedToday(daily: DailyState, speciesId: MalangSpeciesId): number {
+  return daily.adBoosts[speciesId] ?? 0;
+}
+export function canAdBoost(daily: DailyState, speciesId: MalangSpeciesId): boolean {
+  return adBoostsUsedToday(daily, speciesId) < AD_BOOST_DAILY_LIMIT;
 }
 
-export function markAffectionIntroSeen(): void {
-  safeStorageSet(AFFECTION_INTRO_SEEN_KEY, "true");
-}
-
+// --- 광고 5분 미리체험 (기존 흐름 유지) ---
 export function loadRental(): RentalState {
   const stored = readJson<{ speciesId?: unknown; expiresAt?: unknown }>(RENTAL_KEY);
   if (!stored || !isMalangSpeciesId(stored.speciesId) || typeof stored.expiresAt !== "number") {
@@ -128,23 +189,25 @@ export function loadRental(): RentalState {
   }
   return { speciesId: stored.speciesId, expiresAt: stored.expiresAt };
 }
-
-export function saveRental(state: RentalState): void {
-  writeJson(RENTAL_KEY, state);
-}
-
+export function saveRental(state: RentalState): void { writeJson(RENTAL_KEY, state); }
 export function startRental(speciesId: MalangSpeciesId, now = Date.now()): RentalState {
   const state: RentalState = { speciesId, expiresAt: now + RENTAL_DURATION_MS };
   saveRental(state);
   return state;
 }
-
 export function getActiveRental(now = Date.now()): RentalState {
   const stored = loadRental();
   if (!stored) return null;
-  if (stored.expiresAt <= now) {
-    saveRental(null);
-    return null;
-  }
+  if (stored.expiresAt <= now) { saveRental(null); return null; }
   return stored;
+}
+
+// 달성도 안내를 한 번만 보여주기 위한 플래그 (기존 키 재사용)
+const PROGRESS_INTRO_SEEN_KEY = "mallangkong:affection-intro-seen";
+export function hasSeenAffectionIntro(): boolean {
+  if (typeof window === "undefined") return true;
+  return safeStorageGet(PROGRESS_INTRO_SEEN_KEY) === "true";
+}
+export function markAffectionIntroSeen(): void {
+  safeStorageSet(PROGRESS_INTRO_SEEN_KEY, "true");
 }

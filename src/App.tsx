@@ -3,13 +3,13 @@ import MalangCharacter3D from "./MalangCharacter3D";
 import { getHapticsEnabled, platformBridge, setHapticsEnabled } from "./platformBridge";
 import { DEFAULT_SPECIES_ID, MALANG_SPECIES, type MalangSpeciesId } from "./malangSpecies";
 import { useMalangProgress } from "./useMalangProgress";
-import { hasSeenAffectionIntro, markAffectionIntroSeen } from "./malangProgress";
+import { AD_BOOST_DAILY_LIMIT, AD_BOOST_PERCENT, DAILY_MISSIONS, STARTER_CHOICES, adBoostsUsedToday, getUnlockQueue, hasSeenAffectionIntro, markAffectionIntroSeen } from "./malangProgress";
 import { adsBridge, type RewardAdResult } from "./adsBridge";
 import { safeStorageGet, safeStorageSet } from "./safeStorage";
 import { getSoundEnabled, setSoundEnabled, soundEngine } from "./soundEngine";
 import { getNotificationConsent, isNotificationConfigured, requestNotificationConsent } from "./notificationBridge";
 
-type MenuSection = "collection" | "shop" | "settings";
+type MenuSection = "collection" | "shop" | "progress" | "settings";
 type ItemSort = "mbti" | "name" | "owned";
 
 type MenuItem = {
@@ -40,6 +40,7 @@ const UPDATE_NOTICE_DISMISSED_KEY = "mallangkong:first-guide:controls-v1";
 const menuItems: MenuItem[] = [
   { id: "collection", title: "보관함", description: "내 콩떡이 보기", status: "사용 가능" },
   { id: "shop", title: "도감", description: "모든 콩떡이", status: "사용 가능" },
+  { id: "progress", title: "달성도", description: "미션과 해금 진행", status: "사용 가능" },
   { id: "settings", title: "설정", description: "진동과 배경", status: "사용 가능" }
 ];
 
@@ -149,30 +150,38 @@ export default function App() {
     backgroundOptions[0];
   const {
     ownedSpecies,
+    progressMap,
+    focusSpecies,
+    daily,
     rental,
     justUnlocked,
+    completedMissionTitles,
+    needsStarterChoice,
     nextUnlockTarget,
-    affectionPercent,
     registerAffectionTick,
+    chooseStarterSpecies,
+    selectFocusSpecies,
+    grantAdBoost,
     refreshRental,
     grantRental,
-    dismissUnlockAnnouncement
+    dismissUnlockAnnouncement,
+    dismissMissionToast
   } = useMalangProgress();
 
   useEffect(() => {
-    if (updateNoticeOpen) return;
+    if (updateNoticeOpen || needsStarterChoice) return;
     const today = new Date().toISOString().slice(0, 10);
     if (safeStorageGet(HAPTIC_NOTICE_HIDE_DATE_KEY) === today) return;
     const timer = window.setTimeout(() => setHapticNoticeOpen(true), 520);
     return () => window.clearTimeout(timer);
-  }, [updateNoticeOpen]);
+  }, [updateNoticeOpen, needsStarterChoice]);
 
   useEffect(() => {
-    if (updateNoticeOpen || !nextUnlockTarget) return;
+    if (updateNoticeOpen || needsStarterChoice || !nextUnlockTarget) return;
     if (hasSeenAffectionIntro()) return;
     const timer = window.setTimeout(() => setAffectionIntroOpen(true), 900);
     return () => window.clearTimeout(timer);
-  }, [nextUnlockTarget, updateNoticeOpen]);
+  }, [nextUnlockTarget, updateNoticeOpen, needsStarterChoice]);
 
   useEffect(() => {
     refreshRental();
@@ -198,7 +207,7 @@ export default function App() {
 
   useEffect(() => {
     const stillUsable = ownedSpecies.includes(activeSpeciesId) || rental?.speciesId === activeSpeciesId;
-    if (!stillUsable) setActiveSpeciesId(DEFAULT_SPECIES_ID);
+    if (!stillUsable && ownedSpecies.length > 0) setActiveSpeciesId(ownedSpecies[0]);
   }, [ownedSpecies, rental, activeSpeciesId]);
 
   const closeHapticNotice = (hideToday = false) => {
@@ -270,6 +279,29 @@ export default function App() {
         setAdNotice("광고를 끝까지 보지 않아 체험이 시작되지 않았어요.");
       } else if (result === "unsupported") {
         setAdNotice("지금은 광고 체험을 이용할 수 없어요. 잠시 후 다시 시도해 주세요.");
+      } else {
+        setAdNotice("광고를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.");
+      }
+    });
+  };
+
+  const handleAdBoost = (speciesId: MalangSpeciesId) => {
+    if (adLoadingSpeciesId) return;
+    playSoftTap();
+    setAdNotice(null);
+    setAdLoadingSpeciesId(speciesId);
+    adsBridge.requestRewardedAd((result: RewardAdResult) => {
+      setAdLoadingSpeciesId(null);
+      if (result === "earned") {
+        playSoftTap();
+        const granted = grantAdBoost(speciesId);
+        setAdNotice(granted
+          ? `광고 시청 완료! ${MALANG_SPECIES[speciesId].displayName} 달성도 +${AD_BOOST_PERCENT}%`
+          : "오늘은 이 콩떡이 광고 부스트를 다 썼어요. 미션으로 채워보세요.");
+      } else if (result === "no-reward") {
+        setAdNotice("광고를 끝까지 보지 않아 달성도가 오르지 않았어요.");
+      } else if (result === "unsupported") {
+        setAdNotice("지금은 광고 부스트를 이용할 수 없어요. 미션과 놀이로도 해금할 수 있어요.");
       } else {
         setAdNotice("광고를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.");
       }
@@ -374,7 +406,7 @@ export default function App() {
     setPreviewItem(null);
   };
 
-  const activeTitle = activeSection === "collection" ? "보관함" : activeSection === "shop" ? "도감" : activeSection === "settings" ? "설정" : "메뉴";
+  const activeTitle = activeSection === "collection" ? "보관함" : activeSection === "shop" ? "도감" : activeSection === "progress" ? "달성도" : activeSection === "settings" ? "설정" : "메뉴";
 
   return (
     <main className="softbody-app" data-background={background.id} style={{ "--softbody-bg": background.value } as CSSProperties}>
@@ -409,7 +441,34 @@ export default function App() {
         <span className="sea-sparkle sparkle-b" />
       </div>
       <MalangCharacter3D key={activeSpeciesId} speciesId={activeSpeciesId} onAffectionTick={registerAffectionTick} />
-      {updateNoticeOpen && (
+      {needsStarterChoice && (
+        <div className="starter-choice-backdrop" role="dialog" aria-modal="true" aria-label="나만의 콩떡이 고르기">
+          <section className="starter-choice">
+            <span className="update-notice-kicker">처음 오셨나요?</span>
+            <strong>나만의 콩떡이를 골라보세요</strong>
+            <p>한 친구를 골라 함께 시작해요. 다른 콩떡이는 미션과 달성도로 만날 수 있어요.</p>
+            <div className="starter-choice-grid">
+              {STARTER_CHOICES.map((speciesId) => {
+                const item = shopItems.find((entry) => entry.speciesId === speciesId);
+                return (
+                  <button type="button" key={speciesId} onClick={() => { playSoftTap(); chooseStarterSpecies(speciesId); setActiveSpeciesId(speciesId); }}>
+                    <span className="mbti-tag">{item?.mbti}</span>
+                    <strong>{MALANG_SPECIES[speciesId].displayName}</strong>
+                    <span>{item?.description}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        </div>
+      )}
+      {completedMissionTitles.length > 0 && (
+        <div className="mission-toast" role="status" aria-live="polite">
+          <span>미션 완료! {completedMissionTitles.join(", ")} 달성도가 올랐어요.</span>
+          <button type="button" onClick={dismissMissionToast} aria-label="미션 알림 닫기">×</button>
+        </div>
+      )}
+      {updateNoticeOpen && !needsStarterChoice && (
         <div className="update-notice-backdrop" role="dialog" aria-modal="true" aria-label="콩떡이 이용 안내">
           <section className="update-notice">
             <span className="update-notice-kicker">처음 오셨나요?</span>
@@ -447,12 +506,6 @@ export default function App() {
           </span>
         </div>
       )}
-      {nextUnlockTarget && (
-        <div className="affection-indicator" aria-live="polite">
-          <span>다음 말랑이: {MALANG_SPECIES[nextUnlockTarget].displayName} · 친밀도 {affectionPercent}%</span>
-          <span className="affection-bar" aria-hidden="true"><span style={{ width: affectionPercent + "%" }} /></span>
-        </div>
-      )}
       {hapticNoticeOpen && (
         <div className="haptic-notice-backdrop" role="dialog" aria-modal="true" aria-label="진동 안내">
           <section className="haptic-notice">
@@ -474,7 +527,7 @@ export default function App() {
           <section className="preview-info">
             <strong>{previewItem.name} 광고 체험</strong>
             <span>광고를 끝까지 보면 5분 동안 미리 만져볼 수 있어요.</span>
-            <p>친밀도를 쌓으면 광고 없이도 만날 수 있어요.</p>
+            <p>달성도를 채우면 광고 없이도 만날 수 있어요.</p>
             <button type="button" onClick={closePreviewInfo}>알겠어요</button>
           </section>
         </div>
@@ -494,8 +547,8 @@ export default function App() {
       {affectionIntroOpen && (
         <div className="affection-intro-backdrop" role="dialog" aria-modal="true" aria-label="친밀도 안내">
           <section className="affection-intro">
-            <strong>친밀도가 자라나요</strong>
-            <span>콩떡이를 만지는 동안 친밀도가 올라가요. 누르기만 하지 말고 잡아당기고, 쭉 늘리고, 두 손가락으로 돌려보면서 다양하게 만져보세요!</span>
+            <strong>달성도가 자라나요</strong>
+            <span>콩떡이를 만지는 동안 집중 중인 친구의 달성도가 올라가요. 오늘의 미션과 진행률은 아래 달성도 탭에서 볼 수 있어요.</span>
             <button type="button" onClick={closeAffectionIntro}>알겠어요</button>
           </section>
         </div>
@@ -529,6 +582,7 @@ export default function App() {
         <nav className="quick-dock" aria-label="빠른 메뉴">
           <button type="button" onClick={() => { openMenu(); setActiveSection("collection"); }}>보관함</button>
           <button type="button" onClick={() => { openMenu(); setActiveSection("shop"); }}>도감</button>
+          <button type="button" onClick={() => { openMenu(); setActiveSection("progress"); }}>달성도</button>
           <button type="button" onClick={() => { openMenu(); setActiveSection("settings"); }}>설정</button>
         </nav>
       )}
@@ -695,6 +749,62 @@ export default function App() {
                 </button>
               </div>
             </section>
+          )}
+
+          {activeSection === "progress" && (
+            <div className="shop-preview" aria-label="달성도">
+              <div className="shop-preview-header">
+                <strong>달성도</strong>
+                <span>{ownedSpecies.length}종과 함께하고 있어요 · 미션과 놀이로 채우면 해금돼요</span>
+              </div>
+              {adNotice && <p className="ad-notice" role="status" aria-live="polite">{adNotice}</p>}
+              <section className="mission-panel" aria-label="오늘의 미션">
+                <strong>오늘의 미션</strong>
+                <span>오늘 놀아준 시간 {Math.floor(daily.playMs / 60_000)}분 {Math.floor((daily.playMs % 60_000) / 1000)}초 · 보상은 집중 중인 콩떡이에게 가요</span>
+                {DAILY_MISSIONS.map((mission) => {
+                  const done = daily.claimedMissionIds.includes(mission.id);
+                  const percent = Math.min(100, Math.round((daily.playMs / mission.goalPlayMs) * 100));
+                  return (
+                    <div className="mission-row" key={mission.id}>
+                      <span>{done ? "완료" : "진행 중"} · {mission.title} (+{mission.rewardPercent}%)</span>
+                      <span className="affection-bar" aria-hidden="true"><span style={{ width: percent + "%" }} /></span>
+                    </div>
+                  );
+                })}
+              </section>
+              <div className="shop-preview-list">
+                {getUnlockQueue(ownedSpecies).map((speciesId) => {
+                  const percent = Math.floor(progressMap[speciesId] ?? 0);
+                  const boostsLeft = AD_BOOST_DAILY_LIMIT - adBoostsUsedToday(daily, speciesId);
+                  const item = shopItems.find((entry) => entry.speciesId === speciesId);
+                  return (
+                    <article className={focusSpecies === speciesId ? "shop-preview-card rented" : "shop-preview-card"} key={speciesId}>
+                      <div className="shop-preview-copy">
+                        <div className="shop-preview-meta">
+                          <div className="shop-preview-tags"><span className="mbti-tag">{item?.mbti}</span></div>
+                          <em>{focusSpecies === speciesId ? "집중 중" : "달성도 " + percent + "%"}</em>
+                        </div>
+                        <strong>{MALANG_SPECIES[speciesId].displayName} · {percent}%</strong>
+                        <span className="affection-bar" aria-hidden="true"><span style={{ width: percent + "%" }} /></span>
+                        <p>{item?.description}</p>
+                      </div>
+                      <div className="shop-preview-actions">
+                        <button type="button" disabled={focusSpecies === speciesId} onClick={() => { playSoftTap(); selectFocusSpecies(speciesId); }}>
+                          {focusSpecies === speciesId ? "집중 중" : "이 콩떡이에 집중"}
+                        </button>
+                        <button type="button" disabled={adLoadingSpeciesId !== null || boostsLeft <= 0} onClick={() => handleAdBoost(speciesId)}>
+                          {adLoadingSpeciesId === speciesId ? "광고 불러오는 중…" : boostsLeft > 0 ? `광고 보고 +${AD_BOOST_PERCENT}% (오늘 ${boostsLeft}번 남음)` : "오늘 광고 부스트 완료"}
+                        </button>
+                        <button type="button" disabled={adLoadingSpeciesId !== null} onClick={() => item && handleWatchAd(item)}>
+                          광고 보고 5분 체험하기
+                        </button>
+                      </div>
+                    </article>
+                  );
+                })}
+                {getUnlockQueue(ownedSpecies).length === 0 && <p>모든 콩떡이와 함께하고 있어요!</p>}
+              </div>
+            </div>
           )}
 
           {activeSection === "shop" && (
