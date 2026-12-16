@@ -24,8 +24,9 @@ import potatoField from "./assets/potato-field-painted.webp";
 import sauna from "./assets/sauna-background-painted.webp";
 import sky from "./assets/sky-background-painted.webp";
 import crystalSanctum from "./assets/toast-kitchen-background-painted.webp";
+import { BACKGROUND_IMAGES_V2 } from "./backgroundImagesV2";
 
-export const BACKGROUND_IMAGES: Record<string, string> = {
+const LEGACY_BACKGROUND_IMAGES: Record<string, string> = {
   amusementPark,
   bakery,
   sea,
@@ -47,6 +48,13 @@ export const BACKGROUND_IMAGES: Record<string, string> = {
   sauna,
   sky,
   crystalSanctum,
+};
+
+// 콩떡마을 세계관 v2 배경이 캐릭터별 추천 배경(16종)과 기본 배경을 덮는다.
+// 나머지 선택 배경(도넛가게·놀이동산 등)은 기존 페인팅 자산을 유지한다.
+export const BACKGROUND_IMAGES: Record<string, string> = {
+  ...LEGACY_BACKGROUND_IMAGES,
+  ...BACKGROUND_IMAGES_V2,
 };
 
 const preloaded = new Set<string>();

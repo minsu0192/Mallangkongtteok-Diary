@@ -20,8 +20,30 @@ const HIGHLIGHT_DIR = new THREE.Vector3(-0.35, 0.32, 0.9).normalize();
 const DEFAULT_COLOR_INNER = "#f3d2a0";
 const DEFAULT_COLOR_MID = "#c98d56";
 const DEFAULT_COLOR_OUTER = "#a3663d";
-const SPHERE_WIDTH_SEGMENTS = 56;
-const SPHERE_HEIGHT_SEGMENTS = 36;
+const SPHERE_WIDTH_SEGMENTS = 64;
+const SPHERE_HEIGHT_SEGMENTS = 44;
+
+/**
+ * 3D 일러스트 시안(design-board-v1) 기준 동물 3종의 반폭 프로필.
+ * t = 정규화 높이(-1 바닥 ~ +1 정수리). 반환값은 xScale 적용 전
+ * 반폭 배율(최대 약 0.97)이다.
+ *
+ * 시안의 핵심은 한 덩어리 달걀이 아니라 "큰 머리 + 목 잘록 +
+ * 작은 몸통"의 두 단 실루엣이다(곰돌이는 약하게). 머리 최대폭이
+ * 몸통보다 약 13% 넓고, 목(t≈0)에서 한 번 좁아졌다가 배에서
+ * 다시 넓어진다. 달토끼는 목도리가 이 잘록한 목에 앉는다.
+ */
+export function plushHalfWidth(silhouette: "bear" | "cat" | "bunny", t: number): number {
+  const head = silhouette === "bear" ? 1.0 : silhouette === "cat" ? 1.0 : 1.02;
+  const body = silhouette === "bear" ? 0.92 : silhouette === "cat" ? 0.89 : 0.9;
+  const pinch = silhouette === "bear" ? 0.05 : silhouette === "cat" ? 0.055 : 0.08;
+  let k = body + (head - body) * THREE.MathUtils.smoothstep(t, -0.05, 0.45);
+  k -= pinch * Math.exp(-Math.pow((t - 0.02) / 0.16, 2));
+  k *= 1 - (silhouette === "bear" ? 0.16 : 0.1) * THREE.MathUtils.smoothstep(t, 0.55, 1);
+  const fullnessCoef = silhouette === "bear" ? 0.72 : 0.56;
+  const fullness = Math.min(1.15, Math.sqrt(Math.max(0.14, 1 - fullnessCoef * t * t)) / Math.sqrt(Math.max(0.14, 1 - t * t)));
+  return k * fullness * Math.sqrt(Math.max(0, 1 - t * t));
+}
 
 export interface MalangGeometryColors {
   inner: string;
@@ -39,7 +61,7 @@ export interface MalangGeometryShape {
   /** 표면 wobble(감자 특유의 울퉁불퉁함) 강도 배율. 0에 가까울수록 매끈한 반죽 표면이 된다. */
   wobbleScale: number;
   /** 종 전용 실루엣. */
-  silhouette?: "round" | "croissant" | "peach" | "choux" | "creamPuff" | "soap" | "raindropCake" | "cloud" | "apple" | "cottonCandy" | "donut" | "dog" | "cat" | "gyoza" | "friedEgg" | "hotteok";
+  silhouette?: "round" | "croissant" | "peach" | "choux" | "creamPuff" | "soap" | "raindropCake" | "cloud" | "apple" | "cottonCandy" | "donut" | "dog" | "cat" | "bear" | "gyoza" | "friedEgg" | "hotteok" | "bunny";
   /** surface pattern baked into the deforming mesh. */
   surfacePattern?: "melonBread" | "chouxCracks";
 }
@@ -294,12 +316,12 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
       newX = horizontal * radius * xScale;
       newY = THREE.MathUtils.lerp(sealedBottom, archedTop, verticalT) * radius * ySquash + pleatFold * radius;
       newZ = (z / radius) * radius * (0.34 + fillingBulge * 0.56 + ridgeMask * 0.09) * endPinch;
-    } else if (silhouette === "dog" || silhouette === "cat") {
+    } else if (silhouette === "dog") {
       const earSide = Math.sign(normalizedX || 1);
-      const earCenterX = silhouette === "dog" ? 0.62 : 0.57;
-      const earCenterY = silhouette === "dog" ? 0.58 : 0.56;
-      const earWidth = silhouette === "dog" ? 0.3 : 0.34;
-      const earHeight = silhouette === "dog" ? 0.3 : 0.35;
+      const earCenterX = 0.62;
+      const earCenterY = 0.58;
+      const earWidth = 0.3;
+      const earHeight = 0.3;
       const earInfluence = Math.exp(
         -Math.pow((Math.abs(normalizedX) - earCenterX) / earWidth, 2)
         -Math.pow((normalizedY - earCenterY) / earHeight, 2)
@@ -307,14 +329,11 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
       // Keep the compact X axis, but avoid a narrow side bulge that reads as
       // protruding cheekbones. A tiny, broad lower-face easing preserves a
       // round silhouette without creating visible lobes on either side.
-      const cheekAmount = silhouette === "dog" ? 0.018 : 0.024;
+      const cheekAmount = 0.018;
       const cheek = 1 + cheekAmount * Math.exp(-Math.pow((normalizedY + 0.12) / 0.58, 2));
-      const crownDip = silhouette === "cat"
-        ? Math.exp(-Math.pow(normalizedX / 0.38, 2)) * THREE.MathUtils.smoothstep(normalizedY, 0.3, 0.9) * 0.22
-        : 0;
-      newX = normalizedX * radius * xScale * cheek + earSide * radius * earInfluence * (silhouette === "dog" ? 0.12 : 0.18);
-      newY = (normalizedY - crownDip) * radius * ySquash + earInfluence * radius * (silhouette === "dog" ? 0.34 : 0.38);
-      newZ = (z / radius) * radius * ((silhouette === "dog" ? 0.84 : 0.95) - earInfluence * 0.06);
+      newX = normalizedX * radius * xScale * cheek + earSide * radius * earInfluence * 0.12;
+      newY = normalizedY * radius * ySquash + earInfluence * radius * 0.34;
+      newZ = (z / radius) * radius * (0.84 - earInfluence * 0.06);
     } else if (silhouette === "friedEgg") {
       const planarRadius = Math.hypot(normalizedX, normalizedY);
       const yolkDome = Math.exp(-Math.pow(planarRadius / 0.46, 4));
@@ -330,6 +349,21 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
       newX = normalizedX * radius * xScale * roundOutline;
       newY = normalizedY * radius * ySquash * roundOutline;
       newZ = (z / radius) * radius * (0.39 + broadPuff * 0.035 - edge * 0.075 + griddleRelief);
+    } else if (silhouette === "bear" || silhouette === "cat" || silhouette === "bunny") {
+      // 3D 일러스트 시안의 두 단 실루엣: 큰 머리 + 잘록한 목 + 작은
+      // 몸통. 반폭은 plushHalfWidth가 정하고, 여기서는 구의 가로
+      // 분포(normalizedX, z/radius)를 그 반폭에 맞게 스케일한다.
+      const t = normalizedY;
+      const halfWidth = plushHalfWidth(silhouette, t);
+      const ringRadius = Math.sqrt(Math.max(0.0001, 1 - t * t));
+      const widthScale = (halfWidth / ringRadius) * wobble;
+      let bodyY = t;
+      if (bodyY < -0.82) bodyY = -0.82 + (bodyY + 0.82) * 0.55;
+      if (bodyY > 0.9) bodyY = 0.9 + (bodyY - 0.9) * 0.85;
+      newX = normalizedX * radius * xScale * widthScale;
+      newY = bodyY * radius * ySquash;
+      // 깊이는 폭보다 살짝 얕게(시안의 피규어 깊이감).
+      newZ = (z / radius) * radius * widthScale * 0.9;
     } else if (silhouette === "cloud" || silhouette === "peach") {
       const planarRadius = Math.hypot(normalizedX, normalizedY);
       const outlineAngle = Math.atan2(normalizedY, normalizedX);

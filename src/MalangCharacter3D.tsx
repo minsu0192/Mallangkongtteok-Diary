@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { buildMalangGeometry } from "./game/softbody3d/buildMalangGeometry";
+import { buildMalangGeometry, plushHalfWidth } from "./game/softbody3d/buildMalangGeometry";
 import { MalangSoftBody3D } from "./game/softbody3d/MalangSoftBody3D";
 import { pointerToWorldRay, raycastProxySphere, intersectPlaneZ, type Ray } from "./game/softbody3d/proxyRaycast";
 import { MalangFaceTexture } from "./game/softbody3d/faceTexture";
+import { applyPlushDeformation, type PlushParts } from "./game/softbody3d/plushParts";
+import { buildDedicatedModel, type DedicatedKind, type DedicatedModel } from "./game/softbody3d/dedicatedModels";
 import { platformBridge, type HapticStyle } from "./platformBridge";
 import { MALANG_SPECIES, DEFAULT_SPECIES_ID, type MalangSpeciesId, type SpeechMood, REPEAT_REACTIONS } from "./malangSpecies";
 import { soundEngine, type SoundCue } from "./soundEngine";
@@ -89,11 +91,19 @@ function timeGreetingMood(): SpeechMood {
 interface MalangCharacter3DProps {
   speciesId?: MalangSpeciesId;
   onAffectionTick?: (deltaMs: number) => void;
+  /** Pause physics/rendering while a menu or dialog covers the character. */
+  paused?: boolean;
 }
 
-export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAffectionTick }: MalangCharacter3DProps) {
+export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAffectionTick, paused = false }: MalangCharacter3DProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const onAffectionTickRef = useRef(onAffectionTick);
+  const pausedRef = useRef(paused);
+  const resumeLoopRef = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    pausedRef.current = paused;
+    if (!paused) resumeLoopRef.current?.();
+  }, [paused]);
   useEffect(() => {
     onAffectionTickRef.current = onAffectionTick;
   }, [onAffectionTick]);
@@ -102,11 +112,12 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
   const [webglFailed, setWebglFailed] = useState(false);
   const [retryNonce, setRetryNonce] = useState(0);
   const [perfSnapshot, setPerfSnapshot] = useState<PerfSnapshot | null>(null);
+  const keyboardPressRef = useRef<(() => void) | null>(null);
   const species = MALANG_SPECIES[speciesId];
   const isWaterMochi = speciesId === "waterMochi";
   const isCloud = speciesId === "cloud";
   const isSoap = speciesId === "soap";
-  const displayScale = speciesId === "beachBall" ? 0.88 : isWaterMochi ? 0.94 : isCloud ? 0.94 : isSoap ? 0.82 : speciesId === "custard" ? 0.84 : speciesId === "chocolateIceCream" ? 1.08 : speciesId === "rocket" ? 0.5 : 1;
+  const displayScale = speciesId === "beachBall" ? 0.88 : isWaterMochi ? 0.94 : isCloud ? 0.94 : isSoap ? 0.82 : speciesId === "custard" ? 0.84 : speciesId === "chocolateIceCream" ? 0.88 : speciesId === "donut" ? 0.87 : speciesId === "rocket" ? 0.5 : speciesId === "fullMoon" ? 0.79 : 1;
   const proxySphereRadius = BLOB_RADIUS * 1.06 * Math.max(species.geometryShape.xScale, 1) * displayScale;
   const interaction = species.interaction;
   const arcadeLaunch = species.arcadeLaunch;
@@ -148,7 +159,8 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       speechId += 1;
       setSpeech({ id: speechId, text });
       if (speechTimer !== null) window.clearTimeout(speechTimer);
-      speechTimer = window.setTimeout(() => setSpeech(null), 1450);
+      // Longer lines stay up long enough to read (approx. 90ms per character).
+    speechTimer = window.setTimeout(() => setSpeech(null), clamp(1400 + text.length * 90, 1800, 4200));
     };
     const showSpeech = (mood: SpeechMood, now = performance.now(), force = false) => {
       repeatedSpeechMoodCount = lastSpeechMood === mood ? repeatedSpeechMoodCount + 1 : 1;
@@ -164,7 +176,8 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       showSpeechText(text, now, force);
     };
 
-    window.setTimeout(() => showSpeech(timeGreetingMood(), performance.now(), true), 420);
+    const greetingTimer = window.setTimeout(() => showSpeech(timeGreetingMood(), performance.now(), true), 420);
+    keyboardPressRef.current = () => showSpeech("press", performance.now(), true);
 
     const renderer = (() => {
       try {
@@ -200,23 +213,25 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     const hemiLight = new THREE.HemisphereLight(0xfff8f0, 0x6b4a34, 0.78);
     scene.add(hemiLight);
 
-    const build = buildMalangGeometry(BLOB_RADIUS, ICOSAHEDRON_DETAIL, species.geometryColors, species.geometryShape);
+    const dedicatedKind: DedicatedKind | null = speciesId === "fullMoon" ? "bunny" : speciesId === "chocolateIceCream" ? "bear" : speciesId === "donut" ? "cat" : null;
+    const dedicated: DedicatedModel | null = dedicatedKind ? buildDedicatedModel(dedicatedKind) : null;
+    const build = dedicated ? dedicated.body : buildMalangGeometry(BLOB_RADIUS, ICOSAHEDRON_DETAIL, species.geometryColors, species.geometryShape);
     const baseColors = Float32Array.from(build.geometry.attributes.color.array as Float32Array);
 
     const faceTexture = new MalangFaceTexture(species.facePalette);
     const material = new THREE.MeshPhysicalMaterial({
       vertexColors: true,
-      roughness: isWaterMochi ? 0.08 : isCloud ? 0.68 : speciesId === "beachBall" ? 0.28 : 0.46,
+      roughness: isWaterMochi ? 0.08 : isCloud ? 0.68 : speciesId === "beachBall" ? 0.28 : (speciesId === "fullMoon" || speciesId === "chocolateIceCream" || speciesId === "donut") ? 0.58 : 0.46,
       metalness: 0,
-      clearcoat: isWaterMochi ? 1 : speciesId === "beachBall" ? 0.42 : 0.72,
-      clearcoatRoughness: isWaterMochi ? 0.04 : speciesId === "beachBall" ? 0.16 : 0.24,
+      clearcoat: isWaterMochi ? 1 : speciesId === "beachBall" ? 0.42 : (speciesId === "fullMoon" || speciesId === "chocolateIceCream" || speciesId === "donut") ? 0.32 : 0.72,
+      clearcoatRoughness: isWaterMochi ? 0.04 : speciesId === "beachBall" ? 0.16 : (speciesId === "fullMoon" || speciesId === "chocolateIceCream" || speciesId === "donut") ? 0.55 : 0.24,
       transparent: isWaterMochi,
       opacity: isWaterMochi ? 0.68 : 1,
       transmission: isWaterMochi ? 0.22 : 0,
       thickness: isWaterMochi ? 0.7 : 0,
-      emissive: speciesId === "beachBall" ? "#dffaff" : speciesId === "fullMoon" ? "#ffe9a0" : "#000000",
-      emissiveIntensity: speciesId === "beachBall" ? 0.18 : speciesId === "fullMoon" ? 0.2 : 0,
-      map: faceTexture.texture,
+      emissive: speciesId === "beachBall" ? "#dffaff" : "#000000",
+      emissiveIntensity: speciesId === "beachBall" ? 0.18 : 0,
+      map: dedicated ? undefined : faceTexture.texture,
       side: THREE.DoubleSide
     });
     material.onBeforeCompile = (shader) => {
@@ -254,10 +269,16 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     let clockHammer: THREE.Mesh | null = null;
     let clockLeftFoot: THREE.Mesh | null = null;
     let clockRightFoot: THREE.Mesh | null = null;
+    // Bear/cat plush parts share the body's deformation ratios exactly
+    // like the bunny parts (see applyPlushDeformation).
+    let plushParts: PlushParts | null = null;
+    let plushExtremeVertices: number[] = [];
+    let plushRestSpread = { width: 1, height: 1, depth: 1 };
     const rabbitParticles: Array<{ object: THREE.Group; born: number; velocity: THREE.Vector3 }> = [];
     const heartParticles: Array<{ sprite: THREE.Sprite; born: number; velocity: THREE.Vector3 }> = [];
     let rabbitCursor = 0;
     let nextRabbitAt = 0;
+    let nextIdleRabbitAt = performance.now() + 6000;
     // Camera is orthographic (see below), so animating a rabbit's z from
     // behind the moon's disc to in front of it — at a fixed rim XY — pops it
     // into view via z-buffer occlusion alone, with no XY/scale distortion.
@@ -386,6 +407,28 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       clockLeftFoot = new THREE.Mesh(footG, metalM);
       clockRightFoot = new THREE.Mesh(footG, metalM);
     }
+    if (dedicated) {
+      plushParts = dedicated.parts;
+      accessoryGeometries.push(...plushParts.geometries);
+      accessoryMaterials.push(...plushParts.materials);
+      for (const local of plushParts.bodyLocal) mesh.add(local);
+      let leftV = 0, rightV = 0, topV = 0, bottomV = 0, frontV = 0, backV = 0;
+      for (let i = 1; i < build.vertexCount; i += 1) {
+        const o = i * 3;
+        if (build.restPositions[o] < build.restPositions[leftV * 3]) leftV = i;
+        if (build.restPositions[o] > build.restPositions[rightV * 3]) rightV = i;
+        if (build.restPositions[o + 1] > build.restPositions[topV * 3 + 1]) topV = i;
+        if (build.restPositions[o + 1] < build.restPositions[bottomV * 3 + 1]) bottomV = i;
+        if (build.restPositions[o + 2] > build.restPositions[frontV * 3 + 2]) frontV = i;
+        if (build.restPositions[o + 2] < build.restPositions[backV * 3 + 2]) backV = i;
+      }
+      plushExtremeVertices = [leftV, rightV, topV, bottomV, frontV, backV];
+      plushRestSpread = {
+        width: Math.max(0.001, build.restPositions[rightV * 3] - build.restPositions[leftV * 3]),
+        height: Math.max(0.001, build.restPositions[topV * 3 + 1] - build.restPositions[bottomV * 3 + 1]),
+        depth: Math.max(0.001, build.restPositions[frontV * 3 + 2] - build.restPositions[backV * 3 + 2])
+      };
+    }
     const surfaceAttachments: Array<{ object: THREE.Object3D; vertex: number; lift: number; baseScale: THREE.Vector3; orientationOffset: THREE.Quaternion }> = [];
     const attachToSurface = (object: THREE.Object3D, anchor: THREE.Vector3, lift: number) => {
       let closest = 0;
@@ -412,6 +455,9 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     if (rocketLeftFin) attachToSurface(rocketLeftFin, new THREE.Vector3(-0.64, -0.9, 0), 0.08);
     if (rocketRightFin) attachToSurface(rocketRightFin, new THREE.Vector3(0.64, -0.9, 0), 0.08);
     if (rocketFlame) attachToSurface(rocketFlame, new THREE.Vector3(0, -1.3, 0), 0.42);
+    if (plushParts) {
+      for (const part of plushParts.anchors) attachToSurface(part.object, part.anchor, part.lift);
+    }
     if (species.accessory === "leaf") {
       // Rebuild the peach topper from dedicated beveled shapes instead of a
       // stretched sphere, matching the reference icon silhouette.
@@ -637,6 +683,13 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         const pressed = physics.pressDepth[attachment.vertex] / Math.max(0.001, physics.getMaxDeformation());
         attachment.object.scale.copy(attachment.baseScale).multiplyScalar(1 - Math.min(0.16, pressed * 0.16));
       }
+      if (plushParts && plushExtremeVertices.length === 6) {
+        const [leftV, rightV, topV, bottomV, frontV, backV] = plushExtremeVertices;
+        const widthRatio = clamp((positions[rightV * 3] - positions[leftV * 3]) / plushRestSpread.width, 0.5, 1.7);
+        const heightRatio = clamp((positions[topV * 3 + 1] - positions[bottomV * 3 + 1]) / plushRestSpread.height, 0.42, 1.6);
+        const depthRatio = clamp((positions[frontV * 3 + 2] - positions[backV * 3 + 2]) / plushRestSpread.depth, 0.5, 1.7);
+        applyPlushDeformation(plushParts, widthRatio, heightRatio, depthRatio);
+      }
     };
 
 
@@ -717,11 +770,12 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
 
 
     const pointerDown = (event: PointerEvent) => {
+      if (pausedRef.current) return;
       event.preventDefault();
       void soundEngine.unlock();
       const voiceNow = event.timeStamp || performance.now();
       if (speciesId === "clock") soundEngine.playAlarm();
-      const characterVoiceReady = speciesId === "donut" && voiceNow - lastCharacterVoiceAt >= 450;
+      const characterVoiceReady = voiceNow - lastCharacterVoiceAt >= 900;
       if (characterVoiceReady) {
         lastCharacterVoiceAt = voiceNow;
         soundEngine.playCharacterVoice(speciesId, event.pressure >= 0.72);
@@ -861,6 +915,14 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     let lastTime = 0;
 
     const tick = (now: number) => {
+      if (pausedRef.current || document.hidden) {
+        // Menu/dialog open or app backgrounded: stop the loop entirely
+        // (physics + vertex normals + render) to save battery and heat.
+        // resumeLoop / visibilitychange restarts it; dt is clamped on resume.
+        frameHandle = null;
+        lastTickAt = null;
+        return;
+      }
       const frameStart = performance.now();
       const dt = clamp((now - lastTime) / 1000 || 0.016, 0.001, 0.022);
       lastTime = now;
@@ -1087,10 +1149,12 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         }
       }
       if (speciesId === "fullMoon" && rabbitParticles.length > 0) {
-        if ((linearVelocity.length() > BLOB_RADIUS * 0.24 || activeGrabs.length > 0) && now >= nextRabbitAt) {
+        // 대기 중에도 6~9초마다 토끼 한 마리가 빼꼼 인사한다(소리 없음).
+        const idlePeek = activeGrabs.length === 0 && linearVelocity.length() <= BLOB_RADIUS * 0.24 && now >= nextIdleRabbitAt;
+        if (((linearVelocity.length() > BLOB_RADIUS * 0.24 || activeGrabs.length > 0) && now >= nextRabbitAt) || idlePeek) {
           const rabbit = rabbitParticles[rabbitCursor % rabbitParticles.length]; rabbitCursor += 1; rabbit.born = now;
           rabbit.object.visible = true;
-          soundEngine.playRabbitPop();
+          if (!idlePeek) soundEngine.playRabbitPop();
           // Spawn on the moon's rim, biased to the upper ~250° arc (top +
           // both sides, never straight below), so each rabbit visibly hops
           // out from behind a specific point on the disc's edge.
@@ -1102,6 +1166,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
           );
           rabbit.velocity.set(Math.cos(angle) * (0.35 + Math.random() * 0.35), 0.55 + Math.random() * 0.5, 0);
           nextRabbitAt = now + 140;
+          if (idlePeek) nextIdleRabbitAt = now + 6000 + Math.random() * 3000;
         }
         for (const rabbit of rabbitParticles) {
           if (!rabbit.object.visible) continue;
@@ -1328,6 +1393,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
           bubble.mesh.scale.setScalar(bubble.baseScale * (1 + life * 0.48));
         }
       }
+      dedicated?.setExpression(clamp(maxPress - 0.3, 0, 1), clamp(stretchPull - 0.5, 0, 1));
       faceTexture.update({
         pressMood: speciesId === "fullMoon" ? 0.2 + (Math.sin(now / 900) + 1) * 0.32 : clamp(maxPress - 0.45, 0, 1),
         activeStretch,
@@ -1369,6 +1435,25 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       frameHandle = requestAnimationFrame(tick);
     };
 
+    const resumeLoop = () => {
+      if (frameHandle === null && !pausedRef.current && !document.hidden) {
+        lastTime = performance.now();
+        frameHandle = requestAnimationFrame(tick);
+      }
+    };
+    resumeLoopRef.current = resumeLoop;
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        // Silence BGM/ambience while backgrounded; unlock() on next touch
+        // (or resumeAfterAd) brings audio back.
+        soundEngine.suspendForAd();
+      } else {
+        soundEngine.resumeAfterAd();
+        resumeLoop();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+
     resize();
     window.addEventListener("resize", resize);
     canvas.addEventListener("pointerdown", pointerDown);
@@ -1385,6 +1470,10 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         onAffectionTickRef.current?.(engagementAccumMs);
         engagementAccumMs = 0;
       }
+      window.clearTimeout(greetingTimer);
+      keyboardPressRef.current = null;
+      resumeLoopRef.current = null;
+      document.removeEventListener("visibilitychange", onVisibilityChange);
       canvas.removeEventListener("webglcontextlost", onWebglContextLost);
       window.removeEventListener("resize", resize);
       canvas.removeEventListener("pointerdown", pointerDown);
@@ -1400,8 +1489,19 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       build.geometry.dispose();
       material.dispose();
       accessoryGeometries.forEach((geometry) => geometry.dispose());
-      accessoryMaterials.forEach((accessoryMaterial) => accessoryMaterial.dispose());
+      accessoryMaterials.forEach((accessoryMaterial) => {
+        const m = accessoryMaterial as THREE.MeshStandardMaterial;
+        m.map?.dispose();
+        accessoryMaterial.dispose();
+      });
+      scene.traverse((obj) => {
+        const mesh = obj as THREE.Mesh;
+        if (mesh.geometry) mesh.geometry.dispose();
+        const mats = Array.isArray(mesh.material) ? mesh.material : mesh.material ? [mesh.material] : [];
+        mats.forEach((mat) => { (mat as THREE.MeshStandardMaterial).map?.dispose(); mat.dispose(); });
+      });
       renderer.dispose();
+      renderer.forceContextLoss();
     };
   }, [retryNonce]);
 
@@ -1434,7 +1534,16 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       <canvas
         ref={canvasRef}
         className="softbody-canvas"
-        aria-label="꾹 누르고 쭈우욱 잡아당기고 두 손가락으로 돌릴 수 있는 말랑말랑 콩떡이"
+        tabIndex={0}
+        role="button"
+        aria-label="말랑말랑 콩떡이. 꾹 누르고 쭈우욱 잡아당기고 두 손가락으로 돌릴 수 있어요. 스페이스 키를 눌러도 반응해요"
+        onKeyDown={(event) => {
+          if (event.repeat || (event.key !== " " && event.key !== "Enter")) return;
+          event.preventDefault();
+          platformBridge.haptic?.("medium");
+          soundEngine.play("press", { intensity: 0.7, speciesId });
+          keyboardPressRef.current?.();
+        }}
       />
     </>
   );

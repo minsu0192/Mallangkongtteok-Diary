@@ -3,6 +3,9 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
 import ErrorBoundary from "./ErrorBoundary";
+// Gaegu (SIL OFL 1.1) bundled via Fontsource: unicode-range subsets, no CDN.
+import "@fontsource/gaegu/400.css";
+import "@fontsource/gaegu/700.css";
 import "./styles.css";
 
 Sentry.init({

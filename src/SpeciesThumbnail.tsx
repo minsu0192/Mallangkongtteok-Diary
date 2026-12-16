@@ -1,0 +1,27 @@
+import { MALANG_SPECIES, type MalangSpeciesId } from "./malangSpecies";
+import { SPECIES_THUMBNAIL_IMAGES } from "./speciesThumbnailImages";
+
+/**
+ * 종별 단독 수채화 일러스트 썸네일 (320px WebP).
+ * 캐릭터 전신이 여백 안에 들어 있어 카드에서 잘리지 않는다.
+ * 달토끼는 기존 디자인(하얀 토끼 + 이마 초승달 + 분홍 목도리) 유지.
+ */
+export default function SpeciesThumbnail({
+  speciesId,
+  locked = false,
+  className = "",
+}: {
+  speciesId: MalangSpeciesId;
+  locked?: boolean;
+  className?: string;
+}) {
+  return (
+    <img
+      className={`species-thumbnail${locked ? " locked" : ""} ${className}`.trim()}
+      src={SPECIES_THUMBNAIL_IMAGES[speciesId]}
+      alt={MALANG_SPECIES[speciesId].displayName}
+      draggable={false}
+      style={{ objectFit: "cover", borderRadius: "28%" }}
+    />
+  );
+}
