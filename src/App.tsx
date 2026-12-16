@@ -12,7 +12,6 @@ import SpeciesThumbnail from "./SpeciesThumbnail";
 import { getNotificationConsent, isNotificationConfigured, requestNotificationConsent } from "./notificationBridge";
 import { preloadBackground, preloadBackgroundsWhenIdle } from "./backgrounds";
 import { ACHIEVEMENTS, VILLAGE_RECORDS, displayTitle, jarProgress, myRecordRank } from "./starCandy";
-import { openStarCandyLeaderboard } from "./leaderboardBridge";
 
 type MenuSection = "collection" | "shop" | "progress" | "settings";
 type ItemSort = "mbti" | "name" | "owned";
@@ -189,7 +188,6 @@ export default function App() {
     dismissStarToast,
     equipTitle
   } = useMalangProgress();
-  const [leaderboardNotice, setLeaderboardNotice] = useState<string | null>(null);
 
   useEffect(() => {
     if (updateNoticeOpen || needsStarterChoice) return;
@@ -992,17 +990,6 @@ export default function App() {
                     ? ` ${myRecordRank(starCandy.totalCandies).next!.name}까지 별사탕 ${myRecordRank(starCandy.totalCandies).next!.candies - starCandy.totalCandies + 1}개 남았어요.`
                     : " 마을 기록판 맨 위예요!"}
                 </span>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    playSoftTap();
-                    const opened = await openStarCandyLeaderboard();
-                    if (!opened) setLeaderboardNotice("전체 순위는 아직 준비 중이에요. 마을 기록판에서 먼저 모아봐요.");
-                  }}
-                >
-                  전체 순위 보기
-                </button>
-                {leaderboardNotice && <p className="ad-notice" role="status">{leaderboardNotice}</p>}
               </section>
               <div className="shop-preview-list">
                 {getUnlockQueue(ownedSpecies).map((speciesId) => {
