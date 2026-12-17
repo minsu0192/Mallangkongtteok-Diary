@@ -12,7 +12,7 @@ import SpeciesThumbnail from "./SpeciesThumbnail";
 import { getNotificationConsent, isNotificationConfigured, requestNotificationConsent } from "./notificationBridge";
 import { BACKGROUND_IMAGES, preloadBackground, preloadBackgroundsWhenIdle } from "./backgrounds";
 import { SPECIES_STORIES } from "./speciesStories";
-import { ACHIEVEMENTS, SEASON_STAMP_GOAL, STAMP_BOARD_SIZE, VILLAGE_RECORDS, canClaimStamp, displayTitle, jarProgress, luckySpeciesIndex, myRecordRank, seasonOf, wishCards } from "./starCandy";
+import { ACHIEVEMENTS, SEASON_STAMP_GOAL, STAMP_BOARD_SIZE, VILLAGE_RECORDS, canClaimStamp, displayTitle, jarProgress, luckySpeciesIndex, myRecordRank, myRecordTier, RECORD_TIERS, seasonOf, wishCards } from "./starCandy";
 import UnlockVideo from "./UnlockVideo";
 
 type MenuSection = "collection" | "shop" | "progress" | "settings";
@@ -146,6 +146,7 @@ export default function App() {
   const [hapticsOn, setHapticsOn] = useState(() => getHapticsEnabled());
   const [soundsOn, setSoundsOn] = useState(() => getSoundEnabled());
   const [musicOn, setMusicOn] = useState(() => getMusicEnabled());
+  const [progressChipOn, setProgressChipOn] = useState(() => safeStorageGet("mallangkong:progressChip") !== "off");
   const [hapticNoticeOpen, setHapticNoticeOpen] = useState(false);
   const [updateNoticeOpen, setUpdateNoticeOpen] = useState(() =>
     safeStorageGet(UPDATE_NOTICE_DISMISSED_KEY) !== "true"
@@ -293,6 +294,13 @@ export default function App() {
     prevFocusRef.current = { species: focusSpecies, percent: focusPercent };
   }, [focusSpecies, focusPercent]);
 
+  // 별사탕 알림은 X를 누르지 않아도 자동으로 사라진다.
+  useEffect(() => {
+    if (!starToast) return;
+    const timer = window.setTimeout(() => dismissStarToast(), 3500);
+    return () => window.clearTimeout(timer);
+  }, [starToast, dismissStarToast]);
+
   const rentalRemainingMs = rental ? Math.max(0, rental.expiresAt - now) : 0;
   const rentalRemainingLabel = (() => {
     const totalSeconds = Math.ceil(rentalRemainingMs / 1000);
@@ -392,7 +400,7 @@ export default function App() {
   const handleAdBoost = (speciesId: MalangSpeciesId) => {
     if (adLoadingSpeciesId) return;
     if (!adReady) { setAdNotice("광고를 준비하고 있어요. 잠시 후 다시 시도해 주세요."); adsBridge.preload(); return; }
-    if ((progressMap[speciesId] ?? 0) > 85) setAdNotice("달성도가 거의 다 찼어요. 광고 부스트 일부가 넘칠 수 있어요.");
+    if ((progressMap[speciesId] ?? 0) > 50) setAdNotice("달성도가 거의 다 찼어요. 광고 부스트 일부가 넘칠 수 있어요.");
     playSoftTap();
     setAdNotice(null);
     setAdLoadingSpeciesId(speciesId);
@@ -446,6 +454,13 @@ export default function App() {
     if (next) {
       void soundEngine.unlock().then(() => soundEngine.play("touch", { intensity: 0.42, speciesId: activeSpeciesId }));
     }
+  };
+
+  const toggleProgressChip = () => {
+    playSoftTap();
+    const next = !progressChipOn;
+    setProgressChipOn(next);
+    try { window.localStorage.setItem("mallangkong:progressChip", next ? "on" : "off"); } catch {}
   };
 
   const toggleMusic = () => {
@@ -809,7 +824,7 @@ export default function App() {
           </section>
         </div>
       )}
-      {!menuOpen && focusSpecies && !needsStarterChoice && (
+      {progressChipOn && !menuOpen && focusSpecies && !needsStarterChoice && (
         <button
           type="button"
           className="progress-chip"
@@ -951,6 +966,15 @@ export default function App() {
                   <span>{musicOn ? "ON" : "OFF"}</span>
                 </button>
               </div>
+              <div className="settings-row">
+                <div>
+                  <strong>진행 칩</strong>
+                  <span>메인 화면 왼쪽 위 달성도 퍼센트 칩을 보여요</span>
+                </div>
+                <button className={progressChipOn ? "toggle-button on" : "toggle-button"} type="button" onClick={toggleProgressChip} aria-pressed={progressChipOn}>
+                  <span>{progressChipOn ? "ON" : "OFF"}</span>
+                </button>
+              </div>
               {isNotificationConfigured() && (
               <div className="settings-row">
                 <div>
@@ -1005,7 +1029,7 @@ export default function App() {
                 <summary><strong>이용약관</strong></summary>
                 <p>말랑말랑 콩떡이는 캐릭터를 만지며 즐기는 힐링 미니앱입니다. 앱인토스는 만 19세 이상 이용자를 대상으로 제공됩니다.</p>
                 <p>보상형 광고는 이용자가 직접 선택해 시청하는 경우에만 재생되며, 보상은 광고 시청이 완료된 경우에만 지급됩니다. 광고 재고나 네트워크 사정에 따라 광고가 제공되지 않을 수 있으며, 이 경우에도 기본 기능은 이용할 수 있습니다.</p>
-                <p>기기 저장 데이터가 삭제되면 보유·달성도 등 기록이 복구되지 않을 수 있습니다. 광고 보상은 5분 체험 또는 달성도 +15%이며 일일 한도가 있습니다. 서비스 내용은 운영 사정에 따라 변경되거나 종료될 수 있습니다. 시행일: 2026년 12월 17일. 문의: minsu0192@naver.com</p>
+                <p>기기 저장 데이터가 삭제되면 보유·달성도 등 기록이 복구되지 않을 수 있습니다. 광고 보상은 5분 체험 또는 달성도 +50%이며 일일 한도가 있습니다. 서비스 내용은 운영 사정에 따라 변경되거나 종료될 수 있습니다. 시행일: 2026년 12월 17일. 문의: minsu0192@naver.com</p>
               </details>
               <details className="settings-row">
                 <summary><strong>오픈소스 라이선스</strong></summary>
@@ -1115,7 +1139,16 @@ export default function App() {
               </section>
               <section className="mission-panel" aria-label="말랑 기록판">
                 <strong>말랑 기록판</strong>
-                <span>마을 회관 앞 기록판이에요. 순위는 자랑거리이지 서열이 아니에요. 끝까지 모으는 모두가 완주예요.</span>
+                <span>말랑말랑이 → 말랑마스터 → 말랑킹 단계로 올라가요. 지금은 {myRecordTier(starCandy.totalCandies).current.name} 단계예요{myRecordTier(starCandy.totalCandies).next ? ` · ${myRecordTier(starCandy.totalCandies).next!.name}까지 별사탕 ${myRecordTier(starCandy.totalCandies).remaining}개` : " · 최고 단계예요!"}.</span>
+                <div className="record-tiers">
+                  {RECORD_TIERS.map((tier, i) => (
+                    <div key={tier.name} className={i === myRecordTier(starCandy.totalCandies).index ? "record-tier current" : i < myRecordTier(starCandy.totalCandies).index ? "record-tier done" : "record-tier"}>
+                      <strong>{tier.name}</strong>
+                      <span>별사탕 {tier.min}개~</span>
+                      <em>{tier.note}</em>
+                    </div>
+                  ))}
+                </div>
                 {[...VILLAGE_RECORDS, { name: "나", candies: starCandy.totalCandies, note: displayTitle(starCandy, ownedSpecies.length) }]
                   .sort((a, b) => b.candies - a.candies)
                   .map((entry, index) => (

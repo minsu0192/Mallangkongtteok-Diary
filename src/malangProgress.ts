@@ -22,8 +22,8 @@ const ALL_SPECIES: MalangSpeciesId[] = [...STARTER_CHOICES, ...UNLOCK_ORDER];
 // 밸런스 (출시 후 조정 대상)
 // 놀아주기: 활성 터치 20초당 +1% (분당 3%). 순수 놀이만으로는 약 33분.
 export const PLAY_MS_PER_PERCENT = 20_000;
-// 광고 부스트: 1회 +15%, 종별 하루 최대 2회. 광고만으로 하루에 해금해 버리지 않게 막는다.
-export const AD_BOOST_PERCENT = 15;
+// 광고 부스트: 1회 +50% (2회면 달성). 종별 하루 최대 2회, 전체 하루 6회 상한으로 광고 과다 반복을 막는다.
+export const AD_BOOST_PERCENT = 50;
 export const AD_BOOST_DAILY_LIMIT = 2;
 export const AD_BOOST_GLOBAL_DAILY_LIMIT = 6;
 export const AD_TRIAL_DAILY_LIMIT = 3;

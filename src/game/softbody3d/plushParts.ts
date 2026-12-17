@@ -143,15 +143,9 @@ export function applyPlushDeformation(
       base.z * clamp(Math.pow(depthRatio, 0.4), 0.88, 1.12)
     );
   }
-  for (const local of parts.bodyLocal) {
-    // 꼬리처럼 몸 로컬로 지어진 파츠는 몸의 폭/높이/깊이 비율 그대로
-    // 스케일해야 몸 표면에 붙은 채 따라간다(뚫거나 뜨지 않는다).
-    local.scale.set(
-      clamp(widthRatio, 0.8, 1.22),
-      clamp(heightRatio, 0.8, 1.2),
-      clamp(depthRatio, 0.8, 1.22)
-    );
-  }
+  // 몸 로컬 파츠(목도리·꼬리)는 정점 스키닝으로 몸 변위를 직접 따르므로
+  // 그룹 스케일을 적용하지 않는다(이중 변형/분리 방지).
+  for (const local of parts.bodyLocal) local.scale.set(1, 1, 1);
 }
 
 /** 곰돌이: 갈색 둥근 몸, 둥근 귀(안쪽 크림/분홍), 작은 팔/발. 머리 위 아무것도 없음. */

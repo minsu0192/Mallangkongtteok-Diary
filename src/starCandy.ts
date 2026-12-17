@@ -175,6 +175,20 @@ export const VILLAGE_RECORDS: RecordBoardEntry[] = [
   { name: "감자", candies: 6, note: "인스타 시즌1 현재" }
 ];
 
+// 기록판 단계: 말랑말랑이 → 말랑마스터 → 말랑킹
+export const RECORD_TIERS = [
+  { name: "말랑말랑이", min: 0, note: "병을 채우기 시작한 단계" },
+  { name: "말랑마스터", min: 30, note: "병 하나를 가득 채운 단계" },
+  { name: "말랑킹", min: 100, note: "마을 기록판 맨 위 단계" }
+] as const;
+export function myRecordTier(totalCandies: number) {
+  let index = 0;
+  RECORD_TIERS.forEach((tier, i) => { if (totalCandies >= tier.min) index = i; });
+  const current = RECORD_TIERS[index];
+  const next = RECORD_TIERS[index + 1] ?? null;
+  return { index, current, next, remaining: next ? next.min - totalCandies : 0 };
+}
+
 export function myRecordRank(totalCandies: number): { rank: number; total: number; next: RecordBoardEntry | null } {
   const sorted = [...VILLAGE_RECORDS].sort((a, b) => b.candies - a.candies);
   const above = sorted.filter((entry) => entry.candies > totalCandies);
