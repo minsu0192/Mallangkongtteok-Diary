@@ -179,12 +179,61 @@ const PEACH_OUTLINE: OutlinePoint[] = PEACH_CURVES.flatMap((curve) =>
   Array.from({ length: 32 }, (_, index) => cubicPoint(curve[0], curve[1], curve[2], curve[3], index / 32))
 );
 
-// 둥글둥글한 별 쿠션 실루엣: 전체는 말랑하게 둥글고, 끝(꼭짓점)만
-// 살짝 더 뾰족하게 좁힌다. 골 0.61, 꼭짓점 1.1, 지수 1.05로
-// 옆면은 둥글게 이어지면서 끝으로 갈수록 가늘어진다.
+// 별 쿠션 실루엣(사용자 레퍼런스 사진): 풍선처럼 부푼 로브가 아니라,
+// 꼭짓점과 골을 직선에 가까운 변으로 잇는 납작한 별 인형 모양이다.
+// 위 꼭짓점은 삼각형으로 솟고, 양팔은 옆으로 뻗고, 아래 두 다리는
+// 짧게 갈라지며, 골은 부드러운 V자 홈으로 파인다. 전체는 가로로
+// 넓적하다(가로 2.3 : 세로 1.75).
+const STAR_POLYGON: readonly OutlinePoint[] = [
+  [0, 0.92], // 위 꼭짓점
+  [0.38, 0.36], // 골
+  [1.12, 0.04], // 오른팔 끝
+  [0.47, -0.22], // 골
+  [0.66, -0.78], // 오른다리 끝
+  [0, -0.42], // 아래 골
+  [-0.66, -0.78], // 왼다리 끝
+  [-0.47, -0.22], // 골
+  [-1.12, 0.04], // 왼팔 끝
+  [-0.38, 0.36] // 골
+];
+// Chaikin 모서리 깎기로 꼭짓점·골만 살짝 둥글게 다듬는다. 변은
+// 직선으로 남아 별 인형 특유의 곧은 옆선이 유지된다.
+function chaikinRound(points: readonly OutlinePoint[], iterations: number, cut: number): OutlinePoint[] {
+  let current: OutlinePoint[] = points.map((point) => [point[0], point[1]]);
+  for (let iteration = 0; iteration < iterations; iteration += 1) {
+    const next: OutlinePoint[] = [];
+    for (let index = 0; index < current.length; index += 1) {
+      const a = current[index];
+      const b = current[(index + 1) % current.length];
+      next.push([a[0] + (b[0] - a[0]) * cut, a[1] + (b[1] - a[1]) * cut]);
+      next.push([a[0] + (b[0] - a[0]) * (1 - cut), a[1] + (b[1] - a[1]) * (1 - cut)]);
+    }
+    current = next;
+  }
+  return current;
+}
+// 모서리를 깎으면 꼭짓점이 안쪽으로 들어오므로 살짝 키워 원래
+// 크기를 되돌린다.
+const STAR_OUTLINE: OutlinePoint[] = chaikinRound(STAR_POLYGON, 3, 0.21).map(
+  (point) => [point[0] * 1.07, point[1] * 1.07] as OutlinePoint
+);
+
 function starOutlineRadius(angle: number) {
-  const wave = (Math.cos(5 * (angle - Math.PI / 2)) + 1) / 2; // 1=꼭짓점, 0=골
-  return 0.61 + 0.49 * Math.pow(wave, 1.05);
+  const dx = Math.cos(angle);
+  const dy = Math.sin(angle);
+  let radius = 0;
+  for (let index = 0; index < STAR_OUTLINE.length; index += 1) {
+    const a = STAR_OUTLINE[index];
+    const b = STAR_OUTLINE[(index + 1) % STAR_OUTLINE.length];
+    const sx = b[0] - a[0];
+    const sy = b[1] - a[1];
+    const denominator = dx * sy - dy * sx;
+    if (Math.abs(denominator) < 1e-6) continue;
+    const rayDistance = (a[0] * sy - a[1] * sx) / denominator;
+    const segmentAmount = (a[0] * dy - a[1] * dx) / denominator;
+    if (rayDistance >= 0 && segmentAmount >= 0 && segmentAmount <= 1) radius = Math.max(radius, rayDistance);
+  }
+  return radius;
 }
 
 function peachOutlineRadius(angle: number) {
@@ -384,10 +433,10 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
           ? 0.58
           : 0.88);
       if (silhouette === "star") {
-        // 가운데가 툭 튀어나오지 않는 평평한 쿠션 단면: 중심부터
-        // 가장자리 근처까지 깊이가 거의 일정하고, 끝에서만 둥글게
-        // 말려 들어간다.
-        const flatDepth = 0.58 * Math.pow(Math.max(0, 1 - Math.pow(planarRadius, 4)), 0.35);
+        // 납작한 별 쿠션 단면: 앞면은 중심부터 가장자리 근처까지
+        // 평평하게 유지되고, 테두리에서만 둥글게 말려 들어간다.
+        // 깊이를 얕게 잡아 풍선처럼 부풀어 보이지 않게 한다.
+        const flatDepth = 0.4 * Math.pow(Math.max(0, 1 - Math.pow(planarRadius, 6)), 0.3);
         newZ = Math.sign(z) * radius * flatDepth;
       }
       if (silhouette === "peach" && newZ > 0) {
@@ -414,7 +463,7 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
       // 반짝이 글리터: 방향 해시로 흰 점이 박힌 정점을 흩뿌린다.
       const hash = Math.sin(newX * 127.1 + newY * 311.7 + newZ * 74.7) * 43758.5453;
       const speckle = hash - Math.floor(hash);
-      if (speckle > 0.965 && newZ > 0) baseColor.lerp(new THREE.Color("#ffffff"), 0.7);
+      if (speckle > 0.988 && newZ > 0) baseColor.lerp(new THREE.Color("#ffffff"), 0.35);
     }
     if (shape?.surfacePattern === "melonBread") baseColor.multiplyScalar(0.84 + cookieCell * 0.16);
     if (shape?.surfacePattern === "chouxCracks") baseColor.multiplyScalar(0.9 + chouxCrack * 0.1);

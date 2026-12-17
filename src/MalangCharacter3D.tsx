@@ -221,16 +221,20 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     const faceTexture = new MalangFaceTexture(species.facePalette);
     const material = new THREE.MeshPhysicalMaterial({
       vertexColors: true,
-      roughness: speciesId === "star" ? 0.16 : isWaterMochi ? 0.08 : isCloud ? 0.68 : speciesId === "beachBall" ? 0.28 : (speciesId === "fullMoon" || speciesId === "chocolateIceCream" || speciesId === "donut") ? 0.58 : 0.46,
+      roughness: speciesId === "star" ? 0.52 : isWaterMochi ? 0.08 : isCloud ? 0.68 : speciesId === "beachBall" ? 0.28 : (speciesId === "fullMoon" || speciesId === "chocolateIceCream" || speciesId === "donut") ? 0.58 : 0.46,
       metalness: 0,
-      clearcoat: speciesId === "star" ? 1 : isWaterMochi ? 1 : speciesId === "beachBall" ? 0.42 : (speciesId === "fullMoon" || speciesId === "chocolateIceCream" || speciesId === "donut") ? 0.32 : 0.72,
-      clearcoatRoughness: speciesId === "star" ? 0.08 : isWaterMochi ? 0.04 : speciesId === "beachBall" ? 0.16 : (speciesId === "fullMoon" || speciesId === "chocolateIceCream" || speciesId === "donut") ? 0.55 : 0.24,
+      clearcoat: speciesId === "star" ? 0.3 : isWaterMochi ? 1 : speciesId === "beachBall" ? 0.42 : (speciesId === "fullMoon" || speciesId === "chocolateIceCream" || speciesId === "donut") ? 0.32 : 0.72,
+      clearcoatRoughness: speciesId === "star" ? 0.4 : isWaterMochi ? 0.04 : speciesId === "beachBall" ? 0.16 : (speciesId === "fullMoon" || speciesId === "chocolateIceCream" || speciesId === "donut") ? 0.55 : 0.24,
       transparent: isWaterMochi,
       opacity: isWaterMochi ? 0.68 : 1,
       transmission: isWaterMochi ? 0.22 : 0,
       thickness: isWaterMochi ? 0.7 : 0,
       emissive: speciesId === "star" ? "#ffaa00" : speciesId === "beachBall" ? "#dffaff" : "#000000",
-      emissiveIntensity: speciesId === "star" ? 0.32 : speciesId === "beachBall" ? 0.18 : 0,
+      emissiveIntensity: speciesId === "star" ? 0.2 : speciesId === "beachBall" ? 0.18 : 0,
+      // 별 쿠션의 보송한 솜털 질감(sheen). 반짝임은 주변 별빛이 맡는다.
+      sheen: speciesId === "star" ? 0.7 : 0,
+      sheenColor: new THREE.Color("#ffe066"),
+      sheenRoughness: 0.85,
       map: dedicated ? undefined : faceTexture.texture,
       side: THREE.DoubleSide
     });
