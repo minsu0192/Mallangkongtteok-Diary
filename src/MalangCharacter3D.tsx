@@ -429,7 +429,24 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         depth: Math.max(0.001, build.restPositions[frontV * 3 + 2] - build.restPositions[backV * 3 + 2])
       };
     }
-    const surfaceAttachments: Array<{ object: THREE.Object3D; vertex: number; lift: number; baseScale: THREE.Vector3; orientationOffset: THREE.Quaternion; restAnchor: THREE.Vector3; restQuaternion: THREE.Quaternion; plush: boolean }> = [];
+    // 파츠 스키닝: 앵커 주변 몸 정점들의 변위를 가중 평균해 파츠가
+    // 몸 표면에 직접 붙어 하나로 움직인다. 전체 비율만 따라가면 국소
+    // 당김에서 몸만 늘어나고 귀·꼬리·발이 떨어져 보인다(실기기 확인).
+    const skinWeightsFor = (point: THREE.Vector3, count: number, sigma: number) => {
+      const cand: Array<{ v: number; d2: number }> = [];
+      for (let i = 0; i < build.vertexCount; i += 1) {
+        const o = i * 3;
+        const d2 = (build.restPositions[o] - point.x) ** 2 + (build.restPositions[o + 1] - point.y) ** 2 + (build.restPositions[o + 2] - point.z) ** 2;
+        cand.push({ v: i, d2 });
+      }
+      cand.sort((a, b) => a.d2 - b.d2);
+      const picked = cand.slice(0, count);
+      let total = 0;
+      const weights = picked.map(({ d2 }) => { const w = Math.exp(-d2 / (2 * sigma * sigma)) + 1e-6; total += w; return w; });
+      return { indices: picked.map((c) => c.v), weights: weights.map((w) => w / total) };
+    };
+    type SkinWeights = ReturnType<typeof skinWeightsFor>;
+    const surfaceAttachments: Array<{ object: THREE.Object3D; vertex: number; lift: number; baseScale: THREE.Vector3; orientationOffset: THREE.Quaternion; restAnchor: THREE.Vector3; restQuaternion: THREE.Quaternion; plush: boolean; skin: SkinWeights | null }> = [];
     const plushAnchorObjects = new Set<THREE.Object3D>(plushParts ? plushParts.anchors.map((part) => part.object) : []);
     const attachToSurface = (object: THREE.Object3D, anchor: THREE.Vector3, lift: number) => {
       let closest = 0;
@@ -443,7 +460,8 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       const restSurfaceOrientation = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), restNormal);
       const orientationOffset = restSurfaceOrientation.clone().invert().multiply(object.quaternion);
       mesh.add(object);
-      surfaceAttachments.push({ object, vertex: closest, lift, baseScale: object.scale.clone(), orientationOffset, restAnchor: anchor.clone(), restQuaternion: object.quaternion.clone(), plush: plushAnchorObjects.has(object) });
+      const isPlush = plushAnchorObjects.has(object);
+      surfaceAttachments.push({ object, vertex: closest, lift, baseScale: object.scale.clone(), orientationOffset, restAnchor: anchor.clone(), restQuaternion: object.quaternion.clone(), plush: isPlush, skin: isPlush ? skinWeightsFor(anchor, 40, 0.42) : null });
     };
     if (clockDial) mesh.add(clockDial);
     if (clockLeftBell) attachToSurface(clockLeftBell, new THREE.Vector3(-0.56, 1.0, 0.48), 0.24);
@@ -458,6 +476,30 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     if (rocketFlame) attachToSurface(rocketFlame, new THREE.Vector3(0, -1.3, 0), 0.42);
     if (plushParts) {
       for (const part of plushParts.anchors) attachToSurface(part.object, part.anchor, part.lift);
+    }
+    // 몸 로컬 파츠(목도리·꼬리)도 정점 단위로 스키닝한다. 그룹 스케일만
+    // 하면 당길 때 몸에서 떨어진다. 각 정점이 가까운 몸 정점 변위를 따른다.
+    const bodyLocalSkins: Array<{ geometry: THREE.BufferGeometry; rest: Float32Array; skins: SkinWeights[] }> = [];
+    if (plushParts) {
+      const seenGeo = new Set<THREE.BufferGeometry>();
+      for (const local of plushParts.bodyLocal) {
+        local.traverse((child) => {
+          const meshChild = child as THREE.Mesh;
+          if (!meshChild.isMesh || seenGeo.has(meshChild.geometry)) return;
+          seenGeo.add(meshChild.geometry);
+          const pos = meshChild.geometry.attributes.position;
+          const rest = Float32Array.from(pos.array as Float32Array);
+          // 자식 로컬 오프셋(목도리 꼬리 플랩 등)을 몸 로컬로 환산해 가중치 계산
+          meshChild.updateMatrix();
+          const skins: SkinWeights[] = [];
+          const tmp = new THREE.Vector3();
+          for (let i = 0; i < pos.count; i += 1) {
+            tmp.set(rest[i * 3], rest[i * 3 + 1], rest[i * 3 + 2]).applyMatrix4(meshChild.matrix);
+            skins.push(skinWeightsFor(tmp, 10, 0.34));
+          }
+          bodyLocalSkins.push({ geometry: meshChild.geometry, rest, skins });
+        });
+      }
     }
     if (species.accessory === "leaf") {
       // Rebuild the peach topper from dedicated beveled shapes instead of a
@@ -687,11 +729,19 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       }
       for (const attachment of surfaceAttachments) {
         const offset = attachment.vertex * 3;
-        if (attachment.plush) {
+        if (attachment.plush && attachment.skin) {
+          let dx = 0, dy = 0, dz = 0;
+          const { indices, weights } = attachment.skin;
+          for (let k = 0; k < indices.length; k += 1) {
+            const o = indices[k] * 3;
+            dx += weights[k] * (positions[o] - build.restPositions[o]);
+            dy += weights[k] * (positions[o + 1] - build.restPositions[o + 1]);
+            dz += weights[k] * (positions[o + 2] - build.restPositions[o + 2]);
+          }
           attachment.object.position.set(
-            attachment.restAnchor.x * widthRatio,
-            attachment.restAnchor.y * heightRatio,
-            attachment.restAnchor.z * depthRatio + attachment.lift
+            attachment.restAnchor.x + dx,
+            attachment.restAnchor.y + dy,
+            attachment.restAnchor.z + dz + attachment.lift
           );
           attachment.object.quaternion.copy(attachment.restQuaternion);
           continue;
@@ -703,6 +753,25 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
           .multiply(attachment.orientationOffset);
         const pressed = physics.pressDepth[attachment.vertex] / Math.max(0.001, physics.getMaxDeformation());
         attachment.object.scale.copy(attachment.baseScale).multiplyScalar(1 - Math.min(0.16, pressed * 0.16));
+      }
+      for (const skinGeo of bodyLocalSkins) {
+        const posAttr = skinGeo.geometry.attributes.position;
+        const arr = posAttr.array as Float32Array;
+        for (let i = 0; i < skinGeo.skins.length; i += 1) {
+          const { indices, weights } = skinGeo.skins[i];
+          let dx = 0, dy = 0, dz = 0;
+          for (let k = 0; k < indices.length; k += 1) {
+            const o = indices[k] * 3;
+            dx += weights[k] * (positions[o] - build.restPositions[o]);
+            dy += weights[k] * (positions[o + 1] - build.restPositions[o + 1]);
+            dz += weights[k] * (positions[o + 2] - build.restPositions[o + 2]);
+          }
+          arr[i * 3] = skinGeo.rest[i * 3] + dx;
+          arr[i * 3 + 1] = skinGeo.rest[i * 3 + 1] + dy;
+          arr[i * 3 + 2] = skinGeo.rest[i * 3 + 2] + dz;
+        }
+        posAttr.needsUpdate = true;
+        skinGeo.geometry.computeVertexNormals();
       }
       if (plushParts && plushExtremeVertices.length === 6) {
         applyPlushDeformation(plushParts, widthRatio, heightRatio, depthRatio);

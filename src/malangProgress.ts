@@ -6,7 +6,7 @@ import { safeStorageGet, safeStorageSet } from "./safeStorage";
 // - 나머지 15종은 종별 달성도(%)를 100까지 채우면 해금된다. 달성도는 달성도 탭에서만 본다.
 // - 달성도는 (1) 놀아주기(활성 터치 시간), (2) 일일 미션, (3) 보상형 광고 부스트로 오른다.
 // - 광고는 추가 혜택이다: 광고 없이도 미션+놀이만으로 해금 가능하고, 보상은 시청 완료 시에만 지급된다.
-// - 광고 5분 미리체험(대여)은 기존 흐름 그대로 유지한다.
+// - 광고 보상 1회 = 5분 미리체험 + 달성도 +50%. 해금되는 회차에는 체험 없이 해금된다.
 // - 기존 사용자(전부 보유/시작 4종 보유)는 보유 상태가 그대로 유지되고 온보딩을 다시 보지 않는다.
 // 스타터는 인스타 메인 3인방(감자·메론빵·야옹이)+복숭아. 비치볼은 달성도 해금 종으로 이동.
 export const STARTER_CHOICES: MalangSpeciesId[] = ["potato", "saltBread", "donut", "peach"];
@@ -22,11 +22,11 @@ const ALL_SPECIES: MalangSpeciesId[] = [...STARTER_CHOICES, ...UNLOCK_ORDER];
 // 밸런스 (출시 후 조정 대상)
 // 놀아주기: 활성 터치 20초당 +1% (분당 3%). 순수 놀이만으로는 약 33분.
 export const PLAY_MS_PER_PERCENT = 20_000;
-// 광고 부스트: 1회 +15%, 종별 하루 최대 2회. 광고만으로 하루에 해금해 버리지 않게 막는다.
-export const AD_BOOST_PERCENT = 15;
+// 광고 보상: 1회 = 5분 체험 + 달성도 +50% (2회면 해금, 해금 회차는 체험 없음).
+// 종별 하루 최대 2회, 전체 하루 6회 상한으로 광고 과다 반복을 막는다. 체험도 이 상한에 묶인다.
+export const AD_BOOST_PERCENT = 50;
 export const AD_BOOST_DAILY_LIMIT = 2;
 export const AD_BOOST_GLOBAL_DAILY_LIMIT = 6;
-export const AD_TRIAL_DAILY_LIMIT = 3;
 // 일일 미션: 오늘 놀아준 시간 기준. 전부 깨면 하루 +45%.
 export type MissionDefinition = { id: string; title: string; goalPlayMs: number; rewardPercent: number };
 export const DAILY_MISSIONS: MissionDefinition[] = [
@@ -177,7 +177,7 @@ export function loadDailyState(now = new Date()): DailyState {
     adBoosts: stored.adBoosts && typeof stored.adBoosts === "object"
       ? Object.fromEntries(Object.entries(stored.adBoosts).filter(([id, v]) => isMalangSpeciesId(id) && typeof v === "number" && Number.isFinite(v) && v >= 0).map(([id, v]) => [id, Math.min(AD_BOOST_DAILY_LIMIT, Math.floor(v as number))]))
       : {},
-    adTrials: typeof stored.adTrials === "number" && Number.isFinite(stored.adTrials) ? Math.max(0, Math.min(AD_TRIAL_DAILY_LIMIT, Math.floor(stored.adTrials))) : 0
+    adTrials: typeof stored.adTrials === "number" && Number.isFinite(stored.adTrials) ? Math.max(0, Math.min(AD_BOOST_GLOBAL_DAILY_LIMIT, Math.floor(stored.adTrials))) : 0
   };
 }
 export function saveDailyState(state: DailyState): void { writeJson(DAILY_KEY, state); }
@@ -188,11 +188,7 @@ export function canAdBoost(daily: DailyState, speciesId: MalangSpeciesId): boole
   const globalUsed = Object.values(daily.adBoosts).reduce((sum, v) => sum + (v ?? 0), 0);
   return adBoostsUsedToday(daily, speciesId) < AD_BOOST_DAILY_LIMIT && globalUsed < AD_BOOST_GLOBAL_DAILY_LIMIT;
 }
-export function canAdTrial(daily: DailyState): boolean {
-  return (daily.adTrials ?? 0) < AD_TRIAL_DAILY_LIMIT;
-}
-
-// --- 광고 5분 미리체험 (기존 흐름 유지) ---
+// --- 광고 5분 미리체험 (광고 보상과 함께 지급, 해금 회차 제외) ---
 export function loadRental(): RentalState {
   const stored = readJson<{ speciesId?: unknown; expiresAt?: unknown }>(RENTAL_KEY);
   if (!stored || !isMalangSpeciesId(stored.speciesId) || typeof stored.expiresAt !== "number") {
