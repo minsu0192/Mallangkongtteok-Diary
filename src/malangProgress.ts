@@ -8,11 +8,15 @@ import { safeStorageGet, safeStorageSet } from "./safeStorage";
 // - 광고는 추가 혜택이다: 광고 없이도 미션+놀이만으로 해금 가능하고, 보상은 시청 완료 시에만 지급된다.
 // - 광고 5분 미리체험(대여)은 기존 흐름 그대로 유지한다.
 // - 기존 사용자(전부 보유/시작 4종 보유)는 보유 상태가 그대로 유지되고 온보딩을 다시 보지 않는다.
-export const STARTER_CHOICES: MalangSpeciesId[] = ["potato", "saltBread", "beachBall", "peach"];
+// 스타터는 인스타 메인 3인방(감자·메론빵·야옹이)+복숭아. 비치볼은 달성도 해금 종으로 이동.
+export const STARTER_CHOICES: MalangSpeciesId[] = ["potato", "saltBread", "donut", "peach"];
 export const UNLOCK_ORDER: MalangSpeciesId[] = [
   "custard", "soap", "waterMochi", "cloud", "cottonCandy", "greenApple",
-  "chocolateIceCream", "donut", "crystalBall", "rocket", "fullMoon", "clock"
+  "chocolateIceCream", "beachBall", "crystalBall", "rocket", "fullMoon", "clock"
 ];
+// v2 시절 시작 4종. v2 마이그레이션에서만 쓴다 — 새 STARTER_CHOICES를 쓰면
+// 기존 v2 사용자에게 야옹이(donut)가 공짜 지급되므로 옛 목록으로 고정한다.
+const LEGACY_V2_STARTER_CHOICES: MalangSpeciesId[] = ["potato", "saltBread", "beachBall", "peach"];
 const ALL_SPECIES: MalangSpeciesId[] = [...STARTER_CHOICES, ...UNLOCK_ORDER];
 
 // 밸런스 (출시 후 조정 대상)
@@ -79,7 +83,7 @@ export function loadOwnedSpecies(): MalangSpeciesId[] {
   if (schema === OWNED_SCHEMA_VERSION) return validStored; // 비어 있으면 온보딩 선택 대기 상태
   if (schema === "2") {
     // v2 사용자: 보유 목록 그대로 유지 (시작 4종 보장 포함), 온보딩 없음
-    const migrated = [...new Set([...STARTER_CHOICES, ...validStored])];
+    const migrated = [...new Set([...LEGACY_V2_STARTER_CHOICES, ...validStored])];
     saveOwnedSpecies(migrated);
     safeStorageSet(OWNED_SCHEMA_KEY, OWNED_SCHEMA_VERSION);
     return migrated;

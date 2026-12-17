@@ -299,4 +299,5 @@ export const REPEAT_REACTIONS: Record<MalangSpeciesId, readonly string[]> = {
   clock: ["동일 행동 3회 완료! 다음 일정으로!", "반복 점검 끝! 다음 항목 시작!"],
 };
 export const MALANG_SPECIES: Record<MalangSpeciesId, MalangSpeciesDefinition> = { potato, saltBread, beachBall, peach, custard, soap, waterMochi, cloud, cottonCandy, greenApple, chocolateIceCream, donut, crystalBall, rocket, fullMoon, clock };
-export const DEFAULT_SPECIES_ID: MalangSpeciesId = "beachBall";
+// 첫 화면 기본 캐릭터: 인스타 주인공 감자 (여름 비치볼에서 교체, 2026-12-16)
+export const DEFAULT_SPECIES_ID: MalangSpeciesId = "potato";
