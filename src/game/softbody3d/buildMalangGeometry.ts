@@ -180,20 +180,21 @@ const PEACH_OUTLINE: OutlinePoint[] = PEACH_CURVES.flatMap((curve) =>
 );
 
 // 별말랑이 실루엣(승인된 일러스트 시안 star-illustration-v1 비율 그대로):
-// 가로:세로 약 1.22:1, 위 꼭짓점은 삼각형으로 솟고 양팔은 짧고 통통하게
-// 옆으로 뻗으며, 아래 두 다리는 길고 통통하게 갈라진다. 골은 부드러운
-// V자 홈, 끝만 둥글게. 얼굴은 아래쪽 중앙에 크게 앉는다.
+// 가로:세로 약 1.04:1의 정통 5각 별. 위 꼭짓점은 높게 솟은 삼각형,
+// 양팔은 옆으로 또렷하게 뻗고, 아래 두 다리는 길게 갈라진다. 골은
+// 깊게 파인 V자 홈이라야 별로 읽힌다 — 골이 얕고 가로로 넓으면
+// 뭉뚱한 쿠션으로 보인다(사용자 지적).
 const STAR_POLYGON: readonly OutlinePoint[] = [
-  [0, 0.92], // 위 꼭짓점
-  [0.43, 0.4], // 골 — V자 홈
-  [1.12, 0.24], // 오른팔 끝(짧고 통통)
-  [0.68, -0.21], // 골
-  [0.64, -0.9], // 오른다리 끝(길고 통통)
-  [0, -0.67], // 아래 골
-  [-0.64, -0.9], // 왼다리 끝
-  [-0.68, -0.21], // 골
-  [-1.12, 0.24], // 왼팔 끝
-  [-0.43, 0.4] // 골
+  [0, 1.04], // 위 꼭짓점(높게)
+  [0.35, 0.42], // 골 — 깊게 파인 V자 홈
+  [1.05, 0.22], // 오른팔 끝
+  [0.59, -0.25], // 골
+  [0.66, -1.04], // 오른다리 끝(길게)
+  [0, -0.59], // 아래 골(깊게)
+  [-0.66, -1.04], // 왼다리 끝
+  [-0.59, -0.25], // 골
+  [-1.05, 0.22], // 왼팔 끝
+  [-0.35, 0.42] // 골
 ];
 // Chaikin은 2회만 깎는다. 더 깎으면 꼭짓점과 골이 뭉개져 윤곽이
 // 녹아내려 보인다 — 끝은 둥글게, 변은 직선, 골은 V자로 또렷하게.
@@ -213,8 +214,9 @@ function chaikinRound(points: readonly OutlinePoint[], iterations: number, cut: 
 }
 // 모서리를 깎으면 꼭짓점이 안쪽으로 들어오므로 살짝 키워 원래
 // 크기를 되돌린다.
-const STAR_OUTLINE: OutlinePoint[] = chaikinRound(STAR_POLYGON, 2, 0.2).map(
-  (point) => [point[0] * 1.05, point[1] * 1.05] as OutlinePoint
+// 깎는 양을 줄여(cut 0.11) 끝이 뭉뚱해지지 않고 살짝만 둥글게 한다.
+const STAR_OUTLINE: OutlinePoint[] = chaikinRound(STAR_POLYGON, 2, 0.11).map(
+  (point) => [point[0] * 1.03, point[1] * 1.03] as OutlinePoint
 );
 
 function starOutlineRadius(angle: number) {
@@ -432,13 +434,13 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
           ? 0.58
           : 0.88);
       if (silhouette === "star") {
-        // 납작한 별 쿠션 단면: 앞면은 중심부터 가장자리 근처까지
-        // 평평하게 유지되고, 테두리에서만 둥글게 말려 들어간다.
-        // 깊이를 얕게 잡아 풍선처럼 부풀어 보이지 않게 한다.
-        // 중심은 평평하게 유지하되 가장자리로 갈수록 일찍부터 얇아지는
-        // 렌즈 단면. 예전 단면은 테두리 직전까지 두꺼워 풍선처럼
-        // 부풀어 윤곽이 녹아 보였다.
-        const flatDepth = 0.42 * Math.pow(Math.max(0, 1 - planarRadius * planarRadius), 0.55);
+        // 시안처럼 앞면이 평평한 별 쿠션 단면: 중심부터 가장자리
+        // 근처(planarRadius 0.8)까지 깊이가 완전히 일정한 평면이고,
+        // 테두리 구간에서만 둥글게 말려 들어간다. 중심에서부터
+        // 서서히 얇아지는 돔/렌즈 단면이면 가운데가 튀어나와
+        // 풍선처럼 보인다(사용자 지적).
+        const edgeT = THREE.MathUtils.smoothstep(planarRadius, 0.8, 1);
+        const flatDepth = 0.36 * Math.pow(Math.cos(edgeT * Math.PI * 0.5), 0.8);
         newZ = Math.sign(z) * radius * flatDepth;
       }
       if (silhouette === "peach" && newZ > 0) {
@@ -461,7 +463,7 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
       const fillingShade = fillingColor.clone().multiplyScalar(0.94 + Math.max(0, newZ / radius) * 0.08);
       baseColor.lerp(fillingShade, fillingMix);
     }
-    if (silhouette === "star") baseColor.lerp(resolvedColors.mid, 0.55);
+    if (silhouette === "star") baseColor.lerp(resolvedColors.mid, 0.78);
     if (shape?.surfacePattern === "melonBread") baseColor.multiplyScalar(0.84 + cookieCell * 0.16);
     if (shape?.surfacePattern === "chouxCracks") baseColor.multiplyScalar(0.9 + chouxCrack * 0.1);
     color[i * 3] = baseColor.r;

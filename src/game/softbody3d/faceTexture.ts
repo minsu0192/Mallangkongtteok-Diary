@@ -574,15 +574,15 @@ export class MalangFaceTexture {
       const eyeY = cy + rx * 0.05;
       // 작은 볼 홍조
       for (const side of [-1, 1]) {
-        const bx = cx + side * rx * 0.38;
+        const bx = cx + side * rx * 0.43;
         const by = eyeY + rx * 0.045;
-        const blush = ctx.createRadialGradient(bx, by, 0, bx, by, rx * 0.05);
-        const strength = 0.5 + Math.min(0.2, pressMood * 0.15 + strain * 0.04);
+        const blush = ctx.createRadialGradient(bx, by, 0, bx, by, rx * 0.058);
+        const strength = 0.78 + Math.min(0.15, pressMood * 0.12 + strain * 0.03);
         blush.addColorStop(0, `rgba(246,169,126,${strength})`);
         blush.addColorStop(1, "rgba(246,169,126,0)");
         ctx.fillStyle = blush;
         ctx.beginPath();
-        ctx.ellipse(bx, by, rx * 0.05, rx * 0.042, 0, 0, Math.PI * 2);
+        ctx.ellipse(bx, by, rx * 0.058, rx * 0.05, 0, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.lineCap = "round";
@@ -598,10 +598,10 @@ export class MalangFaceTexture {
         }
         ctx.stroke();
       } else {
-        const eyeR = rx * (strongPullS ? 0.062 : pullingS ? 0.058 : lightPressS ? 0.052 : 0.056);
+        const eyeR = rx * (strongPullS ? 0.07 : pullingS ? 0.066 : lightPressS ? 0.06 : 0.064);
         ctx.beginPath();
-        ctx.ellipse(cx - rx * 0.22, eyeY, eyeR, eyeR * (pullingS || strongPullS ? 1.18 : 1.05), 0, 0, Math.PI * 2);
-        ctx.ellipse(cx + rx * 0.22, eyeY, eyeR, eyeR * (pullingS || strongPullS ? 1.18 : 1.05), 0, 0, Math.PI * 2);
+        ctx.ellipse(cx - rx * 0.24, eyeY, eyeR, eyeR * (pullingS || strongPullS ? 1.18 : 1.05), 0, 0, Math.PI * 2);
+        ctx.ellipse(cx + rx * 0.24, eyeY, eyeR, eyeR * (pullingS || strongPullS ? 1.18 : 1.05), 0, 0, Math.PI * 2);
         ctx.fill();
       }
       if (!hideMouth) {
@@ -614,7 +614,7 @@ export class MalangFaceTexture {
         } else {
           ctx.lineWidth = Math.max(3, rx * 0.022);
           ctx.beginPath();
-          ctx.arc(cx, cy + rx * 0.16, rx * 0.17, 0.35, Math.PI - 0.35);
+          ctx.arc(cx, cy + rx * 0.15, rx * 0.19, 0.35, Math.PI - 0.35);
           ctx.stroke();
         }
       }
