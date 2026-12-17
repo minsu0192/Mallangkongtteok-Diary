@@ -6,7 +6,6 @@ import {
   PLAY_MS_PER_PERCENT,
   addProgress,
   canAdBoost,
-  canAdTrial,
   chooseStarter,
   getActiveRental,
   getNextUnlockTarget,
@@ -19,6 +18,7 @@ import {
   saveFocusSpecies,
   saveOwnedSpecies,
   saveProgressMap,
+  saveRental,
   startRental,
   todayKey,
   type DailyState,
@@ -129,8 +129,8 @@ export function useMalangProgress() {
   }, [updateStarCandy]);
 
   // 캐릭터를 만지는 동안 호출된다. 오늘 놀이 시간(미션)과 달성도를 함께 올린다.
-  // 광고 체험 중인 친구를 만지면 그 친구의 달성도가 오른다. 체험 자체(광고 보상)는
-  // 접근권뿐이고, 달성도는 놀아준 시간만큼만 쌓인다.
+  // 광고 체험 중인 친구를 만지면 그 친구의 달성도가 오른다. 광고 보상으로 받은
+  // +50% 외에, 체험 중 놀아준 시간만큼도 달성도가 쌓인다.
   const registerAffectionTick = useCallback((deltaMs: number, activeSpeciesId?: MalangSpeciesId) => {
     if (deltaMs <= 0) return;
     const { focusSpecies: focus } = stateRef.current;
@@ -189,30 +189,32 @@ export function useMalangProgress() {
     stateRef.current = { ...stateRef.current, focusSpecies: speciesId };
   }, []);
 
-  // 광고 부스트는 시청 완료(earned) 후에만 호출한다. 하루 한도 초과 시 false.
-  const grantAdBoost = useCallback((speciesId: MalangSpeciesId): boolean => {
+  // 광고 보상은 시청 완료(earned) 후에만 호출한다. 1회 = 5분 체험 + 달성도 +50%.
+  // 해금되는 회차(두 번째 등)에는 체험 없이 해금만 된다. 하루 한도 초과 시 null.
+  const grantAdReward = useCallback((speciesId: MalangSpeciesId): { unlocked: boolean; trialStarted: boolean } | null => {
+    if (stateRef.current.ownedSpecies.includes(speciesId)) return null;
     const currentDaily = currentDailyState();
-    if (!canAdBoost(currentDaily, speciesId)) return false;
+    if (!canAdBoost(currentDaily, speciesId)) return null;
+    const willUnlock = (stateRef.current.progressMap[speciesId] ?? 0) + AD_BOOST_PERCENT >= 100;
     const nextDaily: DailyState = {
       ...currentDaily,
-      adBoosts: { ...currentDaily.adBoosts, [speciesId]: (currentDaily.adBoosts[speciesId] ?? 0) + 1 }
+      adBoosts: { ...currentDaily.adBoosts, [speciesId]: (currentDaily.adBoosts[speciesId] ?? 0) + 1 },
+      adTrials: (currentDaily.adTrials ?? 0) + (willUnlock ? 0 : 1)
     };
     saveDailyState(nextDaily);
     setDaily(nextDaily);
     stateRef.current = { ...stateRef.current, daily: nextDaily };
     applyGain(speciesId, AD_BOOST_PERCENT);
-    return true;
-  }, [applyGain, currentDailyState, updateStarCandy]);
+    if (willUnlock) {
+      // 해금됐으니 체험 타이머는 필요 없다. 같은 종 체험 중이었으면 정리한다.
+      if (getActiveRental()?.speciesId === speciesId) { saveRental(null); setRental(null); }
+      return { unlocked: true, trialStarted: false };
+    }
+    setRental(startRental(speciesId));
+    return { unlocked: false, trialStarted: true };
+  }, [applyGain, currentDailyState]);
 
   const refreshRental = useCallback(() => { setRental(getActiveRental()); }, []);
-  const grantRental = useCallback((speciesId: MalangSpeciesId): boolean => {
-    const currentDaily = currentDailyState();
-    if (!canAdTrial(currentDaily)) return false;
-    const nextDaily: DailyState = { ...currentDaily, adTrials: (currentDaily.adTrials ?? 0) + 1 };
-    saveDailyState(nextDaily); setDaily(nextDaily); stateRef.current = { ...stateRef.current, daily: nextDaily };
-    setRental(startRental(speciesId));
-    return true;
-  }, [currentDailyState]);
   const dismissUnlockAnnouncement = useCallback(() => { setUnlockQueue((q) => q.slice(1)); }, []);
   const dismissMissionToast = useCallback(() => { setCompletedMissionTitles([]); }, []);
   const dismissStarToast = useCallback(() => { setStarToast(null); }, []);
@@ -248,9 +250,8 @@ export function useMalangProgress() {
     registerAffectionTick,
     chooseStarterSpecies,
     selectFocusSpecies,
-    grantAdBoost,
+    grantAdReward,
     refreshRental,
-    grantRental,
     dismissUnlockAnnouncement,
     dismissMissionToast,
     dismissStarToast,

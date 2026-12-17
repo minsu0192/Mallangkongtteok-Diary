@@ -190,9 +190,8 @@ export default function App() {
     registerAffectionTick,
     chooseStarterSpecies,
     selectFocusSpecies,
-    grantAdBoost,
+    grantAdReward,
     refreshRental,
-    grantRental,
     dismissUnlockAnnouncement,
     dismissMissionToast,
     dismissStarToast,
@@ -363,59 +362,31 @@ export default function App() {
   const sortedCollectionItems = itemSort === "owned" ? sortByOwnership(collectionItems) : sortShopItems(collectionItems, itemSort);
   const sortedShopItems = itemSort === "owned" ? sortByOwnership(shopItems) : sortShopItems(shopItems, itemSort);
 
-  const handleWatchAd = (item: ShopItem) => {
+  // 광고 보상 1회 = 5분 체험 + 달성도 +50%. 해금되는 회차에는 체험 없이 해금된다.
+  const handleAdReward = (speciesId: MalangSpeciesId) => {
     if (adLoadingSpeciesId) return;
     if (!adReady) { setAdNotice("광고를 준비하고 있어요. 잠시 후 다시 시도해 주세요."); adsBridge.preload(); return; }
-    if (rental && item.speciesId && rental.speciesId !== item.speciesId) { setAdNotice("지금 체험 중인 친구의 남은 시간을 먼저 즐겨 주세요."); return; }
-    if (rental && item.speciesId === rental.speciesId) { setAdNotice("이미 체험 중이에요. 남은 시간 동안 놀아 주세요."); return; }
-    if ((daily.adTrials ?? 0) >= 3) { setAdNotice("오늘 광고 체험은 다 썼어요. 미션과 놀이로도 만날 수 있어요."); return; }
+    if (rental && rental.speciesId !== speciesId) { setAdNotice("지금 체험 중인 친구의 남은 시간을 먼저 즐겨 주세요."); return; }
     playSoftTap();
-    if (!item.speciesId) {
-      openPreviewInfo(item);
-      return;
-    }
-    const speciesId = item.speciesId;
     setAdNotice(null);
     setAdLoadingSpeciesId(speciesId);
     adsBridge.requestRewardedAd((result: RewardAdResult) => {
       setAdLoadingSpeciesId(null);
       if (result === "earned") {
-        if (!grantRental(speciesId)) { setAdNotice("오늘 광고 체험은 다 썼어요."); return; }
+        const granted = grantAdReward(speciesId);
+        if (!granted) { setAdNotice("오늘은 이 콩떡이 광고 보상을 다 썼어요. 미션과 놀이로도 해금할 수 있어요."); return; }
         celebrate("boost");
-        // 체험 시간이 메뉴 안에서 녹지 않게 바로 그 콩떡이로 전환한다.
+        // 체험/해금된 친구로 바로 전환한다. 체험 시간이 메뉴 안에서 녹지 않게 한다.
         setActiveSpeciesId(speciesId);
         setMenuOpen(false);
         setActiveSection(null);
-        setMainToast(`체험 시작! 5분 동안 놀아주면 ${MALANG_SPECIES[speciesId].displayName} 달성도가 올라가요.`);
+        setMainToast(granted.unlocked
+          ? `${MALANG_SPECIES[speciesId].displayName} 해금! 이제 언제든 만날 수 있어요.`
+          : `체험 시작! 달성도 +${AD_BOOST_PERCENT}%, 5분 동안 미리 만져볼 수 있어요.`);
       } else if (result === "no-reward") {
-        setAdNotice("광고를 끝까지 보지 않아 체험이 시작되지 않았어요.");
+        setAdNotice("광고를 끝까지 보지 않아 보상이 지급되지 않았어요.");
       } else if (result === "unsupported") {
-        setAdNotice("지금은 광고 체험을 이용할 수 없어요. 잠시 후 다시 시도해 주세요.");
-      } else {
-        setAdNotice("광고를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.");
-      }
-    });
-  };
-
-  const handleAdBoost = (speciesId: MalangSpeciesId) => {
-    if (adLoadingSpeciesId) return;
-    if (!adReady) { setAdNotice("광고를 준비하고 있어요. 잠시 후 다시 시도해 주세요."); adsBridge.preload(); return; }
-    if ((progressMap[speciesId] ?? 0) > 50) setAdNotice("달성도가 거의 다 찼어요. 광고 부스트 일부가 넘칠 수 있어요.");
-    playSoftTap();
-    setAdNotice(null);
-    setAdLoadingSpeciesId(speciesId);
-    adsBridge.requestRewardedAd((result: RewardAdResult) => {
-      setAdLoadingSpeciesId(null);
-      if (result === "earned") {
-        const granted = grantAdBoost(speciesId);
-        if (granted) celebrate("boost");
-        setAdNotice(granted
-          ? `광고 시청 완료! ${MALANG_SPECIES[speciesId].displayName} 달성도 +${AD_BOOST_PERCENT}%`
-          : "오늘은 이 콩떡이 광고 부스트를 다 썼어요. 미션으로 채워보세요.");
-      } else if (result === "no-reward") {
-        setAdNotice("광고를 끝까지 보지 않아 달성도가 오르지 않았어요.");
-      } else if (result === "unsupported") {
-        setAdNotice("지금은 광고 부스트를 이용할 수 없어요. 미션과 놀이로도 해금할 수 있어요.");
+        setAdNotice("지금은 광고 보상을 이용할 수 없어요. 미션과 놀이로도 해금할 수 있어요.");
       } else {
         setAdNotice("광고를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.");
       }
@@ -744,8 +715,8 @@ export default function App() {
         <div className="preview-info-backdrop" role="dialog" aria-modal="true" aria-label="광고 체험 안내">
           <section className="preview-info">
             {previewItem.speciesId && <SpeciesThumbnail speciesId={previewItem.speciesId} className="modal-thumbnail" />}
-            <strong>{previewItem.name} 광고 체험</strong>
-            <span>광고를 끝까지 보면 5분 동안 미리 만져볼 수 있어요. 체험 중 놀아준 만큼 이 친구의 달성도가 올라가요.</span>
+            <strong>{previewItem.name} 광고 보상</strong>
+            <span>광고를 끝까지 보면 5분 체험과 달성도 +50%를 함께 받아요. 두 번째 광고로 해금되면 체험 없이 바로 해금돼요.</span>
             <p>달성도를 채우면 광고 없이도 만날 수 있어요.</p>
             <button type="button" onClick={closePreviewInfo}>알겠어요</button>
           </section>
@@ -1029,7 +1000,7 @@ export default function App() {
                 <summary><strong>이용약관</strong></summary>
                 <p>말랑말랑 콩떡이는 캐릭터를 만지며 즐기는 힐링 미니앱입니다. 앱인토스는 만 19세 이상 이용자를 대상으로 제공됩니다.</p>
                 <p>보상형 광고는 이용자가 직접 선택해 시청하는 경우에만 재생되며, 보상은 광고 시청이 완료된 경우에만 지급됩니다. 광고 재고나 네트워크 사정에 따라 광고가 제공되지 않을 수 있으며, 이 경우에도 기본 기능은 이용할 수 있습니다.</p>
-                <p>기기 저장 데이터가 삭제되면 보유·달성도 등 기록이 복구되지 않을 수 있습니다. 광고 보상은 5분 체험 또는 달성도 +50%이며 일일 한도가 있습니다. 서비스 내용은 운영 사정에 따라 변경되거나 종료될 수 있습니다. 시행일: 2026년 12월 17일. 문의: minsu0192@naver.com</p>
+                <p>기기 저장 데이터가 삭제되면 보유·달성도 등 기록이 복구되지 않을 수 있습니다. 광고 보상은 5분 체험과 달성도 +50%를 함께 지급하며, 해금되는 회차에는 체험 없이 해금됩니다. 일일 한도가 있습니다. 서비스 내용은 운영 사정에 따라 변경되거나 종료될 수 있습니다. 시행일: 2026년 12월 17일. 문의: minsu0192@naver.com</p>
               </details>
               <details className="settings-row">
                 <summary><strong>오픈소스 라이선스</strong></summary>
@@ -1186,14 +1157,9 @@ export default function App() {
                           {focusSpecies === speciesId ? "집중 중" : "이 콩떡이에 집중"}
                         </button>
                         {!adRestricted && adReady && (
-                          <>
-                            <button type="button" disabled={adLoadingSpeciesId !== null || boostsLeft <= 0} onClick={() => handleAdBoost(speciesId)}>
-                              {adLoadingSpeciesId === speciesId ? "광고 불러오는 중…" : boostsLeft > 0 ? `광고 보고 +${AD_BOOST_PERCENT}% (오늘 ${boostsLeft}번 남음)` : "오늘 광고 부스트 완료"}
-                            </button>
-                            <button type="button" disabled={adLoadingSpeciesId !== null} onClick={() => item && handleWatchAd(item)}>
-                              광고 보고 5분 체험하기
-                            </button>
-                          </>
+                          <button type="button" disabled={adLoadingSpeciesId !== null || boostsLeft <= 0} onClick={() => handleAdReward(speciesId)}>
+                            {adLoadingSpeciesId === speciesId ? "광고 불러오는 중…" : boostsLeft > 0 ? `광고 보고 5분 체험 + 달성도 +${AD_BOOST_PERCENT}% (오늘 ${boostsLeft}번 남음)` : "오늘 광고 보상 완료"}
+                          </button>
                         )}
                       </div>
                     </article>
@@ -1250,13 +1216,13 @@ export default function App() {
                         {item.speciesId && status !== "locked" && (
                           <button type="button" onClick={() => openStory(item.speciesId!)}>스토리 다시보기</button>
                         )}
-                        {status === "locked" && !adRestricted && adReady && (
+                        {status === "locked" && item.speciesId && !adRestricted && adReady && (
                           <button
                             type="button"
-                            disabled={adLoadingSpeciesId !== null}
-                            onClick={() => handleWatchAd(item)}
+                            disabled={adLoadingSpeciesId !== null || AD_BOOST_DAILY_LIMIT - adBoostsUsedToday(daily, item.speciesId) <= 0}
+                            onClick={() => handleAdReward(item.speciesId!)}
                           >
-                            {adLoadingSpeciesId === item.speciesId ? "광고 불러오는 중…" : "광고 보고 5분 체험하기"}
+                            {adLoadingSpeciesId === item.speciesId ? "광고 불러오는 중…" : AD_BOOST_DAILY_LIMIT - adBoostsUsedToday(daily, item.speciesId) > 0 ? `광고 보고 5분 체험 + 달성도 +${AD_BOOST_PERCENT}%` : "오늘 광고 보상 완료"}
                           </button>
                         )}
                       </div>
