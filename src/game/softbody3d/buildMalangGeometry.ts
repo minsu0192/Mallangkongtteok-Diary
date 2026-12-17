@@ -179,22 +179,21 @@ const PEACH_OUTLINE: OutlinePoint[] = PEACH_CURVES.flatMap((curve) =>
   Array.from({ length: 32 }, (_, index) => cubicPoint(curve[0], curve[1], curve[2], curve[3], index / 32))
 );
 
-// 별 쿠션 실루엣(사용자 레퍼런스 사진): 풍선처럼 부푼 로브가 아니라,
-// 꼭짓점과 골을 직선에 가까운 변으로 잇는 납작한 별 인형 모양이다.
-// 위 꼭짓점은 삼각형으로 솟고, 양팔은 옆으로 뻗고, 아래 두 다리는
-// 짧게 갈라지며, 골은 부드러운 V자 홈으로 파인다. 전체는 가로로
-// 넓적하다(가로 2.3 : 세로 1.75).
+// 별말랑이 실루엣(승인된 일러스트 시안 star-illustration-v1 비율 그대로):
+// 가로:세로 약 1.22:1, 위 꼭짓점은 삼각형으로 솟고 양팔은 짧고 통통하게
+// 옆으로 뻗으며, 아래 두 다리는 길고 통통하게 갈라진다. 골은 부드러운
+// V자 홈, 끝만 둥글게. 얼굴은 아래쪽 중앙에 크게 앉는다.
 const STAR_POLYGON: readonly OutlinePoint[] = [
-  [0, 0.94], // 위 꼭짓점
-  [0.36, 0.35], // 골 — V자 홈
-  [1.1, 0.08], // 오른팔 끝
-  [0.46, -0.2], // 골
-  [0.68, -0.76], // 오른다리 끝
-  [0, -0.42], // 아래 골
-  [-0.68, -0.76], // 왼다리 끝
-  [-0.46, -0.2], // 골
-  [-1.1, 0.08], // 왼팔 끝
-  [-0.36, 0.35] // 골
+  [0, 0.92], // 위 꼭짓점
+  [0.43, 0.4], // 골 — V자 홈
+  [1.12, 0.24], // 오른팔 끝(짧고 통통)
+  [0.68, -0.21], // 골
+  [0.64, -0.9], // 오른다리 끝(길고 통통)
+  [0, -0.67], // 아래 골
+  [-0.64, -0.9], // 왼다리 끝
+  [-0.68, -0.21], // 골
+  [-1.12, 0.24], // 왼팔 끝
+  [-0.43, 0.4] // 골
 ];
 // Chaikin은 2회만 깎는다. 더 깎으면 꼭짓점과 골이 뭉개져 윤곽이
 // 녹아내려 보인다 — 끝은 둥글게, 변은 직선, 골은 V자로 또렷하게.
@@ -214,8 +213,8 @@ function chaikinRound(points: readonly OutlinePoint[], iterations: number, cut: 
 }
 // 모서리를 깎으면 꼭짓점이 안쪽으로 들어오므로 살짝 키워 원래
 // 크기를 되돌린다.
-const STAR_OUTLINE: OutlinePoint[] = chaikinRound(STAR_POLYGON, 2, 0.17).map(
-  (point) => [point[0] * 1.04, point[1] * 1.04] as OutlinePoint
+const STAR_OUTLINE: OutlinePoint[] = chaikinRound(STAR_POLYGON, 2, 0.2).map(
+  (point) => [point[0] * 1.05, point[1] * 1.05] as OutlinePoint
 );
 
 function starOutlineRadius(angle: number) {
@@ -439,7 +438,7 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
         // 중심은 평평하게 유지하되 가장자리로 갈수록 일찍부터 얇아지는
         // 렌즈 단면. 예전 단면은 테두리 직전까지 두꺼워 풍선처럼
         // 부풀어 윤곽이 녹아 보였다.
-        const flatDepth = 0.3 * Math.pow(Math.max(0, 1 - planarRadius * planarRadius), 0.7);
+        const flatDepth = 0.42 * Math.pow(Math.max(0, 1 - planarRadius * planarRadius), 0.55);
         newZ = Math.sign(z) * radius * flatDepth;
       }
       if (silhouette === "peach" && newZ > 0) {

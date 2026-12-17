@@ -33,7 +33,7 @@ export interface MalangFacePalette {
   mouthColor: string;
   spots: readonly (readonly [number, number, number, string?])[];
   spotOpacity?: number;
-  surfacePattern?: "beachBall" | "clock" | "hotteok" | "friedEgg" | "gyoza" | "cat" | "dog" | "bunny" | "bear";
+  surfacePattern?: "beachBall" | "clock" | "hotteok" | "friedEgg" | "gyoza" | "cat" | "dog" | "bunny" | "bear" | "star";
   expression?: "curious" | "gentle" | "excited" | "dreamy";
   /** Only the melon-bread character uses the pull-to-blep mouth. */
   tongueOnPull?: boolean;
@@ -563,6 +563,65 @@ export class MalangFaceTexture {
       return;
     }
 
+    if (this.palette.surfacePattern === "star") {
+      // 승인 일러스트 시안 얼굴: 아래쪽 중앙에 큰 동그란 눈, 넓은 미소,
+      // 볼 홍조는 시안보다 작게(사용자 지시).
+      const lightPressS = pressMood > 0.18 && !activeStretch;
+      const deepPressS = pressMood > 0.55 && !activeStretch;
+      const pullingS = activeStretch && strain <= 0.72;
+      const strongPullS = activeStretch && strain > 0.72;
+      ctx.save();
+      const eyeY = cy + rx * 0.05;
+      // 작은 볼 홍조
+      for (const side of [-1, 1]) {
+        const bx = cx + side * rx * 0.38;
+        const by = eyeY + rx * 0.045;
+        const blush = ctx.createRadialGradient(bx, by, 0, bx, by, rx * 0.05);
+        const strength = 0.5 + Math.min(0.2, pressMood * 0.15 + strain * 0.04);
+        blush.addColorStop(0, `rgba(246,169,126,${strength})`);
+        blush.addColorStop(1, "rgba(246,169,126,0)");
+        ctx.fillStyle = blush;
+        ctx.beginPath();
+        ctx.ellipse(bx, by, rx * 0.05, rx * 0.042, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.lineCap = "round";
+      ctx.strokeStyle = this.palette.eyeColor;
+      ctx.fillStyle = this.palette.eyeColor;
+      if (deepPressS) {
+        ctx.lineWidth = Math.max(3, rx * 0.024);
+        ctx.beginPath();
+        for (const side of [-1, 1]) {
+          const ex = cx + side * rx * 0.22;
+          ctx.moveTo(ex - rx * 0.07, eyeY + rx * 0.015);
+          ctx.quadraticCurveTo(ex, eyeY - rx * 0.06, ex + rx * 0.07, eyeY + rx * 0.015);
+        }
+        ctx.stroke();
+      } else {
+        const eyeR = rx * (strongPullS ? 0.062 : pullingS ? 0.058 : lightPressS ? 0.052 : 0.056);
+        ctx.beginPath();
+        ctx.ellipse(cx - rx * 0.22, eyeY, eyeR, eyeR * (pullingS || strongPullS ? 1.18 : 1.05), 0, 0, Math.PI * 2);
+        ctx.ellipse(cx + rx * 0.22, eyeY, eyeR, eyeR * (pullingS || strongPullS ? 1.18 : 1.05), 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      if (!hideMouth) {
+        ctx.strokeStyle = this.palette.mouthColor;
+        ctx.fillStyle = this.palette.mouthColor;
+        if (strongPullS) {
+          ctx.beginPath();
+          ctx.ellipse(cx, cy + rx * 0.24, rx * 0.045, rx * 0.062, 0, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.lineWidth = Math.max(3, rx * 0.022);
+          ctx.beginPath();
+          ctx.arc(cx, cy + rx * 0.16, rx * 0.17, 0.35, Math.PI - 0.35);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+      ctx.restore(); // balance the face-centering save above
+      return;
+    }
     const blushAlpha = 0.2 + Math.min(0.2, pressMood * 0.16 + strain * 0.05);
     ctx.save();
     ctx.globalAlpha = blushAlpha;
