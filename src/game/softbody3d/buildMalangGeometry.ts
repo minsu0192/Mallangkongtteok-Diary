@@ -179,10 +179,29 @@ const PEACH_OUTLINE: OutlinePoint[] = PEACH_CURVES.flatMap((curve) =>
   Array.from({ length: 32 }, (_, index) => cubicPoint(curve[0], curve[1], curve[2], curve[3], index / 32))
 );
 
-// 둥글둥글한 별 쿠션 실루엣: 꼭짓점은 위, 골은 얕게 파여 말랑하게 보인다.
+// 뾰족한 진짜 별 실루엣: 꼭짓점 1.16, 골 0.5인 5각 별 다각형의
+// 직선 변을 그대로 쓴다(둥근 쿠션이 아니라 별로 읽혀야 한다).
+const STAR_OUTLINE: OutlinePoint[] = Array.from({ length: 10 }, (_, index) => {
+  const angle = Math.PI / 2 + (index * Math.PI) / 5;
+  const radius = index % 2 === 0 ? 1.16 : 0.5;
+  return [Math.cos(angle) * radius, Math.sin(angle) * radius] as OutlinePoint;
+});
 function starOutlineRadius(angle: number) {
-  const wave = (Math.cos(5 * (angle - Math.PI / 2)) + 1) / 2; // 1=꼭짓점, 0=골
-  return 0.66 + 0.38 * Math.pow(wave, 0.72);
+  const dx = Math.cos(angle);
+  const dy = Math.sin(angle);
+  let radius = 0;
+  for (let index = 0; index < STAR_OUTLINE.length; index += 1) {
+    const a = STAR_OUTLINE[index];
+    const b = STAR_OUTLINE[(index + 1) % STAR_OUTLINE.length];
+    const sx = b[0] - a[0];
+    const sy = b[1] - a[1];
+    const denominator = dx * sy - dy * sx;
+    if (Math.abs(denominator) < 1e-6) continue;
+    const rayDistance = (a[0] * sy - a[1] * sx) / denominator;
+    const segmentAmount = (a[0] * dy - a[1] * dx) / denominator;
+    if (rayDistance >= 0 && segmentAmount >= 0 && segmentAmount <= 1) radius = Math.max(radius, rayDistance);
+  }
+  return radius;
 }
 
 function peachOutlineRadius(angle: number) {
@@ -379,7 +398,7 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
       newZ = (z / radius) * radius * (silhouette === "cloud"
         ? 0.84 + outlineRadius * 0.06 + planarRadius * 0.05
         : silhouette === "star"
-          ? 0.52 + planarRadius * 0.1
+          ? 0.42 + Math.pow(Math.max(0, 1 - planarRadius), 1.3) * 0.5
           : 0.88);
       if (silhouette === "peach" && newZ > 0) {
         const seam = Math.exp(-Math.pow(newX / (radius * 0.12), 2))
@@ -400,6 +419,12 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
       const fillingMix = 1 - THREE.MathUtils.smoothstep(Math.abs(normalizedY), 0.22, 0.33);
       const fillingShade = fillingColor.clone().multiplyScalar(0.94 + Math.max(0, newZ / radius) * 0.08);
       baseColor.lerp(fillingShade, fillingMix);
+    }
+    if (silhouette === "star") {
+      // 반짝이 글리터: 방향 해시로 흰 점이 박힌 정점을 흩뿌린다.
+      const hash = Math.sin(newX * 127.1 + newY * 311.7 + newZ * 74.7) * 43758.5453;
+      const speckle = hash - Math.floor(hash);
+      if (speckle > 0.965 && newZ > 0) baseColor.lerp(new THREE.Color("#ffffff"), 0.7);
     }
     if (shape?.surfacePattern === "melonBread") baseColor.multiplyScalar(0.84 + cookieCell * 0.16);
     if (shape?.surfacePattern === "chouxCracks") baseColor.multiplyScalar(0.9 + chouxCrack * 0.1);
