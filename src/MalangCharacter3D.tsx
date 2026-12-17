@@ -479,7 +479,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     }
     // 몸 로컬 파츠(목도리·꼬리)도 정점 단위로 스키닝한다. 그룹 스케일만
     // 하면 당길 때 몸에서 떨어진다. 각 정점이 가까운 몸 정점 변위를 따른다.
-    const bodyLocalSkins: Array<{ geometry: THREE.BufferGeometry; rest: Float32Array; skins: SkinWeights[] }> = [];
+    const bodyLocalSkins: Array<{ geometry: THREE.BufferGeometry; rest: Float32Array; skins: SkinWeights[]; invLinear: THREE.Matrix3 }> = [];
     if (plushParts) {
       const seenGeo = new Set<THREE.BufferGeometry>();
       for (const local of plushParts.bodyLocal) {
@@ -489,15 +489,28 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
           seenGeo.add(meshChild.geometry);
           const pos = meshChild.geometry.attributes.position;
           const rest = Float32Array.from(pos.array as Float32Array);
-          // 자식 로컬 오프셋(목도리 꼬리 플랩 등)을 몸 로컬로 환산해 가중치 계산
-          meshChild.updateMatrix();
+          // 자식→몸 변환: 부모 체인을 mesh(몸) 직전까지 합성한다.
+          // meshChild.matrix만 쓰면 중간 그룹의 변환이 빠진다.
+          const childToBody = new THREE.Matrix4();
+          const chain: THREE.Object3D[] = [];
+          for (let node: THREE.Object3D | null = meshChild; node && node !== mesh; node = node.parent) chain.push(node);
+          for (let i = chain.length - 1; i >= 0; i -= 1) {
+            chain[i].updateMatrix();
+            childToBody.multiply(chain[i].matrix);
+          }
+          // 변위(dx,dy,dz)는 몸 로컬 값이다. 자식 로컬 정점에 그대로 더하면
+          // 렌더링 때 자식의 회전/스케일이 변위에도 다시 적용돼, 인접한
+          // 밴드·꼬리(변환 없음)와 다르게 움직여 따로 논다(목도리 자락
+          // 회전, 꼬리 끝 스케일). 역 선형 변환으로 변위를 자식 로컬로
+          // 되돌린 뒤 더하면 렌더링 후 몸과 정확히 같은 변위를 받는다.
+          const invLinear = new THREE.Matrix3().setFromMatrix4(childToBody).invert();
           const skins: SkinWeights[] = [];
           const tmp = new THREE.Vector3();
           for (let i = 0; i < pos.count; i += 1) {
-            tmp.set(rest[i * 3], rest[i * 3 + 1], rest[i * 3 + 2]).applyMatrix4(meshChild.matrix);
+            tmp.set(rest[i * 3], rest[i * 3 + 1], rest[i * 3 + 2]).applyMatrix4(childToBody);
             skins.push(skinWeightsFor(tmp, 10, 0.34));
           }
-          bodyLocalSkins.push({ geometry: meshChild.geometry, rest, skins });
+          bodyLocalSkins.push({ geometry: meshChild.geometry, rest, skins, invLinear });
         });
       }
     }
@@ -714,6 +727,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       }
     };
     const attachmentNormal = new THREE.Vector3();
+    const skinDisplacement = new THREE.Vector3();
     const updateSurfaceAttachments = () => {
       const positions = build.geometry.attributes.position.array as Float32Array;
       // 전용 모델(달토끼·곰돌이·야옹이) 파츠는 정점 하나를 쫓지 않는다.
@@ -766,9 +780,10 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
             dy += weights[k] * (positions[o + 1] - build.restPositions[o + 1]);
             dz += weights[k] * (positions[o + 2] - build.restPositions[o + 2]);
           }
-          arr[i * 3] = skinGeo.rest[i * 3] + dx;
-          arr[i * 3 + 1] = skinGeo.rest[i * 3 + 1] + dy;
-          arr[i * 3 + 2] = skinGeo.rest[i * 3 + 2] + dz;
+          skinDisplacement.set(dx, dy, dz).applyMatrix3(skinGeo.invLinear);
+          arr[i * 3] = skinGeo.rest[i * 3] + skinDisplacement.x;
+          arr[i * 3 + 1] = skinGeo.rest[i * 3 + 1] + skinDisplacement.y;
+          arr[i * 3 + 2] = skinGeo.rest[i * 3 + 2] + skinDisplacement.z;
         }
         posAttr.needsUpdate = true;
         skinGeo.geometry.computeVertexNormals();
