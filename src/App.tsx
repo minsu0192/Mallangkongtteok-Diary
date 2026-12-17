@@ -293,13 +293,6 @@ export default function App() {
     prevFocusRef.current = { species: focusSpecies, percent: focusPercent };
   }, [focusSpecies, focusPercent]);
 
-  // 별사탕 알림은 X를 누르지 않아도 자동으로 사라진다.
-  useEffect(() => {
-    if (!starToast) return;
-    const timer = window.setTimeout(() => dismissStarToast(), 3500);
-    return () => window.clearTimeout(timer);
-  }, [starToast, dismissStarToast]);
-
   const rentalRemainingMs = rental ? Math.max(0, rental.expiresAt - now) : 0;
   const rentalRemainingLabel = (() => {
     const totalSeconds = Math.ceil(rentalRemainingMs / 1000);
@@ -533,6 +526,17 @@ export default function App() {
                 ? "bg"
                 : null;
 
+  // 별사탕 알림: 렌더 조건과 자동 사라짐 타이머가 같은 가시성 값을 본다.
+  // 미션 알림(4.2초)이나 해금 등 모달에 가려진 동안 타이머가 먼저 끝나면
+  // 보상/업적 알림이 보이기 전에 삭제된다. 보이게 되는 순간부터 3.5초를
+  // 세고, 다시 가려지면 타이머를 취소해 다음 표시 때 새로 센다.
+  const starToastVisible = Boolean(starToast) && completedMissionTitles.length === 0 && !activeModal;
+  useEffect(() => {
+    if (!starToastVisible) return;
+    const timer = window.setTimeout(() => dismissStarToast(), 3500);
+    return () => window.clearTimeout(timer);
+  }, [starToast, starToastVisible, dismissStarToast]);
+
   // Modal focus trap: move focus into the dialog when it opens and keep
   // Tab cycling inside it, so keyboard users cannot operate the canvas
   // or menu behind the modal. Focus returns to the previous element on
@@ -651,7 +655,7 @@ export default function App() {
           <button type="button" onClick={dismissMissionToast} aria-label="미션 알림 닫기">×</button>
         </div>
       )}
-      {starToast && completedMissionTitles.length === 0 && !activeModal && (
+      {starToastVisible && (
         <div className="mission-toast star-toast" role="status" aria-live="polite">
           <span>{starToast}</span>
           <button type="button" onClick={dismissStarToast} aria-label="별사탕 알림 닫기">×</button>
