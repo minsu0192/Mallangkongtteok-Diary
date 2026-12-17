@@ -85,6 +85,7 @@ const SPECIES_SOUND: Record<MalangSpeciesId, SpeciesSoundProfile> = {
   rocket: { pitch: 0.72, gain: 1.08, sustain: 0.82, sparkle: 0.3 },
   fullMoon: { pitch: 1.18, gain: 0.72, sustain: 1.18, sparkle: 0.88 , material: "airy" },
   clock: { pitch: 1.42, gain: 0.82, sustain: 0.68, sparkle: 0.64 , material: "wooden" },
+  star: { pitch: 1.3, gain: 0.78, sustain: 1.25, sparkle: 1 , material: "airy" },
 };
 function clamp(value: number, min: number, max: number) {
   return Math.max(min, Math.min(max, value));
@@ -503,6 +504,7 @@ class SoundEngine {
       rocket: { base: 330, contour: [1, 1.5, 2], wave: "triangle", gain: 0.07, gap: 0.1 },
       fullMoon: { base: 740, contour: [1, 1.12, 1.26], wave: "sine", gain: 0.045, gap: 0.16 },
       clock: { base: 880, contour: [1, 1, 1.19], wave: "triangle", gain: 0.05, gap: 0.09 },
+      star: { base: 988, contour: [1, 1.26, 1.5], wave: "sine", gain: 0.05, gap: 0.17 },
     };
     const voiceProfile = VOICES[speciesId];
     void this.unlock().then(() => {

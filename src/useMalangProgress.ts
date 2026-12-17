@@ -25,9 +25,10 @@ import {
   type ProgressMap,
   type RentalState
 } from "./malangProgress";
-import { MALANG_SPECIES } from "./malangSpecies";
+import { HIDDEN_SPECIES_ID, VISIBLE_SPECIES_IDS } from "./malangSpecies";
 import {
   LUCKY_PLAY_MULTIPLIER,
+  STAR_HIDDEN_GOAL,
   STAR_JAR_CAPACITY,
   STAR_PER_MISSION,
   STAR_PER_STAMP_BOARD,
@@ -56,9 +57,16 @@ export function useMalangProgress() {
   const [starToast, setStarToast] = useState<string | null>(null);
   const starRef = useRef(starCandy);
   useEffect(() => { starRef.current = starCandy; }, [starCandy]);
-  // 첫 진입 시 방문일 기록 저장
+  // 첫 진입 시 방문일 기록 저장 + 이미 별사탕 100개를 모은 기존 사용자 소급 해금
   useEffect(() => {
     saveStarCandyState(starRef.current);
+    if (starRef.current.totalCandies >= STAR_HIDDEN_GOAL && !stateRef.current.ownedSpecies.includes(HIDDEN_SPECIES_ID)) {
+      const nextOwned = [...stateRef.current.ownedSpecies, HIDDEN_SPECIES_ID];
+      saveOwnedSpecies(nextOwned);
+      setOwnedSpecies(nextOwned);
+      stateRef.current = { ...stateRef.current, ownedSpecies: nextOwned };
+      setUnlockQueue((q) => q.includes(HIDDEN_SPECIES_ID) ? q : [...q, HIDDEN_SPECIES_ID]);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -75,10 +83,20 @@ export function useMalangProgress() {
     saveStarCandyState(finalState);
     starRef.current = finalState;
     setStarCandy(finalState);
+    // 별사탕 100개: 소원이 이뤄져 히든 별말랑이가 찾아온다. 광고로는 얻을 수 없다.
+    if (finalState.totalCandies >= STAR_HIDDEN_GOAL && !stateRef.current.ownedSpecies.includes(HIDDEN_SPECIES_ID)) {
+      const nextOwned = [...stateRef.current.ownedSpecies, HIDDEN_SPECIES_ID];
+      saveOwnedSpecies(nextOwned);
+      setOwnedSpecies(nextOwned);
+      stateRef.current = { ...stateRef.current, ownedSpecies: nextOwned };
+      setUnlockQueue((q) => q.includes(HIDDEN_SPECIES_ID) ? q : [...q, HIDDEN_SPECIES_ID]);
+      setStarToast("소원이 이뤄졌어요! 별사탕 100개로 별말랑이가 찾아왔어요.");
+      return;
+    }
     if (Math.floor(finalState.totalCandies / STAR_JAR_CAPACITY) > Math.floor(prev.totalCandies / STAR_JAR_CAPACITY)) {
       setStarToast("소원 병 완성! 소원 카드 한 장을 모았어요. 새 병을 시작해요.");
     } else if (newlyUnlocked.length > 0) {
-      setStarToast(`업적 달성! 칭호 「${newlyUnlocked[newlyUnlocked.length - 1].title}」을 얻었어요.`);
+      setStarToast(`업적 달성! 「${newlyUnlocked[newlyUnlocked.length - 1].description}」`);
     } else if (toast) {
       setStarToast(toast);
     }
@@ -163,7 +181,7 @@ export function useMalangProgress() {
     stateRef.current = { ...stateRef.current, daily: nextDaily };
     if (!target) return;
     for (const mission of newlyCompleted) { const t = stateRef.current.focusSpecies ?? target; if (!stateRef.current.ownedSpecies.includes(t)) applyGain(t, mission.rewardPercent); }
-    const luckyId = Object.keys(MALANG_SPECIES)[luckySpeciesIndex()] as MalangSpeciesId;
+    const luckyId = VISIBLE_SPECIES_IDS[luckySpeciesIndex()];
     const multiplier = activeSpeciesId === luckyId ? LUCKY_PLAY_MULTIPLIER : 1;
     playPercentCarryRef.current += (deltaMs / PLAY_MS_PER_PERCENT) * multiplier;
     const wholePercent = Math.floor(playPercentCarryRef.current);
@@ -183,7 +201,7 @@ export function useMalangProgress() {
   }, []);
 
   const selectFocusSpecies = useCallback((speciesId: MalangSpeciesId) => {
-    if (stateRef.current.ownedSpecies.includes(speciesId)) return;
+    if (speciesId === HIDDEN_SPECIES_ID || stateRef.current.ownedSpecies.includes(speciesId)) return;
     saveFocusSpecies(speciesId);
     setFocusSpecies(speciesId);
     stateRef.current = { ...stateRef.current, focusSpecies: speciesId };
@@ -192,7 +210,8 @@ export function useMalangProgress() {
   // 광고 보상은 시청 완료(earned) 후에만 호출한다. 1회 = 5분 체험 + 달성도 +50%.
   // 해금되는 회차(두 번째 등)에는 체험 없이 해금만 된다. 하루 한도 초과 시 null.
   const grantAdReward = useCallback((speciesId: MalangSpeciesId): { unlocked: boolean; trialStarted: boolean } | null => {
-    if (stateRef.current.ownedSpecies.includes(speciesId)) return null;
+    // 히든 별말랑이는 광고 체험·부스트로 얻을 수 없다.
+    if (speciesId === HIDDEN_SPECIES_ID || stateRef.current.ownedSpecies.includes(speciesId)) return null;
     const currentDaily = currentDailyState();
     if (!canAdBoost(currentDaily, speciesId)) return null;
     const willUnlock = (stateRef.current.progressMap[speciesId] ?? 0) + AD_BOOST_PERCENT >= 100;
@@ -231,10 +250,6 @@ export function useMalangProgress() {
     );
     return true;
   }, [updateStarCandy]);
-  const equipTitle = useCallback((achievementId: string | null) => {
-    updateStarCandy((prev) => ({ ...prev, equippedTitleId: achievementId }));
-  }, [updateStarCandy]);
-
   return {
     ownedSpecies,
     progressMap,
@@ -255,7 +270,6 @@ export function useMalangProgress() {
     dismissUnlockAnnouncement,
     dismissMissionToast,
     dismissStarToast,
-    equipTitle,
     claimStamp
   };
 }

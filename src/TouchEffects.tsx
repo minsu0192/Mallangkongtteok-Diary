@@ -22,6 +22,7 @@ const SPECIES_PARTICLES: Record<MalangSpeciesId, { shape: ParticleShape; colors:
   rocket: { shape: "star", colors: ["#ffb35c", "#ffd166", "#ff8f5c"] },
   fullMoon: { shape: "star", colors: ["#ffe89a", "#fff6cf", "#ffffff"] },
   clock: { shape: "crumb", colors: ["#d9b878", "#b29161", "#f7e5bd"] }, // 톱니 조각 톤
+  star: { shape: "star", colors: ["#ffd166", "#fff3b0", "#ffffff"], rise: true }, // 소원 별빛
 };
 
 type Burst = {

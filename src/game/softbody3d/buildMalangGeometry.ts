@@ -61,7 +61,7 @@ export interface MalangGeometryShape {
   /** 표면 wobble(감자 특유의 울퉁불퉁함) 강도 배율. 0에 가까울수록 매끈한 반죽 표면이 된다. */
   wobbleScale: number;
   /** 종 전용 실루엣. */
-  silhouette?: "round" | "croissant" | "peach" | "choux" | "creamPuff" | "soap" | "raindropCake" | "cloud" | "apple" | "cottonCandy" | "donut" | "dog" | "cat" | "bear" | "gyoza" | "friedEgg" | "hotteok" | "bunny";
+  silhouette?: "round" | "croissant" | "peach" | "choux" | "creamPuff" | "soap" | "raindropCake" | "cloud" | "apple" | "cottonCandy" | "donut" | "dog" | "cat" | "bear" | "gyoza" | "friedEgg" | "hotteok" | "bunny" | "star";
   /** surface pattern baked into the deforming mesh. */
   surfacePattern?: "melonBread" | "chouxCracks";
 }
@@ -178,6 +178,12 @@ const PEACH_CURVES: readonly (readonly [OutlinePoint, OutlinePoint, OutlinePoint
 const PEACH_OUTLINE: OutlinePoint[] = PEACH_CURVES.flatMap((curve) =>
   Array.from({ length: 32 }, (_, index) => cubicPoint(curve[0], curve[1], curve[2], curve[3], index / 32))
 );
+
+// 둥글둥글한 별 쿠션 실루엣: 꼭짓점은 위, 골은 얕게 파여 말랑하게 보인다.
+function starOutlineRadius(angle: number) {
+  const wave = (Math.cos(5 * (angle - Math.PI / 2)) + 1) / 2; // 1=꼭짓점, 0=골
+  return 0.66 + 0.38 * Math.pow(wave, 0.72);
+}
 
 function peachOutlineRadius(angle: number) {
   const dx = Math.cos(angle);
@@ -364,15 +370,17 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
       newY = bodyY * radius * ySquash;
       // 깊이는 폭보다 살짝 얕게(시안의 피규어 깊이감).
       newZ = (z / radius) * radius * widthScale * 0.9;
-    } else if (silhouette === "cloud" || silhouette === "peach") {
+    } else if (silhouette === "cloud" || silhouette === "peach" || silhouette === "star") {
       const planarRadius = Math.hypot(normalizedX, normalizedY);
       const outlineAngle = Math.atan2(normalizedY, normalizedX);
-      const outlineRadius = silhouette === "cloud" ? cloudUnionRadius(outlineAngle) : peachOutlineRadius(outlineAngle);
+      const outlineRadius = silhouette === "cloud" ? cloudUnionRadius(outlineAngle) : silhouette === "star" ? starOutlineRadius(outlineAngle) : peachOutlineRadius(outlineAngle);
       newX = Math.cos(outlineAngle) * planarRadius * outlineRadius * radius * xScale;
       newY = Math.sin(outlineAngle) * planarRadius * outlineRadius * radius * ySquash;
       newZ = (z / radius) * radius * (silhouette === "cloud"
         ? 0.84 + outlineRadius * 0.06 + planarRadius * 0.05
-        : 0.88);
+        : silhouette === "star"
+          ? 0.52 + planarRadius * 0.1
+          : 0.88);
       if (silhouette === "peach" && newZ > 0) {
         const seam = Math.exp(-Math.pow(newX / (radius * 0.12), 2))
           * THREE.MathUtils.smoothstep(newY / radius, 0.16, 0.78)

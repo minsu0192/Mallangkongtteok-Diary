@@ -1,7 +1,7 @@
 import { safeStorageGet, safeStorageSet } from "./safeStorage";
 import { todayKey } from "./malangProgress";
 
-// 별사탕 수집 · 업적 칭호 · 말랑 기록판 (2026-12-16 사용자 요청)
+// 별사탕 수집 · 업적 · 말랑 기록판 (2026-12-16 사용자 요청)
 // 세계관 연결: 인스타 콩떡마을에서 셋이 함께 모으는 별사탕 병을 앱에서도 모은다.
 // - 별사탕은 화폐가 아니다. 쓰거나 먹지 않고 병에 쌓기만 한다 (세계관 바이블 규칙).
 // - 획득: 일일 미션 완료 1개씩(하루 최대 3개), 새 콩떡이 해금 +2개, 출석 도장판(7개) 완성 +2개.
@@ -12,7 +12,7 @@ import { todayKey } from "./malangProgress";
 // - 광고로는 별사탕을 주지 않는다. 기록판 위치가 광고 시청으로 오르면
 //   보상형 광고 정책(추가 혜택)과 기록판 공정성이 함께 깨지기 때문이다.
 // - 병 30개가 차면 "소원 병 완성" 후 새 병을 시작하되 누적 총량은 유지한다.
-//   누적 총량이 칭호 등급과 로컬 기록판 위치의 기준이다.
+//   누적 총량이 기록판 단계와 소원(100개) 해금의 기준이다.
 
 export const STAR_JAR_CAPACITY = 30;
 export const STAR_PER_MISSION = 1;
@@ -20,15 +20,17 @@ export const STAR_PER_UNLOCK = 2;
 export const STAMP_BOARD_SIZE = 7;
 export const STAR_PER_STAMP_BOARD = 2;
 export const SEASON_STAMP_GOAL = 5;
+// 별사탕 누적 100개 = 소원이 이뤄지는 날. 히든 별말랑이는 광고로 얻을 수 없고
+// 미션·해금·도장으로 모은 별사탕으로만 만날 수 있다.
+export const STAR_HIDDEN_GOAL = 100;
 
 export type StarCandyState = {
-  totalCandies: number; // 누적 총량 (칭호·로컬 기록판 기준)
+  totalCandies: number; // 누적 총량 (기록판 단계·소원 해금 기준)
   totalMissions: number;
   totalUnlocks: number;
   totalPlayMs: number;
   visitDays: number;
   lastVisitDate: string | null;
-  equippedTitleId: string | null;
   seenAchievementIds: string[]; // 토스트를 이미 보여준 업적
   streakDays: number; // 연속 방문일 (끊기면 1부터, 도장은 유지)
   bestStreakDays: number;
@@ -49,7 +51,6 @@ function emptyState(): StarCandyState {
     totalPlayMs: 0,
     visitDays: 0,
     lastVisitDate: null,
-    equippedTitleId: null,
     seenAchievementIds: [],
     streakDays: 0,
     bestStreakDays: 0,
@@ -86,7 +87,6 @@ export function loadStarCandyState(ownedCount: number): StarCandyState {
       totalPlayMs: num(parsed.totalPlayMs),
       visitDays: num(parsed.visitDays),
       lastVisitDate: typeof parsed.lastVisitDate === "string" ? parsed.lastVisitDate : null,
-      equippedTitleId: typeof parsed.equippedTitleId === "string" ? parsed.equippedTitleId : null,
       seenAchievementIds: Array.isArray(parsed.seenAchievementIds)
         ? parsed.seenAchievementIds.filter((v): v is string => typeof v === "string")
         : [],
@@ -153,28 +153,8 @@ export function unlockedAchievements(state: StarCandyState, ownedCount: number):
   return ACHIEVEMENTS.filter((a) => a.current(state, ownedCount) >= a.goal);
 }
 
-// 장착 칭호가 없으면 달성한 업적 중 가장 뒤(어려운) 칭호를 자동 표시한다.
-export function displayTitle(state: StarCandyState, ownedCount: number): string {
-  const unlocked = unlockedAchievements(state, ownedCount);
-  const equipped = unlocked.find((a) => a.id === state.equippedTitleId);
-  if (equipped) return equipped.title;
-  return unlocked[unlocked.length - 1]?.title ?? "콩떡마을 새내기";
-}
-
 // --- 말랑 기록판 (로컬) ---
-// 실제 사용자 순위를 흉내 내지 않는다. 마을 캐릭터들의 기록을 기준점으로 두고
-// 내 위치를 보여주는 방식이라, 서버 없이 정직하게 동작한다. 전체 랭킹(게임센터 리더보드)은 비게임 유지 결정으로 넣지 않는다.
-// 세계관 규칙: 순위는 자랑거리이지 서열이 아니다. 꼴찌도 "끝까지 완주"로 남는다.
-export type RecordBoardEntry = { name: string; candies: number; note: string };
-export const VILLAGE_RECORDS: RecordBoardEntry[] = [
-  { name: "꿀호떡 아줌마", candies: 100, note: "가게 어른의 병" },
-  { name: "달토끼", candies: 60, note: "밤 배달의 기록" },
-  { name: "곰돌이", candies: 45, note: "든든한 형의 병" },
-  { name: "야옹이", candies: 30, note: "셋의 병 첫 완성" },
-  { name: "메론빵", candies: 15, note: "사고 치고 수습한 기록" },
-  { name: "감자", candies: 6, note: "인스타 시즌1 현재" }
-];
-
+// 다른 말랑이들의 별 개수는 보여주지 않는다. 내 단계와 소원까지 남은 개수만 보여준다.
 // 기록판 단계: 말랑말랑이 → 말랑마스터 → 말랑킹
 export const RECORD_TIERS = [
   { name: "말랑말랑이", min: 0, note: "병을 채우기 시작한 단계" },
@@ -187,16 +167,6 @@ export function myRecordTier(totalCandies: number) {
   const current = RECORD_TIERS[index];
   const next = RECORD_TIERS[index + 1] ?? null;
   return { index, current, next, remaining: next ? next.min - totalCandies : 0 };
-}
-
-export function myRecordRank(totalCandies: number): { rank: number; total: number; next: RecordBoardEntry | null } {
-  const sorted = [...VILLAGE_RECORDS].sort((a, b) => b.candies - a.candies);
-  const above = sorted.filter((entry) => entry.candies > totalCandies);
-  return {
-    rank: above.length + 1,
-    total: sorted.length + 1,
-    next: above[above.length - 1] ?? null
-  };
 }
 
 // 방문일·연속 기록: 날짜가 바뀌었을 때만 올린다. 어제 왔으면 연속 +1, 아니면 1부터.

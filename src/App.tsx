@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import MalangCharacter3D from "./MalangCharacter3D";
 import { getHapticsEnabled, platformBridge, setHapticsEnabled } from "./platformBridge";
-import { DEFAULT_SPECIES_ID, MALANG_SPECIES, type MalangSpeciesId } from "./malangSpecies";
+import { DEFAULT_SPECIES_ID, HIDDEN_SPECIES_ID, MALANG_SPECIES, VISIBLE_SPECIES_IDS, type MalangSpeciesId } from "./malangSpecies";
 import { useMalangProgress } from "./useMalangProgress";
 import { AD_BOOST_DAILY_LIMIT, AD_BOOST_PERCENT, DAILY_MISSIONS, STARTER_CHOICES, adBoostsUsedToday, getUnlockQueue, hasSeenAffectionIntro, markAffectionIntroSeen, loadOwnedSpecies, getActiveRental } from "./malangProgress";
 import { adsBridge, type RewardAdResult } from "./adsBridge";
@@ -12,7 +12,7 @@ import SpeciesThumbnail from "./SpeciesThumbnail";
 import { getNotificationConsent, isNotificationConfigured, requestNotificationConsent } from "./notificationBridge";
 import { BACKGROUND_IMAGES, preloadBackground, preloadBackgroundsWhenIdle } from "./backgrounds";
 import { SPECIES_STORIES } from "./speciesStories";
-import { ACHIEVEMENTS, SEASON_STAMP_GOAL, STAMP_BOARD_SIZE, VILLAGE_RECORDS, canClaimStamp, displayTitle, jarProgress, luckySpeciesIndex, myRecordRank, myRecordTier, RECORD_TIERS, seasonOf, wishCards } from "./starCandy";
+import { ACHIEVEMENTS, SEASON_STAMP_GOAL, STAR_HIDDEN_GOAL, STAMP_BOARD_SIZE, canClaimStamp, jarProgress, luckySpeciesIndex, myRecordTier, RECORD_TIERS, seasonOf, wishCards } from "./starCandy";
 import UnlockVideo from "./UnlockVideo";
 
 type MenuSection = "collection" | "shop" | "progress" | "settings";
@@ -68,6 +68,7 @@ const RECOMMENDED_BACKGROUND: Record<MalangSpeciesId, string> = {
   rocket: "launchPad",
   fullMoon: "moonNight",
   clock: "clockWorkshop",
+  star: "space",
 };
 
 const backgroundOptions: BackgroundOption[] = [
@@ -115,11 +116,16 @@ const shopItems: ShopItem[] = [
   { mbti: "ESTJ", trait: "알람", name: "시계콩떡이", description: "정확한 ESTJ, 누르거나 당기면 알람이 울려요.", speciesId: "clock" },
 ];
 
+// 히든 별말랑이는 해금 전에는 도감에도 나타나지 않는다.
+const STAR_SHOP_ITEM: ShopItem = { mbti: "히든", trait: "소원", name: "별말랑이", description: "별사탕 100개를 모아 소원이 이뤄진 날 찾아온 히든 친구예요.", speciesId: "star" };
+
 const DEFAULT_BACKGROUND_ID = "potatoField";
 const MBTI_GROUP_ORDER = ["IN", "EN", "IS", "ES"];
 
 function sortShopItems(items: ShopItem[], sort: ItemSort) {
   return [...items].sort((a, b) => {
+    if (a.speciesId === HIDDEN_SPECIES_ID) return 1;
+    if (b.speciesId === HIDDEN_SPECIES_ID) return -1;
     if (sort === "name") return a.name.localeCompare(b.name, "ko");
     const groupDifference = MBTI_GROUP_ORDER.indexOf(a.mbti.slice(0, 2)) - MBTI_GROUP_ORDER.indexOf(b.mbti.slice(0, 2));
     return groupDifference || a.mbti.localeCompare(b.mbti) || a.name.localeCompare(b.name, "ko");
@@ -195,7 +201,6 @@ export default function App() {
     dismissUnlockAnnouncement,
     dismissMissionToast,
     dismissStarToast,
-    equipTitle,
     claimStamp
   } = useMalangProgress();
 
@@ -344,7 +349,8 @@ export default function App() {
     return "locked";
   };
 
-  const collectionItems = shopItems.filter((item) => item.speciesId && getItemStatus(item) !== "locked");
+  const visibleShopItems = ownedSpecies.includes(HIDDEN_SPECIES_ID) ? [...shopItems, STAR_SHOP_ITEM] : shopItems;
+  const collectionItems = visibleShopItems.filter((item) => item.speciesId && getItemStatus(item) !== "locked");
   const sortByOwnership = (items: ShopItem[]) => [...items].sort((a, b) => {
     const statusRank = (item: ShopItem) => getItemStatus(item) === "owned" ? 0 : getItemStatus(item) === "rented" ? 1 : 2;
     const rankDifference = statusRank(a) - statusRank(b);
@@ -353,7 +359,7 @@ export default function App() {
     return ownedDifference || a.name.localeCompare(b.name, "ko");
   });
   const sortedCollectionItems = itemSort === "owned" ? sortByOwnership(collectionItems) : sortShopItems(collectionItems, itemSort);
-  const sortedShopItems = itemSort === "owned" ? sortByOwnership(shopItems) : sortShopItems(shopItems, itemSort);
+  const sortedShopItems = itemSort === "owned" ? sortByOwnership(visibleShopItems) : sortShopItems(visibleShopItems, itemSort);
 
   // 광고 보상 1회 = 5분 체험 + 달성도 +50%. 해금되는 회차에는 체험 없이 해금된다.
   const handleAdReward = (speciesId: MalangSpeciesId) => {
@@ -751,15 +757,22 @@ export default function App() {
         <div className="unlock-announcement-backdrop" role="dialog" aria-modal="true" aria-label="새로운 콩떡이 이야기">
           <section className="unlock-announcement story-modal">
             <button type="button" className="story-skip" onClick={() => { playSoftTap(); dismissUnlockAnnouncement(); }} aria-label="영상 닫기">✕ 닫기</button>
-            <UnlockVideo speciesId={justUnlocked} onEnded={() => setStoryEnded(true)} />
+            {justUnlocked === HIDDEN_SPECIES_ID ? (
+              <>
+                <SpeciesThumbnail speciesId={justUnlocked} className="modal-thumbnail" />
+                {SPECIES_STORIES[justUnlocked].pages.map((page) => <p key={page} className="story-page">{page}</p>)}
+              </>
+            ) : (
+              <UnlockVideo speciesId={justUnlocked} onEnded={() => setStoryEnded(true)} />
+            )}
             <span className="story-kicker">새로운 말랑이가 나타났어요!</span>
             <strong>{MALANG_SPECIES[justUnlocked].displayName} · {SPECIES_STORIES[justUnlocked].title}</strong>
             <span className="story-role">{SPECIES_STORIES[justUnlocked].role} · 추천 배경 {backgroundOptions.find((option) => option.id === RECOMMENDED_BACKGROUND[justUnlocked])?.name}</span>
-            {storyEnded && (
+            {(storyEnded || justUnlocked === HIDDEN_SPECIES_ID) && (
               <blockquote className="story-quote">“{SPECIES_STORIES[justUnlocked].quote}”</blockquote>
             )}
             <div className="unlock-announcement-actions">
-              {storyEnded && (
+              {(storyEnded || justUnlocked === HIDDEN_SPECIES_ID) && (
                 <>
                   <button type="button" onClick={() => { playSoftTap(); dismissUnlockAnnouncement(); }}>알겠어요</button>
                   <button
@@ -784,15 +797,22 @@ export default function App() {
         <div className="unlock-announcement-backdrop" role="dialog" aria-modal="true" aria-label="콩떡이 이야기 다시보기">
           <section className="unlock-announcement story-modal">
             <button type="button" className="story-skip" onClick={closeStory} aria-label="영상 닫기">✕ 닫기</button>
-            <UnlockVideo speciesId={storySpeciesId} onEnded={() => setStoryEnded(true)} />
+            {storySpeciesId === HIDDEN_SPECIES_ID ? (
+              <>
+                <SpeciesThumbnail speciesId={storySpeciesId} className="modal-thumbnail" />
+                {SPECIES_STORIES[storySpeciesId].pages.map((page) => <p key={page} className="story-page">{page}</p>)}
+              </>
+            ) : (
+              <UnlockVideo speciesId={storySpeciesId} onEnded={() => setStoryEnded(true)} />
+            )}
             <span className="story-kicker">이야기 다시보기</span>
             <strong>{MALANG_SPECIES[storySpeciesId].displayName} · {SPECIES_STORIES[storySpeciesId].title}</strong>
             <span className="story-role">{SPECIES_STORIES[storySpeciesId].role} · 추천 배경 {backgroundOptions.find((option) => option.id === RECOMMENDED_BACKGROUND[storySpeciesId])?.name}</span>
-            {storyEnded && (
+            {(storyEnded || storySpeciesId === HIDDEN_SPECIES_ID) && (
               <blockquote className="story-quote">“{SPECIES_STORIES[storySpeciesId].quote}”</blockquote>
             )}
             <div className="unlock-announcement-actions">
-              {storyEnded && (
+              {(storyEnded || storySpeciesId === HIDDEN_SPECIES_ID) && (
                 <button type="button" onClick={closeStory}>닫기</button>
               )}
             </div>
@@ -1052,7 +1072,6 @@ export default function App() {
                 <section className="star-jar-panel" aria-label="별사탕 병">
                 <div className="star-jar-head">
                   <strong>별사탕 병</strong>
-                  <span className="title-badge">{displayTitle(starCandy, ownedSpecies.length)}</span>
                 </div>
                 <p>콩떡마을 셋이 함께 모으는 병이에요. 미션을 깨면 별사탕 1개, 새 친구를 만나면 2개를 넣어요. 병이 가득 차면 소원이 이뤄진대요.</p>
                 <div className="star-jar" aria-label={`별사탕 ${jarProgress(starCandy.totalCandies).inJar}개, 병 ${jarProgress(starCandy.totalCandies).capacity}개 중`}>
@@ -1067,6 +1086,12 @@ export default function App() {
                     ? ` · 병 완성까지 ${jarProgress(starCandy.totalCandies).capacity - jarProgress(starCandy.totalCandies).inJar}개 남았어요!`
                     : ""}
                 </span>
+                <span className="star-jar-count">
+                  {ownedSpecies.includes(HIDDEN_SPECIES_ID)
+                    ? "소원이 이뤄져 별말랑이와 함께하고 있어요."
+                    : `별사탕 ${STAR_HIDDEN_GOAL}개를 모으면 소원이 이뤄진대요. 소원까지 ${STAR_HIDDEN_GOAL - starCandy.totalCandies}개 남았어요. (광고로는 모을 수 없어요)`}
+                </span>
+                <span className="affection-bar" aria-hidden="true"><span style={{ width: Math.min(100, (starCandy.totalCandies / STAR_HIDDEN_GOAL) * 100) + "%" }} /></span>
               </section>
               <section className="mission-panel stamp-panel" aria-label="출석 도장판">
                 <strong>오늘의 도장</strong>
@@ -1086,28 +1111,22 @@ export default function App() {
                   {starCandy.stampsInBoard === STAMP_BOARD_SIZE - 1 && canClaimStamp(starCandy) ? " · 도장 1개만 더 받으면 완성!" : ""}
                 </span>
                 <span>
-                  오늘의 행운 친구는 {MALANG_SPECIES[Object.keys(MALANG_SPECIES)[luckySpeciesIndex()] as keyof typeof MALANG_SPECIES].displayName}예요.
+                  오늘의 행운 친구는 {MALANG_SPECIES[VISIBLE_SPECIES_IDS[luckySpeciesIndex()]].displayName}예요.
                   오늘 이 친구와 놀면 달성도가 1.5배로 쌓여요.
                 </span>
                 <button type="button" disabled={!canClaimStamp(starCandy)} onClick={() => { playSoftTap(); claimStamp(); }}>
                   {canClaimStamp(starCandy) ? "오늘 도장 받기" : "오늘 도장 받았어요 · 내일 또 만나요"}
                 </button>
               </section>
-              <section className="mission-panel" aria-label="업적과 칭호">
-                <strong>업적과 칭호</strong>
-                <span>달성한 업적의 칭호를 눌러 장착할 수 있어요</span>
+              <section className="mission-panel" aria-label="업적">
+                <strong>업적</strong>
+                <span>미션과 놀이로 별사탕을 모으면 업적이 쌓여요</span>
                 {ACHIEVEMENTS.map((achievement) => {
                   const current = achievement.current(starCandy, ownedSpecies.length);
                   const done = current >= achievement.goal;
-                  const equipped = displayTitle(starCandy, ownedSpecies.length) === achievement.title;
                   return (
                     <div className="mission-row achievement-row" key={achievement.id}>
-                      <span>{done ? "달성" : `${Math.min(current, achievement.goal)}/${achievement.goal}${achievement.unit}`} · {achievement.description} → 「{achievement.title}」</span>
-                      {done && (
-                        <button type="button" disabled={equipped} onClick={() => { playSoftTap(); equipTitle(achievement.id); }}>
-                          {equipped ? "장착 중" : "칭호 장착"}
-                        </button>
-                      )}
+                      <span>{done ? "달성" : `${Math.min(current, achievement.goal)}/${achievement.goal}${achievement.unit}`} · {achievement.description}</span>
                     </div>
                   );
                 })}
@@ -1124,20 +1143,6 @@ export default function App() {
                     </div>
                   ))}
                 </div>
-                {[...VILLAGE_RECORDS, { name: "나", candies: starCandy.totalCandies, note: displayTitle(starCandy, ownedSpecies.length) }]
-                  .sort((a, b) => b.candies - a.candies)
-                  .map((entry, index) => (
-                    <div className={entry.name === "나" ? "mission-row record-row mine" : "mission-row record-row"} key={entry.name}>
-                      <span>{index + 1}위 · {entry.name} · 별사탕 {entry.candies}개</span>
-                      <em>{entry.note}</em>
-                    </div>
-                  ))}
-                <span>
-                  지금 {myRecordRank(starCandy.totalCandies).rank}위예요.
-                  {myRecordRank(starCandy.totalCandies).next
-                    ? ` ${myRecordRank(starCandy.totalCandies).next!.name}까지 별사탕 ${myRecordRank(starCandy.totalCandies).next!.candies - starCandy.totalCandies + 1}개 남았어요.`
-                    : " 마을 기록판 맨 위예요!"}
-                </span>
               </section>
               <div className="shop-preview-list">
                 {getUnlockQueue(ownedSpecies).map((speciesId) => {
@@ -1178,7 +1183,7 @@ export default function App() {
             <div className="shop-preview" aria-label="콩떡이 도감">
               <div className="shop-preview-header">
                 <strong>콩떡이 도감</strong>
-                <span>총 {shopItems.length}종 · {ownedSpecies.length}종과 함께하고 있어요</span>
+                <span>총 {visibleShopItems.length}종 · {ownedSpecies.length}종과 함께하고 있어요</span>
               </div>
               {adNotice && (
                 <p className="ad-notice" role="status" aria-live="polite">{adNotice}</p>
