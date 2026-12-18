@@ -117,7 +117,8 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
   const isWaterMochi = speciesId === "waterMochi";
   const isCloud = speciesId === "cloud";
   const isSoap = speciesId === "soap";
-  const displayScale = speciesId === "beachBall" ? 0.88 : isWaterMochi ? 0.94 : isCloud ? 0.94 : isSoap ? 0.82 : speciesId === "custard" ? 0.84 : speciesId === "chocolateIceCream" ? 0.88 : speciesId === "donut" ? 0.87 : speciesId === "rocket" ? 0.5 : speciesId === "fullMoon" ? 0.79 : 1;
+  const isStar = speciesId === "star";
+  const displayScale = speciesId === "beachBall" ? 0.88 : isWaterMochi ? 0.94 : isCloud ? 0.94 : isSoap ? 0.82 : speciesId === "custard" ? 0.84 : speciesId === "chocolateIceCream" ? 0.88 : speciesId === "donut" ? 0.87 : speciesId === "rocket" ? 0.5 : speciesId === "fullMoon" ? 0.79 : speciesId === "star" ? 0.92 : 1;
   const proxySphereRadius = BLOB_RADIUS * 1.06 * Math.max(species.geometryShape.xScale, 1) * displayScale;
   const interaction = species.interaction;
   const arcadeLaunch = species.arcadeLaunch;
@@ -221,16 +222,20 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     const faceTexture = new MalangFaceTexture(species.facePalette);
     const material = new THREE.MeshPhysicalMaterial({
       vertexColors: true,
-      roughness: isWaterMochi ? 0.08 : isCloud ? 0.68 : speciesId === "beachBall" ? 0.28 : (speciesId === "fullMoon" || speciesId === "chocolateIceCream" || speciesId === "donut") ? 0.58 : 0.46,
+      roughness: speciesId === "star" ? 0.62 : isWaterMochi ? 0.08 : isCloud ? 0.68 : speciesId === "beachBall" ? 0.28 : (speciesId === "fullMoon" || speciesId === "chocolateIceCream" || speciesId === "donut") ? 0.58 : 0.46,
       metalness: 0,
-      clearcoat: isWaterMochi ? 1 : speciesId === "beachBall" ? 0.42 : (speciesId === "fullMoon" || speciesId === "chocolateIceCream" || speciesId === "donut") ? 0.32 : 0.72,
-      clearcoatRoughness: isWaterMochi ? 0.04 : speciesId === "beachBall" ? 0.16 : (speciesId === "fullMoon" || speciesId === "chocolateIceCream" || speciesId === "donut") ? 0.55 : 0.24,
+      clearcoat: speciesId === "star" ? 0.12 : isWaterMochi ? 1 : speciesId === "beachBall" ? 0.42 : (speciesId === "fullMoon" || speciesId === "chocolateIceCream" || speciesId === "donut") ? 0.32 : 0.72,
+      clearcoatRoughness: speciesId === "star" ? 0.6 : isWaterMochi ? 0.04 : speciesId === "beachBall" ? 0.16 : (speciesId === "fullMoon" || speciesId === "chocolateIceCream" || speciesId === "donut") ? 0.55 : 0.24,
       transparent: isWaterMochi,
       opacity: isWaterMochi ? 0.68 : 1,
       transmission: isWaterMochi ? 0.22 : 0,
       thickness: isWaterMochi ? 0.7 : 0,
-      emissive: speciesId === "beachBall" ? "#dffaff" : "#000000",
-      emissiveIntensity: speciesId === "beachBall" ? 0.18 : 0,
+      emissive: speciesId === "star" ? "#ffaa00" : speciesId === "beachBall" ? "#dffaff" : "#000000",
+      emissiveIntensity: speciesId === "star" ? 0.06 : speciesId === "beachBall" ? 0.18 : 0,
+      // 별 쿠션의 보송한 솜털 질감(sheen). 반짝임은 주변 별빛이 맡는다.
+      sheen: speciesId === "star" ? 0.25 : 0,
+      sheenColor: new THREE.Color("#ffe066"),
+      sheenRoughness: 0.85,
       map: dedicated ? undefined : faceTexture.texture,
       side: THREE.DoubleSide
     });
@@ -287,6 +292,32 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     const RABBIT_FRONT_Z = 0.6;
     let heartCursor = 0;
     let nextHeartAt = 0;
+    // 별말랑이 전용: 주변에서 계속 반짝이는 4각 별빛.
+    const starTwinkles: Array<{ sprite: THREE.Sprite; material: THREE.SpriteMaterial; angle: number; distance: number; phase: number; speed: number; size: number }> = [];
+    // 별말랑이 전용: 만지면 뾰로롱 튀어나오고 움직이면 뒤로 날리는 별 파티클 풀.
+    const starBursts: Array<{ sprite: THREE.Sprite; material: THREE.SpriteMaterial; born: number; life: number; velocity: THREE.Vector3; spin: number; baseSize: number }> = [];
+    let starBurstCursor = 0;
+    let nextStarTrailAt = 0;
+    const emitStarBurst = (origin: THREE.Vector3, count: number, power: number, now: number) => {
+      for (let n = 0; n < count && starBursts.length > 0; n += 1) {
+        const burst = starBursts[starBurstCursor % starBursts.length];
+        starBurstCursor += 1;
+        const angle = Math.random() * Math.PI * 2;
+        const speed = power * (0.55 + Math.random() * 0.85);
+        burst.born = now;
+        burst.life = 620 + Math.random() * 380;
+        burst.baseSize = 0.3 + Math.random() * 0.3;
+        burst.spin = (Math.random() - 0.5) * 9;
+        burst.velocity.set(Math.cos(angle) * speed, Math.sin(angle) * speed + power * 0.35, 0);
+        burst.sprite.position.set(
+          origin.x + (Math.random() - 0.5) * 0.22,
+          origin.y + (Math.random() - 0.5) * 0.22,
+          1.05
+        );
+        burst.sprite.visible = true;
+        burst.material.opacity = 1;
+      }
+    };
     if (speciesId === "fullMoon") {
       // Flat, hand-drawn bunny faces stay readable at particle size and feel
       // like cute stickers popping out from behind the moon.
@@ -341,6 +372,49 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       for (let i = 0; i < 18; i += 1) {
         const sprite = new THREE.Sprite(heartMaterial); sprite.visible = false; scene.add(sprite);
         heartParticles.push({ sprite, born: -Infinity, velocity: new THREE.Vector3() });
+      }
+    }
+    if (speciesId === "star") {
+      const sparkCanvas = document.createElement("canvas"); sparkCanvas.width = 128; sparkCanvas.height = 128;
+      const sctx = sparkCanvas.getContext("2d");
+      if (sctx) {
+        sctx.translate(64, 64);
+        const grad = sctx.createRadialGradient(0, 0, 0, 0, 0, 62);
+        grad.addColorStop(0, "rgba(255,255,255,1)");
+        grad.addColorStop(0.35, "rgba(255,236,170,0.95)");
+        grad.addColorStop(1, "rgba(255,200,60,0)");
+        sctx.fillStyle = grad;
+        sctx.beginPath();
+        // 길고 뾰족한 4각 반짝이
+        sctx.moveTo(0, -62); sctx.quadraticCurveTo(7, -7, 62, 0); sctx.quadraticCurveTo(7, 7, 0, 62);
+        sctx.quadraticCurveTo(-7, 7, -62, 0); sctx.quadraticCurveTo(-7, -7, 0, -62);
+        sctx.fill();
+        sctx.beginPath(); sctx.arc(0, 0, 9, 0, Math.PI * 2); sctx.fillStyle = "#ffffff"; sctx.fill();
+      }
+      const sparkTexture = new THREE.CanvasTexture(sparkCanvas);
+      for (let i = 0; i < 16; i += 1) {
+        const material = new THREE.SpriteMaterial({ map: sparkTexture, transparent: true, depthTest: false, depthWrite: false, opacity: 0, blending: THREE.AdditiveBlending });
+        accessoryMaterials.push(material);
+        const sprite = new THREE.Sprite(material);
+        sprite.renderOrder = 30;
+        scene.add(sprite);
+        starTwinkles.push({
+          sprite, material,
+          angle: (i / 16) * Math.PI * 2 + (i % 3) * 0.37,
+          distance: 1.55 + (i % 4) * 0.22,
+          phase: i * 1.37,
+          speed: 1.6 + (i % 5) * 0.45,
+          size: 0.26 + (i % 4) * 0.1
+        });
+      }
+      for (let i = 0; i < 44; i += 1) {
+        const material = new THREE.SpriteMaterial({ map: sparkTexture, transparent: true, depthTest: false, depthWrite: false, opacity: 0, blending: THREE.AdditiveBlending });
+        accessoryMaterials.push(material);
+        const sprite = new THREE.Sprite(material);
+        sprite.renderOrder = 31;
+        sprite.visible = false;
+        scene.add(sprite);
+        starBursts.push({ sprite, material, born: -Infinity, life: 800, velocity: new THREE.Vector3(), spin: 0, baseSize: 0.4 });
       }
     }
     if (speciesId === "rocket") {
@@ -910,6 +984,12 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       linearVelocity.multiplyScalar(0.25);
       const touchNow = event.timeStamp || performance.now();
       if (isSoap) emitSoapBubbles(anchorLocal, touchNow, 5);
+      if (isStar) {
+        // 만지는 순간 별이 뾰로롱 튀어나오고 살짝 빙글 돈다.
+        emitStarBurst(planeWorld, 16, 1.7, touchNow);
+        angularVelocity += (planeWorld.x < mesh.position.x ? 1 : -1) * 1.1;
+        soundEngine.playHeartSparkle();
+      }
       pulseHaptic("soft", "touch", touchNow, 90);
     };
 
@@ -998,8 +1078,8 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
           showSpeech("spin", releaseNow, true);
         } else if (releasedVelocity.length() > BLOB_RADIUS * 0.8) {
           linearVelocity.copy(releasedVelocity).multiplyScalar(interaction.throwMultiplier);
-          const throwSpinGain = isCloud ? 2.8 : speciesId === "greenApple" ? 2.6 : 0.9;
-          const throwSpinLimit = isCloud ? 18 : speciesId === "greenApple" ? 16 : 8;
+          const throwSpinGain = isCloud || isStar ? 2.8 : speciesId === "greenApple" ? 2.6 : 0.9;
+          const throwSpinLimit = isCloud || isStar ? 18 : speciesId === "greenApple" ? 16 : 8;
           angularVelocity += clamp(
             -releasedVelocity.x * throwSpinGain,
             -throwSpinLimit,
@@ -1008,6 +1088,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
           pulseHaptic(releasedVelocity.length() > BLOB_RADIUS * 3.2 ? "heavy" : "medium", "release", releaseNow, 160);
           showSpeech("bounce", releaseNow, true);
         }
+        if (isStar) emitStarBurst(mesh.position, 12, 1.5, releaseNow);
         lastTwoFingerAngle = null;
       }
     };
@@ -1074,6 +1155,20 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
           scratchGrabNormal.copy(grab.normalLocal);
         }
         grab.pullDirLocal.copy(scratchGrabNormal);
+        if (isStar) {
+          // 비누처럼 미끄러지듯 손가락을 따라오며 별을 뒤로 날린다.
+          scratchLocalA.subVectors(grab.smoothedPlaneWorld, grab.appliedPlaneWorld);
+          scratchLocalA.z = 0;
+          mesh.position.addScaledVector(scratchLocalA, 0.62);
+          const glideLimitX = Math.max(BLOB_RADIUS * 0.5, Math.abs(camera.right) - BLOB_RADIUS * 0.74);
+          const glideLimitY = Math.max(BLOB_RADIUS * 0.5, Math.abs(camera.top) - BLOB_RADIUS * 0.72);
+          mesh.position.x = clamp(mesh.position.x, -glideLimitX, glideLimitX);
+          mesh.position.y = clamp(mesh.position.y, -glideLimitY, glideLimitY);
+          grab.appliedPlaneWorld.copy(grab.smoothedPlaneWorld);
+          linearVelocity.lerp(grab.velocityWorld, 0.45);
+          clampVectorLength(linearVelocity, THROW_SPEED_LIMIT);
+          angularVelocity += clamp(-grab.velocityWorld.x * 0.22, -2.4, 2.4) * dt * 8;
+        }
         const basePress = -BLOB_RADIUS * 0.16 * grab.pressure;
         const targetSignedDistance = clamp(planarDragLength + basePress, -BLOB_RADIUS * interaction.pressLimit, BLOB_RADIUS * interaction.pullLimit);
         grab.smoothedSignedDistance += (targetSignedDistance - grab.smoothedSignedDistance) * grabSmooth;
@@ -1155,7 +1250,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         if (lastTwoFingerAngle !== null) {
           const delta = shortestAngleDelta(angle, lastTwoFingerAngle);
           const speciesSpinGain = speciesId === "greenApple" ? 3.2 : 1;
-          angularVelocity += clamp(delta / dt, -14, 14) * 0.13 * speciesSpinGain * (isCloud ? 5.2 : (arcadeLaunch?.spinGain ?? 1));
+          angularVelocity += clamp(delta / dt, -14, 14) * 0.13 * speciesSpinGain * (isCloud || isStar ? 5.2 : (arcadeLaunch?.spinGain ?? 1));
           if (Math.abs(delta) > 0.045) {
             showSpeech("spin", now);
             soundEngine.play("spin", { intensity: clamp(Math.abs(delta) * 5, 0.25, 1), speciesId });
@@ -1193,7 +1288,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
           bounced = true;
         }
         if (bounced) {
-          angularVelocity += clamp(-linearVelocity.x * 1.1, -6, 6);
+          angularVelocity += clamp(-linearVelocity.x * (isStar ? 2.2 : 1.1), isStar ? -10 : -6, isStar ? 10 : 6);
           showSpeech("bounce", now);
           if (floorImpact > BLOB_RADIUS * 0.9) {
             pulseHaptic("rumble", "floor", now, 220, clamp(floorImpact / (BLOB_RADIUS * 4), 0.22, 1));
@@ -1208,10 +1303,10 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       }
 
       mesh.rotation.z += angularVelocity * dt;
-      if (isCloud && Math.abs(angularVelocity) >= 10.5) {
+      if ((isCloud || isStar) && Math.abs(angularVelocity) >= 10.5) {
         soundEngine.playWind(clamp((Math.abs(angularVelocity) - 8) / 10, 0.45, 1));
       }
-      angularVelocity *= Math.pow(isCloud ? 0.993 : speciesId === "greenApple" ? 0.99 : 0.972, dt * 60);
+      angularVelocity *= Math.pow(isCloud || isStar ? 0.993 : speciesId === "greenApple" ? 0.99 : 0.972, dt * 60);
       if (Math.abs(angularVelocity) < 0.002) angularVelocity = 0;
 
       if (rocketFlame) {
@@ -1280,6 +1375,50 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
           const depthEase = depthT * depthT * (3 - 2 * depthT);
           rabbit.object.position.z = THREE.MathUtils.lerp(RABBIT_SPAWN_Z, RABBIT_FRONT_Z, depthEase);
           if (age >= 900 || fade <= 0) rabbit.object.visible = false;
+        }
+      }
+      if (speciesId === "star" && starTwinkles.length > 0) {
+        const t = now / 1000;
+        for (const tw of starTwinkles) {
+          const pulse = Math.max(0, Math.sin(t * tw.speed + tw.phase));
+          const twinkle = pulse * pulse * pulse;
+          const orbit = tw.angle + t * 0.12;
+          tw.sprite.position.set(
+            mesh.position.x + Math.cos(orbit) * tw.distance,
+            mesh.position.y + Math.sin(orbit) * tw.distance * 0.92 + Math.sin(t * 0.9 + tw.phase) * 0.06,
+            0.9
+          );
+          const scale = tw.size * (0.35 + twinkle * 1.15);
+          tw.sprite.scale.set(scale, scale, 1);
+          tw.material.opacity = twinkle;
+          tw.material.rotation = tw.phase + t * 0.6;
+        }
+        // 몸 자체도 은은하게 숨쉬듯 반짝인다.
+        material.emissiveIntensity = 0.26 + Math.sin(t * 2.4) * 0.1;
+        // 움직이는 동안 뒤로 별을 날리는 꼬리.
+        const moveSpeed = activeGrabs.length > 0
+          ? Math.max(...activeGrabs.map((grab) => grab.velocityWorld.length()))
+          : linearVelocity.length();
+        if (moveSpeed > 1.1 && now >= nextStarTrailAt) {
+          emitStarBurst(mesh.position, 3, 0.55, now);
+          nextStarTrailAt = now + 46;
+        }
+        for (const burst of starBursts) {
+          if (!burst.sprite.visible) continue;
+          const age = now - burst.born;
+          const lifeT = clamp(age / burst.life, 0, 1);
+          burst.sprite.position.addScaledVector(burst.velocity, dt);
+          burst.velocity.y -= dt * 0.55;
+          burst.velocity.multiplyScalar(Math.pow(0.92, dt * 60));
+          // 뾰로롱: 처음에 확 커졌다가 살짝 줄며 사라진다.
+          const pop = lifeT < 0.28
+            ? 0.25 + (lifeT / 0.28) * 1.15
+            : 1.4 - ((lifeT - 0.28) / 0.72) * 0.75;
+          const scale = burst.baseSize * pop;
+          burst.sprite.scale.set(scale, scale, 1);
+          burst.material.opacity = 1 - lifeT * lifeT;
+          burst.material.rotation += burst.spin * dt;
+          if (age >= burst.life) burst.sprite.visible = false;
         }
       }
       if (speciesId === "peach" && heartParticles.length > 0) {

@@ -2313,3 +2313,92 @@ body {
 .record-tier.current { opacity: 1; border-color: #d96f32; background: #fff3df; }
 .record-tier.done { opacity: .9; }
 .record-tier em { font-style: normal; font-size: 10px; }
+
+/* --- 별 모으기 페이지 (2026-12-18: 업적·칭호·기록판 제거) --- */
+.star-hero {
+  display: flex; flex-direction: column; gap: 10px; padding: 16px;
+  border-radius: 22px; color: #fff7e0;
+  background:
+    radial-gradient(circle at 16% 12%, rgba(255, 243, 176, 0.5) 0 2px, transparent 3px),
+    radial-gradient(circle at 84% 20%, rgba(255, 255, 255, 0.65) 0 2px, transparent 3px),
+    radial-gradient(circle at 68% 8%, rgba(255, 217, 102, 0.55) 0 3px, transparent 4px),
+    linear-gradient(165deg, #2b2a5e 0%, #4a3a7d 52%, #7a5a9e 100%);
+  box-shadow: 0 12px 28px rgba(43, 42, 94, 0.35), inset 0 0 0 2px rgba(255, 243, 176, 0.35);
+}
+.star-hero-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.star-hero-top strong { display: block; font-size: 20px; line-height: 1.25; }
+.star-hero-top span { display: block; margin-top: 4px; font-size: 12.5px; line-height: 1.45; color: rgba(255, 247, 224, 0.85); word-break: keep-all; }
+.star-hero-count {
+  flex: none; display: flex; align-items: baseline; gap: 3px;
+  padding: 8px 12px; border-radius: 999px;
+  background: rgba(255, 243, 176, 0.16); border: 1.5px solid rgba(255, 217, 102, 0.55);
+}
+.star-hero-count strong { font-size: 22px; color: #ffd94d; }
+.star-hero-count span { margin: 0; font-size: 12px; font-weight: 800; color: rgba(255, 247, 224, 0.9); }
+.star-board {
+  display: grid; grid-template-columns: repeat(10, 1fr); gap: 5px;
+  padding: 12px; border-radius: 16px;
+  background: rgba(23, 25, 61, 0.45);
+  border: 2px solid rgba(255, 243, 176, 0.3);
+}
+.star-board .star-candy {
+  aspect-ratio: 1; border: none;
+  background: rgba(255, 255, 255, 0.16);
+  clip-path: polygon(50% 0%, 62% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 38% 35%);
+}
+.star-board .star-candy.filled {
+  background: radial-gradient(circle at 40% 32%, #fff8c9, #ffd94d 62%, #f0a830);
+  filter: drop-shadow(0 0 4px rgba(255, 217, 77, 0.85));
+  animation: star-candy-twinkle 2.6s ease-in-out var(--star-delay, 0ms) infinite;
+}
+@keyframes star-candy-twinkle {
+  0%, 100% { transform: scale(1) rotate(0deg); }
+  50% { transform: scale(1.14) rotate(9deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .star-board .star-candy.filled { animation: none; }
+}
+.star-hero-bar { background: rgba(255, 255, 255, 0.22); }
+.star-hero-bar > span { background: linear-gradient(90deg, #ffd94d, #ffb84d); }
+.star-hero-note { margin: 0; font-size: 12px; line-height: 1.55; color: rgba(255, 247, 224, 0.88); word-break: keep-all; }
+.star-ways {
+  display: flex; flex-direction: column; gap: 9px; padding: 14px;
+  border-radius: 18px; background: rgba(255, 250, 243, 0.92); font-size: 13px;
+}
+.star-way-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.star-way {
+  display: flex; flex-direction: column; gap: 3px; padding: 11px 12px;
+  border-radius: 16px; background: #fff6df; border: 1.5px solid rgba(232, 200, 119, 0.65);
+}
+.star-way strong { font-size: 13.5px; color: #6b4a12; word-break: keep-all; }
+.star-way span { font-size: 12px; line-height: 1.4; color: #8a6a35; word-break: keep-all; }
+.star-way-icon {
+  width: 20px; height: 20px; flex: none;
+  background: radial-gradient(circle at 40% 32%, #fff8c9, #ffd94d 62%, #f0a830);
+  clip-path: polygon(50% 0%, 62% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 38% 35%);
+  filter: drop-shadow(0 1px 2px rgba(240, 168, 48, 0.55));
+}
+.star-way-wish { background: linear-gradient(150deg, #35336e, #6a4f96); border-color: rgba(255, 217, 102, 0.6); }
+.star-way-wish strong { color: #ffe9a8; }
+.star-way-wish span { color: rgba(255, 247, 224, 0.88); }
+.star-friends-head { display: flex; flex-direction: column; gap: 3px; padding: 4px 2px 0; }
+.star-friends-head strong { font-size: 16px; }
+.star-friends-head span { font-size: 12.5px; color: #8a6a55; word-break: keep-all; }
+.star-unlock-note { color: #b07a1e !important; font-weight: 800; }
+
+/* 매칭 배경 잠금: 친구를 해금하면 함께 열린다 */
+.background-option.locked { cursor: not-allowed; filter: grayscale(0.75) brightness(0.72); }
+.background-option.locked:active { transform: none; }
+.background-option.locked::after {
+  content: "잠김"; position: absolute; top: 5px; right: 5px;
+  padding: 2px 7px; border-radius: 999px;
+  background: rgba(45, 31, 27, 0.78); color: #ffe9a8;
+  font-size: 10px; font-weight: 900;
+}
+.softbody-app[data-background="wishStar"] .background-scene { background-color: #2b2a5e; }
+.softbody-app[data-background="wishStar"] .background-scene::before,
+.softbody-app[data-background="wishStar"] .background-scene::after { display: none; }
+.softbody-app[data-background="wishStar"] .background-scene > span { display: none !important; }
+
+/* 하단 빠른 메뉴: "별 모으기"가 두 줄로 깨지지 않게 */
+.quick-dock button { min-width: 78px; padding: 0 13px; white-space: nowrap; }

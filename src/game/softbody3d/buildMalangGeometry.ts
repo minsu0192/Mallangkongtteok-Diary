@@ -61,7 +61,7 @@ export interface MalangGeometryShape {
   /** 표면 wobble(감자 특유의 울퉁불퉁함) 강도 배율. 0에 가까울수록 매끈한 반죽 표면이 된다. */
   wobbleScale: number;
   /** 종 전용 실루엣. */
-  silhouette?: "round" | "croissant" | "peach" | "choux" | "creamPuff" | "soap" | "raindropCake" | "cloud" | "apple" | "cottonCandy" | "donut" | "dog" | "cat" | "bear" | "gyoza" | "friedEgg" | "hotteok" | "bunny";
+  silhouette?: "round" | "croissant" | "peach" | "choux" | "creamPuff" | "soap" | "raindropCake" | "cloud" | "apple" | "cottonCandy" | "donut" | "dog" | "cat" | "bear" | "gyoza" | "friedEgg" | "hotteok" | "bunny" | "star";
   /** surface pattern baked into the deforming mesh. */
   surfacePattern?: "melonBread" | "chouxCracks";
 }
@@ -178,6 +178,60 @@ const PEACH_CURVES: readonly (readonly [OutlinePoint, OutlinePoint, OutlinePoint
 const PEACH_OUTLINE: OutlinePoint[] = PEACH_CURVES.flatMap((curve) =>
   Array.from({ length: 32 }, (_, index) => cubicPoint(curve[0], curve[1], curve[2], curve[3], index / 32))
 );
+
+// 별말랑이 실루엣(승인된 일러스트 시안 star-illustration-v1 비율 그대로):
+// 가로:세로 약 1.05:1의 정통 5각 별. 꼭짓점 5개는 모두 같은 반지름,
+// 골 5개도 모두 같은 반지름이라 안으로 파이는 정도가 다섯 군데
+// 동일하다(사용자 지적 — 아래 골만 얕게 두면 다리처럼 갈라져 보인다).
+// 골은 깊게 파인 V자 홈이라야 별로 읽힌다 — 골이 얕고 가로로 넓으면
+// 뭉뚱한 쿠션으로 보인다.
+const STAR_TIP_RADIUS = 1.08;
+const STAR_VALLEY_RADIUS = 0.58;
+const STAR_POLYGON: readonly OutlinePoint[] = Array.from({ length: 10 }, (_, index) => {
+  const angle = Math.PI / 2 - (index * Math.PI) / 5;
+  const radius = index % 2 === 0 ? STAR_TIP_RADIUS : STAR_VALLEY_RADIUS;
+  return [Math.cos(angle) * radius, Math.sin(angle) * radius] as OutlinePoint;
+});
+// Chaikin은 2회만 깎는다. 더 깎으면 꼭짓점과 골이 뭉개져 윤곽이
+// 녹아내려 보인다 — 끝은 둥글게, 변은 직선, 골은 V자로 또렷하게.
+function chaikinRound(points: readonly OutlinePoint[], iterations: number, cut: number): OutlinePoint[] {
+  let current: OutlinePoint[] = points.map((point) => [point[0], point[1]]);
+  for (let iteration = 0; iteration < iterations; iteration += 1) {
+    const next: OutlinePoint[] = [];
+    for (let index = 0; index < current.length; index += 1) {
+      const a = current[index];
+      const b = current[(index + 1) % current.length];
+      next.push([a[0] + (b[0] - a[0]) * cut, a[1] + (b[1] - a[1]) * cut]);
+      next.push([a[0] + (b[0] - a[0]) * (1 - cut), a[1] + (b[1] - a[1]) * (1 - cut)]);
+    }
+    current = next;
+  }
+  return current;
+}
+// 모서리를 깎으면 꼭짓점이 안쪽으로 들어오므로 살짝 키워 원래
+// 크기를 되돌린다.
+// 깎는 양을 줄여(cut 0.11) 끝이 뭉뚱해지지 않고 살짝만 둥글게 한다.
+const STAR_OUTLINE: OutlinePoint[] = chaikinRound(STAR_POLYGON, 2, 0.11).map(
+  (point) => [point[0] * 1.03, point[1] * 1.03] as OutlinePoint
+);
+
+function starOutlineRadius(angle: number) {
+  const dx = Math.cos(angle);
+  const dy = Math.sin(angle);
+  let radius = 0;
+  for (let index = 0; index < STAR_OUTLINE.length; index += 1) {
+    const a = STAR_OUTLINE[index];
+    const b = STAR_OUTLINE[(index + 1) % STAR_OUTLINE.length];
+    const sx = b[0] - a[0];
+    const sy = b[1] - a[1];
+    const denominator = dx * sy - dy * sx;
+    if (Math.abs(denominator) < 1e-6) continue;
+    const rayDistance = (a[0] * sy - a[1] * sx) / denominator;
+    const segmentAmount = (a[0] * dy - a[1] * dx) / denominator;
+    if (rayDistance >= 0 && segmentAmount >= 0 && segmentAmount <= 1) radius = Math.max(radius, rayDistance);
+  }
+  return radius;
+}
 
 function peachOutlineRadius(angle: number) {
   const dx = Math.cos(angle);
@@ -364,15 +418,27 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
       newY = bodyY * radius * ySquash;
       // 깊이는 폭보다 살짝 얕게(시안의 피규어 깊이감).
       newZ = (z / radius) * radius * widthScale * 0.9;
-    } else if (silhouette === "cloud" || silhouette === "peach") {
+    } else if (silhouette === "cloud" || silhouette === "peach" || silhouette === "star") {
       const planarRadius = Math.hypot(normalizedX, normalizedY);
       const outlineAngle = Math.atan2(normalizedY, normalizedX);
-      const outlineRadius = silhouette === "cloud" ? cloudUnionRadius(outlineAngle) : peachOutlineRadius(outlineAngle);
+      const outlineRadius = silhouette === "cloud" ? cloudUnionRadius(outlineAngle) : silhouette === "star" ? starOutlineRadius(outlineAngle) : peachOutlineRadius(outlineAngle);
       newX = Math.cos(outlineAngle) * planarRadius * outlineRadius * radius * xScale;
       newY = Math.sin(outlineAngle) * planarRadius * outlineRadius * radius * ySquash;
       newZ = (z / radius) * radius * (silhouette === "cloud"
         ? 0.84 + outlineRadius * 0.06 + planarRadius * 0.05
-        : 0.88);
+        : silhouette === "star"
+          ? 0.58
+          : 0.88);
+      if (silhouette === "star") {
+        // 시안처럼 앞면이 평평한 별 쿠션 단면: 중심부터 가장자리
+        // 근처(planarRadius 0.8)까지 깊이가 완전히 일정한 평면이고,
+        // 테두리 구간에서만 둥글게 말려 들어간다. 중심에서부터
+        // 서서히 얇아지는 돔/렌즈 단면이면 가운데가 튀어나와
+        // 풍선처럼 보인다(사용자 지적).
+        const edgeT = THREE.MathUtils.smoothstep(planarRadius, 0.8, 1);
+        const flatDepth = 0.36 * Math.pow(Math.cos(edgeT * Math.PI * 0.5), 0.8);
+        newZ = Math.sign(z) * radius * flatDepth;
+      }
       if (silhouette === "peach" && newZ > 0) {
         const seam = Math.exp(-Math.pow(newX / (radius * 0.12), 2))
           * THREE.MathUtils.smoothstep(newY / radius, 0.16, 0.78)
@@ -393,6 +459,7 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
       const fillingShade = fillingColor.clone().multiplyScalar(0.94 + Math.max(0, newZ / radius) * 0.08);
       baseColor.lerp(fillingShade, fillingMix);
     }
+    if (silhouette === "star") baseColor.lerp(resolvedColors.mid, 0.78);
     if (shape?.surfacePattern === "melonBread") baseColor.multiplyScalar(0.84 + cookieCell * 0.16);
     if (shape?.surfacePattern === "chouxCracks") baseColor.multiplyScalar(0.9 + chouxCrack * 0.1);
     color[i * 3] = baseColor.r;

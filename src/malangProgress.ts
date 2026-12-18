@@ -1,4 +1,4 @@
-import { MALANG_SPECIES, type MalangSpeciesId } from "./malangSpecies";
+import { HIDDEN_SPECIES_ID, MALANG_SPECIES, type MalangSpeciesId } from "./malangSpecies";
 import { safeStorageGet, safeStorageSet } from "./safeStorage";
 
 // 해금 설계 (2026-12-16 사용자 아이디어 디벨롭)
@@ -43,6 +43,7 @@ export type DailyState = {
   claimedMissionIds: string[];
   adBoosts: Partial<Record<MalangSpeciesId, number>>;
   adTrials?: number;
+  starPlayClaimed?: number; // 오늘 놀이 미션으로 받은 별사탕 수 (하루 최대 10개)
 };
 
 const OWNED_KEY = "mallangkong:owned-species";
@@ -110,7 +111,7 @@ export function loadProgressMap(owned: MalangSpeciesId[]): ProgressMap {
   if (stored && typeof stored === "object") {
     const map: ProgressMap = {};
     for (const [id, value] of Object.entries(stored)) {
-      if (isMalangSpeciesId(id) && typeof value === "number" && !owned.includes(id)) {
+      if (isMalangSpeciesId(id) && id !== HIDDEN_SPECIES_ID && typeof value === "number" && !owned.includes(id)) {
         map[id] = clampPercent(value);
       }
     }
@@ -138,7 +139,8 @@ export function getNextUnlockTarget(owned: MalangSpeciesId[]): MalangSpeciesId |
 }
 export function loadFocusSpecies(owned: MalangSpeciesId[]): MalangSpeciesId | null {
   const stored = safeStorageGet(FOCUS_KEY);
-  if (isMalangSpeciesId(stored) && !owned.includes(stored)) return stored;
+  // 히든 별말랑이는 달성도 포커스 대상이 아니다 (별사탕 100개로만 해금).
+  if (isMalangSpeciesId(stored) && stored !== HIDDEN_SPECIES_ID && !owned.includes(stored)) return stored;
   return getNextUnlockTarget(owned);
 }
 export function saveFocusSpecies(speciesId: MalangSpeciesId | null): void {
@@ -152,7 +154,7 @@ export function addProgress(
   speciesId: MalangSpeciesId,
   percent: number
 ): { map: ProgressMap; unlocked: MalangSpeciesId | null } {
-  if (owned.includes(speciesId) || percent <= 0) return { map, unlocked: null };
+  if (speciesId === HIDDEN_SPECIES_ID || owned.includes(speciesId) || percent <= 0) return { map, unlocked: null };
   const next = clampPercent((map[speciesId] ?? 0) + percent);
   const nextMap = { ...map };
   if (next >= 100) {
@@ -168,7 +170,7 @@ export function loadDailyState(now = new Date()): DailyState {
   const stored = readJson<DailyState>(DAILY_KEY);
   const today = todayKey(now);
   if (!stored || stored.date !== today) {
-    return { date: today, playMs: 0, claimedMissionIds: [], adBoosts: {}, adTrials: 0 };
+    return { date: today, playMs: 0, claimedMissionIds: [], adBoosts: {}, adTrials: 0, starPlayClaimed: 0 };
   }
   return {
     date: today,
@@ -177,7 +179,8 @@ export function loadDailyState(now = new Date()): DailyState {
     adBoosts: stored.adBoosts && typeof stored.adBoosts === "object"
       ? Object.fromEntries(Object.entries(stored.adBoosts).filter(([id, v]) => isMalangSpeciesId(id) && typeof v === "number" && Number.isFinite(v) && v >= 0).map(([id, v]) => [id, Math.min(AD_BOOST_DAILY_LIMIT, Math.floor(v as number))]))
       : {},
-    adTrials: typeof stored.adTrials === "number" && Number.isFinite(stored.adTrials) ? Math.max(0, Math.min(AD_BOOST_GLOBAL_DAILY_LIMIT, Math.floor(stored.adTrials))) : 0
+    adTrials: typeof stored.adTrials === "number" && Number.isFinite(stored.adTrials) ? Math.max(0, Math.min(AD_BOOST_GLOBAL_DAILY_LIMIT, Math.floor(stored.adTrials))) : 0,
+    starPlayClaimed: typeof stored.starPlayClaimed === "number" && Number.isFinite(stored.starPlayClaimed) ? Math.max(0, Math.min(10, Math.floor(stored.starPlayClaimed))) : 0
   };
 }
 export function saveDailyState(state: DailyState): void { writeJson(DAILY_KEY, state); }
@@ -191,7 +194,7 @@ export function canAdBoost(daily: DailyState, speciesId: MalangSpeciesId): boole
 // --- 광고 5분 미리체험 (광고 보상과 함께 지급, 해금 회차 제외) ---
 export function loadRental(): RentalState {
   const stored = readJson<{ speciesId?: unknown; expiresAt?: unknown }>(RENTAL_KEY);
-  if (!stored || !isMalangSpeciesId(stored.speciesId) || typeof stored.expiresAt !== "number") {
+  if (!stored || !isMalangSpeciesId(stored.speciesId) || stored.speciesId === HIDDEN_SPECIES_ID || typeof stored.expiresAt !== "number") {
     if (stored) saveRental(null);
     return null;
   }
