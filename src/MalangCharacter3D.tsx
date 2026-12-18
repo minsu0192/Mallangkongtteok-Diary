@@ -428,15 +428,22 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       }
     }
     if (speciesId === "rocket") {
-      // 일러스트 기준: 크림 몸통 + 하늘색 둥근 코캡·날개 + 큰 둥근 창문.
+      // 일러스트 기준: 크림 몸통 + 하늘색 뾰족한 코캡·날개 + 큰 둥근 창문.
+      // 코캡은 구형 돔이 아니라 밑동은 넓고 끝으로 갈수록 뾰족하게 모이는
+      // 회전체 프로파일로 만들어 일러스트의 물방울형 실루엣에 맞춘다.
       const sky = new THREE.MeshPhysicalMaterial({ color: "#8fc3ea", roughness: 0.38, clearcoat: 0.35 });
       const skyDeep = new THREE.MeshPhysicalMaterial({ color: "#6fa8d8", roughness: 0.42 });
       const ringM = new THREE.MeshPhysicalMaterial({ color: "#b9c9d6", roughness: 0.3, metalness: 0.35 });
       const glassM = new THREE.MeshPhysicalMaterial({ color: "#a8d4f2", roughness: 0.12, clearcoat: 0.8 });
-      const noseG = new THREE.SphereGeometry(0.62, 28, 20); const finG = new THREE.SphereGeometry(0.5, 24, 18); const engineG = new THREE.CylinderGeometry(0.3, 0.38, 0.3, 20);
+      const noseProfile = [
+        [0.6, -0.55], [0.615, -0.42], [0.61, -0.28], [0.585, -0.14],
+        [0.545, 0], [0.49, 0.14], [0.42, 0.27], [0.34, 0.38],
+        [0.255, 0.47], [0.17, 0.54], [0.09, 0.59], [0.001, 0.62]
+      ].map(([x, y]) => new THREE.Vector2(x, y));
+      const noseG = new THREE.LatheGeometry(noseProfile, 36); const finG = new THREE.SphereGeometry(0.5, 24, 18); const engineG = new THREE.CylinderGeometry(0.3, 0.38, 0.3, 20);
       const ringG = new THREE.TorusGeometry(0.38, 0.08, 14, 36); const glassG = new THREE.CircleGeometry(0.37, 36);
       accessoryMaterials.push(sky, skyDeep, ringM, glassM); accessoryGeometries.push(noseG, finG, engineG, ringG, glassG);
-      rocketNose = new THREE.Mesh(noseG, sky); rocketNose.scale.set(0.96, 0.92, 0.96); rocketNose.position.y = 1.1; mesh.add(rocketNose);
+      rocketNose = new THREE.Mesh(noseG, sky); rocketNose.scale.set(0.96, 1, 0.96); rocketNose.position.y = 1.1; mesh.add(rocketNose);
       rocketEngine = new THREE.Mesh(engineG, ringM); rocketEngine.position.y = -1.36; mesh.add(rocketEngine);
       rocketLeftFin = new THREE.Mesh(finG, skyDeep); rocketLeftFin.scale.set(0.58, 1.15, 0.42); rocketLeftFin.position.set(-0.86, -0.58, 0); rocketLeftFin.rotation.z = 0.22; mesh.add(rocketLeftFin);
       rocketRightFin = rocketLeftFin.clone(); rocketRightFin.position.x = 0.86; rocketRightFin.rotation.z = -0.22; mesh.add(rocketRightFin);
