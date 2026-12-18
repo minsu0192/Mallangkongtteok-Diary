@@ -19,11 +19,16 @@ import {
   saveOwnedSpecies,
   saveProgressMap,
   saveRental,
+  loadTutorialState,
+  saveTutorialState,
+  TUTORIAL_BONUS_CHOICES,
+  TUTORIAL_SPECIES,
   startRental,
   todayKey,
   type DailyState,
   type ProgressMap,
-  type RentalState
+  type RentalState,
+  type TutorialState
 } from "./malangProgress";
 import { HIDDEN_SPECIES_ID, MALANG_SPECIES, VISIBLE_SPECIES_IDS } from "./malangSpecies";
 import {
@@ -49,6 +54,11 @@ export function useMalangProgress() {
   const [focusSpecies, setFocusSpecies] = useState<MalangSpeciesId | null>(() => loadFocusSpecies(loadOwnedSpecies()));
   const [daily, setDaily] = useState<DailyState>(() => loadDailyState());
   const [rental, setRental] = useState<RentalState>(() => getActiveRental());
+  const [tutorial, setTutorial] = useState<TutorialState>(() => loadTutorialState(loadOwnedSpecies()));
+  const tutorialRef = useRef(tutorial);
+  useEffect(() => { tutorialRef.current = tutorial; }, [tutorial]);
+  // 튜토리얼 4종은 짧은 등장 컷만 보여준다 (풀 영상은 도감 다시보기).
+  const [tutorialIntro, setTutorialIntro] = useState<MalangSpeciesId | null>(null);
   const [unlockQueue, setUnlockQueue] = useState<MalangSpeciesId[]>([]);
   const justUnlocked = unlockQueue[0] ?? null;
   // 미션 달성 토스트용: 방금 완료된 미션 제목들
@@ -188,6 +198,93 @@ export function useMalangProgress() {
     }
   }, [applyGain, currentDailyState, updateStarCandy]);
 
+  const grantTutorialSpecies = useCallback((speciesId: MalangSpeciesId) => {
+    if (stateRef.current.ownedSpecies.includes(speciesId)) return;
+    const nextOwned = [...stateRef.current.ownedSpecies, speciesId];
+    saveOwnedSpecies(nextOwned);
+    setOwnedSpecies(nextOwned);
+    const nextFocus = getNextUnlockTarget(nextOwned);
+    saveFocusSpecies(nextFocus);
+    setFocusSpecies(nextFocus);
+    stateRef.current = { ...stateRef.current, ownedSpecies: nextOwned, focusSpecies: nextFocus };
+    updateStarCandy((prev) => ({
+      ...prev,
+      totalCandies: prev.totalCandies + STAR_PER_UNLOCK,
+      totalUnlocks: prev.totalUnlocks + 1
+    }));
+  }, [updateStarCandy]);
+
+  // 튜토리얼 미션 1개 완료(동작 성공·보조 판정·건너뛰기 공통): 해당 종 획득 + 짧은 등장 컷.
+  const completeTutorialStep = useCallback((): MalangSpeciesId | null => {
+    const current = tutorialRef.current;
+    if (current.done || current.step >= TUTORIAL_SPECIES.length) return null;
+    const speciesId = TUTORIAL_SPECIES[current.step];
+    // 다시 보기에서는 캐릭터·별사탕을 다시 지급하지 않는다.
+    if (!current.replay) grantTutorialSpecies(speciesId);
+    const step = current.step + 1;
+    // 다시 보기는 보너스 선택 구간을 건너뛰고 안내로 마무리한다(선택권은 최초 1회만).
+    const next: TutorialState = current.replay && step >= TUTORIAL_SPECIES.length
+      ? { ...current, step, done: true, guideSeen: false, replay: false }
+      : { ...current, step };
+    saveTutorialState(next);
+    tutorialRef.current = next;
+    setTutorial(next);
+    setTutorialIntro(speciesId);
+    return speciesId;
+  }, [grantTutorialSpecies]);
+
+  // 구간 스킵: 미션 구간 전체를 건너뛰면 남은 4종을 모두 받고 보너스 선택으로 간다.
+  // 다시 보기 중이면 보상 없이 안내 구간으로 간다.
+  const skipTutorialMissions = useCallback(() => {
+    const current = tutorialRef.current;
+    if (current.done || current.step >= TUTORIAL_SPECIES.length) return;
+    if (!current.replay) {
+      for (const speciesId of TUTORIAL_SPECIES.slice(current.step)) grantTutorialSpecies(speciesId);
+    }
+    const next: TutorialState = current.replay
+      ? { ...current, step: TUTORIAL_SPECIES.length, done: true, guideSeen: false, replay: false }
+      : { ...current, step: TUTORIAL_SPECIES.length };
+    saveTutorialState(next);
+    tutorialRef.current = next;
+    setTutorial(next);
+    setTutorialIntro(null);
+  }, [grantTutorialSpecies]);
+
+  // 설정에서 튜토리얼 다시 보기: 완료한 사용자만, 보상 중복 없이 미션 구간부터.
+  const startTutorialReplay = useCallback((): boolean => {
+    const current = tutorialRef.current;
+    if (!current.done) return false;
+    const next: TutorialState = { ...current, step: 0, done: false, guideSeen: true, replay: true };
+    saveTutorialState(next);
+    tutorialRef.current = next;
+    setTutorial(next);
+    setTutorialIntro(null);
+    return true;
+  }, []);
+
+  // 보너스 선택 1종: 기존 해금 영상 풀버전을 보여준다.
+  const chooseTutorialBonus = useCallback((speciesId: MalangSpeciesId): boolean => {
+    const current = tutorialRef.current;
+    if (current.done || current.step < TUTORIAL_SPECIES.length) return false;
+    if (!TUTORIAL_BONUS_CHOICES.includes(speciesId) || stateRef.current.ownedSpecies.includes(speciesId)) return false;
+    grantTutorialSpecies(speciesId);
+    const next: TutorialState = { step: TUTORIAL_SPECIES.length, bonusSpeciesId: speciesId, done: true, guideSeen: false };
+    saveTutorialState(next);
+    tutorialRef.current = next;
+    setTutorial(next);
+    setTutorialIntro(null);
+    setUnlockQueue((q) => q.includes(speciesId) ? q : [...q, speciesId]);
+    return true;
+  }, [grantTutorialSpecies]);
+
+  const dismissTutorialIntro = useCallback(() => setTutorialIntro(null), []);
+  const dismissTutorialGuide = useCallback(() => {
+    const next: TutorialState = { ...tutorialRef.current, guideSeen: true };
+    saveTutorialState(next);
+    tutorialRef.current = next;
+    setTutorial(next);
+  }, []);
+
   const chooseStarterSpecies = useCallback((speciesId: MalangSpeciesId) => {
     // 더블탭/중복 호출로 스타터 별이 두 번 지급되지 않게 한다.
     if (stateRef.current.ownedSpecies.length > 0) return;
@@ -272,6 +369,14 @@ export function useMalangProgress() {
     starCandy,
     starToast,
     needsStarterChoice: needsStarterChoice(ownedSpecies),
+    tutorial,
+    tutorialIntro,
+    completeTutorialStep,
+    skipTutorialMissions,
+    startTutorialReplay,
+    chooseTutorialBonus,
+    dismissTutorialIntro,
+    dismissTutorialGuide,
     nextUnlockTarget: focusSpecies,
     registerAffectionTick,
     chooseStarterSpecies,

@@ -45,6 +45,34 @@ export function plushHalfWidth(silhouette: "bear" | "cat" | "bunny", t: number):
   return k * fullness * Math.sqrt(Math.max(0, 1 - t * t));
 }
 
+/**
+ * 로켓콩떡이 몸통 반폭 프로필.
+ *
+ * 일러스트에서 파란 코끝은 몸통 위에 얹힌 별도 부품이 아니라,
+ * 아래쪽이 통통한 몸통 자체가 위로 갈수록 한 곡선으로 좁아져
+ * 뾰족해지는 실루엣의 색 영역이다. 그래서 코캡 메쉬를 따로
+ * 붙이지 않고 몸통 지오메트리 자체를 이 프로필로 만든다.
+ * t = 정규화 높이(-1 바닥 ~ +1 코끝), 반환값은 xScale 적용 전 반폭이다.
+ */
+const ROCKET_PROFILE: readonly (readonly [number, number])[] = [
+  [-1, 0], [-0.94, 0.42], [-0.86, 0.66], [-0.72, 0.82],
+  [-0.52, 0.9], [-0.28, 0.94], [0, 0.95], [0.24, 0.9],
+  [0.44, 0.8], [0.6, 0.68], [0.73, 0.54], [0.84, 0.38],
+  [0.92, 0.22], [0.97, 0.11], [1, 0]
+];
+
+export function rocketHalfWidth(t: number): number {
+  const clamped = THREE.MathUtils.clamp(t, -1, 1);
+  for (let index = 0; index < ROCKET_PROFILE.length - 1; index += 1) {
+    const [t0, w0] = ROCKET_PROFILE[index];
+    const [t1, w1] = ROCKET_PROFILE[index + 1];
+    if (clamped > t1) continue;
+    const amount = THREE.MathUtils.smoothstep(clamped, t0, t1);
+    return THREE.MathUtils.lerp(w0, w1, amount);
+  }
+  return 0;
+}
+
 export interface MalangGeometryColors {
   inner: string;
   mid: string;
@@ -61,7 +89,7 @@ export interface MalangGeometryShape {
   /** 표면 wobble(감자 특유의 울퉁불퉁함) 강도 배율. 0에 가까울수록 매끈한 반죽 표면이 된다. */
   wobbleScale: number;
   /** 종 전용 실루엣. */
-  silhouette?: "round" | "croissant" | "peach" | "choux" | "creamPuff" | "soap" | "raindropCake" | "cloud" | "apple" | "cottonCandy" | "donut" | "dog" | "cat" | "bear" | "gyoza" | "friedEgg" | "hotteok" | "bunny" | "star";
+  silhouette?: "round" | "croissant" | "peach" | "choux" | "creamPuff" | "soap" | "raindropCake" | "cloud" | "apple" | "cottonCandy" | "donut" | "dog" | "cat" | "bear" | "gyoza" | "friedEgg" | "hotteok" | "bunny" | "star" | "rocket";
   /** surface pattern baked into the deforming mesh. */
   surfacePattern?: "melonBread" | "chouxCracks";
 }
@@ -418,6 +446,16 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
       newY = bodyY * radius * ySquash;
       // 깊이는 폭보다 살짝 얕게(시안의 피규어 깊이감).
       newZ = (z / radius) * radius * widthScale * 0.9;
+    } else if (silhouette === "rocket") {
+      // 몸통 자체가 코끝까지 이어지는 하나의 실루엣이다. 위쪽을
+      // 길게 늘리고 반폭을 프로필대로 좁혀, 별도 코캡을 얹었을 때
+      // 생기는 어깨 단차(모자처럼 보이는 경계)를 없앤다.
+      const t = normalizedY;
+      const ringRadius = Math.sqrt(Math.max(0.0001, 1 - t * t));
+      const widthScale = rocketHalfWidth(t) / ringRadius;
+      newX = normalizedX * radius * xScale * widthScale;
+      newY = t * (1.16 + 0.16 * t) * radius * ySquash;
+      newZ = (z / radius) * radius * widthScale * 0.86;
     } else if (silhouette === "cloud" || silhouette === "peach" || silhouette === "star") {
       const planarRadius = Math.hypot(normalizedX, normalizedY);
       const outlineAngle = Math.atan2(normalizedY, normalizedX);
@@ -460,6 +498,16 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
       baseColor.lerp(fillingShade, fillingMix);
     }
     if (silhouette === "star") baseColor.lerp(resolvedColors.mid, 0.78);
+    if (silhouette === "rocket") {
+      // 파란 코끝은 별도 부품이 아니라 몸통 표면의 색 영역이다.
+      // 정점 색이라 몸이 눌리고 늘어나도 경계가 몸과 함께 움직인다.
+      // 일러스트처럼 앞면 가운데 경계가 옆면보다 살짝 높게 올라간다.
+      const sideAmount = Math.abs(Math.cos(theta));
+      const tipBoundary = 0.76 - sideAmount * 0.08;
+      const tipMix = THREE.MathUtils.smoothstep(normalizedY, tipBoundary - 0.025, tipBoundary + 0.025);
+      const tipColor = new THREE.Color("#7fb8e8").multiplyScalar(0.92 + Math.max(0, newZ / radius) * 0.1);
+      baseColor.lerp(tipColor, tipMix);
+    }
     if (shape?.surfacePattern === "melonBread") baseColor.multiplyScalar(0.84 + cookieCell * 0.16);
     if (shape?.surfacePattern === "chouxCracks") baseColor.multiplyScalar(0.9 + chouxCrack * 0.1);
     color[i * 3] = baseColor.r;

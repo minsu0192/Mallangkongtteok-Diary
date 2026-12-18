@@ -91,13 +91,16 @@ function timeGreetingMood(): SpeechMood {
 interface MalangCharacter3DProps {
   speciesId?: MalangSpeciesId;
   onAffectionTick?: (deltaMs: number) => void;
+  /** 튜토리얼 미션 판정용: 실제 상호작용 동작이 일어났을 때만 호출된다. */
+  onInteractionMood?: (mood: SpeechMood) => void;
   /** Pause physics/rendering while a menu or dialog covers the character. */
   paused?: boolean;
 }
 
-export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAffectionTick, paused = false }: MalangCharacter3DProps) {
+export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAffectionTick, onInteractionMood, paused = false }: MalangCharacter3DProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const onAffectionTickRef = useRef(onAffectionTick);
+  const onInteractionMoodRef = useRef(onInteractionMood);
   const pausedRef = useRef(paused);
   const resumeLoopRef = useRef<(() => void) | null>(null);
   useEffect(() => {
@@ -107,6 +110,9 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
   useEffect(() => {
     onAffectionTickRef.current = onAffectionTick;
   }, [onAffectionTick]);
+  useEffect(() => {
+    onInteractionMoodRef.current = onInteractionMood;
+  }, [onInteractionMood]);
   const debugPerfEnabled = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("debugPerf");
   const [speech, setSpeech] = useState<Speech | null>(null);
   const [webglFailed, setWebglFailed] = useState(false);
@@ -164,6 +170,9 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     speechTimer = window.setTimeout(() => setSpeech(null), clamp(1400 + text.length * 90, 1800, 4200));
     };
     const showSpeech = (mood: SpeechMood, now = performance.now(), force = false) => {
+      if (mood === "press" || mood === "pull" || mood === "spin" || mood === "bounce" || mood === "hold") {
+        onInteractionMoodRef.current?.(mood);
+      }
       repeatedSpeechMoodCount = lastSpeechMood === mood ? repeatedSpeechMoodCount + 1 : 1;
       lastSpeechMood = mood;
       const repeatLines = REPEAT_REACTIONS[speciesId];
@@ -260,9 +269,9 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     const accessoryGeometries: THREE.BufferGeometry[] = [];
     const accessoryMaterials: THREE.Material[] = [];
     let rocketFlame: THREE.Mesh | null = null;
-    let rocketNose: THREE.Mesh | null = null;
     let rocketEngine: THREE.Mesh | null = null;
     let rocketLeftFin: THREE.Mesh | null = null;
+    let rocketWindow: THREE.Group | null = null;
     let rocketRightFin: THREE.Mesh | null = null;
     let rocketFlameUntil = 0;
     const rocketSmoke: Array<{ object: THREE.Group; material: THREE.MeshBasicMaterial; born: number; velocity: THREE.Vector3; baseScale: number }> = [];
@@ -418,14 +427,38 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       }
     }
     if (speciesId === "rocket") {
-      const metal = new THREE.MeshPhysicalMaterial({ color: "#e9f3ff", roughness: 0.25, metalness: 0.28 });
-      const red = new THREE.MeshPhysicalMaterial({ color: "#ef674f", roughness: 0.42 });
-      const noseG = new THREE.ConeGeometry(0.63, 0.72, 24); const finG = new THREE.ConeGeometry(0.34, 0.74, 3); const engineG = new THREE.CylinderGeometry(0.38, 0.47, 0.38, 20);
-      accessoryMaterials.push(metal, red); accessoryGeometries.push(noseG, finG, engineG);
-      rocketNose = new THREE.Mesh(noseG, metal); rocketNose.position.y = 1.46; mesh.add(rocketNose);
-      rocketEngine = new THREE.Mesh(engineG, metal); rocketEngine.position.y = -1.42; mesh.add(rocketEngine);
-      rocketLeftFin = new THREE.Mesh(finG, red); rocketLeftFin.position.set(-0.72, -0.94, 0); rocketLeftFin.rotation.z = -0.18; mesh.add(rocketLeftFin);
-      rocketRightFin = rocketLeftFin.clone(); rocketRightFin.position.x = 0.72; rocketRightFin.rotation.z = 0.18; mesh.add(rocketRightFin);
+      // 일러스트 기준: 몸통 자체가 뾰족한 코끝까지 이어지고 파란
+      // 코끝은 몸통 표면의 색 영역이다(buildMalangGeometry의 rocket
+      // 실루엣). 별도 코캡 메쉬를 얹으면 어깨 단차가 생겨 모자처럼
+      // 보이므로 여기서는 날개·창문·엔진만 몸에 붙인다.
+      const skyDeep = new THREE.MeshPhysicalMaterial({ color: "#6fa8d8", roughness: 0.42 });
+      const ringM = new THREE.MeshPhysicalMaterial({ color: "#b9c9d6", roughness: 0.3, metalness: 0.35 });
+      const glassM = new THREE.MeshPhysicalMaterial({ color: "#a8d4f2", roughness: 0.12, clearcoat: 0.8, emissive: "#5ea9dd", emissiveIntensity: 0.32 });
+      const finG = new THREE.SphereGeometry(0.5, 24, 18);
+      // 날개는 타원 패들이 아니라 위쪽이 몸에 붙고 아래로 갈수록
+      // 좁아지는 일러스트형 둥근 삼각형에 가깝게 테이퍼를 준다.
+      {
+        const finPos = finG.attributes.position;
+        for (let i = 0; i < finPos.count; i += 1) {
+          const fy = finPos.getY(i);
+          const topAmount = THREE.MathUtils.clamp(fy / 0.5 * 0.5 + 0.5, 0, 1);
+          finPos.setX(i, finPos.getX(i) * (0.52 + topAmount * 0.48));
+          finPos.setZ(i, finPos.getZ(i) * (0.72 + topAmount * 0.28));
+        }
+        finG.computeVertexNormals();
+      }
+      const engineG = new THREE.CylinderGeometry(0.3, 0.38, 0.3, 20);
+      const ringG = new THREE.TorusGeometry(0.38, 0.075, 14, 36); const glassG = new THREE.CircleGeometry(0.37, 36);
+      accessoryMaterials.push(skyDeep, ringM, glassM); accessoryGeometries.push(finG, engineG, ringG, glassG);
+      rocketEngine = new THREE.Mesh(engineG, ringM); rocketEngine.position.y = -1.36; mesh.add(rocketEngine);
+      rocketLeftFin = new THREE.Mesh(finG, skyDeep); rocketLeftFin.scale.set(0.82, 1.25, 0.42); rocketLeftFin.position.set(-1, -0.62, 0); rocketLeftFin.rotation.z = 0.22; mesh.add(rocketLeftFin);
+      rocketRightFin = rocketLeftFin.clone(); rocketRightFin.position.x = 1; rocketRightFin.rotation.z = -0.22; mesh.add(rocketRightFin);
+      rocketWindow = new THREE.Group();
+      const ring = new THREE.Mesh(ringG, ringM);
+      const glass = new THREE.Mesh(glassG, glassM); glass.position.z = 0.012;
+      rocketWindow.add(ring, glass);
+      rocketWindow.position.set(0, 0.58, 0.82);
+      mesh.add(rocketWindow);
       const flameG = new THREE.ConeGeometry(0.24, 0.62, 16);
       const flameM = new THREE.MeshBasicMaterial({ color: "#ff8b42", transparent: true, opacity: 0.92 });
       const smokeG = new THREE.SphereGeometry(0.22, 10, 8);
@@ -543,11 +576,11 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     if (clockHammer) attachToSurface(clockHammer, new THREE.Vector3(0, 0.84, 0.66), 0.1);
     if (clockLeftFoot) attachToSurface(clockLeftFoot, new THREE.Vector3(-0.46, -1.06, 0.34), 0.08);
     if (clockRightFoot) attachToSurface(clockRightFoot, new THREE.Vector3(0.46, -1.06, 0.34), 0.08);
-    if (rocketNose) attachToSurface(rocketNose, new THREE.Vector3(0, 1.32, 0), 0.28);
-    if (rocketEngine) attachToSurface(rocketEngine, new THREE.Vector3(0, -1.28, 0), 0.08);
-    if (rocketLeftFin) attachToSurface(rocketLeftFin, new THREE.Vector3(-0.64, -0.9, 0), 0.08);
-    if (rocketRightFin) attachToSurface(rocketRightFin, new THREE.Vector3(0.64, -0.9, 0), 0.08);
-    if (rocketFlame) attachToSurface(rocketFlame, new THREE.Vector3(0, -1.3, 0), 0.42);
+    if (rocketEngine) attachToSurface(rocketEngine, new THREE.Vector3(0, -1.3, 0), 0.03);
+    if (rocketLeftFin) attachToSurface(rocketLeftFin, new THREE.Vector3(-1, -0.62, 0), 0.02);
+    if (rocketRightFin) attachToSurface(rocketRightFin, new THREE.Vector3(1, -0.62, 0), 0.02);
+    if (rocketFlame) attachToSurface(rocketFlame, new THREE.Vector3(0, -1.3, 0), 0.38);
+    if (rocketWindow) attachToSurface(rocketWindow, new THREE.Vector3(0, 0.58, 0.82), 0.09);
     if (plushParts) {
       for (const part of plushParts.anchors) attachToSurface(part.object, part.anchor, part.lift);
     }
@@ -1030,6 +1063,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
           angularVelocity += clamp(-launchDir.x * 2.2, -8, 8);
           soundEngine.play("rocketLaunch", { intensity: 1, speciesId });
           platformBridge.haptic?.("heavy");
+          onInteractionMoodRef.current?.("bounce");
           showSpeechText("화성 갈 끄니까! 🚀", releaseNow, true);
         }
       }
