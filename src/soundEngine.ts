@@ -185,7 +185,7 @@ class SoundEngine {
       const sfxPresence = this.context.createBiquadFilter();
       sfxPresence.type = "highshelf";
       sfxPresence.frequency.value = 3400;
-      sfxPresence.gain.value = 2;
+      sfxPresence.gain.value = -1.5;
       this.master.connect(sfxHighpass);
       sfxHighpass.connect(sfxPresence);
       sfxPresence.connect(this.compressor);
@@ -306,8 +306,9 @@ class SoundEngine {
   private cricketChirp() {
     if (!this.ambienceGain || !this.context) return;
     const now = this.context.currentTime;
-    for (let i = 0; i < 3; i += 1) {
-      this.tone(this.ambienceGain, now + i * 0.07, 4300, 4250, 0.045, 0.009, "sine");
+    // Soft night chirp, not a high tick: lower, slower and quieter.
+    for (let i = 0; i < 2; i += 1) {
+      this.tone(this.ambienceGain, now + i * 0.16, 2900, 2750, 0.11, 0.004, "sine", { attack: 0.035 });
     }
   }
 
@@ -538,12 +539,12 @@ class SoundEngine {
       if (nowMs - this.lastAlarmAt < 900) return;
       this.lastAlarmAt = nowMs;
       this.voice(0.72, (output, now) => {
-        for (let i = 0; i < 10; i += 1) {
-          const start = now + i * 0.058;
-          const bell = i % 2 === 0 ? 1280 : 1580;
-          this.tone(output, start, bell, bell * 0.985, 0.052, 0.09, "triangle");
-          this.tone(output, start, bell * 0.5, bell * 0.49, 0.055, 0.028, "sine");
-        }
+        // Gentle alarm chime instead of rapid ticking bells.
+        [1046.5, 1318.5, 1046.5].forEach((bell, i) => {
+          const start = now + i * 0.19;
+          this.tone(output, start, bell, bell * 0.995, 0.24, 0.055, "sine", { attack: 0.012 });
+          this.tone(output, start, bell * 0.5, bell * 0.498, 0.26, 0.02, "sine", { attack: 0.014 });
+        });
       });
     }).catch(() => undefined);
   }
@@ -557,13 +558,12 @@ class SoundEngine {
       if (nowMs - this.lastClockPullAlarmAt < 850) return;
       this.lastClockPullAlarmAt = nowMs;
       this.voice(0.88, (output, now) => {
-        for (let i = 0; i < 13; i += 1) {
-          const start = now + i * 0.06;
-          const lift = i * 16;
-          const bell = (i % 2 === 0 ? 1260 : 1570) + lift;
-          this.tone(output, start, bell, bell * 0.99, 0.055, 0.085, "triangle");
-          this.tone(output, start, bell * 0.5, bell * 0.495, 0.058, 0.026, "sine");
-        }
+        // Pulling the clock rings a soft rising chime, not a tick burst.
+        [880, 1046.5, 1318.5, 1568].forEach((bell, i) => {
+          const start = now + i * 0.16;
+          this.tone(output, start, bell, bell * 0.995, 0.26, 0.052, "sine", { attack: 0.012 });
+          this.tone(output, start, bell * 0.5, bell * 0.498, 0.28, 0.018, "sine", { attack: 0.014 });
+        });
       });
     }).catch(() => undefined);
   }
@@ -662,7 +662,7 @@ class SoundEngine {
           this.tone(output, start, freq * 3, freq * 2.994, 0.16, 0.008 * accent, "sine", { attack: 0.003 });
         });
         const tail = now + notes.length * 0.11 + 0.05;
-        this.noiseBurst(output, tail, 0.22, 0.015, 5200);
+        this.noiseBand(output, tail, 0.22, 0.006, "lowpass", 2400, 0.5);
         this.tone(output, tail, 1567.98, 1567.98, 0.5, 0.04, "sine", { attack: 0.006 });
       });
     }).catch(() => undefined);
@@ -725,9 +725,6 @@ class SoundEngine {
     oscillator.stop(now + duration + 0.015);
   }
 
-  private noiseBurst(output: AudioNode, now: number, duration: number, gainValue: number, highpass = 700) {
-    this.noiseBand(output, now, duration, gainValue, "highpass", highpass, 0.7);
-  }
 
   // Filtered noise for material transients (crisp, wood tick, breath,
   // rocket rumble). Envelope decays in the buffer itself so the onset
@@ -866,8 +863,8 @@ class SoundEngine {
         this.tone(o, now, base * pitch, base * pitch * 0.9, 0.075, volume * amount * 0.42, "sine");
         this.tone(o, now + 0.025, base * pitch * 1.36, base * pitch * 1.22, 0.065, volume * amount * 0.16, "sine");
         // Actual crunch transient — tones alone never read as "crispy".
-        this.noiseBurst(o, now, 0.04, volume * amount * 0.16, 3200);
-        this.noiseBurst(o, now + 0.028, 0.035, volume * amount * 0.09, 3800);
+        this.noiseBand(o, now, 0.055, volume * amount * 0.055, "lowpass", 1800, 0.5);
+        this.noiseBand(o, now + 0.028, 0.05, volume * amount * 0.032, "lowpass", 1600, 0.5);
       };
       definitions.touch = { duration: 0.09, render: (o) => crisp(o, 0.52, 2100) };
       definitions.press = { duration: 0.11, render: (o) => crisp(o, 0.82, 1650) };
@@ -896,9 +893,9 @@ class SoundEngine {
     }
     if (profile.material === "wooden") {
       const woodTap = (o: GainNode, start: number, amount: number) => {
-        this.tone(o, now, start * pitch, start * pitch * 0.72, 0.055, volume * amount, "triangle", { attack: 0.002 });
-        this.tone(o, now, start * pitch * 2.76, start * pitch * 2.4, 0.035, volume * amount * 0.22, "sine", { attack: 0.0015 });
-        this.noiseBand(o, now, 0.025, volume * amount * 0.12, "bandpass", 1900, 1.4);
+        // Rounded wooden knock: soft attack and no sharp tick transient.
+        this.tone(o, now, start * pitch, start * pitch * 0.78, 0.085, volume * amount * 0.82, "sine", { attack: 0.012 });
+        this.tone(o, now, start * pitch * 2.2, start * pitch * 1.95, 0.055, volume * amount * 0.1, "sine", { attack: 0.014 });
       };
       definitions.touch = { duration: 0.065, render: (o) => woodTap(o, 154, 0.32) };
       definitions.press = { duration: 0.085, render: (o) => woodTap(o, 138, 0.5) };
@@ -925,8 +922,9 @@ class SoundEngine {
           rocketLaunch: 76,
         };
         const base = cueBase[cue] * pitch * 4;
-        this.tone(output, now + 0.004, base, base * 0.94, 0.075, volume * 0.2 * sparkle, "sine", { attack: 0.003 });
-        this.noiseBurst(output, now, 0.03, volume * 0.09 * sparkle, 2600);
+        // Soft overtone only. The old highpassed noise transient made
+        // every touch read as a sharp "tick" on phone speakers.
+        this.tone(output, now + 0.006, base, base * 0.96, 0.095, volume * 0.11 * sparkle, "sine", { attack: 0.014 });
       }
     });
   }

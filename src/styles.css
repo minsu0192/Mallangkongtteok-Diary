@@ -2402,3 +2402,56 @@ body {
 
 /* 하단 빠른 메뉴: "별 모으기"가 두 줄로 깨지지 않게 */
 .quick-dock button { min-width: 78px; padding: 0 13px; white-space: nowrap; }
+
+/* 117 polish: the all-friends note spans the full card grid instead of
+   sitting in one half-width column, so Korean words do not break apart. */
+.shop-preview-list > .all-friends-note {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 14px 12px;
+  border: 1px solid rgba(95, 141, 120, 0.28);
+  border-radius: 14px;
+  background: rgba(246, 255, 249, 0.62);
+  color: #4f7a64;
+  font-size: 14px;
+  font-weight: 900;
+  line-height: 1.45;
+  text-align: center;
+  word-break: keep-all;
+  overflow-wrap: normal;
+  text-wrap: balance;
+}
+
+.collection-notice {
+  margin: 0;
+  color: #8c624e;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.45;
+  text-align: center;
+  word-break: keep-all;
+  overflow-wrap: normal;
+}
+
+/* Settings notices are full-width disclosures, not two-column toggle rows.
+   Without this, opening one squeezes its summary into a vertical strip. */
+details.settings-row {
+  display: block;
+  min-width: 0;
+}
+
+details.settings-row > summary {
+  cursor: pointer;
+  list-style-position: outside;
+  word-break: keep-all;
+}
+
+details.settings-row > p {
+  margin: 10px 0 0;
+  color: #84604e;
+  font-size: 11.5px;
+  font-weight: 800;
+  line-height: 1.55;
+  word-break: keep-all;
+  overflow-wrap: normal;
+}
