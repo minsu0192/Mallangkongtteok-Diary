@@ -3,7 +3,7 @@ import MalangCharacter3D from "./MalangCharacter3D";
 import { getHapticsEnabled, platformBridge, setHapticsEnabled } from "./platformBridge";
 import { DEFAULT_SPECIES_ID, HIDDEN_SPECIES_ID, MALANG_SPECIES, VISIBLE_SPECIES_IDS, type MalangSpeciesId } from "./malangSpecies";
 import { useMalangProgress } from "./useMalangProgress";
-import { AD_BOOST_DAILY_LIMIT, AD_BOOST_GLOBAL_DAILY_LIMIT, AD_BOOST_PERCENT, DAILY_MISSIONS, STARTER_CHOICES, adBoostsUsedToday, getUnlockQueue, hasSeenAffectionIntro, markAffectionIntroSeen, loadOwnedSpecies, getActiveRental } from "./malangProgress";
+import { todayKey, AD_BOOST_DAILY_LIMIT, AD_BOOST_GLOBAL_DAILY_LIMIT, AD_BOOST_PERCENT, DAILY_MISSIONS, STARTER_CHOICES, adBoostsUsedToday, getUnlockQueue, hasSeenAffectionIntro, markAffectionIntroSeen, loadOwnedSpecies, getActiveRental } from "./malangProgress";
 import { adsBridge, type RewardAdResult } from "./adsBridge";
 import { safeStorageGet, safeStorageSet } from "./safeStorage";
 import { getMusicEnabled, getSoundEnabled, setMusicEnabled, setSoundEnabled, soundEngine, type AmbienceKind } from "./soundEngine";
@@ -310,6 +310,7 @@ export default function App() {
   const adStarsUsedToday = Object.values(daily.adBoosts).reduce((sum, v) => sum + (v ?? 0), 0);
   const adStarsLeftToday = Math.max(0, AD_BOOST_GLOBAL_DAILY_LIMIT - adStarsUsedToday);
   const prevFocusRef = useRef<{ species: MalangSpeciesId | null; percent: number }>({ species: null, percent: 0 });
+  const menuSheetRef = useRef<HTMLElement | null>(null);
   const [percentGain, setPercentGain] = useState<{ id: number; amount: number } | null>(null);
   useEffect(() => {
     const prev = prevFocusRef.current;
@@ -321,6 +322,18 @@ export default function App() {
     }
     prevFocusRef.current = { species: focusSpecies, percent: focusPercent };
   }, [focusSpecies, focusPercent]);
+
+  // 섹션을 바꿀 때 메뉴 시트 스크롤을 맨 위로 되돌린다.
+  useEffect(() => { menuSheetRef.current?.scrollTo({ top: 0 }); }, [activeSection, menuOpen]);
+
+  // 앱을 켜 둔 채 날짜가 바뀌면 일일 캡·출석·미션이 새 날짜로 갱신되게 한다.
+  useEffect(() => {
+    const openedDate = todayKey();
+    const timer = window.setInterval(() => {
+      if (todayKey() !== openedDate) window.location.reload();
+    }, 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const rentalRemainingMs = rental ? Math.max(0, rental.expiresAt - now) : 0;
   const rentalRemainingLabel = (() => {
@@ -388,7 +401,9 @@ export default function App() {
   // 광고 보상 1회 = 5분 체험 + 달성도 +50%. 해금되는 회차에는 체험 없이 해금된다.
   const handleAdReward = (speciesId: MalangSpeciesId) => {
     if (adLoadingSpeciesId) return;
-    if (!adReady) { setAdNotice("광고를 준비하고 있어요. 잠시 후 다시 시도해 주세요."); adsBridge.preload(); return; }
+    // 전체 캡을 다 썼으면 광고를 보여주기 전에 막는다(보고 나서 거절 금지).
+    if (adStarsLeftToday <= 0 || AD_BOOST_DAILY_LIMIT - adBoostsUsedToday(daily, speciesId) <= 0) { setAdNotice("오늘 광고 보상을 다 썼어요. 내일 다시 만나요."); return; }
+    if (!adReady) { setAdNotice("광고를 준비하고 있어요. 잠시 후 다시 시도해 주세요."); adsBridge.preload(true); return; }
     if (rental && rental.speciesId !== speciesId) { setAdNotice("지금 체험 중인 친구의 남은 시간을 먼저 즐겨 주세요."); return; }
     playSoftTap();
     setAdNotice(null);
@@ -557,6 +572,16 @@ export default function App() {
                 ? "bg"
                 : null;
 
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      if (resetConfirmOpen) setResetConfirmOpen(false);
+      else if (menuOpen && !activeModal) { setMenuOpen(false); setActiveSection(null); }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [menuOpen, activeModal, resetConfirmOpen]);
+
   // 별사탕 알림: 렌더 조건과 자동 사라짐 타이머가 같은 가시성 값을 본다.
   // 미션 알림(4.2초)이나 해금 등 모달에 가려진 동안 타이머가 먼저 끝나면
   // 보상/업적 알림이 보이기 전에 삭제된다. 보이게 되는 순간부터 3.5초를
@@ -665,7 +690,7 @@ export default function App() {
                     <SpeciesThumbnail speciesId={speciesId} className="starter-thumbnail" />
                     <span className="mbti-tag">{item?.mbti}</span>
                     <strong>{MALANG_SPECIES[speciesId].displayName}</strong>
-                    <span>{item?.description}</span>
+                    <span className="starter-choice-description">{item?.description}</span>
                   </button>
                 );
               })}
@@ -760,7 +785,7 @@ export default function App() {
       {activeModal === "bg" && bgSuggestion && (
         <div className="bg-suggestion-backdrop" role="dialog" aria-modal="true" aria-label="추천 배경 안내">
           <section className="bg-suggestion">
-            <strong>{shopItems.find((item) => item.speciesId === bgSuggestion.speciesId)?.name}에게 어울리는 배경으로 바꿀까요?</strong>
+            <strong>{shopItems.find((item) => item.speciesId === bgSuggestion.speciesId)?.name ?? MALANG_SPECIES[bgSuggestion.speciesId].displayName}에게 어울리는 배경으로 바꿀까요?</strong>
             <span>{backgroundOptions.find((option) => option.id === bgSuggestion.backgroundId)?.name} 배경을 추천해요.</span>
             <div className="bg-suggestion-actions">
               <button type="button" onClick={dismissBgSuggestion}>괜찮아요</button>
@@ -782,7 +807,7 @@ export default function App() {
         <div className="unlock-announcement-backdrop" role="dialog" aria-modal="true" aria-label="새로운 콩떡이 이야기">
           <section className="unlock-announcement story-modal">
             <button type="button" className="story-skip" onClick={() => { playSoftTap(); dismissUnlockAnnouncement(); }} aria-label="영상 닫기">✕ 닫기</button>
-            <UnlockVideo speciesId={justUnlocked} onEnded={() => setStoryEnded(true)} />
+            <UnlockVideo speciesId={justUnlocked} onEnded={() => setStoryEnded(true)} onReplay={() => setStoryEnded(false)} />
             <span className="story-kicker">새로운 말랑이가 나타났어요!</span>
             <strong>{MALANG_SPECIES[justUnlocked].displayName} · {SPECIES_STORIES[justUnlocked].title}</strong>
             <span className="story-role">{SPECIES_STORIES[justUnlocked].role} · 매칭 배경 {backgroundOptions.find((option) => option.id === RECOMMENDED_BACKGROUND[justUnlocked])?.name}도 함께 열렸어요</span>
@@ -815,7 +840,7 @@ export default function App() {
         <div className="unlock-announcement-backdrop" role="dialog" aria-modal="true" aria-label="콩떡이 이야기 다시보기">
           <section className="unlock-announcement story-modal">
             <button type="button" className="story-skip" onClick={closeStory} aria-label="영상 닫기">✕ 닫기</button>
-            <UnlockVideo speciesId={storySpeciesId} onEnded={() => setStoryEnded(true)} />
+            <UnlockVideo speciesId={storySpeciesId} onEnded={() => setStoryEnded(true)} onReplay={() => setStoryEnded(false)} />
             <span className="story-kicker">이야기 다시보기</span>
             <strong>{MALANG_SPECIES[storySpeciesId].displayName} · {SPECIES_STORIES[storySpeciesId].title}</strong>
             <span className="story-role">{SPECIES_STORIES[storySpeciesId].role} · 매칭 배경 {backgroundOptions.find((option) => option.id === RECOMMENDED_BACKGROUND[storySpeciesId])?.name}</span>
@@ -845,7 +870,7 @@ export default function App() {
           {percentGain && <span className="percent-gain" key={percentGain.id}>+{percentGain.amount}%</span>}
         </button>
       )}
-      {mainToast && !menuOpen && (
+      {mainToast && !menuOpen && !starToastVisible && completedMissionTitles.length === 0 && (
         <div className="mission-toast" role="status" aria-live="polite">
           <span>{mainToast}</span>
           <button type="button" onClick={() => setMainToast(null)} aria-label="알림 닫기">×</button>
@@ -863,10 +888,10 @@ export default function App() {
         <div className="update-notice-backdrop" role="dialog" aria-modal="true" aria-label="데이터 초기화 확인">
           <section className="update-notice">
             <strong>저장된 데이터를 모두 지울까요?</strong>
-            <span>보유·달성도·별사탕·설정이 삭제되며 되돌릴 수 없어요. 토스 알림 동의는 유지돼요.</span>
+            <span>보유·달성도·별사탕·설정이 삭제되며 되돌릴 수 없어요. 오늘의 광고·미션 기록과 토스 알림 동의는 유지돼요.</span>
             <div className="update-notice-actions">
               <button type="button" onClick={() => setResetConfirmOpen(false)}>취소</button>
-              <button type="button" onClick={() => { try { Object.keys(window.localStorage).filter((key) => key.startsWith("mallangkong:")).forEach((key) => window.localStorage.removeItem(key)); } catch {} window.location.reload(); }}>모두 지우기</button>
+              <button type="button" onClick={() => { try { const keep = new Set(["mallangkong:daily-missions", "mallangkong:ad-restricted-date", "mallangkong:notification-consent"]); Object.keys(window.localStorage).filter((key) => key.startsWith("mallangkong:") && !keep.has(key)).forEach((key) => window.localStorage.removeItem(key)); } catch {} window.location.reload(); }}>모두 지우기</button>
             </div>
           </section>
         </div>
@@ -875,7 +900,7 @@ export default function App() {
         <button type="button" className="menu-backdrop" aria-label="메뉴 닫기" onClick={closeMenu} />
       )}
       {menuOpen && (
-        <section className="menu-sheet" aria-label="말랑말랑 콩떡이 메뉴">
+        <section className="menu-sheet" aria-label="말랑말랑 콩떡이 메뉴" ref={menuSheetRef}>
           <div className="menu-header">
             <div>
               <strong>{activeTitle}</strong>
@@ -950,7 +975,7 @@ export default function App() {
                   <strong>진동</strong>
                   <span>켜면 콩떡이의 말랑한 반응이 더 잘 느껴져요</span>
                 </div>
-                <button className={hapticsOn ? "toggle-button on" : "toggle-button"} type="button" onClick={toggleHaptics} aria-pressed={hapticsOn}>
+                <button className={hapticsOn ? "toggle-button on" : "toggle-button"} type="button" onClick={toggleHaptics} aria-pressed={hapticsOn} aria-label="진동">
                   <span>{hapticsOn ? "ON" : "OFF"}</span>
                 </button>
               </div>
@@ -959,7 +984,7 @@ export default function App() {
                   <strong>효과음</strong>
                   <span>콩떡이를 만질 때 귀여운 소리가 나요</span>
                 </div>
-                <button className={soundsOn ? "toggle-button on" : "toggle-button"} type="button" onClick={toggleSounds} aria-pressed={soundsOn}>
+                <button className={soundsOn ? "toggle-button on" : "toggle-button"} type="button" onClick={toggleSounds} aria-pressed={soundsOn} aria-label="효과음">
                   <span>{soundsOn ? "ON" : "OFF"}</span>
                 </button>
               </div>
@@ -968,7 +993,7 @@ export default function App() {
                   <strong>배경음악</strong>
                   <span>오르골 BGM과 배경 소리(파도·새소리·풀벌레)가 흘러요</span>
                 </div>
-                <button className={musicOn ? "toggle-button on" : "toggle-button"} type="button" onClick={toggleMusic} aria-pressed={musicOn}>
+                <button className={musicOn ? "toggle-button on" : "toggle-button"} type="button" onClick={toggleMusic} aria-pressed={musicOn} aria-label="배경음악">
                   <span>{musicOn ? "ON" : "OFF"}</span>
                 </button>
               </div>
@@ -977,7 +1002,7 @@ export default function App() {
                   <strong>진행 칩</strong>
                   <span>메인 화면 왼쪽 위 달성도 퍼센트 칩을 보여요</span>
                 </div>
-                <button className={progressChipOn ? "toggle-button on" : "toggle-button"} type="button" onClick={toggleProgressChip} aria-pressed={progressChipOn}>
+                <button className={progressChipOn ? "toggle-button on" : "toggle-button"} type="button" onClick={toggleProgressChip} aria-pressed={progressChipOn} aria-label="진행 표시">
                   <span>{progressChipOn ? "ON" : "OFF"}</span>
                 </button>
               </div>
@@ -988,7 +1013,7 @@ export default function App() {
                   <span>{isNotificationConfigured() ? "체험 종료 같은 기능성 알림을 받아요" : "알림 기능은 준비 중이에요"}</span>
                   {notificationNotice && <span role="status">{notificationNotice}</span>}
                 </div>
-                <button className={notificationOn ? "toggle-button on" : "toggle-button"} type="button" onClick={toggleNotification} aria-pressed={notificationOn}>
+                <button className={notificationOn ? "toggle-button on" : "toggle-button"} type="button" onClick={toggleNotification} aria-pressed={notificationOn} aria-label="알림">
                   <span>{notificationOn ? "ON" : "OFF"}</span>
                 </button>
               </div>
@@ -1061,14 +1086,14 @@ export default function App() {
               <div className="settings-row">
                 <div>
                   <strong>데이터 초기화</strong>
-                  <span>보유·친밀도·설정을 모두 지우고 처음 상태로 돌아가요</span>
+                  <span>보유·달성도·별사탕·설정을 모두 지우고 처음 상태로 돌아가요</span>
                 </div>
                 <button
-                  className="toggle-button"
+                  className="reset-button"
                   type="button"
                   onClick={() => setResetConfirmOpen(true)}
                 >
-                  <span>초기화</span>
+                  초기화
                 </button>
               </div>
             </section>
@@ -1211,9 +1236,9 @@ export default function App() {
                         <button type="button" disabled={focusSpecies === speciesId} onClick={() => { playSoftTap(); selectFocusSpecies(speciesId); }}>
                           {focusSpecies === speciesId ? "집중 중" : "이 콩떡이에 집중"}
                         </button>
-                        {!adRestricted && adReady && (
-                          <button type="button" disabled={adLoadingSpeciesId !== null || boostsLeft <= 0} onClick={() => handleAdReward(speciesId)}>
-                            {adLoadingSpeciesId === speciesId ? "광고 불러오는 중…" : boostsLeft > 0 ? `광고 보고 체험 + 달성도 +${AD_BOOST_PERCENT}% + 별 1개 (오늘 ${boostsLeft}번 남음)` : "오늘 광고 보상 완료"}
+                        {!adRestricted && (
+                          <button type="button" disabled={adLoadingSpeciesId !== null || boostsLeft <= 0 || adStarsLeftToday <= 0} onClick={() => handleAdReward(speciesId)}>
+                            {adLoadingSpeciesId === speciesId ? "광고 불러오는 중…" : boostsLeft <= 0 || adStarsLeftToday <= 0 ? "오늘 광고 보상 완료" : !adReady ? "광고 준비 중… 잠시 후 다시 눌러주세요" : `광고 보고 체험 + 달성도 +${AD_BOOST_PERCENT}% + 별 1개 (오늘 ${boostsLeft}번 남음)`}
                           </button>
                         )}
                       </div>
@@ -1271,13 +1296,13 @@ export default function App() {
                         {item.speciesId && status !== "locked" && (
                           <button type="button" onClick={() => openStory(item.speciesId!)}>스토리 다시보기</button>
                         )}
-                        {status === "locked" && item.speciesId && !adRestricted && adReady && (
+                        {status === "locked" && item.speciesId && !adRestricted && (
                           <button
                             type="button"
-                            disabled={adLoadingSpeciesId !== null || AD_BOOST_DAILY_LIMIT - adBoostsUsedToday(daily, item.speciesId) <= 0}
+                            disabled={adLoadingSpeciesId !== null || adStarsLeftToday <= 0 || AD_BOOST_DAILY_LIMIT - adBoostsUsedToday(daily, item.speciesId) <= 0}
                             onClick={() => handleAdReward(item.speciesId!)}
                           >
-                            {adLoadingSpeciesId === item.speciesId ? "광고 불러오는 중…" : AD_BOOST_DAILY_LIMIT - adBoostsUsedToday(daily, item.speciesId) > 0 ? `광고 보고 체험 + 달성도 +${AD_BOOST_PERCENT}% + 별 1개` : "오늘 광고 보상 완료"}
+                            {adLoadingSpeciesId === item.speciesId ? "광고 불러오는 중…" : adStarsLeftToday <= 0 || AD_BOOST_DAILY_LIMIT - adBoostsUsedToday(daily, item.speciesId) <= 0 ? "오늘 광고 보상 완료" : !adReady ? "광고 준비 중… 잠시 후 다시 눌러주세요" : `광고 보고 체험 + 달성도 +${AD_BOOST_PERCENT}% + 별 1개`}
                           </button>
                         )}
                       </div>

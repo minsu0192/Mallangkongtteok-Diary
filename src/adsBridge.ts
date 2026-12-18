@@ -23,7 +23,11 @@ let adPreloading = false;
 // 자연 유입 500명 미달 등으로 광고가 제한되면 에러 1005가 온다.
 // 앱인토스 정책: 1005 제한 상태에서는 광고 버튼을 숨겨야 한다.
 const RESTRICTED_DATE_KEY = "mallangkong:ad-restricted-date";
-let adRestricted = (() => { try { return window.localStorage.getItem(RESTRICTED_DATE_KEY) === new Date().toISOString().slice(0,10); } catch { return false; } })();
+function localDateKey(now = new Date()): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+let adRestricted = (() => { try { return window.localStorage.getItem(RESTRICTED_DATE_KEY) === localDateKey(); } catch { return false; } })();
 const restrictedListeners = new Set<(restricted: boolean) => void>();
 const readyListeners = new Set<(ready: boolean) => void>();
 let preloadRetryCount = 0;
@@ -54,13 +58,14 @@ function noteAdError(error: unknown) {
   const message = error instanceof Error ? error.message : String(error ?? "");
   if ((code === 1005 || code === "1005" || message.includes("1005")) && !adRestricted) {
     adRestricted = true;
-    try { window.localStorage.setItem(RESTRICTED_DATE_KEY, new Date().toISOString().slice(0,10)); } catch {}
+    try { window.localStorage.setItem(RESTRICTED_DATE_KEY, localDateKey()); } catch {}
     restrictedListeners.forEach((listener) => listener(true));
     notifyReady();
   }
 }
 
-export function preloadRewardedAd() {
+export function preloadRewardedAd(force = false) {
+  if (force) preloadRetryCount = 0;
   if (adPreloaded || adPreloading || adRequestInFlight || adRestricted) return;
   if (!IS_AD_GROUP_CONFIGURED && !import.meta.env.DEV) return;
   if (!isRealAdSupported()) return;

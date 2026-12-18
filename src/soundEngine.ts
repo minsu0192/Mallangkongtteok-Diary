@@ -151,7 +151,7 @@ class SoundEngine {
   // Why audio is suspended. Audio only resumes once every reason is
   // cleared, so e.g. returning from the background cannot restart BGM
   // over a rewarded ad that is still playing (and vice versa).
-  private readonly suspendReasons = new Set<"ad" | "visibility">();
+  private readonly suspendReasons = new Set<"ad" | "visibility" | "video">();
   private lastVoiceAt = -Infinity;
   private lastRewardAt = -Infinity;
   private lastCueStreak: { cue: SoundCue; at: number; streak: number } | null = null;
@@ -199,7 +199,8 @@ class SoundEngine {
       this.ambienceGain.gain.value = 0.6;
       this.ambienceGain.connect(this.compressor);
     }
-    const resumePromise = this.context.state !== "running"
+    // 광고·영상·백그라운드 일시정지 중에는 unlock이 소리를 되살리면 안 된다.
+    const resumePromise = this.context.state !== "running" && this.suspendReasons.size === 0
       ? this.context.resume().catch(() => undefined)
       : Promise.resolve();
     // A one-frame silent source is required to unlock Web Audio in several iOS/webview builds.
@@ -391,6 +392,14 @@ class SoundEngine {
     this.resumeFor("ad");
   }
 
+  suspendForVideo() {
+    this.suspendFor("video");
+  }
+
+  resumeAfterVideo() {
+    this.resumeFor("video");
+  }
+
   // Pause app audio while the page is backgrounded, then resume on return
   // (unless an ad is still holding its own suspension).
   suspendForVisibility() {
@@ -401,14 +410,14 @@ class SoundEngine {
     this.resumeFor("visibility");
   }
 
-  private suspendFor(reason: "ad" | "visibility") {
+  private suspendFor(reason: "ad" | "visibility" | "video") {
     this.suspendReasons.add(reason);
     if (this.context && this.context.state === "running") {
       void this.context.suspend().catch(() => undefined);
     }
   }
 
-  private resumeFor(reason: "ad" | "visibility") {
+  private resumeFor(reason: "ad" | "visibility" | "video") {
     this.suspendReasons.delete(reason);
     if (this.suspendReasons.size > 0) return;
     // No SFX-toggle gate: BGM may be on while effects are off.

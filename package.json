@@ -11,7 +11,8 @@
     "convert:backgrounds": "node scripts/convert-backgrounds.mjs",
     "prebuild": "npm run convert:backgrounds",
     "prebuild:web": "npm run convert:backgrounds",
-    "predev": "npm run convert:backgrounds"
+    "predev": "npm run convert:backgrounds",
+    "check": "tsc --noEmit"
   },
   "dependencies": {
     "@fontsource/gaegu": "^5.3.1",

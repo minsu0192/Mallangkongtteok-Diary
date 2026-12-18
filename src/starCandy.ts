@@ -107,7 +107,14 @@ export function loadStarCandyState(ownedCount: number): StarCandyState {
     }
     return state;
   } catch {
-    return emptyState();
+    // 저장본이 깨졌으면 보유 친구 기준 소급값으로 복구한다 (0으로 리셋 방지).
+    const recovered: StarCandyState = {
+      ...emptyState(),
+      totalCandies: visibleOwned * STAR_PER_UNLOCK,
+      totalUnlocks: Math.max(0, visibleOwned - 1)
+    };
+    saveStarCandyState(recovered);
+    return recovered;
   }
 }
 

@@ -1686,9 +1686,9 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       if (document.hidden) {
         // Silence BGM/ambience while backgrounded; unlock() on next touch
         // (or resumeAfterAd) brings audio back.
-        soundEngine.suspendForAd();
+        soundEngine.suspendForVisibility();
       } else {
-        soundEngine.resumeAfterAd();
+        soundEngine.resumeForVisibility();
         resumeLoop();
       }
     };
