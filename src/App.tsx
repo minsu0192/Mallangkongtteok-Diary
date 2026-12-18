@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import MalangCharacter3D from "./MalangCharacter3D";
 import { getHapticsEnabled, platformBridge, setHapticsEnabled } from "./platformBridge";
-import { DEFAULT_SPECIES_ID, HIDDEN_SPECIES_ID, MALANG_SPECIES, VISIBLE_SPECIES_IDS, type MalangSpeciesId } from "./malangSpecies";
+import { DEFAULT_SPECIES_ID, HIDDEN_SPECIES_ID, MALANG_SPECIES, VISIBLE_SPECIES_IDS, type MalangSpeciesId, type SpeechMood } from "./malangSpecies";
 import { useMalangProgress } from "./useMalangProgress";
-import { todayKey, AD_BOOST_DAILY_LIMIT, AD_BOOST_GLOBAL_DAILY_LIMIT, AD_BOOST_PERCENT, DAILY_MISSIONS, STARTER_CHOICES, adBoostsUsedToday, getUnlockQueue, hasSeenAffectionIntro, markAffectionIntroSeen, loadOwnedSpecies, getActiveRental } from "./malangProgress";
+import { todayKey, AD_BOOST_DAILY_LIMIT, AD_BOOST_GLOBAL_DAILY_LIMIT, AD_BOOST_PERCENT, DAILY_MISSIONS, TUTORIAL_BONUS_CHOICES, TUTORIAL_SPECIES, adBoostsUsedToday, getUnlockQueue, hasSeenAffectionIntro, markAffectionIntroSeen, loadOwnedSpecies, getActiveRental } from "./malangProgress";
 import { adsBridge, type RewardAdResult } from "./adsBridge";
 import { safeStorageGet, safeStorageSet } from "./safeStorage";
 import { getMusicEnabled, getSoundEnabled, setMusicEnabled, setSoundEnabled, soundEngine, type AmbienceKind } from "./soundEngine";
@@ -118,6 +118,13 @@ const shopItems: ShopItem[] = [
 // 히든 별말랑이는 해금 전에는 도감에도 나타나지 않는다.
 const STAR_SHOP_ITEM: ShopItem = { mbti: "히든", trait: "소원", name: "별말랑이", description: "시즌1 최종 보상. 별사탕 100개를 모아 소원이 이뤄진 날 찾아온 히든 친구예요.", speciesId: "star" };
 
+const TUTORIAL_MISSIONS: Record<string, { title: string; guide: string; moods: SpeechMood[] }> = {
+  cloud: { title: "구름 피젯스피너", guide: "두 손가락으로 빙글 돌려보세요", moods: ["spin"] },
+  beachBall: { title: "비치볼 통통 튕기기", guide: "당겼다 놓아 통통 튕겨보세요", moods: ["bounce"] },
+  soap: { title: "비누 미끄러뜨리기", guide: "잡고 쭉 미끄러뜨려보세요", moods: ["pull", "bounce"] },
+  rocket: { title: "로켓 발사하기", guide: "당겼다 놓아 발사해보세요", moods: ["bounce"] },
+};
+
 const DEFAULT_BACKGROUND_ID = "potatoField";
 const MBTI_GROUP_ORDER = ["IN", "EN", "IS", "ES"];
 
@@ -190,10 +197,16 @@ export default function App() {
     completedMissionTitles,
     starCandy,
     starToast,
-    needsStarterChoice,
+    tutorial,
+    tutorialIntro,
+    completeTutorialStep,
+    skipTutorialMissions,
+    startTutorialReplay,
+    chooseTutorialBonus,
+    dismissTutorialIntro,
+    dismissTutorialGuide,
     nextUnlockTarget,
     registerAffectionTick,
-    chooseStarterSpecies,
     selectFocusSpecies,
     grantAdReward,
     refreshRental,
@@ -208,7 +221,9 @@ export default function App() {
     (Object.entries(RECOMMENDED_BACKGROUND).find(([, bgId]) => bgId === id)?.[0] as MalangSpeciesId | undefined);
   const isBackgroundUnlocked = (id: string) => {
     const owner = backgroundOwnerId(id);
-    return !owner || ownedSpecies.includes(owner);
+    if (!owner || ownedSpecies.includes(owner)) return true;
+    // 튜토리얼 진행 중인 친구는 매칭 배경에서 만난다 (획득 전이라도).
+    return !tutorial.done && tutorial.step < TUTORIAL_SPECIES.length && TUTORIAL_SPECIES[tutorial.step] === owner;
   };
   // 저장된 배경이 아직 잠겨 있으면(초기화·옛 저장값) 기본 배경으로 되돌린다.
   useEffect(() => {
@@ -299,6 +314,44 @@ export default function App() {
     return () => window.clearInterval(id);
   }, [rental, refreshRental]);
 
+  const tutorialActive = !tutorial.done;
+  const tutorialSpeciesId = tutorialActive && tutorial.step < TUTORIAL_SPECIES.length ? TUTORIAL_SPECIES[tutorial.step] : null;
+  const tutorialPlayMsRef = useRef(0);
+  const tutorialCompletingStepRef = useRef(-1);
+  const completeCurrentTutorialStep = () => {
+    if (!tutorialSpeciesId || tutorialCompletingStepRef.current === tutorial.step) return;
+    tutorialCompletingStepRef.current = tutorial.step;
+    tutorialPlayMsRef.current = 0;
+    celebrate("unlock");
+    completeTutorialStep();
+  };
+  const handleTutorialMood = (mood: SpeechMood) => {
+    if (!tutorialSpeciesId) return;
+    if (TUTORIAL_MISSIONS[tutorialSpeciesId]?.moods.includes(mood)) completeCurrentTutorialStep();
+  };
+  const handleAffectionTick = (deltaMs: number) => {
+    registerAffectionTick(deltaMs, activeSpeciesId);
+    if (!tutorialSpeciesId || activeSpeciesId !== tutorialSpeciesId) return;
+    // 보조 판정: 동작이 어려워도 잠깐 만져주면 완료된다 (실패 없음).
+    tutorialPlayMsRef.current += Math.min(deltaMs, 1_500);
+    if (tutorialPlayMsRef.current >= 3_500) completeCurrentTutorialStep();
+  };
+  // 튜토리얼 단계 친구와 매칭 배경으로 자동 전환한다.
+  useEffect(() => {
+    if (!tutorialSpeciesId) return;
+    tutorialPlayMsRef.current = 0;
+    setActiveSpeciesId(tutorialSpeciesId);
+    setBackgroundId(RECOMMENDED_BACKGROUND[tutorialSpeciesId]);
+    safeStorageSet(BACKGROUND_KEY, RECOMMENDED_BACKGROUND[tutorialSpeciesId]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tutorialSpeciesId]);
+  // 짧은 등장 컷은 흐름을 막지 않고 잠시 뒤 자동으로 사라진다.
+  useEffect(() => {
+    if (!tutorialIntro) return;
+    const timer = window.setTimeout(() => dismissTutorialIntro(), 3_600);
+    return () => window.clearTimeout(timer);
+  }, [tutorialIntro, dismissTutorialIntro]);
+
   const focusPercent = focusSpecies ? Math.floor(progressMap[focusSpecies] ?? 0) : 0;
   // 별 모으기 페이지 계산값
   const starTotal = starCandy.totalCandies;
@@ -344,9 +397,9 @@ export default function App() {
   })();
 
   useEffect(() => {
-    const stillUsable = ownedSpecies.includes(activeSpeciesId) || rental?.speciesId === activeSpeciesId;
+    const stillUsable = ownedSpecies.includes(activeSpeciesId) || rental?.speciesId === activeSpeciesId || tutorialSpeciesId === activeSpeciesId;
     if (!stillUsable && ownedSpecies.length > 0) setActiveSpeciesId(ownedSpecies[0]);
-  }, [ownedSpecies, rental, activeSpeciesId]);
+  }, [ownedSpecies, rental, activeSpeciesId, tutorialSpeciesId]);
 
   const closeHapticNotice = (hideToday = false) => {
     if (hideToday) {
@@ -554,17 +607,19 @@ export default function App() {
   };
 
   // 모달 큐: 한 번에 하나만 보여주고, 닫으면 다음 안내가 이어서 뜬다.
-  const activeModal = needsStarterChoice
-    ? "starter"
+  const activeModal = tutorialActive && tutorial.step >= TUTORIAL_SPECIES.length
+    ? "tutorialBonus"
     : justUnlocked
       ? "unlock"
       : storySpeciesId
         ? "story"
-      : updateNoticeOpen
+        : tutorial.done && !tutorial.guideSeen
+          ? "tutorialGuide"
+      : updateNoticeOpen && !tutorialActive
         ? "update"
-        : affectionIntroOpen
+        : affectionIntroOpen && !tutorialActive
           ? "affection"
-          : hapticNoticeOpen
+          : hapticNoticeOpen && !tutorialActive
             ? "haptic"
             : previewItem
               ? "preview"
@@ -672,25 +727,50 @@ export default function App() {
       <MalangCharacter3D
         key={activeSpeciesId}
         speciesId={activeSpeciesId}
-        onAffectionTick={(deltaMs) => registerAffectionTick(deltaMs, activeSpeciesId)}
+        onAffectionTick={handleAffectionTick}
+        onInteractionMood={handleTutorialMood}
         paused={menuOpen || activeModal !== null}
       />
       <TouchEffects speciesId={activeSpeciesId} />
-      {activeModal === "starter" && (
-        <div className="starter-choice-backdrop" role="dialog" aria-modal="true" aria-label="나만의 콩떡이 고르기">
-          <section className="starter-choice">
-            <span className="update-notice-kicker">처음 오셨나요?</span>
-            <strong>나만의 콩떡이를 골라보세요</strong>
-            <p>한 친구를 골라 함께 시작해요. 고른 친구의 매칭 배경도 함께 열리고, 별사탕 5개를 병에 넣어요.</p>
-            <div className="starter-choice-grid">
-              {STARTER_CHOICES.map((speciesId) => {
+      {tutorialSpeciesId && (
+        <section className="tutorial-banner" aria-label="튜토리얼 미션">
+          <span className="tutorial-step">{tutorial.step + 1} / {TUTORIAL_SPECIES.length}</span>
+          <div className="tutorial-copy">
+            <strong>{TUTORIAL_MISSIONS[tutorialSpeciesId].title}</strong>
+            <span>{TUTORIAL_MISSIONS[tutorialSpeciesId].guide}</span>
+          </div>
+          <div className="tutorial-actions">
+            <button type="button" onClick={() => { playSoftTap(); completeCurrentTutorialStep(); }}>{tutorial.replay ? "다음으로" : "건너뛰고 받기"}</button>
+            <button type="button" className="tutorial-skip-all" onClick={() => { playSoftTap(); skipTutorialMissions(); }}>미션 전체 건너뛰기</button>
+          </div>
+        </section>
+      )}
+      {tutorialIntro && (
+        <section className="tutorial-intro-card" role="status" aria-live="polite" aria-label="새 친구 등장">
+          <SpeciesThumbnail speciesId={tutorialIntro} className="tutorial-intro-thumbnail" />
+          <div>
+            <strong>{MALANG_SPECIES[tutorialIntro].displayName}{tutorial.replay ? " 다시 만나기" : " 획득!"}</strong>
+            <span>“{SPECIES_STORIES[tutorialIntro].quote}”</span>
+            <small>{tutorial.replay ? "다시 보기 중이라 별사탕은 다시 받지 않아요." : `별사탕 +${STAR_PER_UNLOCK}개 · 풀 이야기는 도감에서 다시 볼 수 있어요.`}</small>
+          </div>
+          <button type="button" onClick={dismissTutorialIntro} aria-label="등장 안내 닫기">×</button>
+        </section>
+      )}
+      {activeModal === "tutorialBonus" && (
+        <div className="starter-choice-backdrop" role="dialog" aria-modal="true" aria-label="튜토리얼 보너스 친구 고르기">
+          <section className="starter-choice tutorial-bonus">
+            <span className="update-notice-kicker">튜토리얼 완료!</span>
+            <strong>보너스로 한 친구 더 골라보세요</strong>
+            <p>남은 12종 중 원하는 친구를 골라요. 고른 친구는 등장 영상으로 만나고, 매칭 배경과 별사탕 5개도 함께 받아요.</p>
+            <div className="starter-choice-grid tutorial-bonus-grid">
+              {TUTORIAL_BONUS_CHOICES.map((speciesId) => {
                 const item = shopItems.find((entry) => entry.speciesId === speciesId);
                 return (
-                  <button type="button" key={speciesId} onClick={() => { playSoftTap(); chooseStarterSpecies(speciesId); setActiveSpeciesId(speciesId); setBackgroundId(RECOMMENDED_BACKGROUND[speciesId]); safeStorageSet(BACKGROUND_KEY, RECOMMENDED_BACKGROUND[speciesId]); }}>
+                  <button type="button" key={speciesId} onClick={() => { playSoftTap(); if (chooseTutorialBonus(speciesId)) { setActiveSpeciesId(speciesId); setBackgroundId(RECOMMENDED_BACKGROUND[speciesId]); safeStorageSet(BACKGROUND_KEY, RECOMMENDED_BACKGROUND[speciesId]); } }}>
                     <SpeciesThumbnail speciesId={speciesId} className="starter-thumbnail" />
                     <span className="mbti-tag">{item?.mbti}</span>
                     <strong>{MALANG_SPECIES[speciesId].displayName}</strong>
-                    <span className="starter-choice-description">{item?.description}</span>
+                    <span className="starter-choice-description">{item?.trait}</span>
                   </button>
                 );
               })}
@@ -715,6 +795,23 @@ export default function App() {
         <div className="mission-toast star-toast" role="status" aria-live="polite">
           <span>{starToast}</span>
           <button type="button" onClick={dismissStarToast} aria-label="별사탕 알림 닫기">×</button>
+        </div>
+      )}
+      {activeModal === "tutorialGuide" && (
+        <div className="update-notice-backdrop" role="dialog" aria-modal="true" aria-label="콩떡마을 시작 안내">
+          <section className="update-notice tutorial-guide">
+            <span className="update-notice-kicker">튜토리얼 완료!</span>
+            <strong>이제 콩떡마을 시작해요</strong>
+            <div className="tutorial-guide-list">
+              <p><b>⭐ 별 100개 모으기</b><span>해금·미션·출석·광고로 별사탕을 모아요. 100개가 되면 히든 별말랑이가 찾아와요.</span></p>
+              <p><b>📺 광고 보면 달성도 +50%</b><span>광고를 끝까지 보면 5분 체험과 달성도 +50%, 별사탕 1개를 받아요. 해금되는 회차엔 체험 없이 바로 해금돼요.</span></p>
+              <p><b>💗 진행도 보기</b><span>왼쪽 위 칩에서 집중 중인 친구 달성도를 봐요. 별 모으기 탭에서 집중 친구를 바꿀 수 있어요.</span></p>
+              <p><b>🖼️ 배경 바꾸기</b><span>설정에서 배경을 바꿔요. 친구를 해금하면 그 친구 매칭 배경도 함께 열려요.</span></p>
+            </div>
+            <div className="update-notice-actions">
+              <button type="button" onClick={() => { playSoftTap(); dismissTutorialGuide(); closeUpdateNotice(true); }}>시작하기</button>
+            </div>
+          </section>
         </div>
       )}
       {activeModal === "update" && (
@@ -855,7 +952,7 @@ export default function App() {
           </section>
         </div>
       )}
-      {progressChipOn && !menuOpen && focusSpecies && !needsStarterChoice && (
+      {progressChipOn && !menuOpen && focusSpecies && !tutorialActive && (
         <button
           type="button"
           className="progress-chip"
@@ -876,7 +973,7 @@ export default function App() {
           <button type="button" onClick={() => setMainToast(null)} aria-label="알림 닫기">×</button>
         </div>
       )}
-      {!menuOpen && (
+      {!menuOpen && !tutorialActive && (
         <nav className="quick-dock" aria-label="빠른 메뉴">
           <button type="button" onClick={() => { openMenu(); setActiveSection("collection"); }}>보관함</button>
           <button type="button" onClick={() => { openMenu(); setActiveSection("shop"); }}>도감</button>
@@ -1057,6 +1154,16 @@ export default function App() {
                   <span>문의: minsu0192@naver.com</span>
                 </div>
               </div>
+              <details className="settings-row">
+                <summary><strong>도움말</strong></summary>
+                <p><b>⭐ 별 100개 모으기</b><br />친구 해금(5개), 오늘 미션·출석·광고 미리보기(1개씩), 놀이 미션(2분마다 1개, 하루 최대 10개)으로 별사탕을 모아요. 100개가 되면 시즌1 최종 보상 히든 별말랑이가 찾아와요. 진행 상황은 별 모으기 탭에서 볼 수 있어요.</p>
+                <p><b>📺 광고 보상</b><br />광고를 끝까지 보면 5분 체험과 달성도 +50%, 별사탕 1개를 함께 받아요. 두 번째 광고로 해금되면 체험 없이 바로 해금돼요. 캐릭터별 하루 2회, 전체 하루 6회까지예요.</p>
+                <p><b>💗 진행도(달성도)</b><br />콩떡이를 만지는 동안 집중 중인 친구의 달성도가 올라가요. 왼쪽 위 칩에서 현재 달성도를 보고, 별 모으기 탭에서 집중 친구를 바꿀 수 있어요. 100%가 되면 해금되고 매칭 배경도 열려요.</p>
+                <p><b>🖼️ 배경 바꾸기</b><br />설정 &gt; 배경에서 바꿀 수 있어요. 매칭 배경은 해당 친구를 해금할 때 함께 열리고, 보관함에서 친구를 고르면 어울리는 배경을 추천해줘요.</p>
+                <p><b>🎬 스토리 다시보기</b><br />튜토리얼 친구들의 풀 이야기는 도감·보관함의 스토리 다시보기에서 볼 수 있어요.</p>
+                <button type="button" className="settings-replay-tutorial" onClick={() => { playSoftTap(); if (startTutorialReplay()) { setActiveSection(null); setMenuOpen(false); setActiveSpeciesId(TUTORIAL_SPECIES[0]); setBackgroundId(RECOMMENDED_BACKGROUND[TUTORIAL_SPECIES[0]]); } }}>튜토리얼 다시 보기</button>
+                <p>다시 보기에서는 캐릭터와 별사탕을 다시 받지 않고, 보너스 선택 구간은 건너뛰어요.</p>
+              </details>
               <details className="settings-row">
                 <summary><strong>개인정보처리방침</strong></summary>
                 <p>이 앱은 회원가입 없이 이용할 수 있으며, 이름·연락처 등 개인정보를 수집하지 않습니다. 보유한 콩떡이, 달성도·미션·별사탕·도장 기록, 체험 상태, 배경·진동·효과음·배경음악 설정은 기기 안 저장소(localStorage)에만 저장되고 서버로 전송되지 않습니다. 이 기기 데이터는 앱을 이용하는 동안 기기에 보관되며, 아래 데이터 초기화로 언제든 삭제할 수 있습니다.</p>

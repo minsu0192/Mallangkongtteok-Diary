@@ -1,9 +1,12 @@
 import { HIDDEN_SPECIES_ID, MALANG_SPECIES, type MalangSpeciesId } from "./malangSpecies";
 import { safeStorageGet, safeStorageSet } from "./safeStorage";
 
-// 해금 설계 (2026-12-16 사용자 아이디어 디벨롭)
-// - 신규 사용자는 STARTER_CHOICES 중 "나만의 콩떡이" 1종을 골라 시작한다.
-// - 나머지 15종은 종별 달성도(%)를 100까지 채우면 해금된다. 달성도는 달성도 탭에서만 본다.
+// 해금 설계 (2026-12-19 튜토리얼 개편)
+// - 신규 사용자는 가벼운 튜토리얼 미션으로 특징 있는 4종을 전부 얻고,
+//   완료 보상으로 남은 일반 12종 중 1종을 골라 총 5종으로 시작한다.
+// - 튜토리얼 4종은 짧은 등장 컷만 보여주고, 풀 해금 영상은 도감 다시보기로 본다.
+//   보너스 선택 1종만 기존 해금 영상 풀버전을 보여준다.
+// - 나머지 종은 종별 달성도(%)를 100까지 채우면 해금된다. 달성도는 달성도 탭에서만 본다.
 // - 달성도는 (1) 놀아주기(활성 터치 시간), (2) 일일 미션, (3) 보상형 광고 부스트로 오른다.
 // - 광고는 추가 혜택이다: 광고 없이도 미션+놀이만으로 해금 가능하고, 보상은 시청 완료 시에만 지급된다.
 // - 광고 보상 1회 = 5분 미리체험 + 달성도 +50%. 해금되는 회차에는 체험 없이 해금된다.
@@ -18,6 +21,37 @@ export const UNLOCK_ORDER: MalangSpeciesId[] = [
 // 기존 v2 사용자에게 야옹이(donut)가 공짜 지급되므로 옛 목록으로 고정한다.
 const LEGACY_V2_STARTER_CHOICES: MalangSpeciesId[] = ["potato", "saltBread", "beachBall", "peach"];
 const ALL_SPECIES: MalangSpeciesId[] = [...STARTER_CHOICES, ...UNLOCK_ORDER];
+// 튜토리얼 4종: 각자 특징 동작이 뚜렷한 친구들 (구름 돌리기·비치볼 튕기기·비누 미끄러뜨리기·로켓 발사)
+export const TUTORIAL_SPECIES: MalangSpeciesId[] = ["cloud", "beachBall", "soap", "rocket"];
+export const TUTORIAL_BONUS_CHOICES: MalangSpeciesId[] = ALL_SPECIES.filter((id) => !TUTORIAL_SPECIES.includes(id));
+
+export type TutorialState = {
+  step: number; // 0~3 진행 중, 4 보너스 선택 대기
+  bonusSpeciesId: MalangSpeciesId | null;
+  done: boolean;
+  guideSeen?: boolean;
+  replay?: boolean; // 설정에서 다시 보기 중 (보상 중복 지급 없음)
+};
+const TUTORIAL_KEY = "mallangkong:tutorial-v1";
+export function loadTutorialState(owned: MalangSpeciesId[]): TutorialState {
+  const stored = readJson<Partial<TutorialState>>(TUTORIAL_KEY);
+  if (stored && typeof stored === "object") {
+    const step = typeof stored.step === "number" && Number.isFinite(stored.step)
+      ? Math.max(0, Math.min(TUTORIAL_SPECIES.length, Math.floor(stored.step)))
+      : 0;
+    const bonusSpeciesId = isMalangSpeciesId(stored.bonusSpeciesId) && TUTORIAL_BONUS_CHOICES.includes(stored.bonusSpeciesId)
+      ? stored.bonusSpeciesId
+      : null;
+    return { step, bonusSpeciesId, done: stored.done === true, guideSeen: stored.guideSeen === true, replay: stored.replay === true };
+  }
+  // 기존 사용자(보유 종 있음)는 튜토리얼을 강제하지 않고 소급 보상도 주지 않는다.
+  const initial: TutorialState = owned.length > 0
+    ? { step: TUTORIAL_SPECIES.length, bonusSpeciesId: null, done: true, guideSeen: true }
+    : { step: 0, bonusSpeciesId: null, done: false, guideSeen: false };
+  saveTutorialState(initial);
+  return initial;
+}
+export function saveTutorialState(state: TutorialState): void { writeJson(TUTORIAL_KEY, state); }
 
 // 밸런스 (출시 후 조정 대상)
 // 놀아주기: 활성 터치 20초당 +1% (분당 3%). 순수 놀이만으로는 약 33분.
