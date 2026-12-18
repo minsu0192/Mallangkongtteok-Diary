@@ -269,7 +269,6 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     const accessoryGeometries: THREE.BufferGeometry[] = [];
     const accessoryMaterials: THREE.Material[] = [];
     let rocketFlame: THREE.Mesh | null = null;
-    let rocketNose: THREE.Mesh | null = null;
     let rocketEngine: THREE.Mesh | null = null;
     let rocketLeftFin: THREE.Mesh | null = null;
     let rocketWindow: THREE.Group | null = null;
@@ -428,30 +427,37 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       }
     }
     if (speciesId === "rocket") {
-      // 일러스트 기준: 크림 몸통 + 하늘색 뾰족한 코캡·날개 + 큰 둥근 창문.
-      // 코캡은 구형 돔이 아니라 밑동은 넓고 끝으로 갈수록 뾰족하게 모이는
-      // 회전체 프로파일로 만들어 일러스트의 물방울형 실루엣에 맞춘다.
-      const sky = new THREE.MeshPhysicalMaterial({ color: "#8fc3ea", roughness: 0.38, clearcoat: 0.35 });
+      // 일러스트 기준: 몸통 자체가 뾰족한 코끝까지 이어지고 파란
+      // 코끝은 몸통 표면의 색 영역이다(buildMalangGeometry의 rocket
+      // 실루엣). 별도 코캡 메쉬를 얹으면 어깨 단차가 생겨 모자처럼
+      // 보이므로 여기서는 날개·창문·엔진만 몸에 붙인다.
       const skyDeep = new THREE.MeshPhysicalMaterial({ color: "#6fa8d8", roughness: 0.42 });
       const ringM = new THREE.MeshPhysicalMaterial({ color: "#b9c9d6", roughness: 0.3, metalness: 0.35 });
-      const glassM = new THREE.MeshPhysicalMaterial({ color: "#a8d4f2", roughness: 0.12, clearcoat: 0.8 });
-      const noseProfile = [
-        [0.6, -0.55], [0.615, -0.42], [0.61, -0.28], [0.585, -0.14],
-        [0.545, 0], [0.49, 0.14], [0.42, 0.27], [0.34, 0.38],
-        [0.255, 0.47], [0.17, 0.54], [0.09, 0.59], [0.001, 0.62]
-      ].map(([x, y]) => new THREE.Vector2(x, y));
-      const noseG = new THREE.LatheGeometry(noseProfile, 36); const finG = new THREE.SphereGeometry(0.5, 24, 18); const engineG = new THREE.CylinderGeometry(0.3, 0.38, 0.3, 20);
-      const ringG = new THREE.TorusGeometry(0.38, 0.08, 14, 36); const glassG = new THREE.CircleGeometry(0.37, 36);
-      accessoryMaterials.push(sky, skyDeep, ringM, glassM); accessoryGeometries.push(noseG, finG, engineG, ringG, glassG);
-      rocketNose = new THREE.Mesh(noseG, sky); rocketNose.scale.set(0.96, 1, 0.96); rocketNose.position.y = 1.1; mesh.add(rocketNose);
+      const glassM = new THREE.MeshPhysicalMaterial({ color: "#a8d4f2", roughness: 0.12, clearcoat: 0.8, emissive: "#5ea9dd", emissiveIntensity: 0.32 });
+      const finG = new THREE.SphereGeometry(0.5, 24, 18);
+      // 날개는 타원 패들이 아니라 위쪽이 몸에 붙고 아래로 갈수록
+      // 좁아지는 일러스트형 둥근 삼각형에 가깝게 테이퍼를 준다.
+      {
+        const finPos = finG.attributes.position;
+        for (let i = 0; i < finPos.count; i += 1) {
+          const fy = finPos.getY(i);
+          const topAmount = THREE.MathUtils.clamp(fy / 0.5 * 0.5 + 0.5, 0, 1);
+          finPos.setX(i, finPos.getX(i) * (0.52 + topAmount * 0.48));
+          finPos.setZ(i, finPos.getZ(i) * (0.72 + topAmount * 0.28));
+        }
+        finG.computeVertexNormals();
+      }
+      const engineG = new THREE.CylinderGeometry(0.3, 0.38, 0.3, 20);
+      const ringG = new THREE.TorusGeometry(0.38, 0.075, 14, 36); const glassG = new THREE.CircleGeometry(0.37, 36);
+      accessoryMaterials.push(skyDeep, ringM, glassM); accessoryGeometries.push(finG, engineG, ringG, glassG);
       rocketEngine = new THREE.Mesh(engineG, ringM); rocketEngine.position.y = -1.36; mesh.add(rocketEngine);
-      rocketLeftFin = new THREE.Mesh(finG, skyDeep); rocketLeftFin.scale.set(0.58, 1.15, 0.42); rocketLeftFin.position.set(-0.86, -0.58, 0); rocketLeftFin.rotation.z = 0.22; mesh.add(rocketLeftFin);
-      rocketRightFin = rocketLeftFin.clone(); rocketRightFin.position.x = 0.86; rocketRightFin.rotation.z = -0.22; mesh.add(rocketRightFin);
+      rocketLeftFin = new THREE.Mesh(finG, skyDeep); rocketLeftFin.scale.set(0.82, 1.25, 0.42); rocketLeftFin.position.set(-1, -0.62, 0); rocketLeftFin.rotation.z = 0.22; mesh.add(rocketLeftFin);
+      rocketRightFin = rocketLeftFin.clone(); rocketRightFin.position.x = 1; rocketRightFin.rotation.z = -0.22; mesh.add(rocketRightFin);
       rocketWindow = new THREE.Group();
       const ring = new THREE.Mesh(ringG, ringM);
       const glass = new THREE.Mesh(glassG, glassM); glass.position.z = 0.012;
       rocketWindow.add(ring, glass);
-      rocketWindow.position.set(0, 0.52, 0.66);
+      rocketWindow.position.set(0, 0.58, 0.82);
       mesh.add(rocketWindow);
       const flameG = new THREE.ConeGeometry(0.24, 0.62, 16);
       const flameM = new THREE.MeshBasicMaterial({ color: "#ff8b42", transparent: true, opacity: 0.92 });
@@ -570,12 +576,11 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     if (clockHammer) attachToSurface(clockHammer, new THREE.Vector3(0, 0.84, 0.66), 0.1);
     if (clockLeftFoot) attachToSurface(clockLeftFoot, new THREE.Vector3(-0.46, -1.06, 0.34), 0.08);
     if (clockRightFoot) attachToSurface(clockRightFoot, new THREE.Vector3(0.46, -1.06, 0.34), 0.08);
-    if (rocketNose) attachToSurface(rocketNose, new THREE.Vector3(0, 1.3, 0), 0.06);
-    if (rocketEngine) attachToSurface(rocketEngine, new THREE.Vector3(0, -1.28, 0), 0.08);
-    if (rocketLeftFin) attachToSurface(rocketLeftFin, new THREE.Vector3(-0.66, -0.52, 0), 0.1);
-    if (rocketRightFin) attachToSurface(rocketRightFin, new THREE.Vector3(0.66, -0.52, 0), 0.1);
-    if (rocketFlame) attachToSurface(rocketFlame, new THREE.Vector3(0, -1.3, 0), 0.42);
-    if (rocketWindow) attachToSurface(rocketWindow, new THREE.Vector3(0, 0.52, 0.62), 0.05);
+    if (rocketEngine) attachToSurface(rocketEngine, new THREE.Vector3(0, -1.3, 0), 0.03);
+    if (rocketLeftFin) attachToSurface(rocketLeftFin, new THREE.Vector3(-1, -0.62, 0), 0.02);
+    if (rocketRightFin) attachToSurface(rocketRightFin, new THREE.Vector3(1, -0.62, 0), 0.02);
+    if (rocketFlame) attachToSurface(rocketFlame, new THREE.Vector3(0, -1.3, 0), 0.38);
+    if (rocketWindow) attachToSurface(rocketWindow, new THREE.Vector3(0, 0.58, 0.82), 0.09);
     if (plushParts) {
       for (const part of plushParts.anchors) attachToSurface(part.object, part.anchor, part.lift);
     }
