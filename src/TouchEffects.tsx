@@ -71,20 +71,22 @@ export default function TouchEffects({ speciesId }: { speciesId: MalangSpeciesId
     <div className="touch-effects" aria-hidden="true">
       {bursts.map((burst) => {
         const config = SPECIES_PARTICLES[burst.speciesId];
-        const count = burst.strong ? 14 : 9;
+        // 별말랑이는 만질 때 별이 뾰로롱 더 많이, 더 멀리 튀어나온다.
+        const isStar = burst.speciesId === "star";
+        const count = isStar ? (burst.strong ? 26 : 18) : burst.strong ? 14 : 9;
         return (
           <div key={burst.id} className="touch-burst" style={{ left: burst.x, top: burst.y }}>
             <span className="touch-ripple" />
             {Array.from({ length: count }, (_, i) => {
               const angle = (360 / count) * i + burst.seed * 40;
-              const distance = (burst.strong ? 74 : 54) * (0.7 + ((i * 37 + Math.floor(burst.seed * 100)) % 10) / 18);
+              const distance = (isStar ? (burst.strong ? 112 : 88) : burst.strong ? 74 : 54) * (0.7 + ((i * 37 + Math.floor(burst.seed * 100)) % 10) / 18);
               const rise = config.rise ? -34 : 16;
               const style = {
                 "--fx-x": `${Math.cos((angle * Math.PI) / 180) * distance}px`,
                 "--fx-y": `${Math.sin((angle * Math.PI) / 180) * distance + rise}px`,
                 "--fx-color": config.colors[i % config.colors.length],
                 "--fx-delay": `${(i % 4) * 24}ms`,
-                "--fx-size": `${9 + ((i * 13) % 8)}px`,
+                "--fx-size": `${(isStar ? 13 : 9) + ((i * 13) % 8)}px`,
               } as CSSProperties;
               return <span key={i} className={`touch-particle fx-${config.shape}`} style={style} />;
             })}

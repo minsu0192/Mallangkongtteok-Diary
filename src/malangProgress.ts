@@ -43,6 +43,7 @@ export type DailyState = {
   claimedMissionIds: string[];
   adBoosts: Partial<Record<MalangSpeciesId, number>>;
   adTrials?: number;
+  starPlayClaimed?: number; // 오늘 놀이 미션으로 받은 별사탕 수 (하루 최대 10개)
 };
 
 const OWNED_KEY = "mallangkong:owned-species";
@@ -169,7 +170,7 @@ export function loadDailyState(now = new Date()): DailyState {
   const stored = readJson<DailyState>(DAILY_KEY);
   const today = todayKey(now);
   if (!stored || stored.date !== today) {
-    return { date: today, playMs: 0, claimedMissionIds: [], adBoosts: {}, adTrials: 0 };
+    return { date: today, playMs: 0, claimedMissionIds: [], adBoosts: {}, adTrials: 0, starPlayClaimed: 0 };
   }
   return {
     date: today,
@@ -178,7 +179,8 @@ export function loadDailyState(now = new Date()): DailyState {
     adBoosts: stored.adBoosts && typeof stored.adBoosts === "object"
       ? Object.fromEntries(Object.entries(stored.adBoosts).filter(([id, v]) => isMalangSpeciesId(id) && typeof v === "number" && Number.isFinite(v) && v >= 0).map(([id, v]) => [id, Math.min(AD_BOOST_DAILY_LIMIT, Math.floor(v as number))]))
       : {},
-    adTrials: typeof stored.adTrials === "number" && Number.isFinite(stored.adTrials) ? Math.max(0, Math.min(AD_BOOST_GLOBAL_DAILY_LIMIT, Math.floor(stored.adTrials))) : 0
+    adTrials: typeof stored.adTrials === "number" && Number.isFinite(stored.adTrials) ? Math.max(0, Math.min(AD_BOOST_GLOBAL_DAILY_LIMIT, Math.floor(stored.adTrials))) : 0,
+    starPlayClaimed: typeof stored.starPlayClaimed === "number" && Number.isFinite(stored.starPlayClaimed) ? Math.max(0, Math.min(10, Math.floor(stored.starPlayClaimed))) : 0
   };
 }
 export function saveDailyState(state: DailyState): void { writeJson(DAILY_KEY, state); }

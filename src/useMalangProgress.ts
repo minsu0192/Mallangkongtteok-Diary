@@ -25,20 +25,21 @@ import {
   type ProgressMap,
   type RentalState
 } from "./malangProgress";
-import { HIDDEN_SPECIES_ID, VISIBLE_SPECIES_IDS } from "./malangSpecies";
+import { HIDDEN_SPECIES_ID, MALANG_SPECIES, VISIBLE_SPECIES_IDS } from "./malangSpecies";
 import {
   LUCKY_PLAY_MULTIPLIER,
   STAR_HIDDEN_GOAL,
-  STAR_JAR_CAPACITY,
+  STAR_PER_AD_PREVIEW,
+  STAR_PER_ATTENDANCE,
   STAR_PER_MISSION,
-  STAR_PER_STAMP_BOARD,
   STAR_PER_UNLOCK,
+  STAR_PLAY_MISSION_DAILY_MAX,
+  STAR_PLAY_MISSION_INTERVAL_MS,
   claimDailyStamp,
   loadStarCandyState,
   luckySpeciesIndex,
   saveStarCandyState,
   touchVisitDay,
-  unlockedAchievements,
   type StarCandyState
 } from "./starCandy";
 
@@ -53,7 +54,7 @@ export function useMalangProgress() {
   // 미션 달성 토스트용: 방금 완료된 미션 제목들
   const [completedMissionTitles, setCompletedMissionTitles] = useState<string[]>([]);
   const [starCandy, setStarCandy] = useState<StarCandyState>(() => touchVisitDay(loadStarCandyState(loadOwnedSpecies().length)));
-  // 별사탕 획득/업적 토스트용
+  // 별사탕 획득 토스트용
   const [starToast, setStarToast] = useState<string | null>(null);
   const starRef = useRef(starCandy);
   useEffect(() => { starRef.current = starCandy; }, [starCandy]);
@@ -71,19 +72,11 @@ export function useMalangProgress() {
   }, []);
 
   const updateStarCandy = useCallback((mutate: (prev: StarCandyState) => StarCandyState, toast?: string) => {
-    const prev = starRef.current;
-    const next = touchVisitDay(mutate(prev));
-    const ownedCount = stateRef.current.ownedSpecies.length;
-    const newlyUnlocked = unlockedAchievements(next, ownedCount).filter(
-      (a) => !prev.seenAchievementIds.includes(a.id) && !unlockedAchievements(prev, ownedCount).some((b) => b.id === a.id)
-    );
-    const finalState = newlyUnlocked.length > 0
-      ? { ...next, seenAchievementIds: [...next.seenAchievementIds, ...newlyUnlocked.map((a) => a.id)] }
-      : next;
+    const finalState = touchVisitDay(mutate(starRef.current));
     saveStarCandyState(finalState);
     starRef.current = finalState;
     setStarCandy(finalState);
-    // 별사탕 100개: 소원이 이뤄져 히든 별말랑이가 찾아온다. 광고로는 얻을 수 없다.
+    // 별사탕 100개: 소원이 이뤄져 시즌1 최종 보상 별말랑이가 찾아온다.
     if (finalState.totalCandies >= STAR_HIDDEN_GOAL && !stateRef.current.ownedSpecies.includes(HIDDEN_SPECIES_ID)) {
       const nextOwned = [...stateRef.current.ownedSpecies, HIDDEN_SPECIES_ID];
       saveOwnedSpecies(nextOwned);
@@ -93,13 +86,7 @@ export function useMalangProgress() {
       setStarToast("소원이 이뤄졌어요! 별사탕 100개로 별말랑이가 찾아왔어요.");
       return;
     }
-    if (Math.floor(finalState.totalCandies / STAR_JAR_CAPACITY) > Math.floor(prev.totalCandies / STAR_JAR_CAPACITY)) {
-      setStarToast("소원 병 완성! 소원 카드 한 장을 모았어요. 새 병을 시작해요.");
-    } else if (newlyUnlocked.length > 0) {
-      setStarToast(`업적 달성! 「${newlyUnlocked[newlyUnlocked.length - 1].description}」`);
-    } else if (toast) {
-      setStarToast(toast);
-    }
+    if (toast) setStarToast(toast);
   }, []);
 
   const stateRef = useRef({ ownedSpecies, progressMap, focusSpecies, daily });
@@ -141,7 +128,7 @@ export function useMalangProgress() {
       setUnlockQueue((q) => q.includes(result.unlocked!) ? q : [...q, result.unlocked!]);
       updateStarCandy(
         (prev) => ({ ...prev, totalCandies: prev.totalCandies + STAR_PER_UNLOCK, totalUnlocks: prev.totalUnlocks + 1 }),
-        `별사탕 ${STAR_PER_UNLOCK}개를 병에 넣었어요.`
+        `${MALANG_SPECIES[result.unlocked].displayName} 해금! 별사탕 ${STAR_PER_UNLOCK}개를 넣고 매칭 배경도 열렸어요.`
       );
     }
   }, [updateStarCandy]);
@@ -160,16 +147,23 @@ export function useMalangProgress() {
     const newlyCompleted = DAILY_MISSIONS.filter(
       (mission) => nextDaily.playMs >= mission.goalPlayMs && !nextDaily.claimedMissionIds.includes(mission.id)
     );
+    // 놀이 미션: 오늘 2분 놀 때마다 별사탕 1개, 하루 최대 10개.
+    const playStarsEarned = Math.min(STAR_PLAY_MISSION_DAILY_MAX, Math.floor(nextDaily.playMs / STAR_PLAY_MISSION_INTERVAL_MS));
+    const playStarsGained = Math.max(0, playStarsEarned - (currentDaily.starPlayClaimed ?? 0));
+    nextDaily.starPlayClaimed = playStarsEarned;
+    const missionStars = newlyCompleted.length * STAR_PER_MISSION;
     if (newlyCompleted.length > 0) {
       nextDaily.claimedMissionIds = [...nextDaily.claimedMissionIds, ...newlyCompleted.map((m) => m.id)];
       setCompletedMissionTitles(newlyCompleted.map((m) => m.title));
-      const gained = newlyCompleted.length * STAR_PER_MISSION;
+    }
+    if (missionStars + playStarsGained > 0) {
+      const gained = missionStars + playStarsGained;
       updateStarCandy(
         (prev) => ({ ...prev, totalCandies: prev.totalCandies + gained, totalMissions: prev.totalMissions + newlyCompleted.length }),
         `별사탕 ${gained}개를 병에 넣었어요.`
       );
     }
-    // 누적 놀이 시간은 10초 단위로 모아 저장한다 (업적 판정용)
+    // 누적 놀이 시간은 10초 단위로 모아 저장한다
     playMsCarryRef.current += deltaMs;
     if (playMsCarryRef.current >= 10_000) {
       const flushed = playMsCarryRef.current;
@@ -198,7 +192,12 @@ export function useMalangProgress() {
     setOwnedSpecies(owned);
     setFocusSpecies(focus);
     stateRef.current = { ...stateRef.current, ownedSpecies: owned, focusSpecies: focus };
-  }, []);
+    // 첫 친구와 만나면 별사탕 5개부터 병에 넣고 시작한다.
+    updateStarCandy(
+      (prev) => ({ ...prev, totalCandies: prev.totalCandies + STAR_PER_UNLOCK }),
+      `첫 친구와 만났어요! 별사탕 ${STAR_PER_UNLOCK}개를 병에 넣었어요.`
+    );
+  }, [updateStarCandy]);
 
   const selectFocusSpecies = useCallback((speciesId: MalangSpeciesId) => {
     if (speciesId === HIDDEN_SPECIES_ID || stateRef.current.ownedSpecies.includes(speciesId)) return;
@@ -224,6 +223,15 @@ export function useMalangProgress() {
     setDaily(nextDaily);
     stateRef.current = { ...stateRef.current, daily: nextDaily };
     applyGain(speciesId, AD_BOOST_PERCENT);
+    // 광고 미리보기 보상: 별사탕 1개. 해금 회차에는 해금 별과 합쳐서 알린다.
+    updateStarCandy(
+      (prev) => ({ ...prev, totalCandies: prev.totalCandies + STAR_PER_AD_PREVIEW }),
+      starRef.current.totalCandies >= STAR_HIDDEN_GOAL
+        ? undefined
+        : willUnlock
+          ? `해금 별 ${STAR_PER_UNLOCK}개와 광고 별 ${STAR_PER_AD_PREVIEW}개를 병에 넣었어요.`
+          : `광고 미리보기로 별사탕 ${STAR_PER_AD_PREVIEW}개를 병에 넣었어요.`
+    );
     if (willUnlock) {
       // 해금됐으니 체험 타이머는 필요 없다. 같은 종 체험 중이었으면 정리한다.
       if (getActiveRental()?.speciesId === speciesId) { saveRental(null); setRental(null); }
@@ -231,7 +239,7 @@ export function useMalangProgress() {
     }
     setRental(startRental(speciesId));
     return { unlocked: false, trialStarted: true };
-  }, [applyGain, currentDailyState]);
+  }, [applyGain, currentDailyState, updateStarCandy]);
 
   const refreshRental = useCallback(() => { setRental(getActiveRental()); }, []);
   const dismissUnlockAnnouncement = useCallback(() => { setUnlockQueue((q) => q.slice(1)); }, []);
@@ -243,10 +251,8 @@ export function useMalangProgress() {
     updateStarCandy(
       () => result.state,
       result.boardCompleted
-        ? `도장판 완성! 별사탕 ${STAR_PER_STAMP_BOARD + (result.sparkle ? 1 : 0)}개를 병에 넣었어요.`
-        : result.sparkle
-          ? "반짝 도장! 별사탕 1개를 덤으로 병에 넣었어요."
-          : "오늘 도장을 받았어요. 내일 또 만나요."
+        ? `도장판 완성! 출석 별사탕 ${STAR_PER_ATTENDANCE}개를 병에 넣었어요.`
+        : `오늘 출석 도장! 별사탕 ${STAR_PER_ATTENDANCE}개를 병에 넣었어요.`
     );
     return true;
   }, [updateStarCandy]);

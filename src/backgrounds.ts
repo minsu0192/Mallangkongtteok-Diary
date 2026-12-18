@@ -24,6 +24,7 @@ import potatoField from "./assets/potato-field-painted.webp";
 import sauna from "./assets/sauna-background-painted.webp";
 import sky from "./assets/sky-background-painted.webp";
 import crystalSanctum from "./assets/toast-kitchen-background-painted.webp";
+import { WISH_STAR_BACKGROUND as wishStar } from "./wishStarBackground";
 import { BACKGROUND_IMAGES_V2 } from "./backgroundImagesV2";
 
 const LEGACY_BACKGROUND_IMAGES: Record<string, string> = {
@@ -48,6 +49,7 @@ const LEGACY_BACKGROUND_IMAGES: Record<string, string> = {
   sauna,
   sky,
   crystalSanctum,
+  wishStar,
 };
 
 // 콩떡마을 세계관 v2 배경이 캐릭터별 추천 배경(16종)과 기본 배경을 덮는다.
