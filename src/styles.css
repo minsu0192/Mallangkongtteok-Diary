@@ -1994,22 +1994,47 @@ body {
 }
 
 /* 온보딩: 나만의 콩떡이 고르기 */
+/* 토스 검수 피드백: 작은 화면에서 하단 카드 설명이 잘리지 않게
+   안전영역 안에서 카드 높이를 줄이고, 설명은 항상 전부 보이게 한다. */
 .starter-choice-backdrop {
   position: fixed; z-index: 30; inset: 0; display: grid; place-items: center;
-  padding: 18px; background: rgba(65, 42, 34, 0.22); backdrop-filter: blur(4px);
+  padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+  background: rgba(65, 42, 34, 0.22); backdrop-filter: blur(4px);
 }
 .starter-choice {
-  width: min(92vw, 430px); max-height: 88vh; overflow-y: auto;
-  background: #fffaf3; border-radius: 24px; padding: 22px;
-  display: flex; flex-direction: column; gap: 10px; text-align: center;
+  width: min(94vw, 430px);
+  max-height: calc(100dvh - max(24px, env(safe-area-inset-top) + env(safe-area-inset-bottom)));
+  overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
+  background: #fffaf3; border-radius: 24px; padding: 18px;
+  display: flex; flex-direction: column; gap: 8px; text-align: center;
 }
-.starter-choice-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.starter-choice .update-notice-kicker { align-self: center; }
+.starter-choice > strong { font-size: 19px; line-height: 1.25; word-break: keep-all; }
+.starter-choice > p { margin: 0; font-size: 13px; line-height: 1.45; word-break: keep-all; }
+.starter-choice-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
 .starter-choice-grid button {
-  display: flex; flex-direction: column; gap: 6px; align-items: center;
-  padding: 14px 10px; border-radius: 18px; border: 1px solid rgba(196, 137, 82, 0.35);
-  background: #fff; font-size: 12px; line-height: 1.45; cursor: pointer;
+  display: flex; flex-direction: column; gap: 4px; align-items: center; justify-content: flex-start;
+  min-width: 0; min-height: 0; padding: 10px 8px 11px; border-radius: 18px;
+  border: 1px solid rgba(196, 137, 82, 0.35);
+  background: #fff; color: inherit; font: inherit; font-size: 12px; line-height: 1.4; cursor: pointer;
 }
+.starter-choice-grid button strong { font-size: 14px; line-height: 1.25; word-break: keep-all; }
+.starter-choice-description { word-break: keep-all; overflow-wrap: anywhere; }
 .starter-choice-grid button:active { transform: scale(0.97); }
+@media (max-height: 720px) {
+  .starter-choice { padding: 14px; gap: 6px; border-radius: 20px; }
+  .starter-choice > strong { font-size: 17px; }
+  .starter-choice > p { font-size: 12px; line-height: 1.35; }
+  .starter-choice-grid { gap: 7px; }
+  .starter-choice-grid button { gap: 2px; padding: 7px 7px 8px; font-size: 11.5px; line-height: 1.32; }
+  .starter-choice-grid button strong { font-size: 13px; }
+  .species-thumbnail.starter-thumbnail { width: 52px; height: 52px; }
+}
+@media (max-width: 340px) {
+  .starter-choice { padding: 12px; }
+  .starter-choice-grid { gap: 6px; }
+  .starter-choice-grid button { padding-inline: 5px; font-size: 11px; }
+}
 /* 미션 완료 토스트: 말풍선을 가리지 않게 하단 */
 .mission-toast {
   position: fixed; z-index: 12; left: 50%; transform: translateX(-50%);
@@ -2455,3 +2480,31 @@ details.settings-row > p {
   word-break: keep-all;
   overflow-wrap: normal;
 }
+
+/* 데이터 초기화 버튼: 토글 스위치가 아니므로 토글 스타일을 쓰지 않는다 */
+.reset-button {
+  flex: none; min-width: 76px; min-height: 44px; padding: 0 16px;
+  border: 1px solid rgba(196, 137, 82, 0.45); border-radius: 999px;
+  background: rgba(255, 250, 243, 0.95); color: #7a5546;
+  font: inherit; font-size: 13px; font-weight: 900; cursor: pointer;
+}
+
+/* 118 audit: small-screen & modal safety */
+.update-notice, .haptic-notice, .preview-info, .bg-suggestion, .affection-intro, .unlock-announcement {
+  max-height: calc(100dvh - max(36px, env(safe-area-inset-top) + env(safe-area-inset-bottom)));
+  overflow-y: auto;
+}
+.quick-dock { max-width: calc(100vw - 16px); }
+@media (max-width: 370px) {
+  .quick-dock { gap: 2px; padding: 4px; }
+  .quick-dock button { min-width: 0; padding: 0 10px; font-size: 13.5px; }
+}
+.toggle-button { width: 64px; min-width: 64px; height: 44px; min-height: 44px; }
+.toggle-button::before { width: 34px; height: 34px; }
+.toggle-button.on::before { transform: translate(22px, -50%); }
+.toggle-button span { font-size: 10px; }
+.menu-header { position: sticky; top: -14px; z-index: 3; margin: -14px -2px 12px; padding: 14px 2px 8px; background: rgba(255, 250, 243, 0.96); }
+.stamp-board { flex-wrap: wrap; }
+.unlock-video { width: min(100%, calc(52dvh * 9 / 16)); margin-inline: auto; display: block; }
+button:focus-visible { outline: 3px solid #4a90d9; outline-offset: 2px; }
+.background-option span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }

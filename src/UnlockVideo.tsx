@@ -5,13 +5,16 @@ import { soundEngine } from "./soundEngine";
 export default function UnlockVideo({
   speciesId,
   onEnded,
+  onReplay,
 }: {
   speciesId: MalangSpeciesId;
   onEnded: () => void;
+  onReplay?: () => void;
 }) {
   const [src, setSrc] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const [paused, setPaused] = useState(true);
+  const [ended, setEnded] = useState(false);
   const videoRef = useRef<HTMLVideoElement | null>(null);
 
   useEffect(() => {
@@ -19,7 +22,8 @@ export default function UnlockVideo({
     setSrc(null);
     setFailed(false);
     setPaused(true);
-    soundEngine.suspendForAd();
+    setEnded(false);
+    soundEngine.suspendForVideo();
     import(`./unlockVideos/${speciesId}.ts`)
       .then((mod: { default: string }) => {
         if (!cancelled) setSrc(mod.default);
@@ -29,7 +33,7 @@ export default function UnlockVideo({
       });
     return () => {
       cancelled = true;
-      soundEngine.resumeAfterAd();
+      soundEngine.resumeAfterVideo();
     };
   }, [speciesId]);
 
@@ -59,9 +63,9 @@ export default function UnlockVideo({
         autoPlay
         playsInline
         preload="auto"
-        onEnded={onEnded}
+        onEnded={() => { setEnded(true); onEnded(); }}
         onError={() => setFailed(true)}
-        onPlay={() => setPaused(false)}
+        onPlay={() => { setPaused(false); setEnded(false); }}
         onPause={() => setPaused(true)}
         onClick={() => {
           const v = videoRef.current;
@@ -71,7 +75,21 @@ export default function UnlockVideo({
         }}
         aria-label="해금 스토리 영상"
       />
-      {paused && (
+      {ended ? (
+        <button
+          type="button"
+          className="unlock-video-play"
+          onClick={() => {
+            const v = videoRef.current;
+            if (!v) return;
+            v.currentTime = 0;
+            onReplay?.();
+            void v.play().catch(() => setPaused(true));
+          }}
+        >
+          영상 다시 보기
+        </button>
+      ) : paused && (
         <button
           type="button"
           className="unlock-video-play"

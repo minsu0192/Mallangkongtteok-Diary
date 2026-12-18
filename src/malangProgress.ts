@@ -73,7 +73,7 @@ export function todayKey(now = new Date()): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
-const clampPercent = (value: number) => Math.max(0, Math.min(100, value));
+const clampPercent = (value: number) => Number.isFinite(value) ? Math.max(0, Math.min(100, value)) : 0;
 
 // --- 보유 / 온보딩 ---
 export function loadOwnedSpecies(): MalangSpeciesId[] {
@@ -111,7 +111,7 @@ export function loadProgressMap(owned: MalangSpeciesId[]): ProgressMap {
   if (stored && typeof stored === "object") {
     const map: ProgressMap = {};
     for (const [id, value] of Object.entries(stored)) {
-      if (isMalangSpeciesId(id) && id !== HIDDEN_SPECIES_ID && typeof value === "number" && !owned.includes(id)) {
+      if (isMalangSpeciesId(id) && id !== HIDDEN_SPECIES_ID && typeof value === "number" && Number.isFinite(value) && !owned.includes(id)) {
         map[id] = clampPercent(value);
       }
     }
@@ -174,7 +174,7 @@ export function loadDailyState(now = new Date()): DailyState {
   }
   return {
     date: today,
-    playMs: typeof stored.playMs === "number" ? stored.playMs : 0,
+    playMs: typeof stored.playMs === "number" && Number.isFinite(stored.playMs) ? Math.max(0, stored.playMs) : 0,
     claimedMissionIds: Array.isArray(stored.claimedMissionIds) ? stored.claimedMissionIds.filter((v) => typeof v === "string") : [],
     adBoosts: stored.adBoosts && typeof stored.adBoosts === "object"
       ? Object.fromEntries(Object.entries(stored.adBoosts).filter(([id, v]) => isMalangSpeciesId(id) && typeof v === "number" && Number.isFinite(v) && v >= 0).map(([id, v]) => [id, Math.min(AD_BOOST_DAILY_LIMIT, Math.floor(v as number))]))
@@ -194,7 +194,7 @@ export function canAdBoost(daily: DailyState, speciesId: MalangSpeciesId): boole
 // --- 광고 5분 미리체험 (광고 보상과 함께 지급, 해금 회차 제외) ---
 export function loadRental(): RentalState {
   const stored = readJson<{ speciesId?: unknown; expiresAt?: unknown }>(RENTAL_KEY);
-  if (!stored || !isMalangSpeciesId(stored.speciesId) || stored.speciesId === HIDDEN_SPECIES_ID || typeof stored.expiresAt !== "number") {
+  if (!stored || !isMalangSpeciesId(stored.speciesId) || stored.speciesId === HIDDEN_SPECIES_ID || typeof stored.expiresAt !== "number" || !Number.isFinite(stored.expiresAt)) {
     if (stored) saveRental(null);
     return null;
   }

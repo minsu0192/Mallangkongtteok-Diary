@@ -125,6 +125,7 @@ export function useMalangProgress() {
       } else {
         stateRef.current = { ...stateRef.current, ownedSpecies: nextOwned };
       }
+      if (getActiveRental()?.speciesId === result.unlocked) { saveRental(null); setRental(null); }
       setUnlockQueue((q) => q.includes(result.unlocked!) ? q : [...q, result.unlocked!]);
       updateStarCandy(
         (prev) => ({ ...prev, totalCandies: prev.totalCandies + STAR_PER_UNLOCK, totalUnlocks: prev.totalUnlocks + 1 }),
@@ -136,8 +137,10 @@ export function useMalangProgress() {
   // 캐릭터를 만지는 동안 호출된다. 오늘 놀이 시간(미션)과 달성도를 함께 올린다.
   // 광고 체험 중인 친구를 만지면 그 친구의 달성도가 오른다. 광고 보상으로 받은
   // +50% 외에, 체험 중 놀아준 시간만큼도 달성도가 쌓인다.
-  const registerAffectionTick = useCallback((deltaMs: number, activeSpeciesId?: MalangSpeciesId) => {
-    if (deltaMs <= 0) return;
+  const registerAffectionTick = useCallback((rawDeltaMs: number, activeSpeciesId?: MalangSpeciesId) => {
+    if (!Number.isFinite(rawDeltaMs) || rawDeltaMs <= 0) return;
+    // 백그라운드 복귀/긴 프레임이 한 번에 미션·별을 몰아 지급하지 않게 상한을 둔다.
+    const deltaMs = Math.min(rawDeltaMs, 1_500);
     const { focusSpecies: focus } = stateRef.current;
     const activeRental = getActiveRental();
     const target = activeRental && activeSpeciesId === activeRental.speciesId ? activeRental.speciesId : focus;
@@ -186,6 +189,8 @@ export function useMalangProgress() {
   }, [applyGain, currentDailyState, updateStarCandy]);
 
   const chooseStarterSpecies = useCallback((speciesId: MalangSpeciesId) => {
+    // 더블탭/중복 호출로 스타터 별이 두 번 지급되지 않게 한다.
+    if (stateRef.current.ownedSpecies.length > 0) return;
     const owned = chooseStarter(speciesId);
     const focus = getNextUnlockTarget(owned);
     saveFocusSpecies(focus);
