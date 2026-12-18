@@ -180,22 +180,18 @@ const PEACH_OUTLINE: OutlinePoint[] = PEACH_CURVES.flatMap((curve) =>
 );
 
 // 별말랑이 실루엣(승인된 일러스트 시안 star-illustration-v1 비율 그대로):
-// 가로:세로 약 1.04:1의 정통 5각 별. 위 꼭짓점은 높게 솟은 삼각형,
-// 양팔은 옆으로 또렷하게 뻗고, 아래 두 꼭짓점은 다리처럼 길지 않게 짧고 통통하다. 골은
-// 깊게 파인 V자 홈이라야 별로 읽힌다 — 골이 얕고 가로로 넓으면
-// 뭉뚱한 쿠션으로 보인다(사용자 지적).
-const STAR_POLYGON: readonly OutlinePoint[] = [
-  [0, 1.04], // 위 꼭짓점(높게)
-  [0.35, 0.42], // 골 — 깊게 파인 V자 홈
-  [1.05, 0.22], // 오른팔 끝
-  [0.58, -0.2], // 골
-  [0.74, -0.9], // 아래 오른 꼭짓점(다리처럼 길지 않게 짧고 통통하게)
-  [0, -0.54], // 아래 골(얕게 — 다리로 갈라져 보이지 않게)
-  [-0.74, -0.9], // 아래 왼 꼭짓점
-  [-0.58, -0.2], // 골
-  [-1.05, 0.22], // 왼팔 끝
-  [-0.35, 0.42] // 골
-];
+// 가로:세로 약 1.05:1의 정통 5각 별. 꼭짓점 5개는 모두 같은 반지름,
+// 골 5개도 모두 같은 반지름이라 안으로 파이는 정도가 다섯 군데
+// 동일하다(사용자 지적 — 아래 골만 얕게 두면 다리처럼 갈라져 보인다).
+// 골은 깊게 파인 V자 홈이라야 별로 읽힌다 — 골이 얕고 가로로 넓으면
+// 뭉뚱한 쿠션으로 보인다.
+const STAR_TIP_RADIUS = 1.08;
+const STAR_VALLEY_RADIUS = 0.58;
+const STAR_POLYGON: readonly OutlinePoint[] = Array.from({ length: 10 }, (_, index) => {
+  const angle = Math.PI / 2 - (index * Math.PI) / 5;
+  const radius = index % 2 === 0 ? STAR_TIP_RADIUS : STAR_VALLEY_RADIUS;
+  return [Math.cos(angle) * radius, Math.sin(angle) * radius] as OutlinePoint;
+});
 // Chaikin은 2회만 깎는다. 더 깎으면 꼭짓점과 골이 뭉개져 윤곽이
 // 녹아내려 보인다 — 끝은 둥글게, 변은 직선, 골은 V자로 또렷하게.
 function chaikinRound(points: readonly OutlinePoint[], iterations: number, cut: number): OutlinePoint[] {
