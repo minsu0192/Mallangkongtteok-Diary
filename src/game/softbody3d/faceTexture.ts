@@ -564,14 +564,15 @@ export class MalangFaceTexture {
     }
 
     if (this.palette.surfacePattern === "star") {
-      // 승인 일러스트 시안 얼굴: 아래쪽 중앙에 큰 동그란 눈, 넓은 미소,
-      // 볼 홍조는 시안보다 작게(사용자 지시).
+      // 승인 일러스트 시안 얼굴: 큰 동그란 눈, 넓은 미소,
+      // 볼 홍조는 시안보다 작게(사용자 지시). 얼굴 전체를 위쪽으로 올려
+      // 아래 두 다리 쪽에 여백이 남게 한다(사용자 지시).
       const lightPressS = pressMood > 0.18 && !activeStretch;
       const deepPressS = pressMood > 0.55 && !activeStretch;
       const pullingS = activeStretch && strain <= 0.72;
       const strongPullS = activeStretch && strain > 0.72;
       ctx.save();
-      const eyeY = cy + rx * 0.05;
+      const eyeY = cy - rx * 0.09;
       // 작은 볼 홍조
       for (const side of [-1, 1]) {
         const bx = cx + side * rx * 0.43;
@@ -609,12 +610,12 @@ export class MalangFaceTexture {
         ctx.fillStyle = this.palette.mouthColor;
         if (strongPullS) {
           ctx.beginPath();
-          ctx.ellipse(cx, cy + rx * 0.24, rx * 0.045, rx * 0.062, 0, 0, Math.PI * 2);
+          ctx.ellipse(cx, cy + rx * 0.1, rx * 0.045, rx * 0.062, 0, 0, Math.PI * 2);
           ctx.fill();
         } else {
           ctx.lineWidth = Math.max(3, rx * 0.022);
           ctx.beginPath();
-          ctx.arc(cx, cy + rx * 0.15, rx * 0.19, 0.35, Math.PI - 0.35);
+          ctx.arc(cx, cy + rx * 0.01, rx * 0.19, 0.35, Math.PI - 0.35);
           ctx.stroke();
         }
       }
