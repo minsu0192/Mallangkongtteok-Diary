@@ -35,6 +35,8 @@ export interface MalangFacePalette {
   spotOpacity?: number;
   surfacePattern?: "beachBall" | "clock" | "hotteok" | "friedEgg" | "gyoza" | "cat" | "dog" | "bunny" | "bear" | "star";
   expression?: "curious" | "gentle" | "excited" | "dreamy";
+  /** Generic face vertical offset in rx units (positive = lower). */
+  faceOffsetY?: number;
   /** Only the melon-bread character uses the pull-to-blep mouth. */
   tongueOnPull?: boolean;
 }
@@ -623,19 +625,20 @@ export class MalangFaceTexture {
       ctx.restore(); // balance the face-centering save above
       return;
     }
+    const faceDy = (this.palette.faceOffsetY ?? 0) * rx;
     const blushAlpha = 0.2 + Math.min(0.2, pressMood * 0.16 + strain * 0.05);
     ctx.save();
     ctx.globalAlpha = blushAlpha;
     ctx.fillStyle = this.palette.blushColor;
     ctx.beginPath();
-    ctx.ellipse(cx - rx * 0.31, cy + rx * 0.09, rx * 0.075, rx * 0.032, -0.12, 0, Math.PI * 2);
-    ctx.ellipse(cx + rx * 0.31, cy + rx * 0.09, rx * 0.075, rx * 0.032, 0.12, 0, Math.PI * 2);
+    ctx.ellipse(cx - rx * 0.31, cy + rx * 0.09 + faceDy, rx * 0.075, rx * 0.032, -0.12, 0, Math.PI * 2);
+    ctx.ellipse(cx + rx * 0.31, cy + rx * 0.09 + faceDy, rx * 0.075, rx * 0.032, 0.12, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
 
     // Five shared interaction stages: idle, light press, deep press, pull,
     // and strong pull. Each personality keeps the familiar base face at idle.
-    const eyeY = cy - rx * (this.palette.surfacePattern === "dog" ? 0.1 : 0.02);
+    const eyeY = cy - rx * (this.palette.surfacePattern === "dog" ? 0.1 : 0.02) + faceDy;
     const lightPress = pressMood > 0.18 && !activeStretch;
     const deepPress = pressMood > 0.55 && !activeStretch;
     const pulling = activeStretch && strain <= 0.72;
@@ -709,6 +712,7 @@ export class MalangFaceTexture {
     }
 
     ctx.save();
+    if (faceDy) ctx.translate(0, faceDy);
     if (this.palette.surfacePattern === "dog") ctx.translate(0, rx * 0.075);
     if (this.palette.surfacePattern === "dog") ctx.translate(0, rx * 0.1);
     if (!hideMouth) {
