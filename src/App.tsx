@@ -782,22 +782,15 @@ export default function App() {
         <div className="unlock-announcement-backdrop" role="dialog" aria-modal="true" aria-label="새로운 콩떡이 이야기">
           <section className="unlock-announcement story-modal">
             <button type="button" className="story-skip" onClick={() => { playSoftTap(); dismissUnlockAnnouncement(); }} aria-label="영상 닫기">✕ 닫기</button>
-            {justUnlocked === HIDDEN_SPECIES_ID ? (
-              <>
-                <SpeciesThumbnail speciesId={justUnlocked} className="modal-thumbnail" />
-                {SPECIES_STORIES[justUnlocked].pages.map((page) => <p key={page} className="story-page">{page}</p>)}
-              </>
-            ) : (
-              <UnlockVideo speciesId={justUnlocked} onEnded={() => setStoryEnded(true)} />
-            )}
+            <UnlockVideo speciesId={justUnlocked} onEnded={() => setStoryEnded(true)} />
             <span className="story-kicker">새로운 말랑이가 나타났어요!</span>
             <strong>{MALANG_SPECIES[justUnlocked].displayName} · {SPECIES_STORIES[justUnlocked].title}</strong>
             <span className="story-role">{SPECIES_STORIES[justUnlocked].role} · 매칭 배경 {backgroundOptions.find((option) => option.id === RECOMMENDED_BACKGROUND[justUnlocked])?.name}도 함께 열렸어요</span>
-            {(storyEnded || justUnlocked === HIDDEN_SPECIES_ID) && (
+            {storyEnded && (
               <blockquote className="story-quote">“{SPECIES_STORIES[justUnlocked].quote}”</blockquote>
             )}
             <div className="unlock-announcement-actions">
-              {(storyEnded || justUnlocked === HIDDEN_SPECIES_ID) && (
+              {storyEnded && (
                 <>
                   <button type="button" onClick={() => { playSoftTap(); dismissUnlockAnnouncement(); }}>알겠어요</button>
                   <button
@@ -822,22 +815,15 @@ export default function App() {
         <div className="unlock-announcement-backdrop" role="dialog" aria-modal="true" aria-label="콩떡이 이야기 다시보기">
           <section className="unlock-announcement story-modal">
             <button type="button" className="story-skip" onClick={closeStory} aria-label="영상 닫기">✕ 닫기</button>
-            {storySpeciesId === HIDDEN_SPECIES_ID ? (
-              <>
-                <SpeciesThumbnail speciesId={storySpeciesId} className="modal-thumbnail" />
-                {SPECIES_STORIES[storySpeciesId].pages.map((page) => <p key={page} className="story-page">{page}</p>)}
-              </>
-            ) : (
-              <UnlockVideo speciesId={storySpeciesId} onEnded={() => setStoryEnded(true)} />
-            )}
+            <UnlockVideo speciesId={storySpeciesId} onEnded={() => setStoryEnded(true)} />
             <span className="story-kicker">이야기 다시보기</span>
             <strong>{MALANG_SPECIES[storySpeciesId].displayName} · {SPECIES_STORIES[storySpeciesId].title}</strong>
             <span className="story-role">{SPECIES_STORIES[storySpeciesId].role} · 매칭 배경 {backgroundOptions.find((option) => option.id === RECOMMENDED_BACKGROUND[storySpeciesId])?.name}</span>
-            {(storyEnded || storySpeciesId === HIDDEN_SPECIES_ID) && (
+            {storyEnded && (
               <blockquote className="story-quote">“{SPECIES_STORIES[storySpeciesId].quote}”</blockquote>
             )}
             <div className="unlock-announcement-actions">
-              {(storyEnded || storySpeciesId === HIDDEN_SPECIES_ID) && (
+              {storyEnded && (
                 <button type="button" onClick={closeStory}>닫기</button>
               )}
             </div>
