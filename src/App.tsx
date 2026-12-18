@@ -121,7 +121,7 @@ const STAR_SHOP_ITEM: ShopItem = { mbti: "히든", trait: "소원", name: "별�
 const TUTORIAL_MISSIONS: Record<string, { title: string; guide: string; moods: SpeechMood[] }> = {
   cloud: { title: "구름 피젯스피너", guide: "두 손가락으로 빙글 돌려보세요", moods: ["spin"] },
   beachBall: { title: "비치볼 통통 튕기기", guide: "당겼다 놓아 통통 튕겨보세요", moods: ["bounce"] },
-  soap: { title: "비누 미끄러뜨리기", guide: "잡고 쭉 미끄러뜨려보세요", moods: ["pull", "bounce"] },
+  potato: { title: "감자 쭉쭉 늘리기", guide: "잡고 쭉쭉 당겨 늘려보세요", moods: ["pull"] },
   rocket: { title: "로켓 발사하기", guide: "당겼다 놓아 발사해보세요", moods: ["bounce"] },
 };
 

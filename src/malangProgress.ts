@@ -21,8 +21,9 @@ export const UNLOCK_ORDER: MalangSpeciesId[] = [
 // 기존 v2 사용자에게 야옹이(donut)가 공짜 지급되므로 옛 목록으로 고정한다.
 const LEGACY_V2_STARTER_CHOICES: MalangSpeciesId[] = ["potato", "saltBread", "beachBall", "peach"];
 const ALL_SPECIES: MalangSpeciesId[] = [...STARTER_CHOICES, ...UNLOCK_ORDER];
-// 튜토리얼 4종: 각자 특징 동작이 뚜렷한 친구들 (구름 돌리기·비치볼 튕기기·비누 미끄러뜨리기·로켓 발사)
-export const TUTORIAL_SPECIES: MalangSpeciesId[] = ["cloud", "beachBall", "soap", "rocket"];
+// 튜토리얼 4종: 각자 특징 동작이 뚜렷한 친구들 (구름 돌리기·비치볼 튕기기·감자 쭉쭉 늘리기·로켓 발사)
+// 감자는 pullLimit이 가장 커서(1.35) 당겨 늘리는 손맛이 제일 잘 산다.
+export const TUTORIAL_SPECIES: MalangSpeciesId[] = ["cloud", "beachBall", "potato", "rocket"];
 export const TUTORIAL_BONUS_CHOICES: MalangSpeciesId[] = ALL_SPECIES.filter((id) => !TUTORIAL_SPECIES.includes(id));
 
 export type TutorialState = {
