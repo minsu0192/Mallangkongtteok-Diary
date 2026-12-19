@@ -176,6 +176,7 @@ export default function App() {
   // 앱인토스 정책: 광고 제한(1005) 상태에서는 광고 버튼을 숨긴다.
   const [adRestricted, setAdRestricted] = useState(() => adsBridge.isRestricted());
   const [adReady, setAdReady] = useState(() => adsBridge.isReady());
+  const adSupported = adsBridge.isSupported();
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
   const [adNotice, setAdNotice] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
@@ -225,14 +226,34 @@ export default function App() {
     // 튜토리얼 진행 중인 친구는 매칭 배경에서 만난다 (획득 전이라도).
     return !tutorial.done && tutorial.step < TUTORIAL_SPECIES.length && TUTORIAL_SPECIES[tutorial.step] === owner;
   };
-  // 저장된 배경이 아직 잠겨 있으면(초기화·옛 저장값) 기본 배경으로 되돌린다.
+  // 다시 보기 시작 전 배경·캐릭터. 종료하면 원래 자리로 돌려보낸다.
+  const preReplayRef = useRef<{ backgroundId: string; speciesId: MalangSpeciesId } | null>(null);
+  // 저장된 배경이 아직 잠겨 있으면(초기화·옛 저장값·다시 보기 종료) 되돌린다.
+  // 튜토리얼 진행 중에는 단계 친구 배경을 쓰는 게 정상이라 건드리지 않는다.
+  // (단계가 바뀐 직후 옛 배경이 잠긴 것으로 보이는 순간에 끼어들면 깜빡인다.)
   useEffect(() => {
+    if (!tutorial.done) return;
+    if (preReplayRef.current) {
+      const prev = preReplayRef.current;
+      preReplayRef.current = null;
+      if (isBackgroundUnlocked(prev.backgroundId)) {
+        setBackgroundId(prev.backgroundId);
+        safeStorageSet(BACKGROUND_KEY, prev.backgroundId);
+      } else if (!isBackgroundUnlocked(backgroundId)) {
+        setBackgroundId("basic");
+        safeStorageSet(BACKGROUND_KEY, "basic");
+      }
+      if (ownedSpecies.includes(prev.speciesId) || rental?.speciesId === prev.speciesId) {
+        setActiveSpeciesId(prev.speciesId);
+      }
+      return;
+    }
     if (!isBackgroundUnlocked(backgroundId)) {
       setBackgroundId("basic");
       safeStorageSet(BACKGROUND_KEY, "basic");
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [backgroundId, ownedSpecies]);
+  }, [backgroundId, ownedSpecies, tutorial.done]);
 
   useEffect(() => {
     refreshRental();
@@ -318,6 +339,14 @@ export default function App() {
   const tutorialSpeciesId = tutorialActive && tutorial.step < TUTORIAL_SPECIES.length ? TUTORIAL_SPECIES[tutorial.step] : null;
   const tutorialPlayMsRef = useRef(0);
   const tutorialCompletingStepRef = useRef(-1);
+  const lastTutorialSkipTapRef = useRef(0);
+  // 전체 건너뛰기/다시 보기 시작으로 단계가 0으로 돌아갈 때 완료 가드를 풀지
+  // 않으면, 예전에 완료했던 같은 단계 번호에서 첫 미션이 영원히 막힌다.
+  const resetTutorialCompletionGuard = () => {
+    tutorialCompletingStepRef.current = -1;
+    tutorialPlayMsRef.current = 0;
+    lastTutorialSkipTapRef.current = 0;
+  };
   const completeCurrentTutorialStep = () => {
     if (!tutorialSpeciesId || tutorialCompletingStepRef.current === tutorial.step) return;
     tutorialCompletingStepRef.current = tutorial.step;
@@ -362,6 +391,22 @@ export default function App() {
   const playStarsToday = Math.min(STAR_PLAY_MISSION_DAILY_MAX, daily.starPlayClaimed ?? 0);
   const adStarsUsedToday = Object.values(daily.adBoosts).reduce((sum, v) => sum + (v ?? 0), 0);
   const adStarsLeftToday = Math.max(0, AD_BOOST_GLOBAL_DAILY_LIMIT - adStarsUsedToday);
+  // 실제로 오늘 볼 수 있는 광고 횟수: 전체 캡, 미보유 종별 남은 횟수(해금되면
+  // 그 종은 더 못 보므로 달성도 기준 필요 횟수까지만), 광고 제한을 모두 반영한다.
+  const adPossibleToday = adRestricted ? 0 : Math.min(
+    adStarsLeftToday,
+    getUnlockQueue(ownedSpecies).reduce((sum, speciesId) => {
+      const boostsLeft = Math.max(0, AD_BOOST_DAILY_LIMIT - adBoostsUsedToday(daily, speciesId));
+      const adsToUnlock = Math.ceil(Math.max(0, 100 - (progressMap[speciesId] ?? 0)) / AD_BOOST_PERCENT);
+      return sum + Math.min(boostsLeft, adsToUnlock);
+    }, 0)
+  );
+  // 오늘 최대로 모을 수 있는 별. 100개 안내 문구는 실제로 닿을 때만 쓴다.
+  const maxStarsToday = remainingFriends * STAR_PER_UNLOCK
+    + (DAILY_MISSIONS.length - missionsDoneToday) * STAR_PER_MISSION
+    + (canClaimStamp(starCandy) ? STAR_PER_ATTENDANCE : 0)
+    + adPossibleToday * STAR_PER_AD_PREVIEW
+    + Math.max(0, STAR_PLAY_MISSION_DAILY_MAX - playStarsToday);
   const prevFocusRef = useRef<{ species: MalangSpeciesId | null; percent: number }>({ species: null, percent: 0 });
   const menuSheetRef = useRef<HTMLElement | null>(null);
   const [percentGain, setPercentGain] = useState<{ id: number; amount: number } | null>(null);
@@ -380,10 +425,14 @@ export default function App() {
   useEffect(() => { menuSheetRef.current?.scrollTo({ top: 0 }); }, [activeSection, menuOpen]);
 
   // 앱을 켜 둔 채 날짜가 바뀌면 일일 캡·출석·미션이 새 날짜로 갱신되게 한다.
+  // 단, 광고 시청 중이거나 해금 영상이 떠 있을 때 새로고침하면 보상·영상이
+  // 끊기므로 끝날 때까지 미룬다.
+  const midnightBusyRef = useRef(false);
+  midnightBusyRef.current = adLoadingSpeciesId !== null || adsBridge.isInFlight() || justUnlocked !== null || storySpeciesId !== null;
   useEffect(() => {
     const openedDate = todayKey();
     const timer = window.setInterval(() => {
-      if (todayKey() !== openedDate) window.location.reload();
+      if (todayKey() !== openedDate && !midnightBusyRef.current) window.location.reload();
     }, 30_000);
     return () => window.clearInterval(timer);
   }, []);
@@ -409,8 +458,9 @@ export default function App() {
     setHapticNoticeOpen(false);
   };
 
-  const closeUpdateNotice = (_neverShowAgain = false) => {
-    safeStorageSet(UPDATE_NOTICE_DISMISSED_KEY, "true");
+  const closeUpdateNotice = (neverShowAgain = false) => {
+    // "알겠어요"는 이번에만 닫고, "다시 보지 않기"만 영구히 숨긴다.
+    if (neverShowAgain) safeStorageSet(UPDATE_NOTICE_DISMISSED_KEY, "true");
     setUpdateNoticeOpen(false);
   };
 
@@ -456,6 +506,7 @@ export default function App() {
     if (adLoadingSpeciesId) return;
     // 전체 캡을 다 썼으면 광고를 보여주기 전에 막는다(보고 나서 거절 금지).
     if (adStarsLeftToday <= 0 || AD_BOOST_DAILY_LIMIT - adBoostsUsedToday(daily, speciesId) <= 0) { setAdNotice("오늘 광고 보상을 다 썼어요. 내일 다시 만나요."); return; }
+    if (!adSupported) { setAdNotice("이 환경에서는 광고를 볼 수 없어요. 토스 앱에서 열면 광고 보상을 받을 수 있어요."); return; }
     if (!adReady) { setAdNotice("광고를 준비하고 있어요. 잠시 후 다시 시도해 주세요."); adsBridge.preload(true); return; }
     if (rental && rental.speciesId !== speciesId) { setAdNotice("지금 체험 중인 친구의 남은 시간을 먼저 즐겨 주세요."); return; }
     playSoftTap();
@@ -740,18 +791,25 @@ export default function App() {
             <span>{TUTORIAL_MISSIONS[tutorialSpeciesId].guide}</span>
           </div>
           <div className="tutorial-actions">
-            <button type="button" onClick={() => { playSoftTap(); completeCurrentTutorialStep(); }}>{tutorial.replay ? "다음으로" : "건너뛰고 받기"}</button>
-            <button type="button" className="tutorial-skip-all" onClick={() => { playSoftTap(); skipTutorialMissions(); }}>미션 전체 건너뛰기</button>
+            <button type="button" onClick={() => {
+              // 더블탭이 다음 미션까지 연달아 건너뛰지 않게 짧게 잠근다.
+              const tappedAt = Date.now();
+              if (tappedAt - lastTutorialSkipTapRef.current < 1200) return;
+              lastTutorialSkipTapRef.current = tappedAt;
+              playSoftTap();
+              completeCurrentTutorialStep();
+            }}>{tutorial.replay ? "다음으로" : "건너뛰고 받기"}</button>
+            <button type="button" className="tutorial-skip-all" onClick={() => { playSoftTap(); resetTutorialCompletionGuard(); skipTutorialMissions(); }}>미션 전체 건너뛰기</button>
           </div>
         </section>
       )}
       {tutorialIntro && (
         <section className="tutorial-intro-card" role="status" aria-live="polite" aria-label="새 친구 등장">
-          <SpeciesThumbnail speciesId={tutorialIntro} className="tutorial-intro-thumbnail" />
+          <SpeciesThumbnail speciesId={tutorialIntro.speciesId} className="tutorial-intro-thumbnail" />
           <div>
-            <strong>{MALANG_SPECIES[tutorialIntro].displayName}{tutorial.replay ? " 다시 만나기" : " 획득!"}</strong>
-            <span>“{SPECIES_STORIES[tutorialIntro].quote}”</span>
-            <small>{tutorial.replay ? "다시 보기 중이라 별사탕은 다시 받지 않아요." : `별사탕 +${STAR_PER_UNLOCK}개 · 풀 이야기는 도감에서 다시 볼 수 있어요.`}</small>
+            <strong>{MALANG_SPECIES[tutorialIntro.speciesId].displayName}{tutorialIntro.replay ? " 다시 만나기" : " 획득!"}</strong>
+            <span>“{SPECIES_STORIES[tutorialIntro.speciesId].quote}”</span>
+            <small>{tutorialIntro.replay ? "다시 보기 중이라 별사탕은 다시 받지 않아요." : `별사탕 +${STAR_PER_UNLOCK}개 · 풀 이야기는 도감에서 다시 볼 수 있어요.`}</small>
           </div>
           <button type="button" onClick={dismissTutorialIntro} aria-label="등장 안내 닫기">×</button>
         </section>
@@ -761,16 +819,17 @@ export default function App() {
           <section className="starter-choice tutorial-bonus">
             <span className="update-notice-kicker">튜토리얼 완료!</span>
             <strong>보너스로 한 친구 더 골라보세요</strong>
-            <p>남은 12종 중 원하는 친구를 골라요. 고른 친구는 등장 영상으로 만나고, 매칭 배경과 별사탕 5개도 함께 받아요.</p>
+            <p>원하는 친구를 골라요. 고른 친구는 등장 영상으로 만나고, 매칭 배경과 별사탕 5개도 함께 받아요.</p>
             <div className="starter-choice-grid tutorial-bonus-grid">
               {TUTORIAL_BONUS_CHOICES.map((speciesId) => {
                 const item = shopItems.find((entry) => entry.speciesId === speciesId);
+                const alreadyOwned = ownedSpecies.includes(speciesId);
                 return (
-                  <button type="button" key={speciesId} onClick={() => { playSoftTap(); if (chooseTutorialBonus(speciesId)) { setActiveSpeciesId(speciesId); setBackgroundId(RECOMMENDED_BACKGROUND[speciesId]); safeStorageSet(BACKGROUND_KEY, RECOMMENDED_BACKGROUND[speciesId]); } }}>
+                  <button type="button" key={speciesId} disabled={alreadyOwned} aria-label={alreadyOwned ? `${MALANG_SPECIES[speciesId].displayName}, 이미 보유중` : undefined} onClick={() => { playSoftTap(); if (chooseTutorialBonus(speciesId)) { setActiveSpeciesId(speciesId); setBackgroundId(RECOMMENDED_BACKGROUND[speciesId]); safeStorageSet(BACKGROUND_KEY, RECOMMENDED_BACKGROUND[speciesId]); } }}>
                     <SpeciesThumbnail speciesId={speciesId} className="starter-thumbnail" />
-                    <span className="mbti-tag">{item?.mbti}</span>
+                    <span className="mbti-tag">{alreadyOwned ? "보유중" : item?.mbti}</span>
                     <strong>{MALANG_SPECIES[speciesId].displayName}</strong>
-                    <span className="starter-choice-description">{item?.trait}</span>
+                    <span className="starter-choice-description">{alreadyOwned ? "이미 함께해요" : item?.trait}</span>
                   </button>
                 );
               })}
@@ -1140,7 +1199,7 @@ export default function App() {
                           aria-label={unlocked ? option.name + " 배경" : `${option.name} 배경, ${owner ? MALANG_SPECIES[owner].displayName : ""} 해금 시 열림`}
                           aria-pressed={option.id === backgroundId}
                         >
-                          <span>{unlocked ? option.name : `${option.name} · ${owner ? MALANG_SPECIES[owner].displayName : ""} 해금 시 열림`}</span>
+                          <span>{unlocked ? option.name : <><b>{option.name}</b><small>{owner ? MALANG_SPECIES[owner].displayName : ""} 해금하면 열려요</small></>}</span>
                         </button>
                       );
                     })}
@@ -1161,7 +1220,7 @@ export default function App() {
                 <p><b>💗 진행도(달성도)</b><br />콩떡이를 만지는 동안 집중 중인 친구의 달성도가 올라가요. 왼쪽 위 칩에서 현재 달성도를 보고, 별 모으기 탭에서 집중 친구를 바꿀 수 있어요. 100%가 되면 해금되고 매칭 배경도 열려요.</p>
                 <p><b>🖼️ 배경 바꾸기</b><br />설정 &gt; 배경에서 바꿀 수 있어요. 매칭 배경은 해당 친구를 해금할 때 함께 열리고, 보관함에서 친구를 고르면 어울리는 배경을 추천해줘요.</p>
                 <p><b>🎬 스토리 다시보기</b><br />튜토리얼 친구들의 풀 이야기는 도감·보관함의 스토리 다시보기에서 볼 수 있어요.</p>
-                <button type="button" className="settings-replay-tutorial" onClick={() => { playSoftTap(); if (startTutorialReplay()) { setActiveSection(null); setMenuOpen(false); setActiveSpeciesId(TUTORIAL_SPECIES[0]); setBackgroundId(RECOMMENDED_BACKGROUND[TUTORIAL_SPECIES[0]]); } }}>튜토리얼 다시 보기</button>
+                <button type="button" className="settings-replay-tutorial" onClick={() => { playSoftTap(); resetTutorialCompletionGuard(); preReplayRef.current = { backgroundId, speciesId: activeSpeciesId }; if (startTutorialReplay()) { setActiveSection(null); setMenuOpen(false); setActiveSpeciesId(TUTORIAL_SPECIES[0]); setBackgroundId(RECOMMENDED_BACKGROUND[TUTORIAL_SPECIES[0]]); } else { preReplayRef.current = null; } }}>튜토리얼 다시 보기</button>
                 <p>다시 보기에서는 캐릭터와 별사탕을 다시 받지 않고, 보너스 선택 구간은 건너뛰어요.</p>
               </details>
               <details className="settings-row">
@@ -1233,7 +1292,11 @@ export default function App() {
                 <span className="affection-bar star-hero-bar" aria-hidden="true"><span style={{ width: Math.min(100, (starTotal / STAR_HIDDEN_GOAL) * 100) + "%" }} /></span>
                 <p className="star-hero-note">
                   친구 해금 {STAR_PER_UNLOCK}개씩 · 미션·출석·광고 미리보기 {STAR_PER_MISSION}개씩 · 놀이 미션 하루 최대 {STAR_PLAY_MISSION_DAILY_MAX}개.
-                  전부 모으면 하루에도 100개를 채울 수 있어요.
+                  {starOwned
+                    ? " 별말랑이와 함께하고 있어요."
+                    : starTotal + maxStarsToday >= STAR_HIDDEN_GOAL
+                      ? " 전부 모으면 오늘 100개를 채울 수 있어요."
+                      : ` 오늘 모을 수 있는 별은 최대 ${maxStarsToday}개예요.`}
                 </p>
               </section>
 
@@ -1258,7 +1321,7 @@ export default function App() {
                   <div className="star-way">
                     <span className="star-way-icon" aria-hidden="true" />
                     <strong>광고 미리보기 +{STAR_PER_AD_PREVIEW}개씩</strong>
-                    <span>오늘 {adStarsLeftToday}번 남음</span>
+                    <span>{adRestricted ? "광고 제한 중이라 오늘은 받을 수 없어요" : `오늘 ${adPossibleToday}번 남음`}</span>
                   </div>
                   <div className="star-way">
                     <span className="star-way-icon" aria-hidden="true" />
@@ -1345,7 +1408,7 @@ export default function App() {
                         </button>
                         {!adRestricted && (
                           <button type="button" disabled={adLoadingSpeciesId !== null || boostsLeft <= 0 || adStarsLeftToday <= 0} onClick={() => handleAdReward(speciesId)}>
-                            {adLoadingSpeciesId === speciesId ? "광고 불러오는 중…" : boostsLeft <= 0 || adStarsLeftToday <= 0 ? "오늘 광고 보상 완료" : !adReady ? "광고 준비 중… 잠시 후 다시 눌러주세요" : `광고 보고 체험 + 달성도 +${AD_BOOST_PERCENT}% + 별 1개 (오늘 ${boostsLeft}번 남음)`}
+                            {adLoadingSpeciesId === speciesId ? "광고 불러오는 중…" : boostsLeft <= 0 || adStarsLeftToday <= 0 ? "오늘 광고 보상 완료" : !adSupported ? "광고는 토스 앱에서 볼 수 있어요" : !adReady ? "광고 준비 중… 잠시 후 다시 눌러주세요" : `광고 보고 체험 + 달성도 +${AD_BOOST_PERCENT}% + 별 1개 (오늘 ${boostsLeft}번 남음)`}
                           </button>
                         )}
                       </div>
@@ -1409,7 +1472,7 @@ export default function App() {
                             disabled={adLoadingSpeciesId !== null || adStarsLeftToday <= 0 || AD_BOOST_DAILY_LIMIT - adBoostsUsedToday(daily, item.speciesId) <= 0}
                             onClick={() => handleAdReward(item.speciesId!)}
                           >
-                            {adLoadingSpeciesId === item.speciesId ? "광고 불러오는 중…" : adStarsLeftToday <= 0 || AD_BOOST_DAILY_LIMIT - adBoostsUsedToday(daily, item.speciesId) <= 0 ? "오늘 광고 보상 완료" : !adReady ? "광고 준비 중… 잠시 후 다시 눌러주세요" : `광고 보고 체험 + 달성도 +${AD_BOOST_PERCENT}% + 별 1개`}
+                            {adLoadingSpeciesId === item.speciesId ? "광고 불러오는 중…" : adStarsLeftToday <= 0 || AD_BOOST_DAILY_LIMIT - adBoostsUsedToday(daily, item.speciesId) <= 0 ? "오늘 광고 보상 완료" : !adSupported ? "광고는 토스 앱에서 볼 수 있어요" : !adReady ? "광고 준비 중… 잠시 후 다시 눌러주세요" : `광고 보고 체험 + 달성도 +${AD_BOOST_PERCENT}% + 별 1개`}
                           </button>
                         )}
                       </div>

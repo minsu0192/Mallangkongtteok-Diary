@@ -12,11 +12,13 @@ import {
   loadDailyState,
   loadFocusSpecies,
   loadOwnedSpecies,
+  loadPlayPercentCarry,
   loadProgressMap,
   needsStarterChoice,
   saveDailyState,
   saveFocusSpecies,
   saveOwnedSpecies,
+  savePlayPercentCarry,
   saveProgressMap,
   saveRental,
   loadTutorialState,
@@ -58,7 +60,10 @@ export function useMalangProgress() {
   const tutorialRef = useRef(tutorial);
   useEffect(() => { tutorialRef.current = tutorial; }, [tutorial]);
   // 튜토리얼 4종은 짧은 등장 컷만 보여준다 (풀 영상은 도감 다시보기).
-  const [tutorialIntro, setTutorialIntro] = useState<MalangSpeciesId | null>(null);
+  // 등장 컷은 완료 시점의 replay 여부를 함께 들고 있는다. 마지막 단계 완료 시
+  // tutorial.replay가 false로 바뀌므로, 렌더에서 tutorial.replay를 보면
+  // 다시 보기인데도 "획득! 별사탕 +5"로 잘못 표시된다.
+  const [tutorialIntro, setTutorialIntro] = useState<{ speciesId: MalangSpeciesId; replay: boolean } | null>(null);
   const [unlockQueue, setUnlockQueue] = useState<MalangSpeciesId[]>([]);
   const justUnlocked = unlockQueue[0] ?? null;
   // 미션 달성 토스트용: 방금 완료된 미션 제목들
@@ -101,8 +106,11 @@ export function useMalangProgress() {
 
   const stateRef = useRef({ ownedSpecies, progressMap, focusSpecies, daily });
   useEffect(() => { stateRef.current = { ownedSpecies, progressMap, focusSpecies, daily }; }, [ownedSpecies, progressMap, focusSpecies, daily]);
-  // 놀아주기 달성도는 소수점으로 누적하다가 정수 % 단위로 반영해 저장 빈도를 줄인다
-  const playPercentCarryRef = useRef(0);
+  // 놀아주기 달성도는 1% 미만 소수점을 종별로 따로 누적한다. 한 개로 공유하면
+  // 집중 종을 바꿨을 때 다른 종 몫이 엉뚱한 종으로 넘어가고, 세션이 끝나면
+  // 사라져 짧게 자주 놀수록 달성도가 영원히 안 오른다. 종별 맵을 저장해
+  // 세션을 넘어 유지한다.
+  const playPercentCarryRef = useRef<Partial<Record<MalangSpeciesId, number>>>(loadPlayPercentCarry());
   const playMsCarryRef = useRef(0);
 
   // 일일 상태는 메모리 값을 기준으로 삼는다. 저장(localStorage)이 실패해도
@@ -190,12 +198,11 @@ export function useMalangProgress() {
     for (const mission of newlyCompleted) { const t = stateRef.current.focusSpecies ?? target; if (!stateRef.current.ownedSpecies.includes(t)) applyGain(t, mission.rewardPercent); }
     const luckyId = VISIBLE_SPECIES_IDS[luckySpeciesIndex()];
     const multiplier = activeSpeciesId === luckyId ? LUCKY_PLAY_MULTIPLIER : 1;
-    playPercentCarryRef.current += (deltaMs / PLAY_MS_PER_PERCENT) * multiplier;
-    const wholePercent = Math.floor(playPercentCarryRef.current);
-    if (wholePercent >= 1) {
-      playPercentCarryRef.current -= wholePercent;
-      applyGain(target, wholePercent);
-    }
+    const carry = (playPercentCarryRef.current[target] ?? 0) + (deltaMs / PLAY_MS_PER_PERCENT) * multiplier;
+    const wholePercent = Math.floor(carry);
+    playPercentCarryRef.current = { ...playPercentCarryRef.current, [target]: carry - wholePercent };
+    savePlayPercentCarry(playPercentCarryRef.current);
+    if (wholePercent >= 1) applyGain(target, wholePercent);
   }, [applyGain, currentDailyState, updateStarCandy]);
 
   const grantTutorialSpecies = useCallback((speciesId: MalangSpeciesId) => {
@@ -229,7 +236,7 @@ export function useMalangProgress() {
     saveTutorialState(next);
     tutorialRef.current = next;
     setTutorial(next);
-    setTutorialIntro(speciesId);
+    setTutorialIntro({ speciesId, replay: current.replay === true });
     return speciesId;
   }, [grantTutorialSpecies]);
 

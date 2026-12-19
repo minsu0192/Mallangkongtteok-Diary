@@ -31,7 +31,7 @@ let adRestricted = (() => { try { return window.localStorage.getItem(RESTRICTED_
 const restrictedListeners = new Set<(restricted: boolean) => void>();
 const readyListeners = new Set<(ready: boolean) => void>();
 let preloadRetryCount = 0;
-function notifyReady(){ readyListeners.forEach((l)=>l(adPreloaded && !adRestricted)); }
+function notifyReady(){ readyListeners.forEach((l)=>l(isRewardAdReady())); }
 
 export function subscribeRewardAdRestricted(listener: (restricted: boolean) => void) {
   restrictedListeners.add(listener);
@@ -45,7 +45,15 @@ export function isRewardAdInFlight() {
 export function isRewardAdRestricted() {
   return adRestricted;
 }
-export function isRewardAdReady() { return adPreloaded && !adRestricted; }
+export function isRewardAdReady() {
+  if (adRestricted) return false;
+  if (import.meta.env.DEV) return true; // 개발 시뮬레이션은 항상 준비됨
+  return adPreloaded;
+}
+// 실제 광고를 볼 수 있는 환경인지(토스 앱 안). 개발 빌드는 시뮬레이션으로 대체된다.
+export function isRewardAdEnvironmentSupported() {
+  return isRealAdSupported() || import.meta.env.DEV;
+}
 export function subscribeRewardAdReady(listener: (ready: boolean) => void) {
   readyListeners.add(listener);
   return () => { readyListeners.delete(listener); };
@@ -169,7 +177,7 @@ function requestDevSimulatedRewardedAd(onResult: (result: RewardAdResult) => voi
 }
 
 export const adsBridge = {
-  isSupported: isRealAdSupported,
+  isSupported: isRewardAdEnvironmentSupported,
   isInFlight: isRewardAdInFlight,
   isRestricted: isRewardAdRestricted,
   isReady: isRewardAdReady,
@@ -190,12 +198,15 @@ export const adsBridge = {
       return;
     }
     adRequestInFlight = true;
-    if (isRealAdSupported()) {
-      requestRealRewardedAd(onResult);
-      return;
-    }
+    // 개발 빌드에서는 실제 광고 SDK가 "지원됨"으로 답해도 브라우저에서는
+    // 보상 없이 닫혀 버려 시뮬레이션에 도달하지 못한다. 개발 중에는
+    // 시뮬레이션으로 보상 흐름 전체를 테스트할 수 있게 한다.
     if (import.meta.env.DEV) {
       requestDevSimulatedRewardedAd(onResult);
+      return;
+    }
+    if (isRealAdSupported()) {
+      requestRealRewardedAd(onResult);
       return;
     }
     adRequestInFlight = false;

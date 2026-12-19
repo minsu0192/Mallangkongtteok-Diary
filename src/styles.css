@@ -2571,3 +2571,20 @@ button:focus-visible { outline: 3px solid #4a90d9; outline-offset: 2px; }
   .tutorial-bonus-grid button strong { font-size: 12px; }
   .tutorial-bonus-grid .species-thumbnail.starter-thumbnail { width: 40px; height: 40px; }
 }
+
+/* 119 audit */
+/* 튜토리얼 중 말풍선은 상단 미션 배너 아래로 내려 배너 뒤에 가려지지 않게 한다 */
+.softbody-app:has(.tutorial-banner) .malang-bubble {
+  top: calc(max(12px, env(safe-area-inset-top)) + 116px);
+  z-index: 13;
+}
+/* 배경 잠금 라벨: 이름과 해금 조건을 두 줄로 나눠 긴 이름도 잘리지 않게 한다 */
+.background-option span { -webkit-line-clamp: 3; }
+.background-option span b { display: block; font-weight: 900; word-break: keep-all; }
+.background-option span small {
+  display: block; margin-top: 1px; font-size: 9px; font-weight: 800;
+  line-height: 1.25; color: #ffe9a8; word-break: keep-all;
+}
+/* 보너스 선택지 중 이미 보유한 종 */
+.tutorial-bonus-grid button:disabled { opacity: 0.55; cursor: not-allowed; }
+.tutorial-bonus-grid button:disabled:active { transform: none; }
