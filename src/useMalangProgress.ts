@@ -25,6 +25,7 @@ import {
   saveTutorialState,
   TUTORIAL_BONUS_CHOICES,
   TUTORIAL_SPECIES,
+  TUTORIAL_TOUR_STEPS,
   startRental,
   todayKey,
   type DailyState,
@@ -231,7 +232,7 @@ export function useMalangProgress() {
     const step = current.step + 1;
     // 다시 보기는 보너스 선택 구간을 건너뛰고 안내로 마무리한다(선택권은 최초 1회만).
     const next: TutorialState = current.replay && step >= TUTORIAL_SPECIES.length
-      ? { ...current, step, done: true, guideSeen: false, replay: false }
+      ? { ...current, step, done: true, guideSeen: false, replay: false, tourStep: 0 }
       : { ...current, step };
     saveTutorialState(next);
     tutorialRef.current = next;
@@ -249,7 +250,7 @@ export function useMalangProgress() {
       for (const speciesId of TUTORIAL_SPECIES.slice(current.step)) grantTutorialSpecies(speciesId);
     }
     const next: TutorialState = current.replay
-      ? { ...current, step: TUTORIAL_SPECIES.length, done: true, guideSeen: false, replay: false }
+      ? { ...current, step: TUTORIAL_SPECIES.length, done: true, guideSeen: false, replay: false, tourStep: 0 }
       : { ...current, step: TUTORIAL_SPECIES.length };
     saveTutorialState(next);
     tutorialRef.current = next;
@@ -261,7 +262,7 @@ export function useMalangProgress() {
   const startTutorialReplay = useCallback((): boolean => {
     const current = tutorialRef.current;
     if (!current.done) return false;
-    const next: TutorialState = { ...current, step: 0, done: false, guideSeen: true, replay: true };
+    const next: TutorialState = { ...current, step: 0, done: false, guideSeen: true, replay: true, tourStep: 0 };
     saveTutorialState(next);
     tutorialRef.current = next;
     setTutorial(next);
@@ -275,7 +276,7 @@ export function useMalangProgress() {
     if (current.done || current.step < TUTORIAL_SPECIES.length) return false;
     if (!TUTORIAL_BONUS_CHOICES.includes(speciesId) || stateRef.current.ownedSpecies.includes(speciesId)) return false;
     grantTutorialSpecies(speciesId);
-    const next: TutorialState = { step: TUTORIAL_SPECIES.length, bonusSpeciesId: speciesId, done: true, guideSeen: false };
+    const next: TutorialState = { step: TUTORIAL_SPECIES.length, bonusSpeciesId: speciesId, done: true, guideSeen: false, tourStep: 0 };
     saveTutorialState(next);
     tutorialRef.current = next;
     setTutorial(next);
@@ -285,6 +286,18 @@ export function useMalangProgress() {
   }, [grantTutorialSpecies]);
 
   const dismissTutorialIntro = useCallback(() => setTutorialIntro(null), []);
+  // UI 투어: 눌러야 할 곳을 네모 표시로 안내하며 한 단계씩 진행한다.
+  const advanceTutorialTour = useCallback((toStep: number) => {
+    const current = tutorialRef.current;
+    if (!current.done || current.guideSeen) return;
+    const tourStep = Math.max(current.tourStep ?? 0, Math.min(TUTORIAL_TOUR_STEPS, toStep));
+    if (tourStep === (current.tourStep ?? 0)) return;
+    const next: TutorialState = { ...current, tourStep };
+    saveTutorialState(next);
+    tutorialRef.current = next;
+    setTutorial(next);
+  }, []);
+  const skipTutorialTour = useCallback(() => advanceTutorialTour(TUTORIAL_TOUR_STEPS), [advanceTutorialTour]);
   const dismissTutorialGuide = useCallback(() => {
     const next: TutorialState = { ...tutorialRef.current, guideSeen: true };
     saveTutorialState(next);
@@ -384,6 +397,8 @@ export function useMalangProgress() {
     chooseTutorialBonus,
     dismissTutorialIntro,
     dismissTutorialGuide,
+    advanceTutorialTour,
+    skipTutorialTour,
     nextUnlockTarget: focusSpecies,
     registerAffectionTick,
     chooseStarterSpecies,

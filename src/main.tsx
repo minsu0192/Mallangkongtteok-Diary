@@ -3,9 +3,9 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
 import ErrorBoundary from "./ErrorBoundary";
-// Gaegu (SIL OFL 1.1) bundled via Fontsource: unicode-range subsets, no CDN.
-import "@fontsource/gaegu/400.css";
-import "@fontsource/gaegu/700.css";
+// 나눔스퀘어라운드 (SIL OFL 1.1) bundled locally, no CDN.
+// 둥근 획 끝으로 말랑하지만 고딕 골격이라 가독성이 좋다.
+import "@kfonts/nanum-square-round";
 import "./styles.css";
 
 Sentry.init({
