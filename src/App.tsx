@@ -179,8 +179,9 @@ function GestureThumb({ x = 0, y = 0, angle = -32, className = "" }: { x?: numbe
       <g className="gesture-thumb" transform={`rotate(${angle})`}>
         <path className="gesture-thumb-body" d="M -37 74 C -41 46 -38 18 -20 5 C -8 -4 14 -4 24 7 C 37 20 40 46 36 74 C 34 88 18 96 0 96 C -20 96 -35 88 -37 74 Z" />
         <path className="gesture-thumb-shade" d="M 24 8 C 36 21 39 46 35 72 C 33 84 25 92 13 95 C 21 66 23 36 24 8 Z" />
-        <ellipse className="gesture-thumb-nail" cx="1" cy="26" rx="21" ry="24" />
-        <ellipse className="gesture-thumb-nail-shine" cx="-6" cy="16" rx="6.5" ry="9" />
+        {/* 실제 엄지손톱처럼 가로로 넓고 위쪽이 완만한 곡선, 아래는 큐티클 곡선 */}
+        <path className="gesture-thumb-nail" d="M -21 39 C -23 28 -22 18 -15 13 C -7 8 9 8 16 13 C 22 17 23 28 21 39 C 11 44 -11 44 -21 39 Z" />
+        <path className="gesture-thumb-nail-shine" d="M -14 17 C -8 13 2 12 8 14 C 2 17 -8 18 -14 17 Z" />
         <path className="gesture-thumb-crease" d="M -25 60 Q 0 70 25 60" />
       </g>
     </g>
