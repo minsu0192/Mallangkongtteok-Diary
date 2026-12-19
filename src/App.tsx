@@ -134,8 +134,8 @@ const TUTORIAL_TOUR_GUIDES = [
   { title: "도감 보기", guide: "아래 네모 표시된 도감을 눌러보세요" },
   { title: "도감 닫기", guide: "오른쪽 위 네모 표시된 ×를 눌러 닫아보세요" },
   { title: "별 모으기 보기", guide: "아래 네모 표시된 별 모으기를 눌러보세요" },
-  { title: "집중 친구 고르기", guide: "네모 표시된 집중 버튼을 눌러보세요. 집중한 친구의 달성도가 올라가요" },
-  { title: "달성도 오르는 법", guide: "놀이 20초마다 +1%, 오늘 미션, 광고 +50%로 올라요. 네모 표시된 미션을 눌러보세요" },
+  { title: "달성도 오르는 법", guide: "놀이 10초마다 +1%, 오늘 미션, 광고 +50%로 올라요. 네모 표시된 미션을 눌러보세요" },
+  { title: "집중 친구 고르기", guide: "아래로 내려가 네모 표시된 집중 버튼을 눌러보세요. 집중한 친구의 달성도가 올라가요" },
   { title: "별 모으기 닫기", guide: "오른쪽 위 네모 표시된 ×를 눌러 닫아보세요" },
   { title: "진행 칩 보기", guide: "왼쪽 위 네모 표시된 칩이 집중 친구 달성도예요. 눌러보세요" },
   { title: "별 모으기 닫기", guide: "오른쪽 위 네모 표시된 ×를 눌러 닫아보세요" },
@@ -635,6 +635,19 @@ export default function App() {
   };
 
 
+  // 투어 단계 하나만 건너뛰기: 다음 단계 화면 상태까지 맞춰 이동한다.
+  const skipTutorialTourStep = () => {
+    playSoftTap();
+    const next = tourStep + 1;
+    if (tourStep === 0) { openMenu(); setActiveSection("collection"); }
+    else if (tourStep === 1 || tourStep === 4 || tourStep === 6 || tourStep === 10 || tourStep === 12) { setMenuOpen(false); setActiveSection(null); }
+    else if (tourStep === 2) { openMenu(); setActiveSection("settings"); }
+    else if (tourStep === 5) { openMenu(); setActiveSection("shop"); }
+    else if (tourStep === 7) { openMenu(); setActiveSection("progress"); }
+    else if (tourStep === 11) { openMenu(); setActiveSection("progress"); }
+    advanceTutorialTour(next);
+  };
+
   const selectSection = (section: MenuSection) => {
     playSoftTap();
     setActiveSection(section);
@@ -695,6 +708,17 @@ export default function App() {
         setNotificationNotice("이 환경에서는 알림 동의를 할 수 없어요. 토스 앱에서 다시 시도해 주세요.");
       }
     });
+  };
+
+  const replayTutorial = () => {
+    playSoftTap();
+    resetTutorialCompletionGuard();
+    preReplayRef.current = { backgroundId, speciesId: activeSpeciesId };
+    if (startTutorialReplay()) {
+      setActiveSection(null); setMenuOpen(false);
+      setActiveSpeciesId(TUTORIAL_SPECIES[0]);
+      setBackgroundId(RECOMMENDED_BACKGROUND[TUTORIAL_SPECIES[0]]);
+    } else { preReplayRef.current = null; }
   };
 
   const chooseBackground = (id: string) => {
@@ -764,15 +788,15 @@ export default function App() {
         ? "story"
         : tutorial.done && !tutorial.guideSeen && tourStep >= TUTORIAL_TOUR_STEPS
           ? "tutorialGuide"
-      : updateNoticeOpen && !tutorialActive
+      : updateNoticeOpen && !tutorialActive && !tourActive
         ? "update"
-        : affectionIntroOpen && !tutorialActive
+        : affectionIntroOpen && !tutorialActive && !tourActive
           ? "affection"
-          : hapticNoticeOpen && !tutorialActive
+          : hapticNoticeOpen && !tutorialActive && !tourActive
             ? "haptic"
-            : previewItem
+            : previewItem && !tourActive
               ? "preview"
-              : bgSuggestion
+              : bgSuggestion && !tourActive
                 ? "bg"
                 : null;
 
@@ -967,13 +991,14 @@ export default function App() {
         </div>
       )}
       {tourActive && (
-        <section className="tutorial-banner tutorial-tour-banner" aria-label="화면 안내">
+        <section className={tourStep === 11 ? "tutorial-banner tutorial-tour-banner tour-chip-step" : "tutorial-banner tutorial-tour-banner"} aria-label="화면 안내">
           <span className="tutorial-step">{tourStep + 1} / {TUTORIAL_TOUR_STEPS}</span>
           <div className="tutorial-copy">
             <strong>{TUTORIAL_TOUR_GUIDES[tourStep].title}</strong>
             <span>{TUTORIAL_TOUR_GUIDES[tourStep].guide}</span>
           </div>
           <div className="tutorial-actions">
+            <button type="button" className="tutorial-skip-tour-step" onClick={skipTutorialTourStep}>이 단계 건너뛰기</button>
             <button type="button" className="tutorial-skip-tour" onClick={() => { playSoftTap(); skipTutorialTour(); }}>화면 안내 전체 건너뛰기</button>
           </div>
         </section>
@@ -1301,6 +1326,13 @@ export default function App() {
 
           {activeSection === "settings" && (
             <section className="settings-panel" aria-label="설정">
+              <div className="settings-row settings-replay-row">
+                <div>
+                  <strong>튜토리얼 다시 보기</strong>
+                  <span>미션과 화면 안내를 처음부터 다시 볼 수 있어요</span>
+                </div>
+                <button type="button" className="settings-replay-tutorial" onClick={replayTutorial}>다시 보기</button>
+              </div>
               <div className="settings-row">
                 <div>
                   <strong>진동</strong>
@@ -1395,7 +1427,6 @@ export default function App() {
                 <p><b>💗 진행도(달성도)</b><br />콩떡이를 만지는 동안 집중 중인 친구의 달성도가 올라가요. 왼쪽 위 칩에서 현재 달성도를 보고, 별 모으기 탭에서 집중 친구를 바꿀 수 있어요. 100%가 되면 해금되고 매칭 배경도 열려요.</p>
                 <p><b>🖼️ 배경 바꾸기</b><br />설정 &gt; 배경에서 바꿀 수 있어요. 매칭 배경은 해당 친구를 해금할 때 함께 열리고, 보관함에서 친구를 고르면 어울리는 배경을 추천해줘요.</p>
                 <p><b>🎬 스토리 다시보기</b><br />튜토리얼 친구들의 풀 이야기는 도감·보관함의 스토리 다시보기에서 볼 수 있어요.</p>
-                <button type="button" className="settings-replay-tutorial" onClick={() => { playSoftTap(); resetTutorialCompletionGuard(); preReplayRef.current = { backgroundId, speciesId: activeSpeciesId }; if (startTutorialReplay()) { setActiveSection(null); setMenuOpen(false); setActiveSpeciesId(TUTORIAL_SPECIES[0]); setBackgroundId(RECOMMENDED_BACKGROUND[TUTORIAL_SPECIES[0]]); } else { preReplayRef.current = null; } }}>튜토리얼 다시 보기</button>
                 <p>다시 보기에서는 캐릭터와 별사탕을 다시 받지 않고, 보너스 선택 구간은 건너뛰어요.</p>
               </details>
               <details className="settings-row">
@@ -1511,7 +1542,7 @@ export default function App() {
                 </div>
               </section>
 
-              <section className={tourActive && tourStep === 9 ? "mission-panel tour-highlight tour-tappable" : "mission-panel"} aria-label="오늘의 미션" onClick={() => { if (tourActive && tourStep === 9) { playSoftTap(); advanceTutorialTour(10); } }}>
+              <section className={tourActive && tourStep === 8 ? "mission-panel tour-highlight tour-tappable" : "mission-panel"} aria-label="오늘의 미션" onClick={() => { if (tourActive && tourStep === 8) { playSoftTap(); advanceTutorialTour(9); } }}>
                 <strong>오늘의 미션</strong>
                 <span>오늘 놀아준 시간 {Math.floor(daily.playMs / 60_000)}분 {Math.floor((daily.playMs % 60_000) / 1000)}초 · 보상은 집중 중인 콩떡이에게 가요</span>
                 {DAILY_MISSIONS.map((mission) => {
@@ -1578,7 +1609,7 @@ export default function App() {
                         <p className="star-unlock-note">해금하면 별사탕 {STAR_PER_UNLOCK}개 + {backgroundOptions.find((option) => option.id === RECOMMENDED_BACKGROUND[speciesId])?.name} 배경 열림</p>
                       </div>
                       <div className="shop-preview-actions">
-                        <button type="button" className={tourActive && tourStep === 8 && speciesId === tourFocusTargetId ? "tour-highlight" : undefined} disabled={focusSpecies === speciesId} onClick={() => { playSoftTap(); selectFocusSpecies(speciesId); if (tourActive && tourStep === 8) advanceTutorialTour(9); }}>
+                        <button type="button" className={tourActive && tourStep === 9 && speciesId === tourFocusTargetId ? "tour-highlight" : undefined} disabled={focusSpecies === speciesId} onClick={() => { playSoftTap(); selectFocusSpecies(speciesId); if (tourActive && tourStep === 9) advanceTutorialTour(10); }}>
                           {focusSpecies === speciesId ? "집중 중" : "이 콩떡이에 집중"}
                         </button>
                         {!adRestricted && (
