@@ -2541,13 +2541,23 @@ button:focus-visible { outline: 3px solid #4a90d9; outline-offset: 2px; }
 .tutorial-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
 .tutorial-copy strong { font-size: 14px; line-height: 1.25; word-break: keep-all; }
 .tutorial-copy span { font-size: 12px; line-height: 1.4; word-break: keep-all; color: #7a5c48; }
-.tutorial-actions { display: flex; flex-direction: column; gap: 4px; flex: none; }
+.tutorial-actions { display: flex; flex-direction: column; gap: 6px; flex: none; width: 126px; }
 .tutorial-actions > button {
-  flex: none; min-height: 40px; border: none; border-radius: 999px; cursor: pointer;
-  background: #f3e2cf; color: #6b4a35; font: inherit; font-size: 12px; font-weight: 700; padding: 8px 12px;
+  flex: none; min-height: 44px; border-radius: 14px; cursor: pointer;
+  display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px;
+  font: inherit; text-align: left; padding: 7px 10px; line-height: 1.15;
 }
+.tutorial-actions > button span { font-size: 10px; font-weight: 800; letter-spacing: 0.02em; opacity: 0.78; }
+.tutorial-actions > button strong { font-size: 11.5px; font-weight: 800; white-space: nowrap; }
 .tutorial-actions > button:active { transform: scale(0.97); }
-.tutorial-actions > .tutorial-skip-all { background: transparent; min-height: 28px; padding: 2px 8px; font-size: 10.5px; font-weight: 600; color: #9a7a63; text-decoration: underline; text-underline-offset: 3px; }
+/* 현재 단계만: 채워진 버튼 / 미션 전체: 테두리 버튼으로 범위를 구분한다. */
+.tutorial-actions > .tutorial-skip-step { border: 1px solid rgba(196, 137, 82, 0.42); background: #f3e2cf; color: #6b4a35; }
+.tutorial-actions > .tutorial-skip-all { border: 1.5px dashed rgba(154, 122, 99, 0.72); background: rgba(255, 255, 255, 0.72); color: #7a5c48; }
+.tutorial-tour-banner .tutorial-actions { width: auto; }
+.tutorial-actions > .tutorial-skip-tour {
+  min-height: 40px; border: 1px solid rgba(196, 137, 82, 0.42); border-radius: 999px;
+  background: #f3e2cf; color: #6b4a35; font-size: 11.5px; font-weight: 800; padding: 8px 12px;
+}
 .settings-replay-tutorial { border: none; border-radius: 999px; background: #f3e2cf; color: #6b4a35; font: inherit; font-size: 12px; font-weight: 700; padding: 9px 14px; cursor: pointer; margin: 4px 0; }
 .tutorial-intro-card {
   position: fixed; z-index: 15; left: 50%; transform: translateX(-50%);
@@ -2583,8 +2593,9 @@ button:focus-visible { outline: 3px solid #4a90d9; outline-offset: 2px; }
   .tutorial-banner { padding: 10px; gap: 8px; }
   .tutorial-copy strong { font-size: 13px; }
   .tutorial-copy span { font-size: 11px; }
-  .tutorial-actions { display: flex; flex-direction: column; gap: 4px; flex: none; }
-.tutorial-actions > button { padding: 8px; font-size: 11px; }
+  .tutorial-actions { width: 112px; gap: 5px; }
+  .tutorial-actions > button { min-height: 42px; padding: 6px 8px; }
+  .tutorial-actions > button strong { font-size: 10.5px; }
 }
 .tutorial-guide-list { display: flex; flex-direction: column; gap: 10px; text-align: left; }
 .tutorial-guide-list p { margin: 0; display: flex; flex-direction: column; gap: 2px; }
@@ -2649,7 +2660,7 @@ button:focus-visible { outline: 3px solid #4a90d9; outline-offset: 2px; }
   animation: gesture-arrow-flow 0.65s linear infinite;
 }
 @keyframes gesture-arrow-flow { to { stroke-dashoffset: -54; } }
-.gesture-bounce-arrow.delay, .gesture-pull-arrow.back { animation-delay: 0.32s; opacity: 0.55; }
+.gesture-rocket-up { opacity: 0.62; }
 /* 눌러야 할 자리의 점선 동그라미: 작아졌다 커졌다 */
 .gesture-touch-ring {
   fill: rgba(231, 111, 81, 0.10); stroke: #e76f51; stroke-width: 4;
@@ -2671,45 +2682,65 @@ button:focus-visible { outline: 3px solid #4a90d9; outline-offset: 2px; }
 .gesture-thumb-nail { fill: rgba(255, 240, 224, 0.85); stroke: rgba(190, 128, 84, 0.85); stroke-width: 3.4; }
 .gesture-thumb-nail-shine { fill: rgba(255, 255, 255, 0.65); }
 .gesture-thumb-crease { fill: none; stroke: rgba(176, 116, 78, 0.45); stroke-width: 3.4; stroke-linecap: round; }
-/* 구름: 오른엄지는 위에서 아래로 당기고 왼엄지는 아래에서 위로 올려
-   빠르게 돌린 뒤, 그대로 붙잡고 있으면 피젯처럼 계속 돈다 */
+/* 모든 엄지 좌표는 축소된 엄지와 터치 링까지 180×180 안에 들어오게 둔다. */
+/* 구름: 왼엄지는 아래에서 위로, 오른엄지는 위에서 아래로 번갈아 민다. */
 .gesture-thumb-left-spin { animation: gesture-thumb-left-spin 2.6s ease-in-out infinite; }
 @keyframes gesture-thumb-left-spin {
-  0% { transform: translate(34px, 130px); opacity: 0; }
+  0% { transform: translate(54px, 110px); opacity: 0; }
   14% { opacity: 1; }
-  42%, 80% { transform: translate(26px, 54px); opacity: 1; }
-  94%, 100% { transform: translate(26px, 54px); opacity: 0; }
+  42%, 80% { transform: translate(54px, 56px); opacity: 1; }
+  94%, 100% { transform: translate(54px, 56px); opacity: 0; }
 }
 .gesture-thumb-right-spin { animation: gesture-thumb-right-spin 2.6s ease-in-out infinite; }
 @keyframes gesture-thumb-right-spin {
-  0% { transform: translate(146px, 50px); opacity: 0; }
+  0% { transform: translate(126px, 56px); opacity: 0; }
   14% { opacity: 1; }
-  42%, 80% { transform: translate(154px, 126px); opacity: 1; }
-  94%, 100% { transform: translate(154px, 126px); opacity: 0; }
+  42%, 80% { transform: translate(126px, 110px); opacity: 1; }
+  94%, 100% { transform: translate(126px, 110px); opacity: 0; }
 }
-.gesture-finger-bounce { animation: gesture-finger-bounce 1.5s ease-in-out infinite; }
-@keyframes gesture-finger-bounce {
-  0%, 100% { transform: translate(42px, 128px); }
-  45% { transform: translate(90px, 42px); }
-  70% { transform: translate(138px, 128px); }
+/* 비치볼: 한 엄지로 옆으로 쭉 당겼다 놓는다. */
+.gesture-finger-side-pull { animation: gesture-finger-side-pull 1.8s ease-in-out infinite; }
+@keyframes gesture-finger-side-pull {
+  0% { transform: translate(56px, 92px); opacity: 0; }
+  14% { opacity: 1; }
+  58%, 78% { transform: translate(118px, 92px); opacity: 1; }
+  92% { transform: translate(118px, 92px); opacity: 0; }
+  100% { transform: translate(56px, 92px); opacity: 0; }
 }
-.gesture-finger-pull { animation: gesture-finger-pull 1.6s ease-in-out infinite; }
-@keyframes gesture-finger-pull {
-  0%, 100% { transform: translate(52px, 82px); }
-  55% { transform: translate(140px, 82px); }
+/* 감자: 양손 엄지로 양쪽을 잡고 바깥쪽으로 쫘압 당긴다. */
+.gesture-thumb-left-pull { animation: gesture-thumb-left-pull 1.9s ease-in-out infinite; }
+@keyframes gesture-thumb-left-pull {
+  0% { transform: translate(70px, 92px); opacity: 0; }
+  14% { opacity: 1; }
+  58%, 80% { transform: translate(54px, 92px); opacity: 1; }
+  94%, 100% { transform: translate(54px, 92px); opacity: 0; }
 }
+.gesture-thumb-right-pull { animation: gesture-thumb-right-pull 1.9s ease-in-out infinite; }
+@keyframes gesture-thumb-right-pull {
+  0% { transform: translate(110px, 92px); opacity: 0; }
+  14% { opacity: 1; }
+  58%, 80% { transform: translate(126px, 92px); opacity: 1; }
+  94%, 100% { transform: translate(126px, 92px); opacity: 0; }
+}
+/* 로켓: 한 손가락으로 아래쪽을 잡고 아래로 쭉 당겼다 놓는다. */
 .gesture-finger-rocket { animation: gesture-finger-rocket 1.9s ease-in-out infinite; }
 @keyframes gesture-finger-rocket {
-  0%, 100% { transform: translate(66px, 34px); opacity: 1; }
-  55% { transform: translate(66px, 116px); opacity: 1; }
-  72% { transform: translate(66px, 116px); opacity: 0.25; }
+  0% { transform: translate(90px, 64px); opacity: 0; }
+  14% { opacity: 1; }
+  58%, 78% { transform: translate(90px, 110px); opacity: 1; }
+  94%, 100% { transform: translate(90px, 110px); opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .gesture-thumb-left-spin, .gesture-thumb-right-spin, .gesture-finger-bounce, .gesture-finger-pull, .gesture-finger-rocket, .gesture-arrow, .gesture-touch-ring, .tour-highlight { animation: none; }
-  .gesture-thumb-left-spin { transform: translate(30px, 92px); }
-  .gesture-thumb-right-spin { transform: translate(150px, 88px); }
+  .gesture-thumb-left-spin, .gesture-thumb-right-spin, .gesture-finger-side-pull,
+  .gesture-thumb-left-pull, .gesture-thumb-right-pull, .gesture-finger-rocket,
+  .gesture-arrow, .gesture-touch-ring, .tour-highlight { animation: none; }
+  .gesture-thumb-left-spin { transform: translate(54px, 92px); }
+  .gesture-thumb-right-spin { transform: translate(126px, 88px); }
+  .gesture-finger-side-pull { transform: translate(90px, 92px); }
+  .gesture-thumb-left-pull { transform: translate(58px, 92px); }
+  .gesture-thumb-right-pull { transform: translate(122px, 92px); }
+  .gesture-finger-rocket { transform: translate(90px, 96px); }
 }
-
 /* 설정 details 화살표(▶)가 카드 밖으로 튀어나가지 않게 안쪽으로 들인다 */
 details.settings-row > summary {
   list-style-position: inside;
