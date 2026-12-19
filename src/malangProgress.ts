@@ -165,6 +165,24 @@ export function loadProgressMap(owned: MalangSpeciesId[]): ProgressMap {
 }
 export function saveProgressMap(map: ProgressMap): void { writeJson(PROGRESS_KEY, map); }
 
+// 놀이 달성도 1% 미만 누적분(종별). 정수 %만 달성도 맵에 반영하고 나머지는
+// 여기에 남겨, 집중 종을 바꾸거나 앱을 껐다 켜도 잃지 않는다.
+const PLAY_PERCENT_CARRY_KEY = "mallangkong:play-percent-carry";
+export function loadPlayPercentCarry(): Partial<Record<MalangSpeciesId, number>> {
+  const stored = readJson<Record<string, unknown>>(PLAY_PERCENT_CARRY_KEY);
+  if (!stored || typeof stored !== "object") return {};
+  const carry: Partial<Record<MalangSpeciesId, number>> = {};
+  for (const [id, value] of Object.entries(stored)) {
+    if (isMalangSpeciesId(id) && id !== HIDDEN_SPECIES_ID && typeof value === "number" && Number.isFinite(value) && value > 0) {
+      carry[id] = value % 1;
+    }
+  }
+  return carry;
+}
+export function savePlayPercentCarry(carry: Partial<Record<MalangSpeciesId, number>>): void {
+  writeJson(PLAY_PERCENT_CARRY_KEY, carry);
+}
+
 // 해금 순서: 고르지 않은 시작 후보 먼저, 그다음 UNLOCK_ORDER
 export function getUnlockQueue(owned: MalangSpeciesId[]): MalangSpeciesId[] {
   return ALL_SPECIES.filter((id) => !owned.includes(id));
