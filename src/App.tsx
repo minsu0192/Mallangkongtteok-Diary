@@ -1353,7 +1353,7 @@ export default function App() {
                           aria-label={unlocked ? option.name + " 배경" : `${option.name} 배경, ${owner ? MALANG_SPECIES[owner].displayName : ""} 해금 시 열림`}
                           aria-pressed={option.id === backgroundId}
                         >
-                          <span>{unlocked ? option.name : <><b>{option.name}</b><small>{owner ? MALANG_SPECIES[owner].displayName : ""} 해금하면 열려요</small></>}</span>
+                          <span>{unlocked ? option.name : <><b>{option.name}</b><small>{owner ? MALANG_SPECIES[owner].displayName.replace(/콩떡이$/, "") : ""} 해금 시 열림</small></>}</span>
                         </button>
                       );
                     })}
