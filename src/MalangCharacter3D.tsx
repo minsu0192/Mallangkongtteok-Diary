@@ -49,6 +49,11 @@ type Grab = {
   smoothedWorld: THREE.Vector3;
   smoothedPlaneWorld: THREE.Vector3;
   smoothedSignedDistance: number;
+  startPlaneWorld: THREE.Vector3;
+  maxSideDrag: number;
+  verticalDragAtMaxSide: number;
+  maxDownDrag: number;
+  horizontalDragAtMaxDown: number;
   startPlaneLocal: THREE.Vector3;
   anchorLocal: THREE.Vector3;
   normalLocal: THREE.Vector3;
@@ -88,7 +93,7 @@ function timeGreetingMood(): SpeechMood {
   return "idle";
 }
 
-export type TutorialAction = "spinRadians" | "bounce" | "pullCycle" | "rocketLaunch";
+export type TutorialAction = "spinRadians" | "sidePull" | "pullCycle" | "rocketLaunch";
 
 interface MalangCharacter3DProps {
   speciesId?: MalangSpeciesId;
@@ -160,6 +165,8 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     let wasTongueOut = false;
     let wasClockPulling = false;
     let pullCycleArmed = false;
+    let twoHandPullArmed = false;
+    let twoHandStartDistance: number | null = null;
     let spinReportAccum = 0;
     const soundForHaptic: Record<HapticKey, SoundCue> = {
       touch: "touch", press: "press", pull: "pull", limit: "compressed",
@@ -1148,6 +1155,11 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         smoothedWorld: world.clone(),
         smoothedPlaneWorld: planeWorld.clone(),
         smoothedSignedDistance: 0,
+        startPlaneWorld: planeWorld.clone(),
+        maxSideDrag: 0,
+        verticalDragAtMaxSide: 0,
+        maxDownDrag: 0,
+        horizontalDragAtMaxDown: 0,
         startPlaneLocal,
         anchorLocal,
         normalLocal,
@@ -1200,10 +1212,30 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         onTutorialActionRef.current?.("pullCycle");
       }
       const remainingGrabCount = grabs.size;
+      // 감자: 양손으로 양쪽을 잡고 쫘압 당긴 뒤 한쪽이라도 놓으면 1회.
+      if (speciesId === "potato" && twoHandPullArmed && remainingGrabCount < 2) {
+        twoHandPullArmed = false;
+        twoHandStartDistance = null;
+        onTutorialActionRef.current?.("pullCycle");
+      }
+      // 비치볼: 돌리거나 튕긴 횟수가 아니라 옆으로 쭉 당겼다 놓은 동작을 센다.
+      if (
+        speciesId === "beachBall" && remainingGrabCount === 0 && grab &&
+        grab.maxSideDrag > BLOB_RADIUS * 0.44 &&
+        grab.maxSideDrag > Math.abs(grab.verticalDragAtMaxSide) * 1.35
+      ) {
+        onTutorialActionRef.current?.("sidePull");
+      }
       if (speciesId === "rocket" && remainingGrabCount === 0 && grab) {
         const pull = clamp(grab.smoothedSignedDistance / (BLOB_RADIUS * interaction.pullLimit), 0, 1);
-        if (pull > 0.12) {
-          const launchDir = new THREE.Vector3(-grab.pullDirLocal.x, -grab.pullDirLocal.y, 0).transformDirection(mesh.matrixWorld).normalize();
+        // 로켓 아래쪽(발사 부위)을 한 손가락으로 아래로 쭉 당겼을 때만 발사한다.
+        const grabbedLaunchPart = grab.anchorLocal.y < -0.35;
+        const pulledDown = grab.maxDownDrag > BLOB_RADIUS * 0.34 &&
+          grab.maxDownDrag > Math.abs(grab.horizontalDragAtMaxDown) * 1.15;
+        if (pull > 0.12 && grabbedLaunchPart && pulledDown) {
+          const launchDir = new THREE.Vector3(
+            clamp(-grab.horizontalDragAtMaxDown * 0.18, -0.28, 0.28), 1, 0
+          ).normalize();
           linearVelocity.copy(launchDir).multiplyScalar(BLOB_RADIUS * (2.8 + pull * 4.5));
           rocketFlameUntil = releaseNow + (tutorialActiveRef.current ? 2_600 : 980);
           angularVelocity += clamp(-launchDir.x * 2.2, -8, 8);
@@ -1353,6 +1385,16 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         const basePress = -BLOB_RADIUS * 0.16 * grab.pressure;
         const targetSignedDistance = clamp(planarDragLength + basePress, -BLOB_RADIUS * interaction.pressLimit, BLOB_RADIUS * interaction.pullLimit);
         grab.smoothedSignedDistance += (targetSignedDistance - grab.smoothedSignedDistance) * grabSmooth;
+        const worldDragX = grab.smoothedPlaneWorld.x - grab.startPlaneWorld.x;
+        const worldDragY = grab.smoothedPlaneWorld.y - grab.startPlaneWorld.y;
+        if (Math.abs(worldDragX) > grab.maxSideDrag) {
+          grab.maxSideDrag = Math.abs(worldDragX);
+          grab.verticalDragAtMaxSide = worldDragY;
+        }
+        if (-worldDragY > grab.maxDownDrag) {
+          grab.maxDownDrag = -worldDragY;
+          grab.horizontalDragAtMaxDown = worldDragX;
+        }
         const signedDistance = grab.smoothedSignedDistance;
         const pullAmount = clamp(signedDistance / (BLOB_RADIUS * interaction.pullLimit), 0, 1);
         physics.applySurfaceGrab(
@@ -1384,8 +1426,8 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         }
         if (signedDistance < -BLOB_RADIUS * 0.38) showSpeech("press", now);
         if (signedDistance > BLOB_RADIUS * 0.42) showSpeech("pull", now);
-        // 감자 쭉쭉: 충분히 늘렸다가 되돌아오면 1회로 센다.
-        if (pullAmount > 0.55) pullCycleArmed = true;
+        // 한 손 당김 사이클. 감자는 양손 쫘압 당기기만 세므로 제외한다.
+        if (speciesId !== "potato" && pullAmount > 0.55) pullCycleArmed = true;
         else if (pullCycleArmed && pullAmount < 0.25) {
           pullCycleArmed = false;
           onTutorialActionRef.current?.("pullCycle");
@@ -1420,6 +1462,18 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
               multiStretchTargets[2].distanceTo(multiStretchTargets[0])
             ) / Math.max(0.001, BLOB_RADIUS * 1.55)
           : stretchTargets[0].distanceTo(stretchTargets[1]) / Math.max(0.001, BLOB_RADIUS * 1.32);
+        if (speciesId === "potato" && activeGrabs.length === 2) {
+          const twoHandDistance = activeGrabs[0].smoothedPlaneWorld.distanceTo(activeGrabs[1].smoothedPlaneWorld);
+          if (twoHandStartDistance === null) twoHandStartDistance = twoHandDistance;
+          if (twoHandDistance > twoHandStartDistance + BLOB_RADIUS * 0.4 && twoHandDistance > BLOB_RADIUS * 1.3) {
+            twoHandPullArmed = true;
+          } else if (twoHandPullArmed && twoHandDistance < twoHandStartDistance + BLOB_RADIUS * 0.14) {
+            // 놓지 않고 다시 모아도 쫘압 당긴 1회로 센다.
+            twoHandPullArmed = false;
+            twoHandStartDistance = twoHandDistance;
+            onTutorialActionRef.current?.("pullCycle");
+          }
+        }
         if (stretchHapticPull > 0.62) {
           const stretchStyle: HapticStyle = stretchHapticPull > 1.24 ? "medium" : "light";
           pulseHaptic(stretchStyle, "pull", now, 135 - clamp(stretchHapticPull, 0, 1.5) * 42, clamp(stretchHapticPull / 1.55, 0.2, 1));
@@ -1446,6 +1500,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         lastTwoFingerAngle = angle;
       } else {
         lastTwoFingerAngle = null;
+        if (!twoHandPullArmed) twoHandStartDistance = null;
         if (activeGrabs.length === 0) wasLimitPulling = false;
       }
 
@@ -1476,9 +1531,6 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         }
         if (bounced) {
           angularVelocity += clamp(-linearVelocity.x * (isStar ? 2.2 : 1.1), isStar ? -10 : -6, isStar ? 10 : 6);
-          if (Math.max(wallImpact, floorImpact) > BLOB_RADIUS * 0.55) {
-            onTutorialActionRef.current?.("bounce");
-          }
           showSpeech("bounce", now);
           if (floorImpact > BLOB_RADIUS * 0.9) {
             pulseHaptic("rumble", "floor", now, 220, clamp(floorImpact / (BLOB_RADIUS * 4), 0.22, 1));

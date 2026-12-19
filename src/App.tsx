@@ -119,10 +119,10 @@ const shopItems: ShopItem[] = [
 const STAR_SHOP_ITEM: ShopItem = { mbti: "히든", trait: "소원", name: "별말랑이", description: "시즌1 최종 보상. 별사탕 100개를 모아 소원이 이뤄진 날 찾아온 히든 친구예요.", speciesId: "star" };
 
 const TUTORIAL_MISSIONS: Record<string, { title: string; guide: string; target: number; unit: string }> = {
-  cloud: { title: "구름 피젯스피너", guide: "오른엄지는 위에서 아래로, 왼엄지는 아래에서 위로 밀고 붙잡아보세요", target: 3, unit: "바퀴" },
-  beachBall: { title: "비치볼 통통 튕기기", guide: "당겼다 놓아 탱탱 5번 튕겨보세요", target: 5, unit: "번 튕김" },
-  potato: { title: "감자 쭉쭉 늘리기", guide: "잡고 쭉 늘렸다 놓기를 3번 해보세요", target: 3, unit: "번 늘리기" },
-  rocket: { title: "로켓 발사하기", guide: "아래로 당겼다 놓아 발사해보세요", target: 1, unit: "발사" },
+  cloud: { title: "구름 피젯스피너", guide: "양손 엄지를 위아래로 번갈아 밀어 돌려보세요", target: 3, unit: "바퀴" },
+  beachBall: { title: "비치볼 옆으로 당기기", guide: "옆으로 쭉 당겼다 놓아 퉁퉁 튕겨보세요", target: 5, unit: "번 옆으로 당기기" },
+  potato: { title: "감자 쭉쭉 늘리기", guide: "양손 엄지로 양쪽을 잡고 쫘압 당겨보세요", target: 3, unit: "번 늘리기" },
+  rocket: { title: "로켓 발사하기", guide: "한 손가락으로 로켓 아래쪽을 쭉 당겼다 놓아보세요", target: 1, unit: "발사" },
 };
 // UI 투어: 네모 표시된 곳을 한 번씩 눌러보며 익힌다.
 const TUTORIAL_TOUR_GUIDES = [
@@ -174,9 +174,10 @@ function readStoredActiveSpecies(): MalangSpeciesId {
 function GestureThumb({ x = 0, y = 0, angle = -32, className = "" }: { x?: number; y?: number; angle?: number; className?: string }) {
   return (
     <g className={className} transform={`translate(${x} ${y})`}>
-      <circle className="gesture-touch-ring" cx="0" cy="0" r="38" />
-      <circle className="gesture-touch-dot" cx="0" cy="0" r="8" />
-      <g className="gesture-thumb" transform={`rotate(${angle})`}>
+      <circle className="gesture-touch-ring" cx="0" cy="0" r="32" />
+      <circle className="gesture-touch-dot" cx="0" cy="0" r="7" />
+      {/* 엄지 전체가 180×180 가이드 안에 들어오도록 줄인다. */}
+      <g className="gesture-thumb" transform={`rotate(${angle}) scale(0.62)`}>
         <path className="gesture-thumb-body" d="M -37 74 C -41 46 -38 18 -20 5 C -8 -4 14 -4 24 7 C 37 20 40 46 36 74 C 34 88 18 96 0 96 C -20 96 -35 88 -37 74 Z" />
         <path className="gesture-thumb-shade" d="M 24 8 C 36 21 39 46 35 72 C 33 84 25 92 13 95 C 21 66 23 36 24 8 Z" />
         {/* 실제 엄지손톱처럼 가로로 넓고 위쪽이 완만한 곡선, 아래는 큐티클 곡선 */}
@@ -406,7 +407,7 @@ export default function App() {
     const mission = TUTORIAL_MISSIONS[tutorialSpeciesId];
     let next = tutorialMissionProgressRef.current;
     if (tutorialSpeciesId === "cloud" && action === "spinRadians") next += amount / (Math.PI * 2);
-    else if (tutorialSpeciesId === "beachBall" && action === "bounce") next += 1;
+    else if (tutorialSpeciesId === "beachBall" && action === "sidePull") next += 1;
     else if (tutorialSpeciesId === "potato" && action === "pullCycle") next += 1;
     else if (tutorialSpeciesId === "rocket" && action === "rocketLaunch") next = 1;
     else return;
@@ -892,16 +893,32 @@ export default function App() {
               <b>{tutorialSpeciesId === "cloud" ? tutorialMissionProgress.toFixed(1) : Math.floor(tutorialMissionProgress)} / {TUTORIAL_MISSIONS[tutorialSpeciesId].target} {TUTORIAL_MISSIONS[tutorialSpeciesId].unit}</b>
             </span>
           </div>
-          <div className="tutorial-actions">
-            <button type="button" onClick={() => {
-              // 더블탭이 다음 미션까지 연달아 건너뛰지 않게 짧게 잠근다.
-              const tappedAt = Date.now();
-              if (tappedAt - lastTutorialSkipTapRef.current < 1200) return;
-              lastTutorialSkipTapRef.current = tappedAt;
-              playSoftTap();
-              completeCurrentTutorialStep();
-            }}>{tutorial.replay ? "다음으로" : "건너뛰고 받기"}</button>
-            <button type="button" className="tutorial-skip-all" onClick={() => { playSoftTap(); resetTutorialCompletionGuard(); skipTutorialMissions(); }}>미션 전체 건너뛰기</button>
+          <div className="tutorial-actions" aria-label="튜토리얼 건너뛰기 선택">
+            <button
+              type="button"
+              className="tutorial-skip-step"
+              aria-label={tutorial.replay ? "현재 단계만 건너뛰고 다음 단계로 가기" : "현재 단계만 건너뛰고 이 친구 받기"}
+              onClick={() => {
+                // 더블탭이 다음 미션까지 연달아 건너뛰지 않게 짧게 잠근다.
+                const tappedAt = Date.now();
+                if (tappedAt - lastTutorialSkipTapRef.current < 1200) return;
+                lastTutorialSkipTapRef.current = tappedAt;
+                playSoftTap();
+                completeCurrentTutorialStep();
+              }}
+            >
+              <span>현재 단계만</span>
+              <strong>{tutorial.replay ? "다음 단계로" : "건너뛰고 받기"}</strong>
+            </button>
+            <button
+              type="button"
+              className="tutorial-skip-all"
+              aria-label={tutorial.replay ? "튜토리얼 미션 전체 건너뛰고 안내로 가기" : "튜토리얼 미션 전체 건너뛰고 모두 받은 뒤 보너스 친구 고르기"}
+              onClick={() => { playSoftTap(); resetTutorialCompletionGuard(); skipTutorialMissions(); }}
+            >
+              <span>미션 전체</span>
+              <strong>{tutorial.replay ? "안내로 바로 가기" : "모두 받고 보너스 선택"}</strong>
+            </button>
           </div>
         </section>
       )}
@@ -915,30 +932,34 @@ export default function App() {
             </defs>
             {tutorialSpeciesId === "cloud" && (
               <g>
-                <path className="gesture-arrow" d="M 90 16 A 74 74 0 1 1 24 122" markerEnd="url(#tutorial-arrow-head)" />
-                {/* 폰을 잡은 양손 엄지: 왼엄지는 왼쪽에서 위로, 오른엄지는 오른쪽에서 아래로 밀어 돌린다 */}
+                {/* 양손 엄지를 위아래로 번갈아 민다: 왼엄지 위로, 오른엄지 아래로 */}
+                <path className="gesture-arrow" d="M 54 110 L 54 56" markerEnd="url(#tutorial-arrow-head)" />
+                <path className="gesture-arrow" d="M 126 56 L 126 110" markerEnd="url(#tutorial-arrow-head)" />
                 <GestureThumb className="gesture-thumb-left-spin" angle={32} />
                 <GestureThumb className="gesture-thumb-right-spin" angle={-32} />
               </g>
             )}
             {tutorialSpeciesId === "beachBall" && (
               <g>
-                <path className="gesture-arrow gesture-bounce-arrow" d="M 42 128 Q 90 28 138 128" markerEnd="url(#tutorial-arrow-head)" />
-                <path className="gesture-arrow gesture-bounce-arrow delay" d="M 138 128 Q 90 58 42 128" markerEnd="url(#tutorial-arrow-head)" />
-                <GestureThumb className="gesture-finger-bounce" />
+                {/* 돌리지 않고 옆으로 쭉 당겼다 놓는다 */}
+                <path className="gesture-arrow" d="M 56 62 L 118 62" markerEnd="url(#tutorial-arrow-head)" />
+                <GestureThumb className="gesture-finger-side-pull" />
               </g>
             )}
             {tutorialSpeciesId === "potato" && (
               <g>
-                <path className="gesture-arrow gesture-pull-arrow" d="M 52 82 L 142 82" markerEnd="url(#tutorial-arrow-head)" />
-                <path className="gesture-arrow gesture-pull-arrow back" d="M 128 112 L 58 112" markerEnd="url(#tutorial-arrow-head)" />
-                <GestureThumb className="gesture-finger-pull" />
+                {/* 양손 엄지로 양쪽을 잡고 바깥쪽으로 쫘압 당긴다 */}
+                <path className="gesture-arrow" d="M 70 62 L 46 62" markerEnd="url(#tutorial-arrow-head)" />
+                <path className="gesture-arrow" d="M 110 62 L 134 62" markerEnd="url(#tutorial-arrow-head)" />
+                <GestureThumb className="gesture-thumb-left-pull" angle={32} />
+                <GestureThumb className="gesture-thumb-right-pull" angle={-32} />
               </g>
             )}
             {tutorialSpeciesId === "rocket" && (
               <g>
-                <path className="gesture-arrow gesture-rocket-down" d="M 66 34 L 66 118" markerEnd="url(#tutorial-arrow-head)" />
-                <path className="gesture-arrow gesture-rocket-up" d="M 122 132 L 122 34" markerEnd="url(#tutorial-arrow-head)" />
+                {/* 한 손가락으로 로켓 아래쪽을 아래로 쭉 당겼다 놓는다 */}
+                <path className="gesture-arrow gesture-rocket-down" d="M 60 64 L 60 110" markerEnd="url(#tutorial-arrow-head)" />
+                <path className="gesture-arrow gesture-rocket-up" d="M 124 110 L 124 38" markerEnd="url(#tutorial-arrow-head)" />
                 <GestureThumb className="gesture-finger-rocket" />
               </g>
             )}
@@ -953,7 +974,7 @@ export default function App() {
             <span>{TUTORIAL_TOUR_GUIDES[tourStep].guide}</span>
           </div>
           <div className="tutorial-actions">
-            <button type="button" className="tutorial-skip-all" onClick={() => { playSoftTap(); skipTutorialTour(); }}>안내 건너뛰기</button>
+            <button type="button" className="tutorial-skip-tour" onClick={() => { playSoftTap(); skipTutorialTour(); }}>화면 안내 전체 건너뛰기</button>
           </div>
         </section>
       )}
