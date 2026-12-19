@@ -134,7 +134,7 @@ const TUTORIAL_TOUR_GUIDES = [
   { title: "도감 보기", guide: "아래 네모 표시된 도감을 눌러보세요" },
   { title: "도감 닫기", guide: "오른쪽 위 네모 표시된 ×를 눌러 닫아보세요" },
   { title: "별 모으기 보기", guide: "아래 네모 표시된 별 모으기를 눌러보세요" },
-  { title: "달성도 오르는 법", guide: "놀이 20초마다 +1%, 오늘 미션, 광고 +50%로 올라요. 네모 표시된 미션을 눌러보세요" },
+  { title: "달성도 오르는 법", guide: "놀이 10초마다 +1%, 오늘 미션, 광고 +50%로 올라요. 네모 표시된 미션을 눌러보세요" },
   { title: "집중 친구 고르기", guide: "아래로 내려가 네모 표시된 집중 버튼을 눌러보세요. 집중한 친구의 달성도가 올라가요" },
   { title: "별 모으기 닫기", guide: "오른쪽 위 네모 표시된 ×를 눌러 닫아보세요" },
   { title: "진행 칩 보기", guide: "왼쪽 위 네모 표시된 칩이 집중 친구 달성도예요. 눌러보세요" },
@@ -708,6 +708,17 @@ export default function App() {
         setNotificationNotice("이 환경에서는 알림 동의를 할 수 없어요. 토스 앱에서 다시 시도해 주세요.");
       }
     });
+  };
+
+  const replayTutorial = () => {
+    playSoftTap();
+    resetTutorialCompletionGuard();
+    preReplayRef.current = { backgroundId, speciesId: activeSpeciesId };
+    if (startTutorialReplay()) {
+      setActiveSection(null); setMenuOpen(false);
+      setActiveSpeciesId(TUTORIAL_SPECIES[0]);
+      setBackgroundId(RECOMMENDED_BACKGROUND[TUTORIAL_SPECIES[0]]);
+    } else { preReplayRef.current = null; }
   };
 
   const chooseBackground = (id: string) => {
@@ -1315,6 +1326,13 @@ export default function App() {
 
           {activeSection === "settings" && (
             <section className="settings-panel" aria-label="설정">
+              <div className="settings-row settings-replay-row">
+                <div>
+                  <strong>튜토리얼 다시 보기</strong>
+                  <span>미션과 화면 안내를 처음부터 다시 볼 수 있어요</span>
+                </div>
+                <button type="button" className="settings-replay-tutorial" onClick={replayTutorial}>다시 보기</button>
+              </div>
               <div className="settings-row">
                 <div>
                   <strong>진동</strong>
@@ -1409,7 +1427,6 @@ export default function App() {
                 <p><b>💗 진행도(달성도)</b><br />콩떡이를 만지는 동안 집중 중인 친구의 달성도가 올라가요. 왼쪽 위 칩에서 현재 달성도를 보고, 별 모으기 탭에서 집중 친구를 바꿀 수 있어요. 100%가 되면 해금되고 매칭 배경도 열려요.</p>
                 <p><b>🖼️ 배경 바꾸기</b><br />설정 &gt; 배경에서 바꿀 수 있어요. 매칭 배경은 해당 친구를 해금할 때 함께 열리고, 보관함에서 친구를 고르면 어울리는 배경을 추천해줘요.</p>
                 <p><b>🎬 스토리 다시보기</b><br />튜토리얼 친구들의 풀 이야기는 도감·보관함의 스토리 다시보기에서 볼 수 있어요.</p>
-                <button type="button" className="settings-replay-tutorial" onClick={() => { playSoftTap(); resetTutorialCompletionGuard(); preReplayRef.current = { backgroundId, speciesId: activeSpeciesId }; if (startTutorialReplay()) { setActiveSection(null); setMenuOpen(false); setActiveSpeciesId(TUTORIAL_SPECIES[0]); setBackgroundId(RECOMMENDED_BACKGROUND[TUTORIAL_SPECIES[0]]); } else { preReplayRef.current = null; } }}>튜토리얼 다시 보기</button>
                 <p>다시 보기에서는 캐릭터와 별사탕을 다시 받지 않고, 보너스 선택 구간은 건너뛰어요.</p>
               </details>
               <details className="settings-row">

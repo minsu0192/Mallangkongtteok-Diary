@@ -62,19 +62,19 @@ export function loadTutorialState(owned: MalangSpeciesId[]): TutorialState {
 export function saveTutorialState(state: TutorialState): void { writeJson(TUTORIAL_KEY, state); }
 
 // 밸런스 (출시 후 조정 대상)
-// 놀아주기: 활성 터치 20초당 +1% (분당 3%). 순수 놀이만으로는 약 33분.
-export const PLAY_MS_PER_PERCENT = 20_000;
+// 놀아주기: 활성 터치 10초당 +1% (분당 6%). 순수 놀이만으로는 약 17분.
+export const PLAY_MS_PER_PERCENT = 10_000;
 // 광고 보상: 1회 = 5분 체험 + 달성도 +50% (2회면 해금, 해금 회차는 체험 없음).
 // 종별 하루 최대 2회, 전체 하루 6회 상한으로 광고 과다 반복을 막는다. 체험도 이 상한에 묶인다.
 export const AD_BOOST_PERCENT = 50;
 export const AD_BOOST_DAILY_LIMIT = 2;
 export const AD_BOOST_GLOBAL_DAILY_LIMIT = 6;
-// 일일 미션: 오늘 놀아준 시간 기준. 전부 깨면 하루 +45%.
+// 일일 미션: 오늘 놀아준 시간 기준. 전부 깨면 하루 +60%.
 export type MissionDefinition = { id: string; title: string; goalPlayMs: number; rewardPercent: number };
 export const DAILY_MISSIONS: MissionDefinition[] = [
-  { id: "play-1m", title: "오늘 1분 놀아주기", goalPlayMs: 60_000, rewardPercent: 10 },
-  { id: "play-3m", title: "오늘 3분 놀아주기", goalPlayMs: 180_000, rewardPercent: 15 },
-  { id: "play-5m", title: "오늘 5분 놀아주기", goalPlayMs: 300_000, rewardPercent: 20 }
+  { id: "play-1m", title: "오늘 1분 놀아주기", goalPlayMs: 60_000, rewardPercent: 15 },
+  { id: "play-3m", title: "오늘 3분 놀아주기", goalPlayMs: 180_000, rewardPercent: 20 },
+  { id: "play-5m", title: "오늘 5분 놀아주기", goalPlayMs: 300_000, rewardPercent: 25 }
 ];
 
 export type RentalState = { speciesId: MalangSpeciesId; expiresAt: number } | null;
