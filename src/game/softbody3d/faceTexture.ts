@@ -110,12 +110,11 @@ export class MalangFaceTexture {
       ctx.beginPath();
       ctx.arc(cx, cy, rx * 1.04, 0, Math.PI * 2);
       ctx.clip();
-      ctx.fillStyle = "#fcfeff";
+      ctx.fillStyle = "#fff3d6";
       ctx.fillRect(0, 0, size, size);
-      // Two clean, broad panels run smoothly from the crown to the base.
-      // Their continuous curves deliberately avoid a segmented, camouflage look.
-      const verticalPanel = (center: number, bow: number) => {
-        ctx.fillStyle = "#9ce5f5";
+      // 일러스트 색: 크림 바탕에 코랄 패널과 하늘색 패널이 세로로 이어진다.
+      const verticalPanel = (center: number, bow: number, color: string) => {
+        ctx.fillStyle = color;
         ctx.beginPath();
         ctx.moveTo(cx + (center - 0.19) * rx, -rx * 0.05);
         ctx.bezierCurveTo(cx + (center - 0.34 + bow) * rx, cy - rx * 0.22, cx + (center - 0.3 - bow) * rx, cy + rx * 0.42, cx + (center - 0.13) * rx, size + rx * 0.05);
@@ -123,12 +122,13 @@ export class MalangFaceTexture {
         ctx.bezierCurveTo(cx + (center + 0.34 - bow) * rx, cy + rx * 0.36, cx + (center + 0.3 + bow) * rx, cy - rx * 0.22, cx + (center + 0.16) * rx, -rx * 0.05);
         ctx.closePath();
         ctx.fill();
-        ctx.strokeStyle = "rgba(78, 179, 207, 0.42)";
+        ctx.strokeStyle = "rgba(160, 110, 80, 0.28)";
         ctx.lineWidth = rx * 0.013;
         ctx.stroke();
       };
-      verticalPanel(-0.53, 0.14);
-      verticalPanel(0.53, -0.14);
+      verticalPanel(-0.62, 0.14, "#f28b82");
+      verticalPanel(0.42, -0.12, "#7fc4e8");
+      verticalPanel(0.92, -0.1, "#f28b82");
       ctx.globalAlpha = 0.28;
       ctx.fillStyle = "#ffffff";
       ctx.beginPath();

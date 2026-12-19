@@ -26,12 +26,16 @@ const ALL_SPECIES: MalangSpeciesId[] = [...STARTER_CHOICES, ...UNLOCK_ORDER];
 export const TUTORIAL_SPECIES: MalangSpeciesId[] = ["cloud", "beachBall", "potato", "rocket"];
 export const TUTORIAL_BONUS_CHOICES: MalangSpeciesId[] = ALL_SPECIES.filter((id) => !TUTORIAL_SPECIES.includes(id));
 
+// UI 투어 단계 수: 보관함 열기·캐릭터 바꾸기·설정 열기·배경 바꾸기·닫기·
+// 도감 열기·닫기·별 모으기 열기·집중 고르기·달성도 설명·닫기·진행 칩·닫기 = 13단계.
+export const TUTORIAL_TOUR_STEPS = 13;
 export type TutorialState = {
   step: number; // 0~3 진행 중, 4 보너스 선택 대기
   bonusSpeciesId: MalangSpeciesId | null;
   done: boolean;
   guideSeen?: boolean;
   replay?: boolean; // 설정에서 다시 보기 중 (보상 중복 지급 없음)
+  tourStep?: number; // UI 투어 진행 단계 (0~TUTORIAL_TOUR_STEPS)
 };
 const TUTORIAL_KEY = "mallangkong:tutorial-v1";
 export function loadTutorialState(owned: MalangSpeciesId[]): TutorialState {
@@ -43,12 +47,15 @@ export function loadTutorialState(owned: MalangSpeciesId[]): TutorialState {
     const bonusSpeciesId = isMalangSpeciesId(stored.bonusSpeciesId) && TUTORIAL_BONUS_CHOICES.includes(stored.bonusSpeciesId)
       ? stored.bonusSpeciesId
       : null;
-    return { step, bonusSpeciesId, done: stored.done === true, guideSeen: stored.guideSeen === true, replay: stored.replay === true };
+    const tourStep = typeof stored.tourStep === "number" && Number.isFinite(stored.tourStep)
+      ? Math.max(0, Math.min(TUTORIAL_TOUR_STEPS, Math.floor(stored.tourStep)))
+      : stored.guideSeen === true ? TUTORIAL_TOUR_STEPS : 0;
+    return { step, bonusSpeciesId, done: stored.done === true, guideSeen: stored.guideSeen === true, replay: stored.replay === true, tourStep };
   }
   // 기존 사용자(보유 종 있음)는 튜토리얼을 강제하지 않고 소급 보상도 주지 않는다.
   const initial: TutorialState = owned.length > 0
-    ? { step: TUTORIAL_SPECIES.length, bonusSpeciesId: null, done: true, guideSeen: true }
-    : { step: 0, bonusSpeciesId: null, done: false, guideSeen: false };
+    ? { step: TUTORIAL_SPECIES.length, bonusSpeciesId: null, done: true, guideSeen: true, tourStep: TUTORIAL_TOUR_STEPS }
+    : { step: 0, bonusSpeciesId: null, done: false, guideSeen: false, tourStep: 0 };
   saveTutorialState(initial);
   return initial;
 }

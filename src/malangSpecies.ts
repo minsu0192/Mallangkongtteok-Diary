@@ -27,7 +27,7 @@ export interface MalangSpeciesDefinition {
     // 두 손가락으로 늘렸다가 한쪽만 놓으면 새총처럼 반대편으로 날아간다.
     slingshotLaunchScale: number;
   };
-  accessory?: "leaf" | "stick";
+  accessory?: "leaf" | "stick" | "sprout";
   geometryShape: MalangGeometryShape;
   facePalette: MalangFacePalette;
   speechLines: Record<SpeechMood, readonly string[]>;
@@ -36,7 +36,7 @@ export interface MalangSpeciesDefinition {
 const potato: MalangSpeciesDefinition = {
   id: "potato", displayName: "감자콩떡이", mbti: "INTP", profile: MALANG_3D_PROFILE_PRESETS.standard,
   geometryColors: { inner: "#f3d2a0", mid: "#c98d56", outer: "#a3663d" }, geometryShape: { xScale: 1, ySquash: 0.85, wobbleScale: 1 },
-  interaction: { pressLimit: 0.77, pullLimit: 1.35, throwMultiplier: 0.55, collisionRestitution: 0.46, movementDrag: 0.965, returnForce: 4.2 },
+  interaction: { pressLimit: 0.77, pullLimit: 1.35, throwMultiplier: 0.55, collisionRestitution: 0.46, movementDrag: 0.965, returnForce: 4.2 }, accessory: "sprout",
   facePalette: { expression: "curious", spotColor: "#7f5134", blushColor: "#ef8f83", eyeColor: "#3d2924", mouthColor: "#4d312a", spots: [[0.25, 0.28, 0.018], [0.74, 0.31, 0.014], [0.2, 0.58, 0.013], [0.8, 0.62, 0.018], [0.33, 0.74, 0.011], [0.65, 0.76, 0.012], [0.5, 0.22, 0.01], [0.12, 0.43, 0.01]] },
   speechLines: {
     press: ["앗, 깜쟈전 될 뻔", "포옥 들어갔어", "꾹은 좋아", "말랑 깜쟈 모드", "야르~", "야호 눌림!", "너도? 나도?", "오이쉬~", "말랑말랑"], pull: ["쭈우욱 깜쟈면", "너무 길면 놀라", "놓으면 또르르 돌아가", "야르 길어진다~", "야호~", "말랑말랑 늘어난다"],
@@ -62,7 +62,7 @@ const saltBread: MalangSpeciesDefinition = {
 
 const beachBall: MalangSpeciesDefinition = {
   id: "beachBall", displayName: "비치볼콩떡이", mbti: "ENFP", profile: MALANG_3D_PROFILE_PRESETS.beachBall,
-  geometryColors: { inner: "#ffffff", mid: "#e8f7fb", outer: "#91d3e8" }, geometryShape: { xScale: 1, ySquash: 0.98, wobbleScale: 0.04 },
+  geometryColors: { inner: "#fff8e6", mid: "#fff3d6", outer: "#f6d9a8" }, geometryShape: { xScale: 1, ySquash: 0.98, wobbleScale: 0.04 },
   interaction: { pressLimit: 0.32, pullLimit: 0.52, throwMultiplier: 1.32, collisionRestitution: 0.98, movementDrag: 0.994, returnForce: 3.25 },
   arcadeLaunch: { spinGain: 2.2, spinLaunchThreshold: 4, spinLaunchScale: 0.5, pullLaunchScale: 4.4, slingshotLaunchScale: 3.6 },
   facePalette: { expression: "excited", spotColor: "#ffffff", blushColor: "#f58b93", eyeColor: "#4c3e55", mouthColor: "#4c3e55", surfacePattern: "beachBall", spots: [] },

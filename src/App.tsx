@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import MalangCharacter3D from "./MalangCharacter3D";
+import MalangCharacter3D, { type TutorialAction } from "./MalangCharacter3D";
 import { getHapticsEnabled, platformBridge, setHapticsEnabled } from "./platformBridge";
-import { DEFAULT_SPECIES_ID, HIDDEN_SPECIES_ID, MALANG_SPECIES, VISIBLE_SPECIES_IDS, type MalangSpeciesId, type SpeechMood } from "./malangSpecies";
+import { DEFAULT_SPECIES_ID, HIDDEN_SPECIES_ID, MALANG_SPECIES, VISIBLE_SPECIES_IDS, type MalangSpeciesId } from "./malangSpecies";
 import { useMalangProgress } from "./useMalangProgress";
-import { todayKey, AD_BOOST_DAILY_LIMIT, AD_BOOST_GLOBAL_DAILY_LIMIT, AD_BOOST_PERCENT, DAILY_MISSIONS, TUTORIAL_BONUS_CHOICES, TUTORIAL_SPECIES, adBoostsUsedToday, getUnlockQueue, hasSeenAffectionIntro, markAffectionIntroSeen, loadOwnedSpecies, getActiveRental } from "./malangProgress";
+import { todayKey, AD_BOOST_DAILY_LIMIT, AD_BOOST_GLOBAL_DAILY_LIMIT, AD_BOOST_PERCENT, DAILY_MISSIONS, TUTORIAL_BONUS_CHOICES, TUTORIAL_SPECIES, TUTORIAL_TOUR_STEPS, adBoostsUsedToday, getUnlockQueue, hasSeenAffectionIntro, markAffectionIntroSeen, loadOwnedSpecies, getActiveRental } from "./malangProgress";
 import { adsBridge, type RewardAdResult } from "./adsBridge";
 import { safeStorageGet, safeStorageSet } from "./safeStorage";
 import { getMusicEnabled, getSoundEnabled, setMusicEnabled, setSoundEnabled, soundEngine, type AmbienceKind } from "./soundEngine";
@@ -118,12 +118,28 @@ const shopItems: ShopItem[] = [
 // 히든 별말랑이는 해금 전에는 도감에도 나타나지 않는다.
 const STAR_SHOP_ITEM: ShopItem = { mbti: "히든", trait: "소원", name: "별말랑이", description: "시즌1 최종 보상. 별사탕 100개를 모아 소원이 이뤄진 날 찾아온 히든 친구예요.", speciesId: "star" };
 
-const TUTORIAL_MISSIONS: Record<string, { title: string; guide: string; moods: SpeechMood[] }> = {
-  cloud: { title: "구름 피젯스피너", guide: "두 손가락으로 빙글 돌려보세요", moods: ["spin"] },
-  beachBall: { title: "비치볼 통통 튕기기", guide: "당겼다 놓아 통통 튕겨보세요", moods: ["bounce"] },
-  potato: { title: "감자 쭉쭉 늘리기", guide: "잡고 쭉쭉 당겨 늘려보세요", moods: ["pull"] },
-  rocket: { title: "로켓 발사하기", guide: "당겼다 놓아 발사해보세요", moods: ["bounce"] },
+const TUTORIAL_MISSIONS: Record<string, { title: string; guide: string; target: number; unit: string }> = {
+  cloud: { title: "구름 피젯스피너", guide: "두 손가락으로 빙글빙글, 3바퀴 돌려보세요", target: 3, unit: "바퀴" },
+  beachBall: { title: "비치볼 통통 튕기기", guide: "당겼다 놓아 탱탱 5번 튕겨보세요", target: 5, unit: "번 튕김" },
+  potato: { title: "감자 쭉쭉 늘리기", guide: "잡고 쭉 늘렸다 놓기를 3번 해보세요", target: 3, unit: "번 늘리기" },
+  rocket: { title: "로켓 발사하기", guide: "아래로 당겼다 놓아 발사해보세요", target: 1, unit: "발사" },
 };
+// UI 투어: 네모 표시된 곳을 한 번씩 눌러보며 익힌다.
+const TUTORIAL_TOUR_GUIDES = [
+  { title: "캐릭터 바꾸기", guide: "아래 네모 표시된 보관함을 눌러보세요" },
+  { title: "캐릭터 바꾸기", guide: "네모 표시된 다른 친구의 만지기 버튼을 눌러보세요" },
+  { title: "배경 바꾸기", guide: "아래 네모 표시된 설정을 눌러보세요" },
+  { title: "배경 바꾸기", guide: "네모 표시된 배경을 눌러 바꿔보세요" },
+  { title: "설정 닫기", guide: "오른쪽 위 네모 표시된 ×를 눌러 닫아보세요" },
+  { title: "도감 보기", guide: "아래 네모 표시된 도감을 눌러보세요" },
+  { title: "도감 닫기", guide: "오른쪽 위 네모 표시된 ×를 눌러 닫아보세요" },
+  { title: "별 모으기 보기", guide: "아래 네모 표시된 별 모으기를 눌러보세요" },
+  { title: "집중 친구 고르기", guide: "네모 표시된 집중 버튼을 눌러보세요. 집중한 친구의 달성도가 올라가요" },
+  { title: "달성도 오르는 법", guide: "놀이 20초마다 +1%, 오늘 미션, 광고 +50%로 올라요. 네모 표시된 미션을 눌러보세요" },
+  { title: "별 모으기 닫기", guide: "오른쪽 위 네모 표시된 ×를 눌러 닫아보세요" },
+  { title: "진행 칩 보기", guide: "왼쪽 위 네모 표시된 칩이 집중 친구 달성도예요. 눌러보세요" },
+  { title: "별 모으기 닫기", guide: "오른쪽 위 네모 표시된 ×를 눌러 닫아보세요" },
+];
 
 const DEFAULT_BACKGROUND_ID = "potatoField";
 const MBTI_GROUP_ORDER = ["IN", "EN", "IS", "ES"];
@@ -206,6 +222,8 @@ export default function App() {
     chooseTutorialBonus,
     dismissTutorialIntro,
     dismissTutorialGuide,
+    advanceTutorialTour,
+    skipTutorialTour,
     nextUnlockTarget,
     registerAffectionTick,
     selectFocusSpecies,
@@ -337,6 +355,9 @@ export default function App() {
 
   const tutorialActive = !tutorial.done;
   const tutorialSpeciesId = tutorialActive && tutorial.step < TUTORIAL_SPECIES.length ? TUTORIAL_SPECIES[tutorial.step] : null;
+  const [tutorialMissionProgress, setTutorialMissionProgress] = useState(0);
+  const tutorialMissionProgressRef = useRef(0);
+  const rocketLaunchTimerRef = useRef<number | null>(null);
   const tutorialPlayMsRef = useRef(0);
   const tutorialCompletingStepRef = useRef(-1);
   const lastTutorialSkipTapRef = useRef(0);
@@ -346,6 +367,12 @@ export default function App() {
     tutorialCompletingStepRef.current = -1;
     tutorialPlayMsRef.current = 0;
     lastTutorialSkipTapRef.current = 0;
+    tutorialMissionProgressRef.current = 0;
+    setTutorialMissionProgress(0);
+    if (rocketLaunchTimerRef.current !== null) {
+      window.clearTimeout(rocketLaunchTimerRef.current);
+      rocketLaunchTimerRef.current = null;
+    }
   };
   const completeCurrentTutorialStep = () => {
     if (!tutorialSpeciesId || tutorialCompletingStepRef.current === tutorial.step) return;
@@ -354,21 +381,48 @@ export default function App() {
     celebrate("unlock");
     completeTutorialStep();
   };
-  const handleTutorialMood = (mood: SpeechMood) => {
-    if (!tutorialSpeciesId) return;
-    if (TUTORIAL_MISSIONS[tutorialSpeciesId]?.moods.includes(mood)) completeCurrentTutorialStep();
+  const handleTutorialAction = (action: TutorialAction, amount = 1) => {
+    if (!tutorialSpeciesId || tutorialCompletingStepRef.current === tutorial.step) return;
+    const mission = TUTORIAL_MISSIONS[tutorialSpeciesId];
+    let next = tutorialMissionProgressRef.current;
+    if (tutorialSpeciesId === "cloud" && action === "spinRadians") next += amount / (Math.PI * 2);
+    else if (tutorialSpeciesId === "beachBall" && action === "bounce") next += 1;
+    else if (tutorialSpeciesId === "potato" && action === "pullCycle") next += 1;
+    else if (tutorialSpeciesId === "rocket" && action === "rocketLaunch") next = 1;
+    else return;
+    next = Math.min(mission.target, next);
+    tutorialMissionProgressRef.current = next;
+    setTutorialMissionProgress(next);
+    if (next < mission.target) return;
+    if (tutorialSpeciesId === "rocket") {
+      // 날아가는 연출을 충분히 보여준 뒤 완료한다.
+      if (rocketLaunchTimerRef.current !== null) return;
+      rocketLaunchTimerRef.current = window.setTimeout(() => {
+        rocketLaunchTimerRef.current = null;
+        completeCurrentTutorialStep();
+      }, 2_400);
+    } else {
+      completeCurrentTutorialStep();
+    }
   };
   const handleAffectionTick = (deltaMs: number) => {
     registerAffectionTick(deltaMs, activeSpeciesId);
     if (!tutorialSpeciesId || activeSpeciesId !== tutorialSpeciesId) return;
-    // 보조 판정: 동작이 어려워도 잠깐 만져주면 완료된다 (실패 없음).
+    // 보조 판정: 동작이 어려워도 한참 만져주면 완료된다 (실패 없음).
+    // 미션을 1초 만에 끝내지 않도록 충분히 길게 둔다.
     tutorialPlayMsRef.current += Math.min(deltaMs, 1_500);
-    if (tutorialPlayMsRef.current >= 3_500) completeCurrentTutorialStep();
+    if (tutorialPlayMsRef.current >= 14_000) completeCurrentTutorialStep();
   };
   // 튜토리얼 단계 친구와 매칭 배경으로 자동 전환한다.
   useEffect(() => {
     if (!tutorialSpeciesId) return;
     tutorialPlayMsRef.current = 0;
+    tutorialMissionProgressRef.current = 0;
+    setTutorialMissionProgress(0);
+    if (rocketLaunchTimerRef.current !== null) {
+      window.clearTimeout(rocketLaunchTimerRef.current);
+      rocketLaunchTimerRef.current = null;
+    }
     setActiveSpeciesId(tutorialSpeciesId);
     setBackgroundId(RECOMMENDED_BACKGROUND[tutorialSpeciesId]);
     safeStorageSet(BACKGROUND_KEY, RECOMMENDED_BACKGROUND[tutorialSpeciesId]);
@@ -500,6 +554,21 @@ export default function App() {
   });
   const sortedCollectionItems = itemSort === "owned" ? sortByOwnership(collectionItems) : sortShopItems(collectionItems, itemSort);
   const sortedShopItems = itemSort === "owned" ? sortByOwnership(visibleShopItems) : sortShopItems(visibleShopItems, itemSort);
+  const tourStep = tutorial.tourStep ?? (tutorial.guideSeen ? TUTORIAL_TOUR_STEPS : 0);
+  const tourActive = tutorial.done && !tutorial.guideSeen && tourStep < TUTORIAL_TOUR_STEPS && !justUnlocked && !storySpeciesId;
+  const tourCollectionTargetId = sortedCollectionItems.find((item) => item.speciesId && item.speciesId !== activeSpeciesId)?.speciesId ?? null;
+  const tourFocusTargetId = getUnlockQueue(ownedSpecies).find((speciesId) => speciesId !== focusSpecies) ?? null;
+  const tourBackgroundTargetId = backgroundOptions.find((option) => option.id === "basic" && option.id !== backgroundId && isBackgroundUnlocked(option.id))?.id
+    ?? backgroundOptions.find((option) => option.id !== backgroundId && option.id !== "wishStar" && isBackgroundUnlocked(option.id))?.id
+    ?? null;
+  // 네모 표시된 곳이 화면 밖에 있으면 보이게 스크롤한다.
+  useEffect(() => {
+    if (!tourActive) return;
+    const timer = window.setTimeout(() => {
+      document.querySelector(".tour-highlight")?.scrollIntoView({ block: "center", behavior: "smooth" });
+    }, 320);
+    return () => window.clearTimeout(timer);
+  }, [tourActive, tourStep, menuOpen, activeSection]);
 
   // 광고 보상 1회 = 5분 체험 + 달성도 +50%. 해금되는 회차에는 체험 없이 해금된다.
   const handleAdReward = (speciesId: MalangSpeciesId) => {
@@ -536,7 +605,10 @@ export default function App() {
   };
 
   const closeMenu = () => {
+    // UI 투어 중에는 네모 표시된 닫기 단계에서만 닫힌다.
+    if (tourActive && (tourStep === 1 || tourStep === 3 || tourStep === 8 || tourStep === 9)) return;
     playSoftTap();
+    if (tourActive && (tourStep === 4 || tourStep === 6 || tourStep === 10 || tourStep === 12)) advanceTutorialTour(tourStep + 1);
     setMenuOpen(false);
     setActiveSection(null);
   };
@@ -548,6 +620,7 @@ export default function App() {
   };
 
   const returnToMenu = () => {
+    if (tourActive) return;
     playSoftTap();
     setActiveSection(null);
   };
@@ -606,8 +679,10 @@ export default function App() {
   const chooseBackground = (id: string) => {
     if (!isBackgroundUnlocked(id)) return;
     playSoftTap();
+    const changed = id !== backgroundId;
     setBackgroundId(id);
     safeStorageSet(BACKGROUND_KEY, id);
+    if (tourActive && tourStep === 3 && changed) advanceTutorialTour(4);
   };
 
   const openStory = (speciesId: MalangSpeciesId) => {
@@ -629,9 +704,11 @@ export default function App() {
   const selectSpecies = (speciesId: MalangSpeciesId) => {
     playSoftTap();
     setActiveSpeciesId(speciesId);
-    closeMenu();
+    if (tourActive && tourStep === 1 && speciesId !== activeSpeciesId) advanceTutorialTour(2);
+    setMenuOpen(false);
+    setActiveSection(null);
     const recommendedBackgroundId = RECOMMENDED_BACKGROUND[speciesId];
-    if (recommendedBackgroundId !== backgroundId && isBackgroundUnlocked(recommendedBackgroundId)) {
+    if (!tourActive && recommendedBackgroundId !== backgroundId && isBackgroundUnlocked(recommendedBackgroundId)) {
       setBgSuggestion({ speciesId, backgroundId: recommendedBackgroundId });
     }
   };
@@ -664,7 +741,7 @@ export default function App() {
       ? "unlock"
       : storySpeciesId
         ? "story"
-        : tutorial.done && !tutorial.guideSeen
+        : tutorial.done && !tutorial.guideSeen && tourStep >= TUTORIAL_TOUR_STEPS
           ? "tutorialGuide"
       : updateNoticeOpen && !tutorialActive
         ? "update"
@@ -779,7 +856,8 @@ export default function App() {
         key={activeSpeciesId}
         speciesId={activeSpeciesId}
         onAffectionTick={handleAffectionTick}
-        onInteractionMood={handleTutorialMood}
+        onTutorialAction={handleTutorialAction}
+        tutorialActive={Boolean(tutorialSpeciesId)}
         paused={menuOpen || activeModal !== null}
       />
       <TouchEffects speciesId={activeSpeciesId} />
@@ -788,7 +866,11 @@ export default function App() {
           <span className="tutorial-step">{tutorial.step + 1} / {TUTORIAL_SPECIES.length}</span>
           <div className="tutorial-copy">
             <strong>{TUTORIAL_MISSIONS[tutorialSpeciesId].title}</strong>
-            <span>{TUTORIAL_MISSIONS[tutorialSpeciesId].guide}</span>
+            <span>{tutorialSpeciesId === "rocket" && tutorialMissionProgress >= 1 ? "발사! 날아가는 모습을 지켜보세요" : TUTORIAL_MISSIONS[tutorialSpeciesId].guide}</span>
+            <span className="tutorial-progress" aria-label={`미션 진행 ${tutorialMissionProgress.toFixed(tutorialSpeciesId === "cloud" ? 1 : 0)} / ${TUTORIAL_MISSIONS[tutorialSpeciesId].target} ${TUTORIAL_MISSIONS[tutorialSpeciesId].unit}`}>
+              <span className="tutorial-progress-bar" aria-hidden="true"><span style={{ width: `${Math.min(100, (tutorialMissionProgress / TUTORIAL_MISSIONS[tutorialSpeciesId].target) * 100)}%` }} /></span>
+              <b>{tutorialSpeciesId === "cloud" ? tutorialMissionProgress.toFixed(1) : Math.floor(tutorialMissionProgress)} / {TUTORIAL_MISSIONS[tutorialSpeciesId].target} {TUTORIAL_MISSIONS[tutorialSpeciesId].unit}</b>
+            </span>
           </div>
           <div className="tutorial-actions">
             <button type="button" onClick={() => {
@@ -800,6 +882,57 @@ export default function App() {
               completeCurrentTutorialStep();
             }}>{tutorial.replay ? "다음으로" : "건너뛰고 받기"}</button>
             <button type="button" className="tutorial-skip-all" onClick={() => { playSoftTap(); resetTutorialCompletionGuard(); skipTutorialMissions(); }}>미션 전체 건너뛰기</button>
+          </div>
+        </section>
+      )}
+      {tutorialSpeciesId && !(tutorialSpeciesId === "rocket" && tutorialMissionProgress >= 1) && (
+        <div className={`tutorial-gesture tutorial-gesture-${tutorialSpeciesId}`} aria-hidden="true">
+          <svg viewBox="0 0 180 180" role="presentation">
+            <defs>
+              <marker id="tutorial-arrow-head" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="3.2" markerHeight="3.2" orient="auto-start-reverse">
+                <path d="M 0 0 L 10 5 L 0 10 z" fill="#e76f51" />
+              </marker>
+            </defs>
+            {tutorialSpeciesId === "cloud" && (
+              <g className="gesture-spin">
+                <path className="gesture-arrow" d="M 90 22 A 68 68 0 1 1 30 118" markerEnd="url(#tutorial-arrow-head)" />
+                <g className="gesture-finger" transform="translate(90 6)"><rect x="-11" y="0" width="22" height="48" rx="11" /><circle cx="0" cy="8" r="11" /></g>
+                <g className="gesture-finger" transform="translate(90 126)"><rect x="-11" y="0" width="22" height="48" rx="11" /><circle cx="0" cy="8" r="11" /></g>
+              </g>
+            )}
+            {tutorialSpeciesId === "beachBall" && (
+              <g>
+                <path className="gesture-arrow gesture-bounce-arrow" d="M 42 128 Q 90 28 138 128" markerEnd="url(#tutorial-arrow-head)" />
+                <path className="gesture-arrow gesture-bounce-arrow delay" d="M 138 128 Q 90 58 42 128" markerEnd="url(#tutorial-arrow-head)" />
+                <g className="gesture-finger gesture-finger-bounce" transform="translate(42 104)"><rect x="-11" y="0" width="22" height="48" rx="11" /><circle cx="0" cy="8" r="11" /></g>
+              </g>
+            )}
+            {tutorialSpeciesId === "potato" && (
+              <g>
+                <path className="gesture-arrow gesture-pull-arrow" d="M 52 82 L 142 82" markerEnd="url(#tutorial-arrow-head)" />
+                <path className="gesture-arrow gesture-pull-arrow back" d="M 128 112 L 58 112" markerEnd="url(#tutorial-arrow-head)" />
+                <g className="gesture-finger gesture-finger-pull" transform="translate(52 58)"><rect x="-11" y="0" width="22" height="48" rx="11" /><circle cx="0" cy="8" r="11" /></g>
+              </g>
+            )}
+            {tutorialSpeciesId === "rocket" && (
+              <g>
+                <path className="gesture-arrow gesture-rocket-down" d="M 66 34 L 66 118" markerEnd="url(#tutorial-arrow-head)" />
+                <path className="gesture-arrow gesture-rocket-up" d="M 122 132 L 122 34" markerEnd="url(#tutorial-arrow-head)" />
+                <g className="gesture-finger gesture-finger-rocket" transform="translate(66 18)"><rect x="-11" y="0" width="22" height="48" rx="11" /><circle cx="0" cy="8" r="11" /></g>
+              </g>
+            )}
+          </svg>
+        </div>
+      )}
+      {tourActive && (
+        <section className="tutorial-banner tutorial-tour-banner" aria-label="화면 안내">
+          <span className="tutorial-step">{tourStep + 1} / {TUTORIAL_TOUR_STEPS}</span>
+          <div className="tutorial-copy">
+            <strong>{TUTORIAL_TOUR_GUIDES[tourStep].title}</strong>
+            <span>{TUTORIAL_TOUR_GUIDES[tourStep].guide}</span>
+          </div>
+          <div className="tutorial-actions">
+            <button type="button" className="tutorial-skip-all" onClick={() => { playSoftTap(); skipTutorialTour(); }}>안내 건너뛰기</button>
           </div>
         </section>
       )}
@@ -1011,12 +1144,12 @@ export default function App() {
           </section>
         </div>
       )}
-      {progressChipOn && !menuOpen && focusSpecies && !tutorialActive && (
+      {progressChipOn && !menuOpen && focusSpecies && !tutorialActive && (!tourActive || tourStep === 11) && (
         <button
           type="button"
-          className="progress-chip"
+          className={tourActive && tourStep === 11 ? "progress-chip tour-highlight" : "progress-chip"}
           aria-label={`${MALANG_SPECIES[focusSpecies].displayName} 달성도 ${focusPercent}%, 별 모으기 탭 열기`}
-          onClick={() => { openMenu(); setActiveSection("progress"); }}
+          onClick={() => { if (tourActive && tourStep === 11) advanceTutorialTour(12); openMenu(); setActiveSection("progress"); }}
         >
           <SpeciesThumbnail speciesId={focusSpecies} className="progress-chip-thumbnail" />
           <span className="progress-chip-copy">
@@ -1034,10 +1167,10 @@ export default function App() {
       )}
       {!menuOpen && !tutorialActive && (
         <nav className="quick-dock" aria-label="빠른 메뉴">
-          <button type="button" onClick={() => { openMenu(); setActiveSection("collection"); }}>보관함</button>
-          <button type="button" onClick={() => { openMenu(); setActiveSection("shop"); }}>도감</button>
-          <button type="button" onClick={() => { openMenu(); setActiveSection("progress"); }}>별 모으기</button>
-          <button type="button" onClick={() => { openMenu(); setActiveSection("settings"); }}>설정</button>
+          <button type="button" className={tourActive && tourStep === 0 ? "tour-highlight" : undefined} onClick={() => { if (tourActive && tourStep === 0) advanceTutorialTour(1); openMenu(); setActiveSection("collection"); }}>보관함</button>
+          <button type="button" className={tourActive && tourStep === 5 ? "tour-highlight" : undefined} onClick={() => { if (tourActive && tourStep === 5) advanceTutorialTour(6); openMenu(); setActiveSection("shop"); }}>도감</button>
+          <button type="button" className={tourActive && tourStep === 7 ? "tour-highlight" : undefined} onClick={() => { if (tourActive && tourStep === 7) advanceTutorialTour(8); openMenu(); setActiveSection("progress"); }}>별 모으기</button>
+          <button type="button" className={tourActive && tourStep === 2 ? "tour-highlight" : undefined} onClick={() => { if (tourActive && tourStep === 2) advanceTutorialTour(3); openMenu(); setActiveSection("settings"); }}>설정</button>
         </nav>
       )}
       {resetConfirmOpen && (
@@ -1062,7 +1195,7 @@ export default function App() {
               <strong>{activeTitle}</strong>
               <span>{activeSection ? "뒤로 가면 다른 메뉴를 볼 수 있어요" : "원하는 항목을 눌러주세요"}</span>
             </div>
-            <button type="button" onClick={closeMenu} aria-label="메뉴 닫기">×</button>
+            <button type="button" className={tourActive && (tourStep === 4 || tourStep === 6 || tourStep === 10 || tourStep === 12) ? "tour-highlight" : undefined} onClick={closeMenu} aria-label="메뉴 닫기">×</button>
           </div>
 
           {activeSection && (
@@ -1112,7 +1245,7 @@ export default function App() {
                         <p>{item.description}</p>
                       </div>
                       <div className="shop-preview-actions">
-                        <button type="button" disabled={item.speciesId === activeSpeciesId} onClick={() => selectSpecies(item.speciesId!)}>
+                        <button type="button" className={tourActive && tourStep === 1 && item.speciesId === tourCollectionTargetId ? "tour-highlight" : undefined} disabled={item.speciesId === activeSpeciesId} onClick={() => selectSpecies(item.speciesId!)}>
                           {item.speciesId === activeSpeciesId ? "만지는 중" : "이 콩떡이 만지기"}
                         </button>
                         {item.speciesId && <button type="button" onClick={() => openStory(item.speciesId!)}>스토리 다시보기</button>}
@@ -1187,7 +1320,7 @@ export default function App() {
                       const unlocked = isBackgroundUnlocked(option.id);
                       return (
                         <button
-                          className={`${option.id === backgroundId ? "background-option selected" : "background-option"}${unlocked ? "" : " locked"}`}
+                          className={`${option.id === backgroundId ? "background-option selected" : "background-option"}${unlocked ? "" : " locked"}${tourActive && tourStep === 3 && option.id === tourBackgroundTargetId ? " tour-highlight" : ""}`}
                           data-background-preview={option.id}
                           key={option.id}
                           type="button"
@@ -1246,7 +1379,7 @@ export default function App() {
               </details>
               <details className="settings-row">
                 <summary><strong>오픈소스 라이선스</strong></summary>
-                <p>Gaegu 폰트: Copyright 2018 The Gaegu Project Authors. SIL Open Font License 1.1에 따라 사용합니다.</p>
+                <p>나눔스퀘어라운드 폰트: NAVER. SIL Open Font License 1.1에 따라 사용합니다.</p>
                 <p>React, Three.js, Sentry 등 오픈소스 소프트웨어는 각 MIT 라이선스에 따라 사용합니다.</p>
               </details>
               <div className="settings-row">
@@ -1336,7 +1469,7 @@ export default function App() {
                 </div>
               </section>
 
-              <section className="mission-panel" aria-label="오늘의 미션">
+              <section className={tourActive && tourStep === 9 ? "mission-panel tour-highlight tour-tappable" : "mission-panel"} aria-label="오늘의 미션" onClick={() => { if (tourActive && tourStep === 9) { playSoftTap(); advanceTutorialTour(10); } }}>
                 <strong>오늘의 미션</strong>
                 <span>오늘 놀아준 시간 {Math.floor(daily.playMs / 60_000)}분 {Math.floor((daily.playMs % 60_000) / 1000)}초 · 보상은 집중 중인 콩떡이에게 가요</span>
                 {DAILY_MISSIONS.map((mission) => {
@@ -1403,12 +1536,12 @@ export default function App() {
                         <p className="star-unlock-note">해금하면 별사탕 {STAR_PER_UNLOCK}개 + {backgroundOptions.find((option) => option.id === RECOMMENDED_BACKGROUND[speciesId])?.name} 배경 열림</p>
                       </div>
                       <div className="shop-preview-actions">
-                        <button type="button" disabled={focusSpecies === speciesId} onClick={() => { playSoftTap(); selectFocusSpecies(speciesId); }}>
+                        <button type="button" className={tourActive && tourStep === 8 && speciesId === tourFocusTargetId ? "tour-highlight" : undefined} disabled={focusSpecies === speciesId} onClick={() => { playSoftTap(); selectFocusSpecies(speciesId); if (tourActive && tourStep === 8) advanceTutorialTour(9); }}>
                           {focusSpecies === speciesId ? "집중 중" : "이 콩떡이에 집중"}
                         </button>
                         {!adRestricted && (
                           <button type="button" disabled={adLoadingSpeciesId !== null || boostsLeft <= 0 || adStarsLeftToday <= 0} onClick={() => handleAdReward(speciesId)}>
-                            {adLoadingSpeciesId === speciesId ? "광고 불러오는 중…" : boostsLeft <= 0 || adStarsLeftToday <= 0 ? "오늘 광고 보상 완료" : !adSupported ? "광고는 토스 앱에서 볼 수 있어요" : !adReady ? "광고 준비 중… 잠시 후 다시 눌러주세요" : `광고 보고 체험 + 달성도 +${AD_BOOST_PERCENT}% + 별 1개 (오늘 ${boostsLeft}번 남음)`}
+                            {adLoadingSpeciesId === speciesId ? "광고 불러오는 중…" : boostsLeft <= 0 || adStarsLeftToday <= 0 ? "오늘 광고 보상 완료" : !adSupported ? "광고는 토스 앱에서 볼 수 있어요" : !adReady ? "광고 준비 중…" : `광고 보고 달성도 +${AD_BOOST_PERCENT}%`}
                           </button>
                         )}
                       </div>
@@ -1472,7 +1605,7 @@ export default function App() {
                             disabled={adLoadingSpeciesId !== null || adStarsLeftToday <= 0 || AD_BOOST_DAILY_LIMIT - adBoostsUsedToday(daily, item.speciesId) <= 0}
                             onClick={() => handleAdReward(item.speciesId!)}
                           >
-                            {adLoadingSpeciesId === item.speciesId ? "광고 불러오는 중…" : adStarsLeftToday <= 0 || AD_BOOST_DAILY_LIMIT - adBoostsUsedToday(daily, item.speciesId) <= 0 ? "오늘 광고 보상 완료" : !adSupported ? "광고는 토스 앱에서 볼 수 있어요" : !adReady ? "광고 준비 중… 잠시 후 다시 눌러주세요" : `광고 보고 체험 + 달성도 +${AD_BOOST_PERCENT}% + 별 1개`}
+                            {adLoadingSpeciesId === item.speciesId ? "광고 불러오는 중…" : adStarsLeftToday <= 0 || AD_BOOST_DAILY_LIMIT - adBoostsUsedToday(daily, item.speciesId) <= 0 ? "오늘 광고 보상 완료" : !adSupported ? "광고는 토스 앱에서 볼 수 있어요" : !adReady ? "광고 준비 중…" : `광고 보고 달성도 +${AD_BOOST_PERCENT}%`}
                           </button>
                         )}
                       </div>

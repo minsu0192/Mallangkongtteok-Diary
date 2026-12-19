@@ -88,19 +88,27 @@ function timeGreetingMood(): SpeechMood {
   return "idle";
 }
 
+export type TutorialAction = "spinRadians" | "bounce" | "pullCycle" | "rocketLaunch";
+
 interface MalangCharacter3DProps {
   speciesId?: MalangSpeciesId;
   onAffectionTick?: (deltaMs: number) => void;
   /** 튜토리얼 미션 판정용: 실제 상호작용 동작이 일어났을 때만 호출된다. */
   onInteractionMood?: (mood: SpeechMood) => void;
+  /** 튜토리얼 미션 진행량: 회전 라디안 누적, 튕김/당김 횟수, 로켓 발사. */
+  onTutorialAction?: (action: TutorialAction, amount?: number) => void;
+  /** 튜토리얼 중이면 로켓 불꽃·연출을 길게 보여준다. */
+  tutorialActive?: boolean;
   /** Pause physics/rendering while a menu or dialog covers the character. */
   paused?: boolean;
 }
 
-export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAffectionTick, onInteractionMood, paused = false }: MalangCharacter3DProps) {
+export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAffectionTick, onInteractionMood, onTutorialAction, tutorialActive = false, paused = false }: MalangCharacter3DProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const onAffectionTickRef = useRef(onAffectionTick);
   const onInteractionMoodRef = useRef(onInteractionMood);
+  const onTutorialActionRef = useRef(onTutorialAction);
+  const tutorialActiveRef = useRef(tutorialActive);
   const pausedRef = useRef(paused);
   const resumeLoopRef = useRef<(() => void) | null>(null);
   useEffect(() => {
@@ -113,6 +121,12 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
   useEffect(() => {
     onInteractionMoodRef.current = onInteractionMood;
   }, [onInteractionMood]);
+  useEffect(() => {
+    onTutorialActionRef.current = onTutorialAction;
+  }, [onTutorialAction]);
+  useEffect(() => {
+    tutorialActiveRef.current = tutorialActive;
+  }, [tutorialActive]);
   const debugPerfEnabled = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("debugPerf");
   const [speech, setSpeech] = useState<Speech | null>(null);
   const [webglFailed, setWebglFailed] = useState(false);
@@ -145,6 +159,8 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     let wasCustardSqueezing = false;
     let wasTongueOut = false;
     let wasClockPulling = false;
+    let pullCycleArmed = false;
+    let spinReportAccum = 0;
     const soundForHaptic: Record<HapticKey, SoundCue> = {
       touch: "touch", press: "press", pull: "pull", limit: "compressed",
       release: "release", wall: "wall", floor: "floor", compressed: "compressed"
@@ -330,7 +346,14 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     if (speciesId === "fullMoon") {
       // Flat, hand-drawn bunny faces stay readable at particle size and feel
       // like cute stickers popping out from behind the moon.
+      const rabbitMaterials: THREE.SpriteMaterial[] = [];
       for (let i = 0; i < 12; i += 1) {
+        if (rabbitMaterials[i % 3]) {
+          const sprite = new THREE.Sprite(rabbitMaterials[i % 3]); sprite.scale.set(1.05, 1.05, 1);
+          const bunny = new THREE.Group(); bunny.add(sprite); bunny.visible = false; bunny.scale.setScalar(0.4); scene.add(bunny);
+          rabbitParticles.push({ object: bunny, born: -Infinity, velocity: new THREE.Vector3() });
+          continue;
+        }
         const canvas = document.createElement("canvas");
         canvas.width = 128; canvas.height = 128;
         const ctx = canvas.getContext("2d");
@@ -359,6 +382,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         }
         const texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace;
         const material = new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: true, depthWrite: false });
+        rabbitMaterials[i % 3] = material;
         const sprite = new THREE.Sprite(material); sprite.scale.set(1.05, 1.05, 1);
         const bunny = new THREE.Group(); bunny.add(sprite); bunny.visible = false; bunny.scale.setScalar(0.4); scene.add(bunny);
         accessoryMaterials.push(material);
@@ -539,18 +563,34 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     // 파츠 스키닝: 앵커 주변 몸 정점들의 변위를 가중 평균해 파츠가
     // 몸 표면에 직접 붙어 하나로 움직인다. 전체 비율만 따라가면 국소
     // 당김에서 몸만 늘어나고 귀·꼬리·발이 떨어져 보인다(실기기 확인).
+    // 달토끼 등 전용 모델은 몸 정점이 많아, 파츠 정점마다 전체 정렬을 하면
+    // 시작할 때 크게 멈춘다. 가까운 위치끼리 캐시를 공유하고, 전체 정렬
+    // 대신 상위 count개만 유지해 초기 계산을 줄인다.
+    const skinWeightsCache = new Map<string, { indices: number[]; weights: number[] }>();
     const skinWeightsFor = (point: THREE.Vector3, count: number, sigma: number) => {
-      const cand: Array<{ v: number; d2: number }> = [];
+      const cacheKey = `${count}:${sigma}:${Math.round(point.x / 0.06)}:${Math.round(point.y / 0.06)}:${Math.round(point.z / 0.06)}`;
+      const cached = skinWeightsCache.get(cacheKey);
+      if (cached) return cached;
+      const picked: Array<{ v: number; d2: number }> = [];
+      let worst = Infinity;
       for (let i = 0; i < build.vertexCount; i += 1) {
         const o = i * 3;
         const d2 = (build.restPositions[o] - point.x) ** 2 + (build.restPositions[o + 1] - point.y) ** 2 + (build.restPositions[o + 2] - point.z) ** 2;
-        cand.push({ v: i, d2 });
+        if (picked.length < count) {
+          picked.push({ v: i, d2 });
+          if (d2 > worst || picked.length === count) worst = Math.max(...picked.map((c) => c.d2));
+        } else if (d2 < worst) {
+          let worstIndex = 0;
+          for (let j = 1; j < picked.length; j += 1) if (picked[j].d2 > picked[worstIndex].d2) worstIndex = j;
+          picked[worstIndex] = { v: i, d2 };
+          worst = Math.max(...picked.map((c) => c.d2));
+        }
       }
-      cand.sort((a, b) => a.d2 - b.d2);
-      const picked = cand.slice(0, count);
       let total = 0;
       const weights = picked.map(({ d2 }) => { const w = Math.exp(-d2 / (2 * sigma * sigma)) + 1e-6; total += w; return w; });
-      return { indices: picked.map((c) => c.v), weights: weights.map((w) => w / total) };
+      const result = { indices: picked.map((c) => c.v), weights: weights.map((w) => w / total) };
+      skinWeightsCache.set(cacheKey, result);
+      return result;
     };
     type SkinWeights = ReturnType<typeof skinWeightsFor>;
     const surfaceAttachments: Array<{ object: THREE.Object3D; vertex: number; lift: number; baseScale: THREE.Vector3; orientationOffset: THREE.Quaternion; restAnchor: THREE.Vector3; restQuaternion: THREE.Quaternion; plush: boolean; skin: SkinWeights | null }> = [];
@@ -649,6 +689,40 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       leaf.scale.set(0.95, 0.95, 0.95);
       leafAnchor.add(leaf);
       attachToSurface(leafAnchor, new THREE.Vector3(0, 1.18, 0.34), 0.08);
+    }
+    if (species.accessory === "sprout") {
+      // 일러스트 감자 싹: 짧은 줄기 위에 잎 두 장. 줄기 밑동은 몸 안에
+      // 묻히게 두고 표면 앵커로 붙여 몸과 하나로 움직인다.
+      const stemGeometry = new THREE.CapsuleGeometry(0.045, 0.34, 6, 12);
+      const stemMaterial = new THREE.MeshPhysicalMaterial({ color: "#5da24a", roughness: 0.45, clearcoat: 0.35, clearcoatRoughness: 0.3 });
+      const sproutLeafShape = new THREE.Shape();
+      sproutLeafShape.moveTo(0, -0.3);
+      sproutLeafShape.bezierCurveTo(-0.3, -0.18, -0.34, 0.16, 0, 0.34);
+      sproutLeafShape.bezierCurveTo(0.34, 0.16, 0.3, -0.18, 0, -0.3);
+      const sproutLeafGeometry = new THREE.ExtrudeGeometry(sproutLeafShape, {
+        depth: 0.07, steps: 1, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.03, bevelSegments: 4
+      });
+      sproutLeafGeometry.center();
+      sproutLeafGeometry.computeVertexNormals();
+      const sproutLeafMaterial = new THREE.MeshPhysicalMaterial({ color: "#7cc24f", roughness: 0.4, clearcoat: 0.42, clearcoatRoughness: 0.24 });
+      accessoryGeometries.push(stemGeometry, sproutLeafGeometry);
+      accessoryMaterials.push(stemMaterial, sproutLeafMaterial);
+      const sproutAnchor = new THREE.Group();
+      const stem = new THREE.Mesh(stemGeometry, stemMaterial);
+      stem.position.set(0, 0.08, 0);
+      stem.rotation.z = 0.08;
+      sproutAnchor.add(stem);
+      const leftLeaf = new THREE.Mesh(sproutLeafGeometry, sproutLeafMaterial);
+      leftLeaf.position.set(-0.3, 0.36, 0.02);
+      leftLeaf.rotation.set(0.15, -0.1, 1.25);
+      leftLeaf.scale.set(0.78, 1.05, 1);
+      sproutAnchor.add(leftLeaf);
+      const rightLeaf = new THREE.Mesh(sproutLeafGeometry, sproutLeafMaterial);
+      rightLeaf.position.set(0.27, 0.42, 0.02);
+      rightLeaf.rotation.set(0.15, 0.1, -1.05);
+      rightLeaf.scale.set(0.72, 0.98, 1);
+      sproutAnchor.add(rightLeaf);
+      attachToSurface(sproutAnchor, new THREE.Vector3(0, 1.02, 0.3), 0.02);
     }
     if (species.accessory === "stick") {
       const stickGeometry = new THREE.CapsuleGeometry(0.17, 0.46, 6, 14);
@@ -1053,17 +1127,22 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       }
       grabs.delete(event.pointerId);
       const releaseNow = event.timeStamp || performance.now();
+      if (pullCycleArmed && grabs.size === 0) {
+        pullCycleArmed = false;
+        onTutorialActionRef.current?.("pullCycle");
+      }
       const remainingGrabCount = grabs.size;
       if (speciesId === "rocket" && remainingGrabCount === 0 && grab) {
         const pull = clamp(grab.smoothedSignedDistance / (BLOB_RADIUS * interaction.pullLimit), 0, 1);
         if (pull > 0.12) {
           const launchDir = new THREE.Vector3(-grab.pullDirLocal.x, -grab.pullDirLocal.y, 0).transformDirection(mesh.matrixWorld).normalize();
           linearVelocity.copy(launchDir).multiplyScalar(BLOB_RADIUS * (2.8 + pull * 4.5));
-          rocketFlameUntil = releaseNow + 980;
+          rocketFlameUntil = releaseNow + (tutorialActiveRef.current ? 2_600 : 980);
           angularVelocity += clamp(-launchDir.x * 2.2, -8, 8);
           soundEngine.play("rocketLaunch", { intensity: 1, speciesId });
           platformBridge.haptic?.("heavy");
           onInteractionMoodRef.current?.("bounce");
+          onTutorialActionRef.current?.("rocketLaunch");
           showSpeechText("화성 갈 끄니까! 🚀", releaseNow, true);
         }
       }
@@ -1237,6 +1316,12 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         }
         if (signedDistance < -BLOB_RADIUS * 0.38) showSpeech("press", now);
         if (signedDistance > BLOB_RADIUS * 0.42) showSpeech("pull", now);
+        // 감자 쭉쭉: 충분히 늘렸다가 되돌아오면 1회로 센다.
+        if (pullAmount > 0.55) pullCycleArmed = true;
+        else if (pullCycleArmed && pullAmount < 0.25) {
+          pullCycleArmed = false;
+          onTutorialActionRef.current?.("pullCycle");
+        }
       } else {
         wasDeepPressed = false;
         for (const grab of activeGrabs) {
@@ -1323,6 +1408,9 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         }
         if (bounced) {
           angularVelocity += clamp(-linearVelocity.x * (isStar ? 2.2 : 1.1), isStar ? -10 : -6, isStar ? 10 : 6);
+          if (Math.max(wallImpact, floorImpact) > BLOB_RADIUS * 0.55) {
+            onTutorialActionRef.current?.("bounce");
+          }
           showSpeech("bounce", now);
           if (floorImpact > BLOB_RADIUS * 0.9) {
             pulseHaptic("rumble", "floor", now, 220, clamp(floorImpact / (BLOB_RADIUS * 4), 0.22, 1));
@@ -1336,7 +1424,15 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         }
       }
 
-      mesh.rotation.z += angularVelocity * dt;
+      const rotationDelta = angularVelocity * dt;
+      mesh.rotation.z += rotationDelta;
+      if (isCloud && Math.abs(rotationDelta) > 0) {
+        spinReportAccum += Math.abs(rotationDelta);
+        if (spinReportAccum >= 0.3) {
+          onTutorialActionRef.current?.("spinRadians", spinReportAccum);
+          spinReportAccum = 0;
+        }
+      }
       if ((isCloud || isStar) && Math.abs(angularVelocity) >= 10.5) {
         soundEngine.playWind(clamp((Math.abs(angularVelocity) - 8) / 10, 0.45, 1));
       }
