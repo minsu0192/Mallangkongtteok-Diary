@@ -2609,32 +2609,56 @@ button:focus-visible { outline: 3px solid #4a90d9; outline-offset: 2px; }
   opacity: 0.94;
 }
 .tutorial-gesture svg { width: 100%; height: 100%; overflow: visible; }
-.gesture-arrow { fill: none; stroke: #e76f51; stroke-width: 7; stroke-linecap: round; stroke-dasharray: 2 14; }
-.gesture-finger rect, .gesture-finger circle {
-  fill: #ffd9b8; stroke: #8a5a3b; stroke-width: 3.5;
+/* 화살표는 점선이 슈루룩 흐르듯 움직인다 */
+.gesture-arrow {
+  fill: none; stroke: #e76f51; stroke-width: 7; stroke-linecap: round;
+  stroke-dasharray: 15 12;
+  animation: gesture-arrow-flow 0.65s linear infinite;
 }
+@keyframes gesture-arrow-flow { to { stroke-dashoffset: -54; } }
+.gesture-bounce-arrow.delay, .gesture-pull-arrow.back { animation-delay: 0.32s; opacity: 0.55; }
+/* 눌러야 할 자리의 점선 동그라미: 작아졌다 커졌다 */
+.gesture-touch-ring {
+  fill: rgba(231, 111, 81, 0.10); stroke: #e76f51; stroke-width: 4;
+  stroke-dasharray: 6 7; stroke-linecap: round;
+  transform-box: fill-box; transform-origin: center;
+  animation: gesture-touch-pulse 1.05s ease-in-out infinite;
+}
+@keyframes gesture-touch-pulse {
+  0%, 100% { transform: scale(0.72) rotate(0deg); opacity: 0.95; }
+  50% { transform: scale(1.18) rotate(24deg); opacity: 0.65; }
+}
+.gesture-touch-dot { fill: rgba(231, 111, 81, 0.55); }
+/* 엄지: 짧고 두툼하게, 큰 손톱, 대각선 배치 */
+.gesture-thumb-body {
+  fill: rgba(255, 222, 196, 0.52); stroke: rgba(176, 116, 78, 0.8);
+  stroke-width: 3.5; stroke-linejoin: round; stroke-dasharray: 8 6; stroke-linecap: round;
+}
+.gesture-thumb-shade { fill: rgba(214, 144, 96, 0.18); }
+.gesture-thumb-nail { fill: rgba(255, 243, 230, 0.65); stroke: rgba(201, 141, 95, 0.7); stroke-width: 2.4; }
+.gesture-thumb-nail-shine { fill: rgba(255, 255, 255, 0.6); }
+.gesture-thumb-crease { fill: none; stroke: rgba(176, 116, 78, 0.45); stroke-width: 2.6; stroke-linecap: round; }
 .gesture-spin { transform-origin: 90px 90px; animation: gesture-spin 2.6s linear infinite; }
 @keyframes gesture-spin { to { transform: rotate(360deg); } }
 .gesture-finger-bounce { animation: gesture-finger-bounce 1.5s ease-in-out infinite; }
 @keyframes gesture-finger-bounce {
-  0%, 100% { transform: translate(42px, 104px); }
-  45% { transform: translate(88px, 38px); }
-  70% { transform: translate(132px, 104px); }
+  0%, 100% { transform: translate(42px, 128px); }
+  45% { transform: translate(90px, 42px); }
+  70% { transform: translate(138px, 128px); }
 }
 .gesture-finger-pull { animation: gesture-finger-pull 1.6s ease-in-out infinite; }
 @keyframes gesture-finger-pull {
-  0%, 100% { transform: translate(52px, 58px); }
-  55% { transform: translate(138px, 58px); }
+  0%, 100% { transform: translate(52px, 82px); }
+  55% { transform: translate(140px, 82px); }
 }
 .gesture-finger-rocket { animation: gesture-finger-rocket 1.9s ease-in-out infinite; }
 @keyframes gesture-finger-rocket {
-  0%, 100% { transform: translate(66px, 18px); opacity: 1; }
-  55% { transform: translate(66px, 96px); opacity: 1; }
-  72% { transform: translate(66px, 96px); opacity: 0.25; }
+  0%, 100% { transform: translate(66px, 34px); opacity: 1; }
+  55% { transform: translate(66px, 116px); opacity: 1; }
+  72% { transform: translate(66px, 116px); opacity: 0.25; }
 }
-.gesture-rocket-up { stroke-dasharray: 10 10; }
 @media (prefers-reduced-motion: reduce) {
-  .gesture-spin, .gesture-finger-bounce, .gesture-finger-pull, .gesture-finger-rocket, .tour-highlight { animation: none; }
+  .gesture-spin, .gesture-finger-bounce, .gesture-finger-pull, .gesture-finger-rocket, .gesture-arrow, .gesture-touch-ring, .tour-highlight { animation: none; }
 }
 
 /* 설정 details 화살표(▶)가 카드 밖으로 튀어나가지 않게 안쪽으로 들인다 */

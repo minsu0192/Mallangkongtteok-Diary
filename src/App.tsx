@@ -168,6 +168,24 @@ function readStoredActiveSpecies(): MalangSpeciesId {
   return owned[0] ?? DEFAULT_SPECIES_ID;
 }
 
+// 튜토리얼 제스처 가이드: 엄지 모양(짧고 두툼, 큰 손톱)을 대각선으로 놓고,
+// 눌러야 할 자리에 점선 동그라미가 작아졌다 커졌다 하며 알려준다.
+function GestureThumb({ x = 0, y = 0, angle = -34, className = "" }: { x?: number; y?: number; angle?: number; className?: string }) {
+  return (
+    <g className={className} transform={`translate(${x} ${y})`}>
+      <circle className="gesture-touch-ring" cx="0" cy="0" r="25" />
+      <circle className="gesture-touch-dot" cx="0" cy="0" r="7" />
+      <g className="gesture-thumb" transform={`rotate(${angle})`}>
+        <path className="gesture-thumb-body" d="M -22 52 C -24 30 -21 13 -12 6 C -5 1 7 1 13 7 C 21 14 23 30 21 52 C 20 61 12 66 0 66 C -12 66 -21 61 -22 52 Z" />
+        <path className="gesture-thumb-shade" d="M 13 8 C 20 15 22 30 20 50 C 19 58 14 63 7 65 C 13 46 14 26 13 8 Z" />
+        <ellipse className="gesture-thumb-nail" cx="0" cy="15" rx="11" ry="12" />
+        <ellipse className="gesture-thumb-nail-shine" cx="-3.5" cy="10.5" rx="3.4" ry="4.6" />
+        <path className="gesture-thumb-crease" d="M -15 40 Q 0 47 15 40" />
+      </g>
+    </g>
+  );
+}
+
 export default function App() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [activeSection, setActiveSection] = useState<MenuSection | null>(null);
@@ -896,29 +914,29 @@ export default function App() {
             {tutorialSpeciesId === "cloud" && (
               <g className="gesture-spin">
                 <path className="gesture-arrow" d="M 90 22 A 68 68 0 1 1 30 118" markerEnd="url(#tutorial-arrow-head)" />
-                <g className="gesture-finger" transform="translate(90 6)"><rect x="-11" y="0" width="22" height="48" rx="11" /><circle cx="0" cy="8" r="11" /></g>
-                <g className="gesture-finger" transform="translate(90 126)"><rect x="-11" y="0" width="22" height="48" rx="11" /><circle cx="0" cy="8" r="11" /></g>
+                <GestureThumb x={90} y={22} />
+                <GestureThumb x={90} y={158} angle={146} />
               </g>
             )}
             {tutorialSpeciesId === "beachBall" && (
               <g>
                 <path className="gesture-arrow gesture-bounce-arrow" d="M 42 128 Q 90 28 138 128" markerEnd="url(#tutorial-arrow-head)" />
                 <path className="gesture-arrow gesture-bounce-arrow delay" d="M 138 128 Q 90 58 42 128" markerEnd="url(#tutorial-arrow-head)" />
-                <g className="gesture-finger gesture-finger-bounce" transform="translate(42 104)"><rect x="-11" y="0" width="22" height="48" rx="11" /><circle cx="0" cy="8" r="11" /></g>
+                <GestureThumb className="gesture-finger-bounce" />
               </g>
             )}
             {tutorialSpeciesId === "potato" && (
               <g>
                 <path className="gesture-arrow gesture-pull-arrow" d="M 52 82 L 142 82" markerEnd="url(#tutorial-arrow-head)" />
                 <path className="gesture-arrow gesture-pull-arrow back" d="M 128 112 L 58 112" markerEnd="url(#tutorial-arrow-head)" />
-                <g className="gesture-finger gesture-finger-pull" transform="translate(52 58)"><rect x="-11" y="0" width="22" height="48" rx="11" /><circle cx="0" cy="8" r="11" /></g>
+                <GestureThumb className="gesture-finger-pull" />
               </g>
             )}
             {tutorialSpeciesId === "rocket" && (
               <g>
                 <path className="gesture-arrow gesture-rocket-down" d="M 66 34 L 66 118" markerEnd="url(#tutorial-arrow-head)" />
                 <path className="gesture-arrow gesture-rocket-up" d="M 122 132 L 122 34" markerEnd="url(#tutorial-arrow-head)" />
-                <g className="gesture-finger gesture-finger-rocket" transform="translate(66 18)"><rect x="-11" y="0" width="22" height="48" rx="11" /><circle cx="0" cy="8" r="11" /></g>
+                <GestureThumb className="gesture-finger-rocket" />
               </g>
             )}
           </svg>
