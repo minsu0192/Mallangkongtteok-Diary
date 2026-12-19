@@ -244,7 +244,9 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     const build = dedicated ? dedicated.body : buildMalangGeometry(BLOB_RADIUS, ICOSAHEDRON_DETAIL, species.geometryColors, species.geometryShape);
     const baseColors = Float32Array.from(build.geometry.attributes.color.array as Float32Array);
 
-    const faceTexture = new MalangFaceTexture(species.facePalette);
+    // 전용 모델(bunny/bear/cat)은 얼굴을 3D 파츠로 그리므로 얼굴 텍스처를
+    // 아예 만들지 않는다. 512 캔버스 생성과 매 프레임 재드로우가 낭비였다.
+    const faceTexture = dedicated ? null : new MalangFaceTexture(species.facePalette);
     const material = new THREE.MeshPhysicalMaterial({
       vertexColors: true,
       roughness: speciesId === "star" ? 0.62 : isWaterMochi ? 0.08 : isCloud ? 0.68 : speciesId === "beachBall" ? 0.28 : (speciesId === "fullMoon" || speciesId === "chocolateIceCream" || speciesId === "donut") ? 0.58 : 0.46,
@@ -261,7 +263,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       sheen: speciesId === "star" ? 0.25 : 0,
       sheenColor: new THREE.Color("#ffe066"),
       sheenRoughness: 0.85,
-      map: dedicated ? undefined : faceTexture.texture,
+      map: faceTexture?.texture,
       side: THREE.DoubleSide
     });
     material.onBeforeCompile = (shader) => {
@@ -563,29 +565,101 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     // 파츠 스키닝: 앵커 주변 몸 정점들의 변위를 가중 평균해 파츠가
     // 몸 표면에 직접 붙어 하나로 움직인다. 전체 비율만 따라가면 국소
     // 당김에서 몸만 늘어나고 귀·꼬리·발이 떨어져 보인다(실기기 확인).
-    // 달토끼 등 전용 모델은 몸 정점이 많아, 파츠 정점마다 전체 정렬을 하면
-    // 시작할 때 크게 멈춘다. 가까운 위치끼리 캐시를 공유하고, 전체 정렬
-    // 대신 상위 count개만 유지해 초기 계산을 줄인다.
+    // 전용 모델은 몸 정점이 8천 개가 넘어, 캐시 미스마다 전체를 스캔하면
+    // 달토끼·야옹이 시작 때 크게 멈춘다. 몸 정점을 공간 격자에 넣어 두고
+    // 가까운 셀부터 넓혀 가며 찾는다. 탐색한 박스 밖 정점은 박스 경계까지의
+    // 거리보다 가까울 수 없으므로, 그 거리보다 가까운 count개를 확보하면
+    // 전체 스캔과 같은 최근접 집합이 보장된다(동거리 타이만 순서가 다를 수 있음).
+    const SKIN_CELL_SIZE = 0.14;
+    let skinGrid: { minX: number; minY: number; minZ: number; dimX: number; dimY: number; dimZ: number; buckets: Map<number, number[]> } | null = null;
+    const buildSkinGrid = () => {
+      let minX = Infinity, minY = Infinity, minZ = Infinity;
+      let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+      for (let i = 0; i < build.vertexCount; i += 1) {
+        const o = i * 3;
+        const x = build.restPositions[o], y = build.restPositions[o + 1], z = build.restPositions[o + 2];
+        if (x < minX) minX = x; if (x > maxX) maxX = x;
+        if (y < minY) minY = y; if (y > maxY) maxY = y;
+        if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
+      }
+      const dimX = Math.floor((maxX - minX) / SKIN_CELL_SIZE) + 1;
+      const dimY = Math.floor((maxY - minY) / SKIN_CELL_SIZE) + 1;
+      const dimZ = Math.floor((maxZ - minZ) / SKIN_CELL_SIZE) + 1;
+      const buckets = new Map<number, number[]>();
+      for (let i = 0; i < build.vertexCount; i += 1) {
+        const o = i * 3;
+        const cx = Math.floor((build.restPositions[o] - minX) / SKIN_CELL_SIZE);
+        const cy = Math.floor((build.restPositions[o + 1] - minY) / SKIN_CELL_SIZE);
+        const cz = Math.floor((build.restPositions[o + 2] - minZ) / SKIN_CELL_SIZE);
+        const key = (cx * dimY + cy) * dimZ + cz;
+        const bucket = buckets.get(key);
+        if (bucket) bucket.push(i); else buckets.set(key, [i]);
+      }
+      skinGrid = { minX, minY, minZ, dimX, dimY, dimZ, buckets };
+      return skinGrid;
+    };
+    const nearestBodyVertices = (point: THREE.Vector3, count: number) => {
+      const grid = skinGrid ?? buildSkinGrid();
+      const picked: Array<{ v: number; d2: number }> = [];
+      let worst = -Infinity;
+      let worstIndex = -1;
+      const consider = (i: number) => {
+        const o = i * 3;
+        const dx = build.restPositions[o] - point.x;
+        const dy = build.restPositions[o + 1] - point.y;
+        const dz = build.restPositions[o + 2] - point.z;
+        const d2 = dx * dx + dy * dy + dz * dz;
+        if (picked.length < count) {
+          picked.push({ v: i, d2 });
+          if (d2 > worst) { worst = d2; worstIndex = picked.length - 1; }
+        } else if (d2 < worst) {
+          picked[worstIndex] = { v: i, d2 };
+          worst = -Infinity;
+          for (let j = 0; j < picked.length; j += 1) {
+            if (picked[j].d2 > worst) { worst = picked[j].d2; worstIndex = j; }
+          }
+        }
+      };
+      const pcx = Math.floor((point.x - grid.minX) / SKIN_CELL_SIZE);
+      const pcy = Math.floor((point.y - grid.minY) / SKIN_CELL_SIZE);
+      const pcz = Math.floor((point.z - grid.minZ) / SKIN_CELL_SIZE);
+      // 격자 전체를 덮는 데 필요한 최대 링. 그 전에 보통 종료 조건에 걸린다.
+      const maxRing = Math.max(pcx, grid.dimX - 1 - pcx, pcy, grid.dimY - 1 - pcy, pcz, grid.dimZ - 1 - pcz);
+      for (let ring = 0; ring <= maxRing; ring += 1) {
+        for (let dx = -ring; dx <= ring; dx += 1) {
+          for (let dy = -ring; dy <= ring; dy += 1) {
+            for (let dz = -ring; dz <= ring; dz += 1) {
+              if (Math.max(Math.abs(dx), Math.abs(dy), Math.abs(dz)) !== ring) continue;
+              const cx = pcx + dx, cy = pcy + dy, cz = pcz + dz;
+              if (cx < 0 || cy < 0 || cz < 0 || cx >= grid.dimX || cy >= grid.dimY || cz >= grid.dimZ) continue;
+              const bucket = grid.buckets.get((cx * grid.dimY + cy) * grid.dimZ + cz);
+              if (!bucket) continue;
+              for (const i of bucket) consider(i);
+            }
+          }
+        }
+        if (picked.length >= count) {
+          // 탐색한 박스 밖으로 나가려면 최소 이만큼은 이동해야 한다.
+          const escape = Math.min(
+            point.x - (grid.minX + (pcx - ring) * SKIN_CELL_SIZE),
+            grid.minX + (pcx + ring + 1) * SKIN_CELL_SIZE - point.x,
+            point.y - (grid.minY + (pcy - ring) * SKIN_CELL_SIZE),
+            grid.minY + (pcy + ring + 1) * SKIN_CELL_SIZE - point.y,
+            point.z - (grid.minZ + (pcz - ring) * SKIN_CELL_SIZE),
+            grid.minZ + (pcz + ring + 1) * SKIN_CELL_SIZE - point.z
+          );
+          if (worst < escape * escape) break;
+        }
+        if (picked.length >= build.vertexCount) break;
+      }
+      return picked;
+    };
     const skinWeightsCache = new Map<string, { indices: number[]; weights: number[] }>();
     const skinWeightsFor = (point: THREE.Vector3, count: number, sigma: number) => {
       const cacheKey = `${count}:${sigma}:${Math.round(point.x / 0.06)}:${Math.round(point.y / 0.06)}:${Math.round(point.z / 0.06)}`;
       const cached = skinWeightsCache.get(cacheKey);
       if (cached) return cached;
-      const picked: Array<{ v: number; d2: number }> = [];
-      let worst = Infinity;
-      for (let i = 0; i < build.vertexCount; i += 1) {
-        const o = i * 3;
-        const d2 = (build.restPositions[o] - point.x) ** 2 + (build.restPositions[o + 1] - point.y) ** 2 + (build.restPositions[o + 2] - point.z) ** 2;
-        if (picked.length < count) {
-          picked.push({ v: i, d2 });
-          if (d2 > worst || picked.length === count) worst = Math.max(...picked.map((c) => c.d2));
-        } else if (d2 < worst) {
-          let worstIndex = 0;
-          for (let j = 1; j < picked.length; j += 1) if (picked[j].d2 > picked[worstIndex].d2) worstIndex = j;
-          picked[worstIndex] = { v: i, d2 };
-          worst = Math.max(...picked.map((c) => c.d2));
-        }
-      }
+      const picked = nearestBodyVertices(point, count);
       let total = 0;
       const weights = picked.map(({ d2 }) => { const w = Math.exp(-d2 / (2 * sigma * sigma)) + 1e-6; total += w; return w; });
       const result = { indices: picked.map((c) => c.v), weights: weights.map((w) => w / total) };
@@ -596,13 +670,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     const surfaceAttachments: Array<{ object: THREE.Object3D; vertex: number; lift: number; baseScale: THREE.Vector3; orientationOffset: THREE.Quaternion; restAnchor: THREE.Vector3; restQuaternion: THREE.Quaternion; plush: boolean; skin: SkinWeights | null }> = [];
     const plushAnchorObjects = new Set<THREE.Object3D>(plushParts ? plushParts.anchors.map((part) => part.object) : []);
     const attachToSurface = (object: THREE.Object3D, anchor: THREE.Vector3, lift: number) => {
-      let closest = 0;
-      let closestDistance = Infinity;
-      for (let i = 0; i < build.vertexCount; i += 1) {
-        const offset = i * 3;
-        const distance = (build.restPositions[offset] - anchor.x) ** 2 + (build.restPositions[offset + 1] - anchor.y) ** 2 + (build.restPositions[offset + 2] - anchor.z) ** 2;
-        if (distance < closestDistance) { closest = i; closestDistance = distance; }
-      }
+      const closest = nearestBodyVertices(anchor, 1)[0]?.v ?? 0;
       const restNormal = new THREE.Vector3(build.restPositions[closest * 3], build.restPositions[closest * 3 + 1], build.restPositions[closest * 3 + 2]).normalize();
       const restSurfaceOrientation = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), restNormal);
       const orientationOffset = restSurfaceOrientation.clone().invert().multiply(object.quaternion);
@@ -1768,8 +1836,9 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         }
       }
       dedicated?.setExpression(clamp(maxPress - 0.3, 0, 1), clamp(stretchPull - 0.5, 0, 1));
-      faceTexture.update({
-        pressMood: speciesId === "fullMoon" ? 0.2 + (Math.sin(now / 900) + 1) * 0.32 : clamp(maxPress - 0.45, 0, 1),
+      // 전용 모델은 faceTexture가 없어 유휴 상태에서도 캔버스를 다시 그리지 않는다.
+      faceTexture?.update({
+        pressMood: clamp(maxPress - 0.45, 0, 1),
         activeStretch,
         strain: clamp(stretchPull - 0.6, 0, 1.6),
         hideMouth: speciesId === "custard" && (activeGrabs.length > 0 || custardSqueezeStrength > 0.025 || custardFlow > 0.008)
@@ -1859,7 +1928,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       canvas.removeEventListener("dragstart", preventDefaultGesture);
       if (frameHandle !== null) cancelAnimationFrame(frameHandle);
       if (speechTimer !== null) window.clearTimeout(speechTimer);
-      faceTexture.dispose();
+      faceTexture?.dispose();
       build.geometry.dispose();
       material.dispose();
       accessoryGeometries.forEach((geometry) => geometry.dispose());
