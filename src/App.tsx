@@ -119,7 +119,7 @@ const shopItems: ShopItem[] = [
 const STAR_SHOP_ITEM: ShopItem = { mbti: "히든", trait: "소원", name: "별말랑이", description: "시즌1 최종 보상. 별사탕 100개를 모아 소원이 이뤄진 날 찾아온 히든 친구예요.", speciesId: "star" };
 
 const TUTORIAL_MISSIONS: Record<string, { title: string; guide: string; target: number; unit: string }> = {
-  cloud: { title: "구름 피젯스피너", guide: "두 손가락으로 빙글빙글, 3바퀴 돌려보세요", target: 3, unit: "바퀴" },
+  cloud: { title: "구름 피젯스피너", guide: "오른엄지는 위에서 아래로, 왼엄지는 아래에서 위로 밀고 붙잡아보세요", target: 3, unit: "바퀴" },
   beachBall: { title: "비치볼 통통 튕기기", guide: "당겼다 놓아 탱탱 5번 튕겨보세요", target: 5, unit: "번 튕김" },
   potato: { title: "감자 쭉쭉 늘리기", guide: "잡고 쭉 늘렸다 놓기를 3번 해보세요", target: 3, unit: "번 늘리기" },
   rocket: { title: "로켓 발사하기", guide: "아래로 당겼다 놓아 발사해보세요", target: 1, unit: "발사" },
@@ -168,19 +168,20 @@ function readStoredActiveSpecies(): MalangSpeciesId {
   return owned[0] ?? DEFAULT_SPECIES_ID;
 }
 
-// 튜토리얼 제스처 가이드: 엄지 모양(짧고 두툼, 큰 손톱)을 대각선으로 놓고,
-// 눌러야 할 자리에 점선 동그라미가 작아졌다 커졌다 하며 알려준다.
-function GestureThumb({ x = 0, y = 0, angle = -34, className = "" }: { x?: number; y?: number; angle?: number; className?: string }) {
+// 튜토리얼 제스처 가이드: 폰을 잡은 손의 엄지처럼 크고 두툼하게, 손톱도 크게.
+// 반투명 채움 + 점선 윤곽으로 부드럽게 보이고, 눌러야 할 자리의 점선
+// 동그라미가 작아졌다 커졌다 하며 알려준다.
+function GestureThumb({ x = 0, y = 0, angle = -32, className = "" }: { x?: number; y?: number; angle?: number; className?: string }) {
   return (
     <g className={className} transform={`translate(${x} ${y})`}>
-      <circle className="gesture-touch-ring" cx="0" cy="0" r="25" />
-      <circle className="gesture-touch-dot" cx="0" cy="0" r="7" />
+      <circle className="gesture-touch-ring" cx="0" cy="0" r="38" />
+      <circle className="gesture-touch-dot" cx="0" cy="0" r="8" />
       <g className="gesture-thumb" transform={`rotate(${angle})`}>
-        <path className="gesture-thumb-body" d="M -22 52 C -24 30 -21 13 -12 6 C -5 1 7 1 13 7 C 21 14 23 30 21 52 C 20 61 12 66 0 66 C -12 66 -21 61 -22 52 Z" />
-        <path className="gesture-thumb-shade" d="M 13 8 C 20 15 22 30 20 50 C 19 58 14 63 7 65 C 13 46 14 26 13 8 Z" />
-        <ellipse className="gesture-thumb-nail" cx="0" cy="15" rx="11" ry="12" />
-        <ellipse className="gesture-thumb-nail-shine" cx="-3.5" cy="10.5" rx="3.4" ry="4.6" />
-        <path className="gesture-thumb-crease" d="M -15 40 Q 0 47 15 40" />
+        <path className="gesture-thumb-body" d="M -37 74 C -41 46 -38 18 -20 5 C -8 -4 14 -4 24 7 C 37 20 40 46 36 74 C 34 88 18 96 0 96 C -20 96 -35 88 -37 74 Z" />
+        <path className="gesture-thumb-shade" d="M 24 8 C 36 21 39 46 35 72 C 33 84 25 92 13 95 C 21 66 23 36 24 8 Z" />
+        <ellipse className="gesture-thumb-nail" cx="1" cy="26" rx="21" ry="24" />
+        <ellipse className="gesture-thumb-nail-shine" cx="-6" cy="16" rx="6.5" ry="9" />
+        <path className="gesture-thumb-crease" d="M -25 60 Q 0 70 25 60" />
       </g>
     </g>
   );
@@ -912,10 +913,11 @@ export default function App() {
               </marker>
             </defs>
             {tutorialSpeciesId === "cloud" && (
-              <g className="gesture-spin">
-                <path className="gesture-arrow" d="M 90 22 A 68 68 0 1 1 30 118" markerEnd="url(#tutorial-arrow-head)" />
-                <GestureThumb x={90} y={22} />
-                <GestureThumb x={90} y={158} angle={146} />
+              <g>
+                <path className="gesture-arrow" d="M 90 16 A 74 74 0 1 1 24 122" markerEnd="url(#tutorial-arrow-head)" />
+                {/* 폰을 잡은 양손 엄지: 왼엄지는 왼쪽에서 위로, 오른엄지는 오른쪽에서 아래로 밀어 돌린다 */}
+                <GestureThumb className="gesture-thumb-left-spin" angle={32} />
+                <GestureThumb className="gesture-thumb-right-spin" angle={-32} />
               </g>
             )}
             {tutorialSpeciesId === "beachBall" && (
@@ -1043,7 +1045,7 @@ export default function App() {
                 <span>☝️ <b>꾹 누르기</b></span>
                 <span>↕️ <b>잡고 늘이기</b></span>
                 <span>💨 <b>당겼다 놓아 튕기기</b></span>
-                <span>🔄 <b>두 손가락으로 돌리기</b></span>
+                <span>🔄 <b>양손 엄지로 돌리기</b></span>
               </div>
             </div>
             <div className="update-notice-actions">

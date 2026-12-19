@@ -2629,17 +2629,31 @@ button:focus-visible { outline: 3px solid #4a90d9; outline-offset: 2px; }
   50% { transform: scale(1.18) rotate(24deg); opacity: 0.65; }
 }
 .gesture-touch-dot { fill: rgba(231, 111, 81, 0.55); }
-/* 엄지: 짧고 두툼하게, 큰 손톱, 대각선 배치 */
+/* 엄지: 폰 잡은 손처럼 크고 두툼하게, 손톱도 크게, 대각선 배치 */
 .gesture-thumb-body {
-  fill: rgba(255, 222, 196, 0.52); stroke: rgba(176, 116, 78, 0.8);
-  stroke-width: 3.5; stroke-linejoin: round; stroke-dasharray: 8 6; stroke-linecap: round;
+  fill: rgba(255, 219, 190, 0.62); stroke: rgba(168, 108, 70, 0.9);
+  stroke-width: 4.5; stroke-linejoin: round; stroke-dasharray: 9 7; stroke-linecap: round;
 }
 .gesture-thumb-shade { fill: rgba(214, 144, 96, 0.18); }
-.gesture-thumb-nail { fill: rgba(255, 243, 230, 0.65); stroke: rgba(201, 141, 95, 0.7); stroke-width: 2.4; }
-.gesture-thumb-nail-shine { fill: rgba(255, 255, 255, 0.6); }
-.gesture-thumb-crease { fill: none; stroke: rgba(176, 116, 78, 0.45); stroke-width: 2.6; stroke-linecap: round; }
-.gesture-spin { transform-origin: 90px 90px; animation: gesture-spin 2.6s linear infinite; }
-@keyframes gesture-spin { to { transform: rotate(360deg); } }
+.gesture-thumb-nail { fill: rgba(255, 240, 224, 0.85); stroke: rgba(190, 128, 84, 0.85); stroke-width: 3.4; }
+.gesture-thumb-nail-shine { fill: rgba(255, 255, 255, 0.65); }
+.gesture-thumb-crease { fill: none; stroke: rgba(176, 116, 78, 0.45); stroke-width: 3.4; stroke-linecap: round; }
+/* 구름: 오른엄지는 위에서 아래로 당기고 왼엄지는 아래에서 위로 올려
+   빠르게 돌린 뒤, 그대로 붙잡고 있으면 피젯처럼 계속 돈다 */
+.gesture-thumb-left-spin { animation: gesture-thumb-left-spin 2.6s ease-in-out infinite; }
+@keyframes gesture-thumb-left-spin {
+  0% { transform: translate(34px, 130px); opacity: 0; }
+  14% { opacity: 1; }
+  42%, 80% { transform: translate(26px, 54px); opacity: 1; }
+  94%, 100% { transform: translate(26px, 54px); opacity: 0; }
+}
+.gesture-thumb-right-spin { animation: gesture-thumb-right-spin 2.6s ease-in-out infinite; }
+@keyframes gesture-thumb-right-spin {
+  0% { transform: translate(146px, 50px); opacity: 0; }
+  14% { opacity: 1; }
+  42%, 80% { transform: translate(154px, 126px); opacity: 1; }
+  94%, 100% { transform: translate(154px, 126px); opacity: 0; }
+}
 .gesture-finger-bounce { animation: gesture-finger-bounce 1.5s ease-in-out infinite; }
 @keyframes gesture-finger-bounce {
   0%, 100% { transform: translate(42px, 128px); }
@@ -2658,7 +2672,9 @@ button:focus-visible { outline: 3px solid #4a90d9; outline-offset: 2px; }
   72% { transform: translate(66px, 116px); opacity: 0.25; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .gesture-spin, .gesture-finger-bounce, .gesture-finger-pull, .gesture-finger-rocket, .gesture-arrow, .gesture-touch-ring, .tour-highlight { animation: none; }
+  .gesture-thumb-left-spin, .gesture-thumb-right-spin, .gesture-finger-bounce, .gesture-finger-pull, .gesture-finger-rocket, .gesture-arrow, .gesture-touch-ring, .tour-highlight { animation: none; }
+  .gesture-thumb-left-spin { transform: translate(30px, 92px); }
+  .gesture-thumb-right-spin { transform: translate(150px, 88px); }
 }
 
 /* 설정 details 화살표(▶)가 카드 밖으로 튀어나가지 않게 안쪽으로 들인다 */

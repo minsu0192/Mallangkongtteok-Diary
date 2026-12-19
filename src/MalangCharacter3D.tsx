@@ -1436,6 +1436,10 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       if ((isCloud || isStar) && Math.abs(angularVelocity) >= 10.5) {
         soundEngine.playWind(clamp((Math.abs(angularVelocity) - 8) / 10, 0.45, 1));
       }
+      // 양손 엄지로 세게 밀면 피젯처럼 빠르게 돌되, 화면이 스트로브처럼
+      // 깜빡일 만큼 폭주하지 않게 상한을 둔다. 붙잡고 있는 동안에도
+      // 각속도가 천천히 줄어들며 계속 돈다.
+      angularVelocity = clamp(angularVelocity, -30, 30);
       angularVelocity *= Math.pow(isCloud || isStar ? 0.993 : speciesId === "greenApple" ? 0.99 : 0.972, dt * 60);
       if (Math.abs(angularVelocity) < 0.002) angularVelocity = 0;
 
