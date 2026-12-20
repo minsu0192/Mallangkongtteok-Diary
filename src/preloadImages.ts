@@ -1,42 +1,22 @@
 const preloaded = new Set<string>();
 
 /**
- * Decode small preview images one at a time while the app is idle.
- * Staggering avoids turning the warm-up itself into a long task, and the
- * decoded data URIs are then ready when a sheet opens.
+ * Decode all small preview images right away, in parallel.
+ *
+ * The previous version decoded one image per idle callback. While the
+ * WebGL scene keeps the main thread busy, idle callbacks can be delayed
+ * until their timeout, so warming 17 species + 22 background thumbnails
+ * took tens of seconds and locked silhouettes stayed blank when the
+ * sheet was opened. These previews are only a few KB each and decode
+ * off the main thread, so decoding them all at once is cheap.
  */
 export function preloadImagesWhenIdle(sources: string[]) {
   if (typeof window === "undefined") return;
-  const queue = sources.filter((src) => src && !preloaded.has(src));
-  queue.forEach((src) => preloaded.add(src));
-  if (queue.length === 0) return;
-
-  const idleWindow = window as Window & {
-    requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number;
-  };
-  const schedule = (callback: () => void) => {
-    if (idleWindow.requestIdleCallback) {
-      idleWindow.requestIdleCallback(callback, { timeout: 1500 });
-    } else {
-      window.setTimeout(callback, 50);
-    }
-  };
-
-  const next = () => {
-    const src = queue.shift();
-    if (!src) return;
+  for (const src of sources) {
+    if (!src || preloaded.has(src)) continue;
+    preloaded.add(src);
     const image = new Image();
-    image.decoding = "async";
     image.src = src;
-    const done = () => schedule(next);
-    if (image.decode) {
-      void image.decode().then(done, done);
-    } else {
-      image.onload = done;
-      image.onerror = done;
-    }
-  };
-
-  // Let the first scene and character settle before warming previews.
-  window.setTimeout(() => schedule(next), 800);
+    void image.decode?.().catch(() => undefined);
+  }
 }

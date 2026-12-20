@@ -298,6 +298,19 @@ export function useMalangProgress() {
     return true;
   }, [grantTutorialSpecies]);
 
+  // 보너스 선택 탈출구: 후보를 이미 다 보유했거나 저장값이 어긋난 상태에서도
+  // 닫기 버튼 없는 화면에 갇히지 않게 한다. 보너스를 포기하는 선택이므로
+  // 별사탕·캐릭터는 지급하지 않고 안내 구간으로 넘어간다.
+  const skipTutorialBonus = useCallback(() => {
+    const current = tutorialRef.current;
+    if (current.done || current.step < TUTORIAL_SPECIES.length) return;
+    const next: TutorialState = { step: TUTORIAL_SPECIES.length, bonusSpeciesId: current.bonusSpeciesId, done: true, guideSeen: false, tourStep: 0 };
+    saveTutorialState(next);
+    tutorialRef.current = next;
+    setTutorial(next);
+    setTutorialIntro(null);
+  }, []);
+
   const dismissTutorialIntro = useCallback(() => setTutorialIntro(null), []);
   // UI 투어: 눌러야 할 곳을 네모 표시로 안내하며 한 단계씩 진행한다.
   const advanceTutorialTour = useCallback((toStep: number) => {
@@ -378,7 +391,12 @@ export function useMalangProgress() {
     return { unlocked: false, trialStarted: true };
   }, [applyGain, currentDailyState, updateStarCandy]);
 
-  const refreshRental = useCallback(() => { setRental(getActiveRental()); }, []);
+  const refreshRental = useCallback(() => {
+    const next = getActiveRental();
+    // 같은 체험이면 객체를 갈아끼우지 않는다. 매초 새 객체가 되면
+    // 타이머 이펙트와 전체 앱이 불필요하게 다시 돈다.
+    setRental((prev) => (prev?.speciesId === next?.speciesId && prev?.expiresAt === next?.expiresAt ? prev : next));
+  }, []);
   const dismissUnlockAnnouncement = useCallback(() => { setUnlockQueue((q) => q.slice(1)); }, []);
   const dismissMissionToast = useCallback(() => { setCompletedMissionTitles([]); }, []);
   const dismissStarToast = useCallback(() => { setStarToast(null); }, []);
@@ -410,6 +428,7 @@ export function useMalangProgress() {
     skipTutorialMissions,
     startTutorialReplay,
     chooseTutorialBonus,
+    skipTutorialBonus,
     dismissTutorialIntro,
     dismissTutorialGuide,
     advanceTutorialTour,

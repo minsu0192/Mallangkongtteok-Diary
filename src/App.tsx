@@ -121,7 +121,7 @@ const TUTORIAL_MISSIONS: Record<string, { title: string; guide: string; target: 
   cloud: { title: "구름 피젯스피너", guide: "양손 엄지를 위아래로 번갈아 밀어 돌려보세요", target: 3, unit: "바퀴" },
   beachBall: { title: "비치볼 옆으로 당기기", guide: "옆으로 쭉 당겼다 놓아 퉁퉁 튕겨보세요", target: 5, unit: "번 옆으로 당기기" },
   potato: { title: "감자 쭉쭉 늘리기", guide: "양손 엄지로 양쪽을 잡고 쫘압 당겨보세요", target: 3, unit: "번 늘리기" },
-  rocket: { title: "로켓 발사하기", guide: "한 손가락으로 로켓 아래쪽을 쭉 당겼다 놓아보세요", target: 1, unit: "발사" },
+  rocket: { title: "로켓 발사하기", guide: "한 손가락으로 로켓보다 아래쪽을 잡고 쭉 당겼다 놓아보세요", target: 1, unit: "발사" },
 };
 // UI 투어: 네모 표시된 곳을 한 번씩 눌러보며 익힌다.
 const TUTORIAL_TOUR_GUIDES = [
@@ -236,6 +236,7 @@ export default function App() {
     skipTutorialMissions,
     startTutorialReplay,
     chooseTutorialBonus,
+    skipTutorialBonus,
     dismissTutorialIntro,
     dismissTutorialGuide,
     advanceTutorialTour,
@@ -320,10 +321,13 @@ export default function App() {
   useEffect(() => adsBridge.subscribeReady(setAdReady), []);
 
   // BGM/ambience start on the first touch even when the effects toggle
-  // is off (the two toggles are independent).
+  // is off (the two toggles are independent). Not `once`: after an ad,
+  // unlock video, or backgrounding, iOS may leave the context suspended
+  // or "interrupted" and only a later user gesture can revive it, so
+  // every touch retries recovery (throttled inside the engine).
   useEffect(() => {
-    const unlockAudio = () => { void soundEngine.unlock().catch(() => undefined); };
-    window.addEventListener("pointerdown", unlockAudio, { once: true, passive: true });
+    const unlockAudio = () => { void soundEngine.unlockFromGesture().catch(() => undefined); };
+    window.addEventListener("pointerdown", unlockAudio, { passive: true });
     return () => window.removeEventListener("pointerdown", unlockAudio);
   }, []);
 
@@ -367,20 +371,23 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [completedMissionTitles]);
 
+  const rentalSpeciesId = rental?.speciesId ?? null;
+  const rentalExpiresAt = rental?.expiresAt ?? null;
   useEffect(() => {
-    if (!rental) return;
+    if (!rentalSpeciesId || !rentalExpiresAt) return;
     setNow(Date.now());
     const id = window.setInterval(() => {
       setNow(Date.now());
       refreshRental();
     }, 1_000);
     return () => window.clearInterval(id);
-  }, [rental, refreshRental]);
+  }, [rentalSpeciesId, rentalExpiresAt, refreshRental]);
 
   const tutorialActive = !tutorial.done;
   const tutorialSpeciesId = tutorialActive && tutorial.step < TUTORIAL_SPECIES.length ? TUTORIAL_SPECIES[tutorial.step] : null;
   const [tutorialMissionProgress, setTutorialMissionProgress] = useState(0);
   const tutorialMissionProgressRef = useRef(0);
+  const lastTutorialProgressPaintAtRef = useRef(0);
   const rocketLaunchTimerRef = useRef<number | null>(null);
   const tutorialPlayMsRef = useRef(0);
   const tutorialCompletingStepRef = useRef(-1);
@@ -416,7 +423,14 @@ export default function App() {
     else return;
     next = Math.min(mission.target, next);
     tutorialMissionProgressRef.current = next;
-    setTutorialMissionProgress(next);
+    // 구름 회전은 프레임마다 들어온다. 표시값은 0.1바퀴 단위라 매번
+    // 전체 앱을 리렌더하면 그 단계에서만 버벅인다. 완료 시점만 즉시 반영하고
+    // 중간값은 100ms 간격으로만 그린다.
+    const paintAt = performance.now();
+    if (next >= mission.target || paintAt - lastTutorialProgressPaintAtRef.current >= 100) {
+      lastTutorialProgressPaintAtRef.current = paintAt;
+      setTutorialMissionProgress(next);
+    }
     if (next < mission.target) return;
     if (tutorialSpeciesId === "rocket") {
       // 날아가는 연출을 충분히 보여준 뒤 완료한다.
@@ -1008,9 +1022,9 @@ export default function App() {
             )}
             {tutorialSpeciesId === "rocket" && (
               <g>
-                {/* 한 손가락으로 로켓 아래쪽을 아래로 쭉 당겼다 놓는다 */}
-                <path className="gesture-arrow gesture-rocket-down" d="M 60 64 L 60 110" markerEnd="url(#tutorial-arrow-head)" />
-                <path className="gesture-arrow gesture-rocket-up" d="M 124 110 L 124 38" markerEnd="url(#tutorial-arrow-head)" />
+                {/* 한 손가락으로 로켓 몸통보다 아래(발사 부위)를 잡고 아래로 쭉 당겼다 놓는다 */}
+                <path className="gesture-arrow gesture-rocket-down" d="M 58 58 L 58 126" markerEnd="url(#tutorial-arrow-head)" />
+                <path className="gesture-arrow gesture-rocket-up" d="M 126 126 L 126 30" markerEnd="url(#tutorial-arrow-head)" />
                 <GestureThumb className="gesture-finger-rocket" />
               </g>
             )}
@@ -1061,6 +1075,9 @@ export default function App() {
                 );
               })}
             </div>
+            <button type="button" className="tutorial-bonus-skip" onClick={() => { playSoftTap(); skipTutorialBonus(); }}>
+              {TUTORIAL_BONUS_CHOICES.every((speciesId) => ownedSpecies.includes(speciesId)) ? "모두 함께하고 있어요 · 시작하기" : "보너스 없이 시작하기"}
+            </button>
           </section>
         </div>
       )}

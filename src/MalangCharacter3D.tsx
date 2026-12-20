@@ -1143,7 +1143,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       mesh.updateMatrixWorld(true);
       const anchorLocal = worldToMeshLocal(world);
       const startPlaneLocal = worldToMeshLocal(planeWorld);
-      canvas.setPointerCapture(event.pointerId);
+      try { canvas.setPointerCapture(event.pointerId); } catch { /* 캡처 실패해도 터치 자체는 계속 받는다 */ }
       const normalLocal = makeGrabNormal(anchorLocal);
       grabs.set(event.pointerId, {
         pointerId: event.pointerId,
@@ -1204,6 +1204,19 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       grab.lastEventTime = eventTime;
       const speed = grab.world.distanceTo(grab.lastWorld);
       grab.pressure = clamp((event.pressure || 0.65) + Math.max(0, 1 - speed / (BLOB_RADIUS * 0.14)) * 0.5, 0.15, 1.4);
+    };
+
+    // 시스템이 터치를 취소하면(알림·제스처 경합 등) 정상 릴리스가 아니다.
+    // 로켓 발사·튜토리얼 완료·던지기로 처리하지 않고 잡기만 조용히 푼다.
+    const pointerCancel = (event: PointerEvent) => {
+      event.preventDefault();
+      grabs.delete(event.pointerId);
+      if (grabs.size === 0) {
+        pullCycleArmed = false;
+        lastTwoFingerAngle = null;
+      }
+      twoHandPullArmed = false;
+      twoHandStartDistance = null;
     };
 
     const pointerUp = (event: PointerEvent) => {
@@ -1338,6 +1351,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
 
     let frameHandle: number | null = null;
     let lastTime = 0;
+    let lastRenderedAt = 0;
 
     const tick = (now: number) => {
       if (pausedRef.current || document.hidden) {
@@ -1348,6 +1362,15 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         lastTickAt = null;
         return;
       }
+      // 유휴 캡: 잡고 있지 않고 속도도 거의 없으면 30fps로만 그린다.
+      // 가만히 둬도 매 프레임 물리+렌더가 돌아 발열로 점점 느려지는 것을 막는다.
+      // 숨쉬기·반짝임 같은 유휴 연출은 30fps에서도 그대로 보인다.
+      const idle = grabs.size === 0 && linearVelocity.lengthSq() < 0.04 && Math.abs(angularVelocity) < 0.35;
+      if (idle && now - lastRenderedAt < 32) {
+        frameHandle = requestAnimationFrame(tick);
+        return;
+      }
+      lastRenderedAt = now;
       const frameStart = performance.now();
       const dt = clamp((now - lastTime) / 1000 || 0.016, 0.001, 0.022);
       lastTime = now;
@@ -1988,7 +2011,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     canvas.addEventListener("pointerdown", pointerDown);
     canvas.addEventListener("pointermove", pointerMove);
     canvas.addEventListener("pointerup", pointerUp);
-    canvas.addEventListener("pointercancel", pointerUp);
+    canvas.addEventListener("pointercancel", pointerCancel);
     canvas.addEventListener("contextmenu", preventDefaultGesture);
     canvas.addEventListener("selectstart", preventDefaultGesture);
     canvas.addEventListener("dragstart", preventDefaultGesture);
@@ -2003,12 +2026,16 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       keyboardPressRef.current = null;
       resumeLoopRef.current = null;
       document.removeEventListener("visibilitychange", onVisibilityChange);
+      // Unmounting while hidden must not leave a stale "visibility"
+      // suspension behind; the engine still refuses to resume while
+      // the document is actually hidden.
+      soundEngine.resumeForVisibility();
       canvas.removeEventListener("webglcontextlost", onWebglContextLost);
       window.removeEventListener("resize", resize);
       canvas.removeEventListener("pointerdown", pointerDown);
       canvas.removeEventListener("pointermove", pointerMove);
       canvas.removeEventListener("pointerup", pointerUp);
-      canvas.removeEventListener("pointercancel", pointerUp);
+      canvas.removeEventListener("pointercancel", pointerCancel);
       canvas.removeEventListener("contextmenu", preventDefaultGesture);
       canvas.removeEventListener("selectstart", preventDefaultGesture);
       canvas.removeEventListener("dragstart", preventDefaultGesture);
