@@ -99,7 +99,10 @@ const OWNED_SCHEMA_VERSION = "3";
 // 이전 스키마(v2) 친밀도 키. 달성도 맵으로 마이그레이션할 때만 읽는다.
 const LEGACY_AFFECTION_KEY = "mallangkong:affection";
 const LEGACY_AFFECTION_TIER_MAX = 50;
-const LEGACY_USAGE_KEYS = [OWNED_KEY, LEGACY_AFFECTION_KEY, RENTAL_KEY];
+// OWNED_KEY는 신규 사용자 첫 실행에서도 빈 목록으로 저장되므로 레거시 판정에
+// 넣으면 안 된다. 스키마 키 저장만 실패한 신규 사용자가 다음 실행에서
+// 전 종 지급으로 오판되는 것을 막는다.
+const LEGACY_USAGE_KEYS = [LEGACY_AFFECTION_KEY, RENTAL_KEY];
 
 function isMalangSpeciesId(value: unknown): value is MalangSpeciesId {
   return typeof value === "string" && Object.prototype.hasOwnProperty.call(MALANG_SPECIES, value);
@@ -131,7 +134,7 @@ export function loadOwnedSpecies(): MalangSpeciesId[] {
     safeStorageSet(OWNED_SCHEMA_KEY, OWNED_SCHEMA_VERSION);
     return migrated;
   }
-  const isLegacyUser = LEGACY_USAGE_KEYS.some((key) => safeStorageGet(key) !== null);
+  const isLegacyUser = validStored.length > 0 || LEGACY_USAGE_KEYS.some((key) => safeStorageGet(key) !== null);
   // 수익화 이전 기존 사용자는 전부 보유 유지, 진짜 신규는 빈 목록으로 온보딩 선택부터
   const migrated = isLegacyUser ? [...ALL_SPECIES] : [];
   saveOwnedSpecies(migrated);
@@ -171,6 +174,25 @@ export function loadProgressMap(owned: MalangSpeciesId[]): ProgressMap {
   return {};
 }
 export function saveProgressMap(map: ProgressMap): void { writeJson(PROGRESS_KEY, map); }
+
+// 저장 정합성 복구: 달성도 100%인데 미보유인 종은 해금된 것으로 확정한다.
+// (레거시 친밀도 100% 마이그레이션, 해금 저장 도중 종료된 경우)
+export function recoverCompletedProgress(
+  owned: MalangSpeciesId[],
+  map: ProgressMap
+): { owned: MalangSpeciesId[]; map: ProgressMap; recovered: MalangSpeciesId[] } {
+  const recovered = (Object.entries(map) as [MalangSpeciesId, number][])
+    .filter(([id, value]) => id !== HIDDEN_SPECIES_ID && !owned.includes(id) && value >= 100)
+    .map(([id]) => id);
+  if (recovered.length === 0) return { owned, map, recovered };
+  const nextOwned = [...owned, ...recovered];
+  const nextMap = { ...map };
+  for (const id of recovered) delete nextMap[id];
+  // 보유를 먼저 저장한다. 사이에서 종료돼도 loadProgressMap이 보유 종을 걸러낸다.
+  saveOwnedSpecies(nextOwned);
+  saveProgressMap(nextMap);
+  return { owned: nextOwned, map: nextMap, recovered };
+}
 
 // 놀이 달성도 1% 미만 누적분(종별). 정수 %만 달성도 맵에 반영하고 나머지는
 // 여기에 남겨, 집중 종을 바꾸거나 앱을 껐다 켜도 잃지 않는다.

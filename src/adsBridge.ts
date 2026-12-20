@@ -31,6 +31,10 @@ let adRestricted = (() => { try { return window.localStorage.getItem(RESTRICTED_
 const restrictedListeners = new Set<(restricted: boolean) => void>();
 const readyListeners = new Set<(ready: boolean) => void>();
 let preloadRetryCount = 0;
+// preload 세대 토큰: 타임아웃 뒤 늦게 도착한 이전 로드의 콜백이
+// 재시도 상태를 덮어써 준비 안 된 광고가 "준비됨"으로 표시되는 것을 막는다.
+let preloadGeneration = 0;
+let preloadRetryTimer: number | undefined;
 function notifyReady(){ readyListeners.forEach((l)=>l(isRewardAdReady())); }
 
 export function subscribeRewardAdRestricted(listener: (restricted: boolean) => void) {
@@ -64,7 +68,7 @@ function noteAdError(error: unknown) {
   // 메시지에만 담긴 경우도 함께 본다.
   const code = (error as { code?: unknown } | null)?.code;
   const message = error instanceof Error ? error.message : String(error ?? "");
-  if ((code === 1005 || code === "1005" || message.includes("1005")) && !adRestricted) {
+  if ((code === 1005 || code === "1005" || /(^|\D)1005(\D|$)/.test(message)) && !adRestricted) {
     adRestricted = true;
     try { window.localStorage.setItem(RESTRICTED_DATE_KEY, localDateKey()); } catch {}
     restrictedListeners.forEach((listener) => listener(true));
@@ -73,16 +77,28 @@ function noteAdError(error: unknown) {
 }
 
 export function preloadRewardedAd(force = false) {
-  if (force) preloadRetryCount = 0;
+  if (force) {
+    preloadRetryCount = 0;
+    if (preloadRetryTimer !== undefined) { window.clearTimeout(preloadRetryTimer); preloadRetryTimer = undefined; }
+  }
   if (adPreloaded || adPreloading || adRequestInFlight || adRestricted) return;
   if (!IS_AD_GROUP_CONFIGURED && !import.meta.env.DEV) return;
   if (!isRealAdSupported()) return;
   adPreloading = true;
-  const timer = window.setTimeout(() => { adPreloading = false; schedulePreloadRetry(); }, LOAD_TIMEOUT_MS);
+  const generation = ++preloadGeneration;
+  const isCurrent = () => generation === preloadGeneration;
+  const timer = window.setTimeout(() => {
+    if (!isCurrent()) return;
+    // 이 세대의 늦은 콜백은 무효화하고 재시도로 넘어간다.
+    preloadGeneration += 1;
+    adPreloading = false;
+    schedulePreloadRetry();
+  }, LOAD_TIMEOUT_MS);
   try {
     loadFullScreenAd({
       options: { adGroupId: AD_GROUP_ID },
       onEvent: (event) => {
+        if (!isCurrent()) return;
         if (event.type === "loaded") {
           window.clearTimeout(timer);
           adPreloading = false;
@@ -92,6 +108,7 @@ export function preloadRewardedAd(force = false) {
         }
       },
       onError: (error) => {
+        if (!isCurrent()) return;
         window.clearTimeout(timer);
         adPreloading = false;
         noteAdError(error);
@@ -99,15 +116,19 @@ export function preloadRewardedAd(force = false) {
       }
     });
   } catch {
+    if (!isCurrent()) return;
     window.clearTimeout(timer);
     adPreloading = false;
     schedulePreloadRetry();
   }
 }
 function schedulePreloadRetry() {
-  if (adRestricted || preloadRetryCount >= 3) return;
+  if (adRestricted || preloadRetryCount >= 3 || preloadRetryTimer !== undefined) return;
   preloadRetryCount += 1;
-  window.setTimeout(() => preloadRewardedAd(), 5_000 * preloadRetryCount);
+  preloadRetryTimer = window.setTimeout(() => {
+    preloadRetryTimer = undefined;
+    preloadRewardedAd();
+  }, 5_000 * preloadRetryCount);
 }
 
 function isRealAdSupported() {
@@ -120,14 +141,13 @@ function isRealAdSupported() {
 
 function requestRealRewardedAd(onResult: (result: RewardAdResult) => void) {
   let earned = false;
+  let shown = false;
   let settled = false;
-  let loadTimer: number | undefined;
   let showTimer: number | undefined;
 
   const settle = (result: RewardAdResult) => {
     if (settled) return;
     settled = true;
-    if (loadTimer !== undefined) window.clearTimeout(loadTimer);
     if (showTimer !== undefined) window.clearTimeout(showTimer);
     adRequestInFlight = false;
     adPreloaded = false;
@@ -139,14 +159,21 @@ function requestRealRewardedAd(onResult: (result: RewardAdResult) => void) {
   };
 
   const show = () => {
-    showTimer = window.setTimeout(() => settle(earned ? "earned" : "failed"), SHOW_TIMEOUT_MS);
+    // 광고가 화면에 뜬 뒤에는 타임아웃으로 확정하지 않는다. UI가 떠 있는
+    // 상태에서 보상 확정·음악 재개·다음 preload를 하면 광고 위에 앱이 겹치고
+    // 두 번째 요청까지 가능해진다. 확정은 dismissed/failedToShow/onError에서만.
+    // 표시 이벤트 자체가 오지 않은 경우에만 실패로 정리한다.
+    showTimer = window.setTimeout(() => { if (!shown) settle("failed"); }, SHOW_TIMEOUT_MS);
     // 규정: 광고 재생 중에는 앱 음악을 일시 정지한다.
     soundEngine.suspendForAd();
     try {
       showFullScreenAd({
         options: { adGroupId: AD_GROUP_ID },
         onEvent: (showEvent) => {
-          if (showEvent.type === "userEarnedReward") {
+          if (showEvent.type === "show" || showEvent.type === "impression") {
+            shown = true;
+          } else if (showEvent.type === "userEarnedReward") {
+            shown = true;
             earned = true;
           } else if (showEvent.type === "dismissed") {
             settle(earned ? "earned" : "no-reward");

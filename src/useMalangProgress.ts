@@ -15,6 +15,7 @@ import {
   loadPlayPercentCarry,
   loadProgressMap,
   needsStarterChoice,
+  recoverCompletedProgress,
   saveDailyState,
   saveFocusSpecies,
   saveOwnedSpecies,
@@ -52,8 +53,14 @@ import {
 } from "./starCandy";
 
 export function useMalangProgress() {
-  const [ownedSpecies, setOwnedSpecies] = useState<MalangSpeciesId[]>(() => loadOwnedSpecies());
-  const [progressMap, setProgressMap] = useState<ProgressMap>(() => loadProgressMap(loadOwnedSpecies()));
+  // 달성도 100%인데 미보유인 종(레거시 마이그레이션·저장 도중 종료)은
+  // 첫 로드에서 해금으로 복구한다. 복구 결과는 저장되므로 뒤의 로드들도 일치한다.
+  const [initialProgressState] = useState(() => {
+    const owned = loadOwnedSpecies();
+    return recoverCompletedProgress(owned, loadProgressMap(owned));
+  });
+  const [ownedSpecies, setOwnedSpecies] = useState<MalangSpeciesId[]>(initialProgressState.owned);
+  const [progressMap, setProgressMap] = useState<ProgressMap>(initialProgressState.map);
   const [focusSpecies, setFocusSpecies] = useState<MalangSpeciesId | null>(() => loadFocusSpecies(loadOwnedSpecies()));
   const [daily, setDaily] = useState<DailyState>(() => loadDailyState());
   const [rental, setRental] = useState<RentalState>(() => getActiveRental());
@@ -126,12 +133,14 @@ export function useMalangProgress() {
     const { ownedSpecies: owned, progressMap: map } = stateRef.current;
     const result = addProgress(owned, map, speciesId, percent);
     if (result.map === map && !result.unlocked) return;
-    saveProgressMap(result.map);
-    setProgressMap(result.map);
-    stateRef.current = { ...stateRef.current, progressMap: result.map };
     if (result.unlocked) {
       const nextOwned = [...owned, result.unlocked];
+      // 보유를 달성도보다 먼저 저장한다. 사이에서 종료돼도 해금이 사라지지 않고,
+      // 남은 달성도는 loadProgressMap이 보유 종이라 걸러낸다.
       saveOwnedSpecies(nextOwned);
+      saveProgressMap(result.map);
+      setProgressMap(result.map);
+      stateRef.current = { ...stateRef.current, progressMap: result.map };
       setOwnedSpecies(nextOwned);
       // 포커스 종이 해금됐을 때만 다음 목표로 넘긴다. 다른 종을 해금했다고
       // 사용자가 골라 둔 포커스를 멋대로 바꾸지 않는다.
@@ -150,6 +159,10 @@ export function useMalangProgress() {
         (prev) => ({ ...prev, totalCandies: prev.totalCandies + STAR_PER_UNLOCK, totalUnlocks: prev.totalUnlocks + 1 }),
         `${MALANG_SPECIES[result.unlocked].displayName} 해금! 별사탕 ${STAR_PER_UNLOCK}개를 넣고 매칭 배경도 열렸어요.`
       );
+    } else {
+      saveProgressMap(result.map);
+      setProgressMap(result.map);
+      stateRef.current = { ...stateRef.current, progressMap: result.map };
     }
   }, [updateStarCandy]);
 
@@ -341,10 +354,12 @@ export function useMalangProgress() {
       adBoosts: { ...currentDaily.adBoosts, [speciesId]: (currentDaily.adBoosts[speciesId] ?? 0) + 1 },
       adTrials: (currentDaily.adTrials ?? 0) + (willUnlock ? 0 : 1)
     };
+    // 보상을 먼저 확정하고 일일 카운터를 나중에 저장한다. 사이에서 종료돼도
+    // 시청한 광고 보상이 횟수만 소모된 채 사라지지 않는다.
+    applyGain(speciesId, AD_BOOST_PERCENT);
     saveDailyState(nextDaily);
     setDaily(nextDaily);
     stateRef.current = { ...stateRef.current, daily: nextDaily };
-    applyGain(speciesId, AD_BOOST_PERCENT);
     // 광고 미리보기 보상: 별사탕 1개. 해금 회차에는 해금 별과 합쳐서 알린다.
     updateStarCandy(
       (prev) => ({ ...prev, totalCandies: prev.totalCandies + STAR_PER_AD_PREVIEW }),
