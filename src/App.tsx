@@ -236,6 +236,7 @@ export default function App() {
     skipTutorialMissions,
     startTutorialReplay,
     chooseTutorialBonus,
+    skipTutorialBonus,
     dismissTutorialIntro,
     dismissTutorialGuide,
     advanceTutorialTour,
@@ -370,20 +371,23 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [completedMissionTitles]);
 
+  const rentalSpeciesId = rental?.speciesId ?? null;
+  const rentalExpiresAt = rental?.expiresAt ?? null;
   useEffect(() => {
-    if (!rental) return;
+    if (!rentalSpeciesId || !rentalExpiresAt) return;
     setNow(Date.now());
     const id = window.setInterval(() => {
       setNow(Date.now());
       refreshRental();
     }, 1_000);
     return () => window.clearInterval(id);
-  }, [rental, refreshRental]);
+  }, [rentalSpeciesId, rentalExpiresAt, refreshRental]);
 
   const tutorialActive = !tutorial.done;
   const tutorialSpeciesId = tutorialActive && tutorial.step < TUTORIAL_SPECIES.length ? TUTORIAL_SPECIES[tutorial.step] : null;
   const [tutorialMissionProgress, setTutorialMissionProgress] = useState(0);
   const tutorialMissionProgressRef = useRef(0);
+  const lastTutorialProgressPaintAtRef = useRef(0);
   const rocketLaunchTimerRef = useRef<number | null>(null);
   const tutorialPlayMsRef = useRef(0);
   const tutorialCompletingStepRef = useRef(-1);
@@ -419,7 +423,14 @@ export default function App() {
     else return;
     next = Math.min(mission.target, next);
     tutorialMissionProgressRef.current = next;
-    setTutorialMissionProgress(next);
+    // 구름 회전은 프레임마다 들어온다. 표시값은 0.1바퀴 단위라 매번
+    // 전체 앱을 리렌더하면 그 단계에서만 버벅인다. 완료 시점만 즉시 반영하고
+    // 중간값은 100ms 간격으로만 그린다.
+    const paintAt = performance.now();
+    if (next >= mission.target || paintAt - lastTutorialProgressPaintAtRef.current >= 100) {
+      lastTutorialProgressPaintAtRef.current = paintAt;
+      setTutorialMissionProgress(next);
+    }
     if (next < mission.target) return;
     if (tutorialSpeciesId === "rocket") {
       // 날아가는 연출을 충분히 보여준 뒤 완료한다.
@@ -1064,6 +1075,9 @@ export default function App() {
                 );
               })}
             </div>
+            <button type="button" className="tutorial-bonus-skip" onClick={() => { playSoftTap(); skipTutorialBonus(); }}>
+              {TUTORIAL_BONUS_CHOICES.every((speciesId) => ownedSpecies.includes(speciesId)) ? "모두 함께하고 있어요 · 시작하기" : "보너스 없이 시작하기"}
+            </button>
           </section>
         </div>
       )}

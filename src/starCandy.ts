@@ -43,6 +43,7 @@ export type StarCandyState = {
 };
 
 const STAR_KEY = "mallangkong:star-candy";
+const STAR_BACKUP_KEY = "mallangkong:star-candy-backup";
 
 function emptyState(): StarCandyState {
   return {
@@ -78,7 +79,12 @@ export function loadStarCandyState(ownedCount: number): StarCandyState {
     return initial;
   }
   try {
-    const parsed = JSON.parse(raw) as Partial<StarCandyState>;
+    let parsed = JSON.parse(raw) as Partial<StarCandyState>;
+    if (!parsed || typeof parsed !== "object" || typeof parsed.totalCandies !== "number") {
+      const backupRaw = safeStorageGet(STAR_BACKUP_KEY);
+      const backup = backupRaw ? JSON.parse(backupRaw) as Partial<StarCandyState> : null;
+      if (backup && typeof backup === "object" && typeof backup.totalCandies === "number") parsed = backup;
+    }
     const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : 0);
     const state: StarCandyState = {
       totalCandies: num(parsed.totalCandies),
@@ -105,8 +111,25 @@ export function loadStarCandyState(ownedCount: number): StarCandyState {
       state.balanceVersion = STAR_BALANCE_VERSION;
       saveStarCandyState(state);
     }
+    // 해금 보상은 누적값에 이미 들어 있어야 한다. 일부 필드만 깨져
+    // totalCandies가 0으로 떨어져도 보유 친구 기준 아래로는 내려가지 않게 한다.
+    // (옛 밸런스 소급 지급 뒤에 적용해야 이중 지급이 안 된다.)
+    if (state.totalCandies < visibleOwned * STAR_PER_UNLOCK) {
+      state.totalCandies = visibleOwned * STAR_PER_UNLOCK;
+      saveStarCandyState(state);
+    }
     return state;
   } catch {
+    const backupRaw = safeStorageGet(STAR_BACKUP_KEY);
+    if (backupRaw && backupRaw !== raw) {
+      try {
+        const backup = JSON.parse(backupRaw) as Partial<StarCandyState>;
+        if (backup && typeof backup.totalCandies === "number" && Number.isFinite(backup.totalCandies)) {
+          safeStorageSet(STAR_KEY, backupRaw);
+          return loadStarCandyState(ownedCount);
+        }
+      } catch { /* 백업도 깨졌으면 아래 소급 복구로 간다 */ }
+    }
     // 저장본이 깨졌으면 보유 친구 기준 소급값으로 복구한다 (0으로 리셋 방지).
     const recovered: StarCandyState = {
       ...emptyState(),
@@ -119,7 +142,9 @@ export function loadStarCandyState(ownedCount: number): StarCandyState {
 }
 
 export function saveStarCandyState(state: StarCandyState): void {
-  safeStorageSet(STAR_KEY, JSON.stringify(state));
+  const serialized = JSON.stringify(state);
+  safeStorageSet(STAR_KEY, serialized);
+  safeStorageSet(STAR_BACKUP_KEY, serialized);
 }
 
 // 방문일·연속 기록: 날짜가 바뀌었을 때만 올린다. 어제 왔으면 연속 +1, 아니면 1부터.

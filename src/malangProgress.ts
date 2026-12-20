@@ -88,6 +88,8 @@ export type DailyState = {
 };
 
 const OWNED_KEY = "mallangkong:owned-species";
+const OWNED_BACKUP_KEY = "mallangkong:owned-species-backup";
+const DAILY_BACKUP_KEY = "mallangkong:daily-missions-backup";
 const PROGRESS_KEY = "mallangkong:species-progress";
 const FOCUS_KEY = "mallangkong:focus-species";
 const DAILY_KEY = "mallangkong:daily-missions";
@@ -122,7 +124,16 @@ const clampPercent = (value: number) => Number.isFinite(value) ? Math.max(0, Mat
 // --- 보유 / 온보딩 ---
 export function loadOwnedSpecies(): MalangSpeciesId[] {
   const stored = readJson<MalangSpeciesId[]>(OWNED_KEY);
-  const validStored = Array.isArray(stored) ? [...new Set(stored.filter(isMalangSpeciesId))] : [];
+  let validStored = Array.isArray(stored) ? [...new Set(stored.filter(isMalangSpeciesId))] : [];
+  // 본 저장값이 깨졌는데(원본은 있는데 파싱 불가/배열 아님) 백업이 있으면
+  // 빈 목록으로 온보딩을 다시 띄우며 전 종을 잃지 않게 백업으로 복구한다.
+  if (!Array.isArray(stored) && safeStorageGet(OWNED_KEY) !== null) {
+    const backup = readJson<MalangSpeciesId[]>(OWNED_BACKUP_KEY);
+    if (Array.isArray(backup)) {
+      validStored = [...new Set(backup.filter(isMalangSpeciesId))];
+      writeJson(OWNED_KEY, validStored);
+    }
+  }
   const schema = safeStorageGet(OWNED_SCHEMA_KEY);
   if (schema === OWNED_SCHEMA_VERSION) return validStored; // 비어 있으면 온보딩 선택 대기 상태
   if (schema && Number(schema) > Number(OWNED_SCHEMA_VERSION)) return validStored; // 미래 스키마는 덮어쓰지 않는다
@@ -133,14 +144,19 @@ export function loadOwnedSpecies(): MalangSpeciesId[] {
     safeStorageSet(OWNED_SCHEMA_KEY, OWNED_SCHEMA_VERSION);
     return migrated;
   }
-  const isLegacyUser = validStored.length > 0 || LEGACY_USAGE_KEYS.some((key) => safeStorageGet(key) !== null);
-  // 수익화 이전 기존 사용자는 전부 보유 유지, 진짜 신규는 빈 목록으로 온보딩 선택부터
-  const migrated = isLegacyUser ? [...ALL_SPECIES] : [];
+  // 스키마 키만 사라진 경우 보유 목록을 전 종으로 부풀리면 안 된다.
+  // 전부 보유로 인정하는 건 수익화 이전 사용 흔적(친밀도/체험 키)이 있을 때뿐이고,
+  // 보유 목록만 있으면 그 목록을 그대로 지킨다. 진짜 신규는 빈 목록이다.
+  const isLegacyUser = LEGACY_USAGE_KEYS.some((key) => safeStorageGet(key) !== null);
+  const migrated = isLegacyUser ? [...ALL_SPECIES] : validStored;
   saveOwnedSpecies(migrated);
   safeStorageSet(OWNED_SCHEMA_KEY, OWNED_SCHEMA_VERSION);
   return migrated;
 }
-export function saveOwnedSpecies(list: MalangSpeciesId[]): void { writeJson(OWNED_KEY, list); }
+export function saveOwnedSpecies(list: MalangSpeciesId[]): void {
+  writeJson(OWNED_KEY, list);
+  writeJson(OWNED_BACKUP_KEY, list);
+}
 export function needsStarterChoice(owned: MalangSpeciesId[]): boolean { return owned.length === 0; }
 export function chooseStarter(speciesId: MalangSpeciesId): MalangSpeciesId[] {
   const owned = [speciesId];
@@ -248,15 +264,21 @@ export function addProgress(
 
 // --- 일일 미션 / 광고 부스트 카운터 ---
 export function loadDailyState(now = new Date()): DailyState {
-  const stored = readJson<DailyState>(DAILY_KEY);
+  let stored = readJson<DailyState>(DAILY_KEY);
   const today = todayKey(now);
+  // 오늘 저장값이 깨졌으면 백업으로 복구한다. 그냥 초기화하면 광고 상한과
+  // 미션 보상이 같은 날 다시 열려 버린다.
+  if ((!stored || typeof stored !== "object") && safeStorageGet(DAILY_KEY) !== null) {
+    const backup = readJson<DailyState>(DAILY_BACKUP_KEY);
+    if (backup && typeof backup === "object" && backup.date === today) stored = backup;
+  }
   if (!stored || stored.date !== today) {
     return { date: today, playMs: 0, claimedMissionIds: [], adBoosts: {}, adTrials: 0, starPlayClaimed: 0 };
   }
   return {
     date: today,
     playMs: typeof stored.playMs === "number" && Number.isFinite(stored.playMs) ? Math.max(0, stored.playMs) : 0,
-    claimedMissionIds: Array.isArray(stored.claimedMissionIds) ? stored.claimedMissionIds.filter((v) => typeof v === "string") : [],
+    claimedMissionIds: Array.isArray(stored.claimedMissionIds) ? [...new Set(stored.claimedMissionIds.filter((v) => DAILY_MISSIONS.some((m) => m.id === v)))] : [],
     adBoosts: stored.adBoosts && typeof stored.adBoosts === "object"
       ? Object.fromEntries(Object.entries(stored.adBoosts).filter(([id, v]) => isMalangSpeciesId(id) && typeof v === "number" && Number.isFinite(v) && v >= 0).map(([id, v]) => [id, Math.min(AD_BOOST_DAILY_LIMIT, Math.floor(v as number))]))
       : {},
@@ -264,7 +286,10 @@ export function loadDailyState(now = new Date()): DailyState {
     starPlayClaimed: typeof stored.starPlayClaimed === "number" && Number.isFinite(stored.starPlayClaimed) ? Math.max(0, Math.min(10, Math.floor(stored.starPlayClaimed))) : 0
   };
 }
-export function saveDailyState(state: DailyState): void { writeJson(DAILY_KEY, state); }
+export function saveDailyState(state: DailyState): void {
+  writeJson(DAILY_KEY, state);
+  writeJson(DAILY_BACKUP_KEY, state);
+}
 export function adBoostsUsedToday(daily: DailyState, speciesId: MalangSpeciesId): number {
   return daily.adBoosts[speciesId] ?? 0;
 }

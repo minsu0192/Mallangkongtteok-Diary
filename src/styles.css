@@ -2020,6 +2020,11 @@ body {
 .starter-choice-grid button strong { font-size: 13px; line-height: 1.25; word-break: keep-all; }
 .starter-choice-description { word-break: keep-all; overflow-wrap: anywhere; }
 .starter-choice-grid button:active { transform: scale(0.97); }
+.tutorial-bonus-skip {
+  align-self: center; margin-top: 2px; padding: 8px 14px; border: 0; border-radius: 999px;
+  background: transparent; color: #8a6a55; font: inherit; font-size: 12px; cursor: pointer;
+  text-decoration: underline; text-underline-offset: 3px;
+}
 @media (max-height: 720px) {
   .starter-choice { padding: 14px; gap: 6px; border-radius: 20px; }
   .starter-choice > strong { font-size: 16px; }
