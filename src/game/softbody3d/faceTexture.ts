@@ -241,7 +241,7 @@ export class MalangFaceTexture {
       ctx.lineWidth = rx * 0.016;
       ctx.beginPath();
       ctx.moveTo(cx - rx * 0.62, cy - rx * 0.62);
-      ctx.bezierCurveTo(cx - rx * 0.58, cy - rx * 1.04, cx + rx * 0.58, cy - rx * 1.04, cx + rx * 0.62, cy - rx * 0.62);
+      ctx.bezierCurveTo(cx - rx * 0.74, cy - rx * 1.04, cx + rx * 0.74, cy - rx * 1.04, cx + rx * 0.62, cy - rx * 0.62);
       const drips: Array<[number, number]> = [[0.52, -0.44], [0.34, -0.6], [0.14, -0.4], [-0.06, -0.58], [-0.26, -0.42], [-0.46, -0.56]];
       let prevX = 0.62;
       for (const [dx, dy] of drips) {
@@ -268,10 +268,10 @@ export class MalangFaceTexture {
       ctx.lineWidth = rx * 0.034;
       ctx.lineCap = "round";
       ctx.beginPath();
-      ctx.moveTo(cx - rx * 0.52, cy + rx * 0.3);
-      ctx.quadraticCurveTo(cx - rx * 0.78, cy + rx * 0.12, cx - rx * 0.92, cy - rx * 0.02);
-      ctx.moveTo(cx + rx * 0.52, cy + rx * 0.3);
-      ctx.quadraticCurveTo(cx + rx * 0.78, cy + rx * 0.12, cx + rx * 0.92, cy - rx * 0.02);
+      ctx.moveTo(cx - rx * 0.68, cy + rx * 0.3);
+      ctx.quadraticCurveTo(cx - rx * 0.86, cy + rx * 0.12, cx - rx * 0.98, cy - rx * 0.02);
+      ctx.moveTo(cx + rx * 0.68, cy + rx * 0.3);
+      ctx.quadraticCurveTo(cx + rx * 0.86, cy + rx * 0.12, cx + rx * 0.98, cy - rx * 0.02);
       ctx.stroke();
       const apronGrad = ctx.createLinearGradient(0, cy + rx * 0.2, 0, cy + rx * 0.9);
       apronGrad.addColorStop(0, "#ffffff");
@@ -280,22 +280,22 @@ export class MalangFaceTexture {
       ctx.strokeStyle = "rgba(190, 150, 105, 0.85)";
       ctx.lineWidth = rx * 0.015;
       ctx.beginPath();
-      ctx.moveTo(cx - rx * 0.52, cy + rx * 0.26);
-      ctx.lineTo(cx + rx * 0.52, cy + rx * 0.26);
-      ctx.bezierCurveTo(cx + rx * 0.56, cy + rx * 0.5, cx + rx * 0.58, cy + rx * 0.68, cx + rx * 0.55, cy + rx * 0.82);
-      ctx.quadraticCurveTo(cx, cy + rx * 0.9, cx - rx * 0.55, cy + rx * 0.82);
-      ctx.bezierCurveTo(cx - rx * 0.58, cy + rx * 0.68, cx - rx * 0.56, cy + rx * 0.5, cx - rx * 0.52, cy + rx * 0.26);
+      ctx.moveTo(cx - rx * 0.68, cy + rx * 0.26);
+      ctx.lineTo(cx + rx * 0.68, cy + rx * 0.26);
+      ctx.bezierCurveTo(cx + rx * 0.72, cy + rx * 0.5, cx + rx * 0.74, cy + rx * 0.68, cx + rx * 0.71, cy + rx * 0.82);
+      ctx.quadraticCurveTo(cx, cy + rx * 0.9, cx - rx * 0.71, cy + rx * 0.82);
+      ctx.bezierCurveTo(cx - rx * 0.74, cy + rx * 0.68, cx - rx * 0.72, cy + rx * 0.5, cx - rx * 0.68, cy + rx * 0.26);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
       // 앞치마 디테일: 안쪽 박음질선, 세로 주름 음영, 가슴받이 윗단
       ctx.save();
       ctx.beginPath();
-      ctx.moveTo(cx - rx * 0.52, cy + rx * 0.26);
-      ctx.lineTo(cx + rx * 0.52, cy + rx * 0.26);
-      ctx.bezierCurveTo(cx + rx * 0.56, cy + rx * 0.5, cx + rx * 0.58, cy + rx * 0.68, cx + rx * 0.55, cy + rx * 0.82);
-      ctx.quadraticCurveTo(cx, cy + rx * 0.9, cx - rx * 0.55, cy + rx * 0.82);
-      ctx.bezierCurveTo(cx - rx * 0.58, cy + rx * 0.68, cx - rx * 0.56, cy + rx * 0.5, cx - rx * 0.52, cy + rx * 0.26);
+      ctx.moveTo(cx - rx * 0.68, cy + rx * 0.26);
+      ctx.lineTo(cx + rx * 0.68, cy + rx * 0.26);
+      ctx.bezierCurveTo(cx + rx * 0.72, cy + rx * 0.5, cx + rx * 0.74, cy + rx * 0.68, cx + rx * 0.71, cy + rx * 0.82);
+      ctx.quadraticCurveTo(cx, cy + rx * 0.9, cx - rx * 0.71, cy + rx * 0.82);
+      ctx.bezierCurveTo(cx - rx * 0.74, cy + rx * 0.68, cx - rx * 0.72, cy + rx * 0.5, cx - rx * 0.68, cy + rx * 0.26);
       ctx.closePath();
       ctx.clip();
       for (const fx of [-0.34, -0.12, 0.12, 0.34]) {
@@ -307,25 +307,25 @@ export class MalangFaceTexture {
         ctx.fillRect(cx + rx * (fx - 0.07), cy + rx * 0.24, rx * 0.14, rx * 0.68);
       }
       ctx.fillStyle = "rgba(255, 243, 214, 0.85)";
-      ctx.fillRect(cx - rx * 0.56, cy + rx * 0.26, rx * 1.12, rx * 0.055);
+      ctx.fillRect(cx - rx * 0.72, cy + rx * 0.26, rx * 1.44, rx * 0.055);
       ctx.restore();
       ctx.strokeStyle = "rgba(198, 152, 96, 0.75)";
       ctx.lineWidth = rx * 0.011;
       ctx.setLineDash([rx * 0.035, rx * 0.026]);
       ctx.beginPath();
-      ctx.moveTo(cx - rx * 0.47, cy + rx * 0.32);
-      ctx.lineTo(cx + rx * 0.47, cy + rx * 0.32);
-      ctx.bezierCurveTo(cx + rx * 0.51, cy + rx * 0.52, cx + rx * 0.52, cy + rx * 0.67, cx + rx * 0.5, cy + rx * 0.78);
-      ctx.quadraticCurveTo(cx, cy + rx * 0.85, cx - rx * 0.5, cy + rx * 0.78);
-      ctx.bezierCurveTo(cx - rx * 0.52, cy + rx * 0.67, cx - rx * 0.51, cy + rx * 0.52, cx - rx * 0.47, cy + rx * 0.32);
+      ctx.moveTo(cx - rx * 0.62, cy + rx * 0.32);
+      ctx.lineTo(cx + rx * 0.62, cy + rx * 0.32);
+      ctx.bezierCurveTo(cx + rx * 0.66, cy + rx * 0.68, cx + rx * 0.68, cy + rx * 0.67, cx + rx * 0.65, cy + rx * 0.78);
+      ctx.quadraticCurveTo(cx, cy + rx * 0.85, cx - rx * 0.65, cy + rx * 0.78);
+      ctx.bezierCurveTo(cx - rx * 0.68, cy + rx * 0.67, cx - rx * 0.66, cy + rx * 0.68, cx - rx * 0.62, cy + rx * 0.32);
       ctx.stroke();
       ctx.setLineDash([]);
       // 허리끈
       ctx.strokeStyle = "rgba(214, 178, 128, 0.9)";
       ctx.lineWidth = rx * 0.028;
       ctx.beginPath();
-      ctx.moveTo(cx - rx * 0.53, cy + rx * 0.42);
-      ctx.quadraticCurveTo(cx, cy + rx * 0.48, cx + rx * 0.53, cy + rx * 0.42);
+      ctx.moveTo(cx - rx * 0.69, cy + rx * 0.42);
+      ctx.quadraticCurveTo(cx, cy + rx * 0.48, cx + rx * 0.69, cy + rx * 0.42);
       ctx.stroke();
       // 허리끈 리본 (왼쪽 옆)
       ctx.fillStyle = "#fff3d6";
@@ -333,20 +333,20 @@ export class MalangFaceTexture {
       ctx.lineWidth = rx * 0.012;
       for (const side of [-1, 1]) {
         ctx.beginPath();
-        ctx.ellipse(cx - rx * 0.56 + side * rx * 0.055, cy + rx * 0.42, rx * 0.062, rx * 0.038, side * 0.55, 0, Math.PI * 2);
+        ctx.ellipse(cx - rx * 0.72 + side * rx * 0.055, cy + rx * 0.42, rx * 0.062, rx * 0.038, side * 0.55, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
       }
       ctx.beginPath();
-      ctx.arc(cx - rx * 0.56, cy + rx * 0.42, rx * 0.026, 0, Math.PI * 2);
+      ctx.arc(cx - rx * 0.72, cy + rx * 0.42, rx * 0.026, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
       // 주머니
       ctx.strokeStyle = "rgba(190, 150, 105, 0.7)";
       ctx.lineWidth = rx * 0.013;
       ctx.beginPath();
-      ctx.moveTo(cx - rx * 0.3, cy + rx * 0.58);
-      ctx.lineTo(cx - rx * 0.08, cy + rx * 0.58);
+      ctx.moveTo(cx - rx * 0.3, cy + rx * 0.74);
+      ctx.lineTo(cx - rx * 0.08, cy + rx * 0.74);
       ctx.lineTo(cx - rx * 0.1, cy + rx * 0.76);
       ctx.quadraticCurveTo(cx - rx * 0.19, cy + rx * 0.8, cx - rx * 0.28, cy + rx * 0.76);
       ctx.closePath();
@@ -366,14 +366,14 @@ export class MalangFaceTexture {
       ctx.strokeStyle = "rgba(214, 178, 128, 0.9)";
       ctx.lineWidth = rx * 0.02;
       ctx.beginPath();
-      ctx.moveTo(cx - rx * 0.3, cy + rx * 0.58);
-      ctx.lineTo(cx - rx * 0.08, cy + rx * 0.58);
+      ctx.moveTo(cx - rx * 0.3, cy + rx * 0.74);
+      ctx.lineTo(cx - rx * 0.08, cy + rx * 0.74);
       ctx.stroke();
       // 꿀뜨개 자수 (오른쪽)
       ctx.strokeStyle = "#c47f2a";
       ctx.lineWidth = rx * 0.034;
       ctx.beginPath();
-      ctx.moveTo(cx + rx * 0.24, cy + rx * 0.52);
+      ctx.moveTo(cx + rx * 0.24, cy + rx * 0.68);
       ctx.lineTo(cx + rx * 0.38, cy + rx * 0.76);
       ctx.stroke();
       for (let i = 0; i < 4; i += 1) {
@@ -385,7 +385,7 @@ export class MalangFaceTexture {
       // 꿀 한 방울
       ctx.fillStyle = "#f0a832";
       ctx.beginPath();
-      ctx.ellipse(cx + rx * 0.44, cy + rx * 0.78, rx * 0.032, rx * 0.048, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx + rx * 0.44, cy + rx * 0.86, rx * 0.032, rx * 0.048, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
@@ -398,7 +398,7 @@ export class MalangFaceTexture {
       ctx.fillRect(0, 0, size, size);
       ctx.fillStyle = "#ffc928";
       ctx.beginPath();
-      ctx.ellipse(cx, cy + rx * 0.015, rx * 0.47, rx * 0.43, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx, cy + rx * 0.015, rx * 0.62, rx * 0.43, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.globalAlpha = 0.3;
       ctx.fillStyle = "#fff9ce";
@@ -508,7 +508,7 @@ export class MalangFaceTexture {
       ctx.lineCap = "round";
       ctx.beginPath();
       ctx.moveTo(cx, cy - rx * 0.82);
-      ctx.quadraticCurveTo(cx + rx * 0.03, cy - rx * 0.2, cx, cy + rx * 0.42);
+      ctx.quadraticCurveTo(cx + rx * 0.03, cy - rx * 0.35, cx, cy + rx * 0.08);
       ctx.stroke();
       let pseed = 13;
       const prand = () => { pseed = (pseed * 16807) % 2147483647; return pseed / 2147483647; };

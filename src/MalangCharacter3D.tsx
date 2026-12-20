@@ -767,9 +767,9 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       const leafAnchor = new THREE.Group();
 
       const leaf = new THREE.Mesh(leafGeometry, leafMaterial);
-      leaf.position.set(-0.34, 0.24, 0.045);
+      leaf.position.set(-0.42, 0.36, 0.045);
       leaf.rotation.set(0.2, -0.12, 1.35);
-      leaf.scale.set(0.58, 0.66, 0.34);
+      leaf.scale.set(0.72, 0.82, 0.34);
       // 꼭지는 복숭아 위쪽 홈에 밑동이 묻힌 채 붙어 있어야 한다.
       // 길게 만들어 아래 절반을 몸 안에 묻고, 잎자루가 꼭지에 닿게 한다.
       const stemGeometry = new THREE.CapsuleGeometry(0.04, 0.3, 6, 10);
@@ -781,7 +781,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       stem.rotation.z = -0.32;
       stem.scale.set(1.15, 1.3, 1.15);
       leafAnchor.add(stem, leaf);
-      attachToSurface(leafAnchor, new THREE.Vector3(0, 1.0, 0.3), 0.0, true);
+      attachToSurface(leafAnchor, new THREE.Vector3(0.02, 0.98, 0.3), 0.0, true);
     }
     if (species.accessory === "sprout") {
       // 일러스트 감자 싹: 짧은 줄기 위에 잎 두 장. 줄기 밑동은 몸 안에
@@ -827,13 +827,13 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
 
     // 일러스트 정본의 작은 팔·발. 몸에 깊이 묻고 스키닝으로 붙여
     // 눌리고 늘어나도 몸과 하나로 움직인다.
-    const limbSpecs: Record<string, { color: string; arms: boolean; footY: number; armX?: number; armY?: number; footX?: number }> = {
+    const limbSpecs: Record<string, { color: string; arms: boolean; footY: number; armX?: number; armY?: number; footX?: number; armScale?: number; footScale?: number }> = {
       saltBread: { color: "#dcecae", arms: true, footY: -1.2, armX: 1.3, armY: -0.38 },
       custard: { color: "#eebd7d", arms: true, footY: -1.34, armX: 1.14, armY: -0.55, footX: 0.46 },
       // 군만두 정본에는 팔이 없고 작은 발만 있다.
       greenApple: { color: "#eebd7d", arms: false, footY: -1.3, footX: 0.48 },
-      cottonCandy: { color: "#f0bc72", arms: true, footY: -1.26, armX: 1.42, armY: -0.05, footX: 0.52 },
-      peach: { color: "#ffb9a8", arms: true, footY: -1.2, armX: 1.24, armY: -0.62, footX: 0.46 },
+      cottonCandy: { color: "#e8a95c", arms: true, footY: -1.24, armX: 1.38, armY: -0.4, footX: 0.56, armScale: 1.15, footScale: 1.05 },
+      peach: { color: "#ffa08e", arms: true, footY: -1.26, armX: 1.3, armY: -0.42, footX: 0.5, armScale: 1.1, footScale: 1.05 },
       crystalBall: { color: "#fff3da", arms: true, footY: -1.28 }
     };
     const limbSpec = limbSpecs[speciesId];
@@ -846,14 +846,14 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         if (limbSpec.arms) {
           const arm = new THREE.Group();
           const limb = new THREE.Mesh(limbG, limbM);
-          limb.scale.set(0.17, 0.27, 0.17);
+          limb.scale.set(0.17 * (limbSpec.armScale ?? 1), 0.27 * (limbSpec.armScale ?? 1), 0.17 * (limbSpec.armScale ?? 1));
           limb.rotation.z = side * 0.32;
           arm.add(limb);
           attachToSurface(arm, new THREE.Vector3(side * (limbSpec.armX ?? 1.3), limbSpec.armY ?? -0.3, 0.24), 0, true);
         }
         const foot = new THREE.Group();
         const sole = new THREE.Mesh(limbG, limbM);
-        sole.scale.set(0.25, 0.17, 0.27);
+        sole.scale.set(0.25 * (limbSpec.footScale ?? 1), 0.17 * (limbSpec.footScale ?? 1), 0.27 * (limbSpec.footScale ?? 1));
         foot.add(sole);
         attachToSurface(foot, new THREE.Vector3(side * (limbSpec.footX ?? 0.54), limbSpec.footY, 0.32), 0, true);
       }

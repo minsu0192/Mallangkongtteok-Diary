@@ -244,14 +244,32 @@ function cubicPoint(a: OutlinePoint, b: OutlinePoint, c: OutlinePoint, d: Outlin
   return [a[0] * aa + b[0] * bb + c[0] * cc + d[0] * dd, a[1] * aa + b[1] * bb + c[1] * cc + d[1] * dd];
 }
 
-// 일러스트 정본 복숭아: 하트형이 아니라 둥글고 통통한 복숭아.
-// 위쪽 홈은 얕고, 아래는 뾰족하지 않게 둥글게 닫힌다.
+// 일러스트 정본 복숭아 실루엣 측정값(정본 이미지 기준):
+// 몸통 가로:세로 ≈ 1.26:1로 가로가 넓고 납작하다. 최대폭은
+// 세로 중앙보다 살짝 아래(볼)에서 나오고, 위쪽 두 볼록 사이
+// 홈은 얕으며(정수리 대비 약 0.14 깊이), 아래는 평평하게
+// 둥글게 닫힌다. 스케일 늘리기가 아니라 윤곽 곡선 자체가
+// 이 비율이다(반폭 0.98, 반높이 0.88).
 const PEACH_CURVES: readonly (readonly [OutlinePoint, OutlinePoint, OutlinePoint, OutlinePoint])[] = [
-  [[0, -0.9], [-0.58, -0.88], [-0.97, -0.5], [-0.97, 0.02]],
-  [[-0.97, 0.02], [-0.97, 0.54], [-0.6, 0.92], [0, 0.74]],
-  [[0, 0.74], [0.6, 0.92], [0.97, 0.54], [0.97, 0.02]],
-  [[0.97, 0.02], [0.97, -0.5], [0.58, -0.88], [0, -0.9]]
+  [[0, -0.88], [-0.6, -0.88], [-0.94, -0.52], [-0.94, -0.04]],
+  [[-0.94, -0.04], [-0.94, 0.48], [-0.6, 0.88], [0, 0.72]],
+  [[0, 0.72], [0.6, 0.88], [0.94, 0.48], [0.94, -0.04]],
+  [[0.94, -0.04], [0.94, -0.52], [0.6, -0.88], [0, -0.88]]
 ];
+// 일러스트 정본 꿀호떡 실루엣 측정값: 몸통 가로:세로 ≈ 1.36:1.
+// 위쪽은 평평하게 둥근 돔, 옆면은 세로 중앙에서 가장 넓고
+// 아래로 갈수록 살짝 좁아지며 바닥은 평평하다. 달걀형이
+// 아니라 넓고 납작한 빵 윤곽 자체를 곡선으로 정의한다
+// (반폭 1.04, 반높이 0.86).
+const HOTTEOK_CURVES: readonly (readonly [OutlinePoint, OutlinePoint, OutlinePoint, OutlinePoint])[] = [
+  [[0, -0.86], [-0.66, -0.86], [-0.99, -0.56], [-0.99, -0.08]],
+  [[-0.99, -0.08], [-0.99, 0.38], [-0.66, 0.86], [0, 0.86]],
+  [[0, 0.86], [0.66, 0.86], [0.99, 0.38], [0.99, -0.08]],
+  [[0.99, -0.08], [0.99, -0.56], [0.66, -0.86], [0, -0.86]]
+];
+const HOTTEOK_OUTLINE: OutlinePoint[] = HOTTEOK_CURVES.flatMap((curve) =>
+  Array.from({ length: 32 }, (_, index) => cubicPoint(curve[0], curve[1], curve[2], curve[3], index / 32))
+);
 const PEACH_OUTLINE: OutlinePoint[] = PEACH_CURVES.flatMap((curve) =>
   Array.from({ length: 32 }, (_, index) => cubicPoint(curve[0], curve[1], curve[2], curve[3], index / 32))
 );
@@ -310,13 +328,13 @@ function starOutlineRadius(angle: number) {
   return radius;
 }
 
-function peachOutlineRadius(angle: number) {
+function outlineRadiusOf(outline: OutlinePoint[], angle: number) {
   const dx = Math.cos(angle);
   const dy = Math.sin(angle);
   let radius = 0;
-  for (let index = 0; index < PEACH_OUTLINE.length; index += 1) {
-    const a = PEACH_OUTLINE[index];
-    const b = PEACH_OUTLINE[(index + 1) % PEACH_OUTLINE.length];
+  for (let index = 0; index < outline.length; index += 1) {
+    const a = outline[index];
+    const b = outline[(index + 1) % outline.length];
     const sx = b[0] - a[0];
     const sy = b[1] - a[1];
     const denominator = dx * sy - dy * sx;
@@ -435,7 +453,7 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
       ? 1 - THREE.MathUtils.smoothstep(normalizedY, 0.1, 0.95) * 0.05
         + Math.max(0, -normalizedY) * 0.02
       : 1;
-    const honeyBoundary = 0.52 - Math.abs(Math.sin(normalizedX * 6.5)) * 0.16;
+    const honeyBoundary = 0.44 - Math.abs(Math.sin(normalizedX * 6.5)) * 0.15;
     const honeyMask = silhouette === "hotteok" ? THREE.MathUtils.smoothstep(normalizedY, honeyBoundary - 0.05, honeyBoundary + 0.05) : 0;
     const nx = soapX * domeFlare * chouxCrown * creamPuffBand * creamPuffTopScale * wobble * xScale * (silhouette === "croissant" ? 1 + Math.abs(normalizedX) * 0.1 : 1) * cookieRelief * chouxCrack;
     const ny = (normalizedY * croissantTaper * croissantPuff + croissantLift) * chouxCrown * wobble * ySquash * cookieRelief * chouxCrack;
@@ -508,15 +526,6 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
       newX = normalizedX * radius * xScale * wavyEdge * bottomWide;
       newY = normalizedY * radius * ySquash * wavyEdge;
       newZ = (z / radius) * radius * 0.62 + Math.max(0, z / radius) * radius * 0.42 * yolkDome;
-    } else if (silhouette === "hotteok") {
-      // 꿀호떡 정본은 납작한 원반이 아니라 둥글고 통통한 빵이다.
-      // 위쪽이 살짝 좁아지고 아래가 넓은 달걀형에 깊이를 충분히 준다.
-      const topTaper = 1 - THREE.MathUtils.smoothstep(normalizedY, 0.05, 0.95) * 0.04;
-      const bottomWide = 1 + Math.max(0, -normalizedY) * 0.045;
-      const griddleRelief = 0.01 * Math.sin(theta * 5 + phi * 3) + 0.007 * Math.cos(theta * 8 - phi * 2);
-      newX = normalizedX * radius * xScale * topTaper * bottomWide;
-      newY = normalizedY * radius * ySquash;
-      newZ = (z / radius) * radius * (0.98 * topTaper + griddleRelief) + Math.sign(z) * radius * honeyMask * 0.06 * Math.abs(z / radius);
     } else if (silhouette === "bear" || silhouette === "cat" || silhouette === "bunny") {
       // 3D 일러스트 시안의 두 단 실루엣: 큰 머리 + 잘록한 목 + 작은
       // 몸통. 반폭은 plushHalfWidth가 정하고, 여기서는 구의 가로
@@ -542,17 +551,27 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
       newX = normalizedX * radius * xScale * widthScale;
       newY = t * (1.16 + 0.16 * t) * radius * ySquash;
       newZ = (z / radius) * radius * widthScale * 0.86;
-    } else if (silhouette === "cloud" || silhouette === "peach" || silhouette === "star") {
+    } else if (silhouette === "cloud" || silhouette === "peach" || silhouette === "hotteok" || silhouette === "star") {
       const planarRadius = Math.hypot(normalizedX, normalizedY);
       const outlineAngle = Math.atan2(normalizedY, normalizedX);
-      const outlineRadius = silhouette === "cloud" ? cloudUnionRadius(outlineAngle) : silhouette === "star" ? starOutlineRadius(outlineAngle) : peachOutlineRadius(outlineAngle);
-      newX = Math.cos(outlineAngle) * planarRadius * outlineRadius * radius * xScale;
-      newY = Math.sin(outlineAngle) * planarRadius * outlineRadius * radius * ySquash;
+      const outlineRadius = silhouette === "cloud" ? cloudUnionRadius(outlineAngle) : silhouette === "star" ? starOutlineRadius(outlineAngle) : outlineRadiusOf(silhouette === "hotteok" ? HOTTEOK_OUTLINE : PEACH_OUTLINE, outlineAngle);
+      // 복숭아·꿀호떡은 윤곽 곡선 자체가 정본 비율(반폭/반높이)을
+      // 담고 있어 xScale·ySquash를 다시 곱하지 않는다. 두 값은
+      // UV 정규화(텍스처가 윤곽 전체에 맞게)와 충돌 반경에만 쓰인다.
+      const canonOutline = silhouette === "peach" || silhouette === "hotteok";
+      newX = Math.cos(outlineAngle) * planarRadius * outlineRadius * radius * (canonOutline ? 1 : xScale);
+      newY = Math.sin(outlineAngle) * planarRadius * outlineRadius * radius * (canonOutline ? 1 : ySquash);
       newZ = (z / radius) * radius * (silhouette === "cloud"
         ? 0.84 + outlineRadius * 0.06 + planarRadius * 0.05
         : silhouette === "star"
           ? 0.58
-          : 0.88);
+          : silhouette === "hotteok"
+            ? 0.84
+            : 0.82);
+      if (silhouette === "hotteok") {
+        // 꿀 캡은 앞면에서 살짝 솟은 층으로 읽힌다.
+        newZ += Math.sign(z) * radius * honeyMask * 0.05 * Math.abs(z / radius);
+      }
       if (silhouette === "star") {
         // 시안처럼 앞면이 평평한 별 쿠션 단면: 중심부터 가장자리
         // 근처(planarRadius 0.8)까지 깊이가 완전히 일정한 평면이고,
@@ -566,7 +585,7 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
       if (silhouette === "peach" && newZ > 0) {
         // 정본의 복숭아 골은 위쪽 홈에서 짧게만 내려오는 옅은 선이다.
         const seam = Math.exp(-Math.pow(newX / (radius * 0.1), 2))
-          * THREE.MathUtils.smoothstep(newY / radius, -0.35, 0.25)
+          * THREE.MathUtils.smoothstep(newY / radius, -0.05, 0.3)
           * (newZ / radius);
         newZ -= seam * radius * 0.045;
       }
