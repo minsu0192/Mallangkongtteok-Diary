@@ -10,7 +10,7 @@ import { getMusicEnabled, getSoundEnabled, setMusicEnabled, setSoundEnabled, sou
 import TouchEffects from "./TouchEffects";
 import SpeciesThumbnail, { preloadSpeciesThumbnailsWhenIdle } from "./SpeciesThumbnail";
 import { getNotificationConsent, isNotificationConfigured, requestNotificationConsent } from "./notificationBridge";
-import { BACKGROUND_IMAGES, BACKGROUND_THUMBNAILS, preloadBackground, preloadBackgroundsWhenIdle, preloadBackgroundThumbnailsWhenIdle } from "./backgrounds";
+import { BACKGROUND_IMAGES, BACKGROUND_LOCKED_THUMBNAILS, BACKGROUND_THUMBNAILS, preloadBackground, preloadBackgroundsWhenIdle, preloadBackgroundThumbnailsWhenIdle } from "./backgrounds";
 import { SPECIES_STORIES } from "./speciesStories";
 import { SEASON_STAMP_GOAL, STAR_HIDDEN_GOAL, STAR_PER_AD_PREVIEW, STAR_PER_ATTENDANCE, STAR_PER_MISSION, STAR_PER_UNLOCK, STAR_PLAY_MISSION_DAILY_MAX, STAMP_BOARD_SIZE, canClaimStamp, luckySpeciesIndex, seasonOf } from "./starCandy";
 import UnlockVideo from "./UnlockVideo";
@@ -907,7 +907,7 @@ export default function App() {
       <div
         className={BACKGROUND_IMAGES[background.id] ? "background-scene painted" : "background-scene"}
         aria-hidden="true"
-        style={BACKGROUND_IMAGES[background.id] ? { backgroundImage: `url(${BACKGROUND_IMAGES[background.id]})`, backgroundPosition: "center", backgroundSize: "cover", backgroundRepeat: "no-repeat" } : undefined}
+        style={BACKGROUND_IMAGES[background.id] ? { backgroundImage: BACKGROUND_THUMBNAILS[background.id] ? `url(${BACKGROUND_IMAGES[background.id]}), url(${BACKGROUND_THUMBNAILS[background.id]})` : `url(${BACKGROUND_IMAGES[background.id]})`, backgroundPosition: "center", backgroundSize: "cover", backgroundRepeat: "no-repeat" } : undefined}
       >
         <span className="space-moon" />
         <span className="space-star star-a" />
@@ -1426,7 +1426,7 @@ export default function App() {
                           onClick={() => chooseBackground(option.id)}
                           onPointerDown={() => unlocked && preloadBackground(option.id)}
                           onMouseEnter={() => unlocked && preloadBackground(option.id)}
-                          style={{ "--background-preview": option.value, ...(BACKGROUND_THUMBNAILS[option.id] ? { backgroundImage: `url(${BACKGROUND_THUMBNAILS[option.id]}), ${option.value}` } : {}) } as CSSProperties}
+                          style={{ "--background-preview": option.value, ...((unlocked ? BACKGROUND_THUMBNAILS[option.id] : BACKGROUND_LOCKED_THUMBNAILS[option.id]) ? { backgroundImage: `url(${unlocked ? BACKGROUND_THUMBNAILS[option.id] : BACKGROUND_LOCKED_THUMBNAILS[option.id]}), ${option.value}` } : {}) } as CSSProperties}
                           aria-label={unlocked ? option.name + " 배경" : `${option.name} 배경, ${owner ? MALANG_SPECIES[owner].displayName : ""} 해금 시 열림`}
                           aria-pressed={option.id === backgroundId}
                         >

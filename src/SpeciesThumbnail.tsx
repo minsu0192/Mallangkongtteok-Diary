@@ -1,9 +1,13 @@
 import { MALANG_SPECIES, type MalangSpeciesId } from "./malangSpecies";
 import { SPECIES_THUMBNAIL_IMAGES } from "./speciesThumbnailImages";
+import { SPECIES_LOCKED_THUMBNAIL_IMAGES } from "./speciesLockedThumbnailImages";
 import { preloadImagesWhenIdle } from "./preloadImages";
 
 export function preloadSpeciesThumbnailsWhenIdle() {
-  preloadImagesWhenIdle(Object.values(SPECIES_THUMBNAIL_IMAGES));
+  preloadImagesWhenIdle([
+    ...Object.values(SPECIES_THUMBNAIL_IMAGES),
+    ...Object.values(SPECIES_LOCKED_THUMBNAIL_IMAGES),
+  ]);
 }
 
 /**
@@ -23,7 +27,7 @@ export default function SpeciesThumbnail({
   return (
     <img
       className={`species-thumbnail${locked ? " locked" : ""} ${className}`.trim()}
-      src={SPECIES_THUMBNAIL_IMAGES[speciesId]}
+      src={locked ? SPECIES_LOCKED_THUMBNAIL_IMAGES[speciesId] : SPECIES_THUMBNAIL_IMAGES[speciesId]}
       alt={MALANG_SPECIES[speciesId].displayName}
       draggable={false}
       // No decoding="async": on iOS WebView it can defer painting these
