@@ -73,7 +73,7 @@ const RECOMMENDED_BACKGROUND: Record<MalangSpeciesId, string> = {
 const backgroundOptions: BackgroundOption[] = [
   { id: "basic", name: "콩떡마을", value: "linear-gradient(135deg, #fff8f0 0%, #f4d6bf 52%, #ddeee4 100%)" },
   { id: "wishStar", name: "소원 별하늘", value: "linear-gradient(180deg, #17192d 0%, #2d2a59 48%, #70517b 100%)" },
-  { id: "meadow", name: "메론밭", value: "linear-gradient(180deg, #dff7ff 0%, #f8fff1 46%, #a9dc88 47%, #6fbf67 100%)" },
+  { id: "meadow", name: "메론 하우스", value: "linear-gradient(180deg, #dff7ff 0%, #f8fff1 46%, #a9dc88 47%, #6fbf67 100%)" },
   { id: "sea", name: "바다", value: "linear-gradient(180deg, #dff8ff 0%, #a9e3f3 42%, #59b7db 43%, #2479b9 100%)" },
   { id: "potatoField", name: "감자밭", value: "linear-gradient(180deg, #cfeaf5 0%, #eef2c9 42%, #c9a86a 43%, #8a6a3f 100%)" },
   { id: "peachOrchard", name: "복숭아밭", value: "linear-gradient(180deg, #bfe6f7 0%, #ffe8d8 45%, #8fbd69 100%)" },

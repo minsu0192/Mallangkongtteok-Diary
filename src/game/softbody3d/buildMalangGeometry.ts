@@ -245,10 +245,10 @@ function cubicPoint(a: OutlinePoint, b: OutlinePoint, c: OutlinePoint, d: Outlin
 }
 
 const PEACH_CURVES: readonly (readonly [OutlinePoint, OutlinePoint, OutlinePoint, OutlinePoint])[] = [
-  [[0, -1.04], [-0.44, -0.8], [-0.84, -0.48], [-0.86, 0.08]],
+  [[0, -0.94], [-0.5, -0.82], [-0.88, -0.46], [-0.88, 0.08]],
   [[-0.86, 0.08], [-0.86, 0.58], [-0.52, 0.96], [0, 0.7]],
   [[0, 0.7], [0.5, 0.96], [0.85, 0.58], [0.84, 0.08]],
-  [[0.84, 0.08], [0.82, -0.48], [0.42, -0.8], [0, -1.04]]
+  [[0.84, 0.08], [0.84, -0.46], [0.5, -0.82], [0, -0.94]]
 ];
 const PEACH_OUTLINE: OutlinePoint[] = PEACH_CURVES.flatMap((curve) =>
   Array.from({ length: 32 }, (_, index) => cubicPoint(curve[0], curve[1], curve[2], curve[3], index / 32))
@@ -389,7 +389,7 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
         ? 1 + 0.022 * Math.sin(theta * 7 + 0.6) + 0.012 * Math.sin(theta * 11 - 0.4)
         : 1;
     const creamPuffBand = silhouette === "creamPuff"
-      ? 1 - 0.09 * Math.exp(-Math.pow(Math.abs(normalizedY) / 0.23, 2))
+      ? 1 - 0.015 * Math.exp(-Math.pow(Math.abs(normalizedY) / 0.23, 2))
       : 1;
     const soapX = silhouette === "soap" ? Math.sign(normalizedX) * Math.pow(Math.abs(normalizedX), 0.56) : normalizedX;
     const soapY = silhouette === "soap" ? Math.sign(normalizedY) * Math.pow(Math.abs(normalizedY), 0.56) : normalizedY;
@@ -397,22 +397,34 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
       ? (normalizedY < -0.72 ? -0.72 + (normalizedY + 0.72) * 0.18 : normalizedY)
       : normalizedY;
     const domeFlare = silhouette === "raindropCake" ? 1 + Math.max(0, -normalizedY) * 0.075 : 1;
-    const diagonalA = Math.abs(Math.sin(theta * 3.9 + phi * 3.1));
-    const diagonalB = Math.abs(Math.sin(theta * 3.9 - phi * 3.1));
+    const diagonalA = Math.abs(Math.sin((normalizedX + normalizedY) * 7.5));
+    const diagonalB = Math.abs(Math.sin((normalizedX - normalizedY) * 7.5));
     const grooveDistance = Math.min(diagonalA, diagonalB);
-    const cookieCell = THREE.MathUtils.smoothstep(grooveDistance, 0.08, 0.38);
-    const cookieRelief = shape?.surfacePattern === "melonBread" ? 0.955 + cookieCell * 0.045 : 1;
+    const cookieCell = THREE.MathUtils.smoothstep(grooveDistance, 0.06, 0.34);
+    // 메론빵 격자 껍질은 머리 위 모자 영역에만 있다(일러스트 정본).
+    // 몸 전체에 격자를 깔면 메론 과일/수박처럼 보인다. 모자 경계는
+    // 이마에서 높고 옆으로 갈수록 내려오는 아치형이다.
+    const melonCapBoundary = 0.44 - Math.abs(normalizedX) * 0.38;
+    const melonCapMask = shape?.surfacePattern === "melonBread"
+      ? THREE.MathUtils.smoothstep(normalizedY, melonCapBoundary - 0.07, melonCapBoundary + 0.07)
+      : 0;
+    const melonCapEdge = shape?.surfacePattern === "melonBread"
+      ? Math.exp(-Math.pow((normalizedY - melonCapBoundary) / 0.055, 2)) * 0.018
+      : 0;
+    const cookieRelief = shape?.surfacePattern === "melonBread"
+      ? 1 + melonCapMask * (0.028 + (cookieCell - 1) * 0.05) + melonCapEdge
+      : 1;
     const chouxCrack = shape?.surfacePattern === "chouxCracks"
-      ? 0.975 + 0.025 * THREE.MathUtils.smoothstep(Math.abs(Math.sin(theta * 6.5 + phi * 4.2)), 0.08, 0.34)
+      ? 1 - (0.012 + Math.max(0, normalizedY) * 0.03) * (1 - THREE.MathUtils.smoothstep(Math.abs(Math.sin(theta * 6.5 + phi * 4.2)), 0.08, 0.34))
       : 1;
     const creamPuffTopScale = silhouette === "creamPuff" && normalizedY > 0
-      ? 1 - THREE.MathUtils.smoothstep(normalizedY, 0.08, 0.9) * 0.14
+      ? 1 - THREE.MathUtils.smoothstep(normalizedY, 0.08, 0.9) * 0.04
       : 1;
     const nx = soapX * domeFlare * chouxCrown * creamPuffBand * creamPuffTopScale * wobble * xScale * (silhouette === "croissant" ? 1 + Math.abs(normalizedX) * 0.1 : 1) * cookieRelief * chouxCrack;
     const ny = (normalizedY * croissantTaper * croissantPuff + croissantLift) * chouxCrown * wobble * ySquash * cookieRelief * chouxCrack;
     const chouxBaseY = (silhouette === "choux" || silhouette === "creamPuff") && ny < -0.5 ? -0.5 + (ny + 0.5) * 0.16 : ny;
     const resolvedYBase = silhouette === "raindropCake" ? domeY * wobble * ySquash : chouxBaseY;
-    const resolvedY = silhouette === "creamPuff" && resolvedYBase > 0 ? resolvedYBase * 0.84 : resolvedYBase;
+    const resolvedY = silhouette === "creamPuff" && resolvedYBase > 0 ? resolvedYBase * 0.88 : resolvedYBase;
     const depthScale = silhouette === "soap" ? 0.68 : silhouette === "raindropCake" ? 0.92 : 1;
     const nz = (z / radius) * domeFlare * chouxCrown * creamPuffBand * creamPuffTopScale * wobble * croissantTaper * croissantPuff * cookieRelief * chouxCrack * depthScale;
     let newX = nx * radius;
@@ -436,15 +448,15 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
       const horizontal = THREE.MathUtils.clamp(normalizedX, -1, 1);
       const verticalT = THREE.MathUtils.clamp((normalizedY + 1) * 0.5, 0, 1);
       const centerWidth = Math.sqrt(Math.max(0, 1 - horizontal * horizontal));
-      const sealedBottom = -0.48 + (1 - horizontal * horizontal) * 0.055;
-      const archedTop = 0.18 + centerWidth * 0.72;
+      const sealedBottom = -0.8 + (1 - horizontal * horizontal) * 0.1;
+      const archedTop = 0.02 + centerWidth * 0.92;
       const ridgeMask = THREE.MathUtils.smoothstep(verticalT, 0.67, 0.94) * centerWidth;
-      const pleatFold = Math.cos(horizontal * Math.PI * 8) * ridgeMask * 0.055;
+      const pleatFold = Math.cos(horizontal * Math.PI * 7) * ridgeMask * 0.024;
       const fillingBulge = Math.pow(Math.sin(verticalT * Math.PI), 0.72) * centerWidth;
       const endPinch = 0.46 + centerWidth * 0.54;
       newX = horizontal * radius * xScale;
       newY = THREE.MathUtils.lerp(sealedBottom, archedTop, verticalT) * radius * ySquash + pleatFold * radius;
-      newZ = (z / radius) * radius * (0.34 + fillingBulge * 0.56 + ridgeMask * 0.09) * endPinch;
+      newZ = (z / radius) * radius * (0.42 + fillingBulge * 0.5 + ridgeMask * 0.12) * endPinch;
     } else if (silhouette === "dog") {
       const earSide = Math.sign(normalizedX || 1);
       const earCenterX = 0.62;
@@ -466,9 +478,13 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
     } else if (silhouette === "friedEgg") {
       const planarRadius = Math.hypot(normalizedX, normalizedY);
       const yolkDome = Math.exp(-Math.pow(planarRadius / 0.46, 4));
-      newX = normalizedX * radius * xScale;
-      newY = normalizedY * radius * ySquash;
-      newZ = (z / radius) * radius * 0.34 + Math.max(0, z / radius) * radius * 0.78 * yolkDome;
+      // 일러스트처럼 세워진 흰자 덩어리: 윤곽이 물결치고 아래가 넓다.
+      const eggAngle = Math.atan2(normalizedY, normalizedX);
+      const wavyEdge = 1 + (Math.sin(eggAngle * 5 + 0.7) * 0.035 + Math.sin(eggAngle * 3 - 0.4) * 0.025) * THREE.MathUtils.smoothstep(planarRadius, 0.55, 1);
+      const bottomWide = 1 + Math.max(0, -normalizedY) * 0.07;
+      newX = normalizedX * radius * xScale * wavyEdge * bottomWide;
+      newY = normalizedY * radius * ySquash * wavyEdge;
+      newZ = (z / radius) * radius * 0.62 + Math.max(0, z / radius) * radius * 0.42 * yolkDome;
     } else if (silhouette === "hotteok") {
       const planarRadius = Math.hypot(normalizedX, normalizedY);
       const edge = THREE.MathUtils.smoothstep(planarRadius, 0.7, 1);
@@ -477,7 +493,7 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
       const roundOutline = 1 - edge * 0.035;
       newX = normalizedX * radius * xScale * roundOutline;
       newY = normalizedY * radius * ySquash * roundOutline;
-      newZ = (z / radius) * radius * (0.39 + broadPuff * 0.035 - edge * 0.075 + griddleRelief);
+      newZ = (z / radius) * radius * (0.74 + broadPuff * 0.05 - edge * 0.16 + griddleRelief);
     } else if (silhouette === "bear" || silhouette === "cat" || silhouette === "bunny") {
       // 3D 일러스트 시안의 두 단 실루엣: 큰 머리 + 잘록한 목 + 작은
       // 몸통. 반폭은 plushHalfWidth가 정하고, 여기서는 구의 가로
@@ -540,7 +556,7 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
     const dirLen = Math.hypot(newX, newY, newZ) || 1;
     const baseColor = bakeBaseColor(newX / dirLen, newY / dirLen, newZ / dirLen, resolvedColors);
     if (silhouette === "creamPuff") {
-      const fillingMix = 1 - THREE.MathUtils.smoothstep(Math.abs(normalizedY), 0.22, 0.33);
+      const fillingMix = (1 - THREE.MathUtils.smoothstep(Math.abs(normalizedY), 0.22, 0.33)) * 0.18;
       const fillingShade = fillingColor.clone().multiplyScalar(0.94 + Math.max(0, newZ / radius) * 0.08);
       baseColor.lerp(fillingShade, fillingMix);
     }
@@ -555,7 +571,13 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
       const tipColor = new THREE.Color("#7fb8e8").multiplyScalar(0.92 + Math.max(0, newZ / radius) * 0.1);
       baseColor.lerp(tipColor, tipMix);
     }
-    if (shape?.surfacePattern === "melonBread") baseColor.multiplyScalar(0.84 + cookieCell * 0.16);
+    if (shape?.surfacePattern === "melonBread") {
+      // 모자: 연초록 격자 껍질, 홈은 진하게. 몸은 연한 크림-연초록 유지.
+      // 정점 색이라 눌리고 늘어나도 모자가 몸과 하나로 움직인다.
+      const capColor = new THREE.Color("#c9e69a").lerp(new THREE.Color("#86b957"), 1 - cookieCell);
+      capColor.multiplyScalar(0.94 + Math.max(0, newZ / radius) * 0.1);
+      baseColor.lerp(capColor, melonCapMask);
+    }
     if (shape?.surfacePattern === "chouxCracks") baseColor.multiplyScalar(0.9 + chouxCrack * 0.1);
     color[i * 3] = baseColor.r;
     color[i * 3 + 1] = baseColor.g;

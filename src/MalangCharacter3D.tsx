@@ -520,32 +520,40 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       }
     }
     if (speciesId === "clock") {
-      // A plain watch face (hands + ticks painted on a round body) doesn't
-      // read as "alarm clock" — the recognizable silhouette is the metal
-      // bezel ring, twin bells on top with a striker between them, and two
-      // little feet at the base. Add those around the existing dial instead
-      // of just the hands/ticks.
-      const metalM = new THREE.MeshPhysicalMaterial({ color: "#d8c8a0", roughness: 0.3, metalness: 0.55, clearcoat: 0.4 });
-      const bellM = new THREE.MeshPhysicalMaterial({ color: "#c9a86a", roughness: 0.26, metalness: 0.62, clearcoat: 0.5 });
-      const footG = new THREE.ConeGeometry(0.13, 0.32, 10);
-      const bellG = new THREE.SphereGeometry(0.34, 14, 10);
-      const knobG = new THREE.SphereGeometry(0.1, 10, 8);
-      const legG = new THREE.CylinderGeometry(0.045, 0.045, 0.2, 8);
-      accessoryMaterials.push(metalM, bellM);
-      accessoryGeometries.push(footG, bellG, knobG, legG);
-
-      const buildBell = (side: number) => {
-        const bell = new THREE.Group();
-        const dome = new THREE.Mesh(bellG, bellM); dome.scale.set(1, 0.86, 0.92);
-        const leg = new THREE.Mesh(legG, metalM); leg.position.y = -0.24; leg.rotation.z = side * 0.55;
-        bell.add(dome, leg);
-        return bell;
+      // 일러스트 정본: 쌍종 자명종이 아니라 나무·금색 테두리의 둥근
+      // 탁상시계. 꼭대기 작은 손잡이 하나, 옆구리 작은 팔, 둥근 발.
+      const woodM = new THREE.MeshPhysicalMaterial({ color: "#d9a960", roughness: 0.42, metalness: 0.18, clearcoat: 0.45, clearcoatRoughness: 0.3 });
+      const goldM = new THREE.MeshPhysicalMaterial({ color: "#e8bc72", roughness: 0.3, metalness: 0.45, clearcoat: 0.5 });
+      const rimG = new THREE.TorusGeometry(1.34, 0.13, 20, 72);
+      const knobG = new THREE.SphereGeometry(0.16, 20, 16);
+      const stemG = new THREE.CylinderGeometry(0.07, 0.09, 0.16, 14);
+      const armG = new THREE.SphereGeometry(0.2, 20, 16);
+      const footG = new THREE.SphereGeometry(0.22, 20, 16);
+      accessoryMaterials.push(woodM, goldM);
+      accessoryGeometries.push(rimG, knobG, stemG, armG, footG);
+      clockDial = new THREE.Group();
+      const rim = new THREE.Mesh(rimG, woodM);
+      rim.position.z = 0.52;
+      clockDial.add(rim);
+      const knobGroup = new THREE.Group();
+      const stem = new THREE.Mesh(stemG, goldM); stem.position.y = -0.08;
+      const knob = new THREE.Mesh(knobG, goldM); knob.scale.set(1.15, 0.9, 1);
+      knobGroup.add(stem, knob);
+      clockHammer = knobGroup as unknown as THREE.Mesh;
+      const buildSideArm = (side: number) => {
+        const arm = new THREE.Group();
+        const limb = new THREE.Mesh(armG, woodM);
+        limb.scale.set(0.72, 1.25, 0.72);
+        limb.rotation.z = side * 0.3;
+        arm.add(limb);
+        return arm;
       };
-      clockLeftBell = buildBell(-1);
-      clockRightBell = buildBell(1);
-      clockHammer = new THREE.Mesh(knobG, metalM); clockHammer.scale.setScalar(0.6);
-      clockLeftFoot = new THREE.Mesh(footG, metalM);
-      clockRightFoot = new THREE.Mesh(footG, metalM);
+      clockLeftBell = buildSideArm(-1);
+      clockRightBell = buildSideArm(1);
+      clockLeftFoot = new THREE.Mesh(footG, woodM);
+      clockLeftFoot.scale.set(1.1, 0.72, 1);
+      clockRightFoot = new THREE.Mesh(footG, woodM);
+      clockRightFoot.scale.set(1.1, 0.72, 1);
     }
     if (dedicated) {
       plushParts = dedicated.parts;
@@ -676,21 +684,21 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     type SkinWeights = ReturnType<typeof skinWeightsFor>;
     const surfaceAttachments: Array<{ object: THREE.Object3D; vertex: number; lift: number; baseScale: THREE.Vector3; orientationOffset: THREE.Quaternion; restAnchor: THREE.Vector3; restQuaternion: THREE.Quaternion; plush: boolean; skin: SkinWeights | null }> = [];
     const plushAnchorObjects = new Set<THREE.Object3D>(plushParts ? plushParts.anchors.map((part) => part.object) : []);
-    const attachToSurface = (object: THREE.Object3D, anchor: THREE.Vector3, lift: number) => {
+    const attachToSurface = (object: THREE.Object3D, anchor: THREE.Vector3, lift: number, skinned = false) => {
       const closest = nearestBodyVertices(anchor, 1)[0]?.v ?? 0;
       const restNormal = new THREE.Vector3(build.restPositions[closest * 3], build.restPositions[closest * 3 + 1], build.restPositions[closest * 3 + 2]).normalize();
       const restSurfaceOrientation = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), restNormal);
       const orientationOffset = restSurfaceOrientation.clone().invert().multiply(object.quaternion);
       mesh.add(object);
-      const isPlush = plushAnchorObjects.has(object);
+      const isPlush = plushAnchorObjects.has(object) || skinned;
       surfaceAttachments.push({ object, vertex: closest, lift, baseScale: object.scale.clone(), orientationOffset, restAnchor: anchor.clone(), restQuaternion: object.quaternion.clone(), plush: isPlush, skin: isPlush ? skinWeightsFor(anchor, 40, 0.42) : null });
     };
     if (clockDial) mesh.add(clockDial);
-    if (clockLeftBell) attachToSurface(clockLeftBell, new THREE.Vector3(-0.56, 1.0, 0.48), 0.24);
-    if (clockRightBell) attachToSurface(clockRightBell, new THREE.Vector3(0.56, 1.0, 0.48), 0.24);
-    if (clockHammer) attachToSurface(clockHammer, new THREE.Vector3(0, 0.84, 0.66), 0.1);
-    if (clockLeftFoot) attachToSurface(clockLeftFoot, new THREE.Vector3(-0.46, -1.06, 0.34), 0.08);
-    if (clockRightFoot) attachToSurface(clockRightFoot, new THREE.Vector3(0.46, -1.06, 0.34), 0.08);
+    if (clockLeftBell) attachToSurface(clockLeftBell, new THREE.Vector3(-1.36, -0.34, 0.18), 0, true);
+    if (clockRightBell) attachToSurface(clockRightBell, new THREE.Vector3(1.36, -0.34, 0.18), 0, true);
+    if (clockHammer) attachToSurface(clockHammer, new THREE.Vector3(0, 1.48, 0.1), 0, true);
+    if (clockLeftFoot) attachToSurface(clockLeftFoot, new THREE.Vector3(-0.62, -1.32, 0.3), 0, true);
+    if (clockRightFoot) attachToSurface(clockRightFoot, new THREE.Vector3(0.62, -1.32, 0.3), 0, true);
     if (rocketEngine) attachToSurface(rocketEngine, new THREE.Vector3(0, -1.3, 0), 0.03);
     if (rocketLeftFin) attachToSurface(rocketLeftFin, new THREE.Vector3(-1, -0.62, 0), 0.02);
     if (rocketRightFin) attachToSurface(rocketRightFin, new THREE.Vector3(1, -0.62, 0), 0.02);
@@ -759,9 +767,9 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       const leafAnchor = new THREE.Group();
 
       const leaf = new THREE.Mesh(leafGeometry, leafMaterial);
-      leaf.position.set(0.3, 0.24, 0.045);
-      leaf.rotation.set(0.2, -0.16, -0.76);
-      leaf.scale.set(0.95, 0.95, 0.95);
+      leaf.position.set(0.22, 0.16, 0.045);
+      leaf.rotation.set(0.2, -0.16, -0.9);
+      leaf.scale.set(0.52, 0.52, 0.52);
       leafAnchor.add(leaf);
       attachToSurface(leafAnchor, new THREE.Vector3(0, 1.18, 0.34), 0.08);
     }
@@ -805,6 +813,39 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       accessoryGeometries.push(stickGeometry); accessoryMaterials.push(stickMaterial);
       const stick = new THREE.Mesh(stickGeometry, stickMaterial);
       stick.position.set(0, -1.38, -0.18); stick.scale.set(0.78, 1.12, 0.5); stick.renderOrder = 0; mesh.add(stick);
+    }
+
+    // 일러스트 정본의 작은 팔·발. 몸에 깊이 묻고 스키닝으로 붙여
+    // 눌리고 늘어나도 몸과 하나로 움직인다.
+    const limbSpecs: Record<string, { color: string; arms: boolean; footY: number }> = {
+      saltBread: { color: "#e2ecae", arms: true, footY: -1.24 },
+      custard: { color: "#eebd7d", arms: true, footY: -0.7 },
+      greenApple: { color: "#eec27f", arms: true, footY: -0.96 },
+      cottonCandy: { color: "#eebd7d", arms: true, footY: -1.22 },
+      peach: { color: "#f7b8a6", arms: false, footY: -1.14 },
+      crystalBall: { color: "#fff3da", arms: true, footY: -1.28 }
+    };
+    const limbSpec = limbSpecs[speciesId];
+    if (limbSpec) {
+      const limbM = new THREE.MeshPhysicalMaterial({ color: limbSpec.color, roughness: 0.48, clearcoat: 0.32, clearcoatRoughness: 0.36 });
+      const limbG = new THREE.SphereGeometry(1, 24, 18);
+      accessoryMaterials.push(limbM);
+      accessoryGeometries.push(limbG);
+      for (const side of [-1, 1]) {
+        if (limbSpec.arms) {
+          const arm = new THREE.Group();
+          const limb = new THREE.Mesh(limbG, limbM);
+          limb.scale.set(0.17, 0.27, 0.17);
+          limb.rotation.z = side * 0.32;
+          arm.add(limb);
+          attachToSurface(arm, new THREE.Vector3(side * 1.3, -0.3, 0.24), 0, true);
+        }
+        const foot = new THREE.Group();
+        const sole = new THREE.Mesh(limbG, limbM);
+        sole.scale.set(0.25, 0.17, 0.27);
+        foot.add(sole);
+        attachToSurface(foot, new THREE.Vector3(side * 0.54, limbSpec.footY, 0.32), 0, true);
+      }
     }
 
     let custardMouthAnchor: THREE.Group | null = null;
@@ -881,6 +922,21 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       custardCream.add(custardVomitMouth, custardSpray, custardMouthCap);
       custardMouthAnchor.add(custardCream);
       attachToSurface(custardMouthAnchor, new THREE.Vector3(0, -0.26, 1.12), 0.04);
+      // 일러스트 정본: 머리 위 흰 크림 돌롭 + 민트 잎. 몸에 묻어 붙인다.
+      const dollopM = new THREE.MeshPhysicalMaterial({ color: "#fffdf6", roughness: 0.32, clearcoat: 0.4, clearcoatRoughness: 0.28 });
+      const mintM = new THREE.MeshPhysicalMaterial({ color: "#7cc98a", roughness: 0.45, clearcoat: 0.3 });
+      const dollopG = new THREE.SphereGeometry(1, 28, 22);
+      const mintG = new THREE.SphereGeometry(1, 20, 14);
+      accessoryMaterials.push(dollopM, mintM);
+      accessoryGeometries.push(dollopG, mintG);
+      const dollop = new THREE.Group();
+      const base = new THREE.Mesh(dollopG, dollopM); base.scale.set(0.46, 0.3, 0.42); base.position.y = -0.06;
+      const mid = new THREE.Mesh(dollopG, dollopM); mid.scale.set(0.34, 0.26, 0.31); mid.position.set(0.04, 0.16, 0);
+      const tip = new THREE.Mesh(dollopG, dollopM); tip.scale.set(0.2, 0.24, 0.19); tip.position.set(0.1, 0.36, 0); tip.rotation.z = -0.35;
+      const mintA = new THREE.Mesh(mintG, mintM); mintA.scale.set(0.16, 0.05, 0.09); mintA.position.set(0.3, 0.42, 0.08); mintA.rotation.set(0.2, 0.2, -0.5);
+      const mintB = new THREE.Mesh(mintG, mintM); mintB.scale.set(0.13, 0.045, 0.08); mintB.position.set(0.42, 0.36, 0.02); mintB.rotation.set(0.1, -0.2, -1.0);
+      dollop.add(base, mid, tip, mintA, mintB);
+      attachToSurface(dollop, new THREE.Vector3(0, 1.32, 0.12), 0, true);
     }
 
     type SoapBubble = {
