@@ -13,7 +13,7 @@ import { getNotificationConsent, isNotificationConfigured, requestNotificationCo
 import { BACKGROUND_IMAGES, BACKGROUND_LOCKED_THUMBNAILS, BACKGROUND_THUMBNAILS, preloadBackground, preloadBackgroundsWhenIdle, preloadBackgroundThumbnailsWhenIdle } from "./backgrounds";
 import { SPECIES_STORIES } from "./speciesStories";
 import { SEASON_STAMP_GOAL, STAR_HIDDEN_GOAL, STAR_PER_AD_PREVIEW, STAR_PER_ATTENDANCE, STAR_PER_MISSION, STAR_PER_UNLOCK, STAR_PLAY_MISSION_DAILY_MAX, STAMP_BOARD_SIZE, canClaimStamp, luckySpeciesIndex, seasonOf } from "./starCandy";
-import UnlockVideo from "./UnlockVideo";
+import UnlockVideo, { preloadUnlockVideo } from "./UnlockVideo";
 
 type MenuSection = "collection" | "shop" | "progress" | "settings";
 type ItemSort = "mbti" | "name" | "owned";
@@ -1339,7 +1339,7 @@ export default function App() {
                         <button type="button" className={tourActive && tourStep === 1 && item.speciesId === tourCollectionTargetId ? "tour-highlight" : undefined} disabled={item.speciesId === activeSpeciesId} onClick={() => selectSpecies(item.speciesId!)}>
                           {item.speciesId === activeSpeciesId ? "만지는 중" : "이 콩떡이 만지기"}
                         </button>
-                        {item.speciesId && <button type="button" onClick={() => openStory(item.speciesId!)}>스토리 다시보기</button>}
+                        {item.speciesId && <button type="button" onPointerDown={() => void preloadUnlockVideo(item.speciesId!)} onClick={() => openStory(item.speciesId!)}>스토리 다시보기</button>}
                       </div>
                     </article>
                   );
@@ -1694,7 +1694,7 @@ export default function App() {
                           </button>
                         )}
                         {item.speciesId && status !== "locked" && (
-                          <button type="button" onClick={() => openStory(item.speciesId!)}>스토리 다시보기</button>
+                          <button type="button" onPointerDown={() => void preloadUnlockVideo(item.speciesId!)} onClick={() => openStory(item.speciesId!)}>스토리 다시보기</button>
                         )}
                         {status === "locked" && item.speciesId && !adRestricted && (
                           <button

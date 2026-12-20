@@ -2301,7 +2301,7 @@ body {
 .stamp-panel button { min-height: 44px; border-radius: 999px; padding: 10px 18px; font-weight: 800; }
 .stamp-panel button:disabled { opacity: 0.65; }
 
-.unlock-video-wrap{position:relative}.unlock-video-play{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:12px 20px;border-radius:999px;border:0;background:rgba(255,250,240,.94);font:inherit;font-weight:700}
+.unlock-video-wrap{position:relative}.unlock-video-play{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:12px 20px;border-radius:999px;border:0;background:rgba(255,250,240,.94);font:inherit;font-weight:700}.unlock-video-sound{position:absolute;right:10px;bottom:10px;padding:8px 14px;border-radius:999px;border:0;background:rgba(255,250,240,.94);font:inherit;font-weight:700;font-size:14px}
 
 /* 실기기 캡처 수정: 메뉴 밖 클릭 닫기, 영상 닫기 상시 표시 */
 .menu-backdrop {
