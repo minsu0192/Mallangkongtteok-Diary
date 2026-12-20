@@ -143,7 +143,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
   const isCloud = speciesId === "cloud";
   const isSoap = speciesId === "soap";
   const isStar = speciesId === "star";
-  const displayScale = speciesId === "beachBall" ? 0.88 : isWaterMochi ? 0.94 : isCloud ? 0.94 : isSoap ? 0.82 : speciesId === "custard" ? 0.84 : speciesId === "chocolateIceCream" ? 0.88 : speciesId === "donut" ? 0.87 : speciesId === "rocket" ? 0.5 : speciesId === "fullMoon" ? 0.79 : speciesId === "star" ? 0.92 : 1;
+  const displayScale = speciesId === "beachBall" ? 0.88 : isWaterMochi ? 0.94 : isCloud ? 0.94 : isSoap ? 0.82 : speciesId === "custard" ? 0.9 : speciesId === "chocolateIceCream" ? 0.88 : speciesId === "donut" ? 0.87 : speciesId === "rocket" ? 0.5 : speciesId === "fullMoon" ? 0.79 : speciesId === "star" ? 0.92 : 1;
   const proxySphereRadius = BLOB_RADIUS * 1.06 * Math.max(species.geometryShape.xScale, 1) * displayScale;
   const interaction = species.interaction;
   const arcadeLaunch = species.arcadeLaunch;
@@ -264,8 +264,8 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       opacity: isWaterMochi ? 0.68 : 1,
       transmission: isWaterMochi ? 0.22 : 0,
       thickness: isWaterMochi ? 0.7 : 0,
-      emissive: speciesId === "star" ? "#ffaa00" : speciesId === "beachBall" ? "#dffaff" : "#000000",
-      emissiveIntensity: speciesId === "star" ? 0.06 : speciesId === "beachBall" ? 0.18 : 0,
+      emissive: speciesId === "star" ? "#ffaa00" : speciesId === "beachBall" ? "#dffaff" : speciesId === "saltBread" ? "#e8f5c0" : "#000000",
+      emissiveIntensity: speciesId === "star" ? 0.06 : speciesId === "beachBall" ? 0.18 : speciesId === "saltBread" ? 0.1 : 0,
       // 별 쿠션의 보송한 솜털 질감(sheen). 반짝임은 주변 별빛이 맡는다.
       sheen: speciesId === "star" ? 0.25 : 0,
       sheenColor: new THREE.Color("#ffe066"),
@@ -761,17 +761,24 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       });
       leafGeometry.center();
       leafGeometry.computeVertexNormals();
-      const leafMaterial = new THREE.MeshPhysicalMaterial({ color: "#67b84f", roughness: 0.4, clearcoat: 0.42, clearcoatRoughness: 0.24 });
+      const leafMaterial = new THREE.MeshPhysicalMaterial({ color: "#8fce62", roughness: 0.42, clearcoat: 0.4, clearcoatRoughness: 0.26 });
       accessoryGeometries.push(leafGeometry);
       accessoryMaterials.push(leafMaterial);
       const leafAnchor = new THREE.Group();
 
       const leaf = new THREE.Mesh(leafGeometry, leafMaterial);
-      leaf.position.set(0.22, 0.16, 0.045);
-      leaf.rotation.set(0.2, -0.16, -0.9);
-      leaf.scale.set(0.52, 0.52, 0.52);
-      leafAnchor.add(leaf);
-      attachToSurface(leafAnchor, new THREE.Vector3(0, 1.18, 0.34), 0.08);
+      leaf.position.set(-0.14, 0.1, 0.045);
+      leaf.rotation.set(0.15, -0.1, 1.15);
+      leaf.scale.set(0.38, 0.42, 0.3);
+      const stemGeometry = new THREE.CapsuleGeometry(0.035, 0.11, 6, 10);
+      const stemMaterial = new THREE.MeshPhysicalMaterial({ color: "#8a6844", roughness: 0.6 });
+      accessoryGeometries.push(stemGeometry);
+      accessoryMaterials.push(stemMaterial);
+      const stem = new THREE.Mesh(stemGeometry, stemMaterial);
+      stem.position.set(0.02, 0.02, 0.02);
+      stem.rotation.z = -0.35;
+      leafAnchor.add(stem, leaf);
+      attachToSurface(leafAnchor, new THREE.Vector3(0, 1.16, 0.3), 0.04, true);
     }
     if (species.accessory === "sprout") {
       // 일러스트 감자 싹: 짧은 줄기 위에 잎 두 장. 줄기 밑동은 몸 안에
@@ -817,12 +824,13 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
 
     // 일러스트 정본의 작은 팔·발. 몸에 깊이 묻고 스키닝으로 붙여
     // 눌리고 늘어나도 몸과 하나로 움직인다.
-    const limbSpecs: Record<string, { color: string; arms: boolean; footY: number }> = {
-      saltBread: { color: "#e2ecae", arms: true, footY: -1.24 },
-      custard: { color: "#eebd7d", arms: true, footY: -0.7 },
-      greenApple: { color: "#eec27f", arms: true, footY: -0.96 },
-      cottonCandy: { color: "#eebd7d", arms: true, footY: -1.22 },
-      peach: { color: "#f7b8a6", arms: false, footY: -1.14 },
+    const limbSpecs: Record<string, { color: string; arms: boolean; footY: number; armX?: number; armY?: number; footX?: number }> = {
+      saltBread: { color: "#dcecae", arms: true, footY: -1.2, armX: 1.3, armY: -0.38 },
+      custard: { color: "#eebd7d", arms: true, footY: -1.34, armX: 1.14, armY: -0.55, footX: 0.46 },
+      // 군만두 정본에는 팔이 없고 작은 발만 있다.
+      greenApple: { color: "#eebd7d", arms: false, footY: -1.3, footX: 0.48 },
+      cottonCandy: { color: "#e8b96e", arms: true, footY: -1.26, armX: 1.38, armY: 0.02, footX: 0.52 },
+      peach: { color: "#ffc9b8", arms: true, footY: -1.2, armX: 1.28, armY: -0.5, footX: 0.46 },
       crystalBall: { color: "#fff3da", arms: true, footY: -1.28 }
     };
     const limbSpec = limbSpecs[speciesId];
@@ -838,13 +846,13 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
           limb.scale.set(0.17, 0.27, 0.17);
           limb.rotation.z = side * 0.32;
           arm.add(limb);
-          attachToSurface(arm, new THREE.Vector3(side * 1.3, -0.3, 0.24), 0, true);
+          attachToSurface(arm, new THREE.Vector3(side * (limbSpec.armX ?? 1.3), limbSpec.armY ?? -0.3, 0.24), 0, true);
         }
         const foot = new THREE.Group();
         const sole = new THREE.Mesh(limbG, limbM);
         sole.scale.set(0.25, 0.17, 0.27);
         foot.add(sole);
-        attachToSurface(foot, new THREE.Vector3(side * 0.54, limbSpec.footY, 0.32), 0, true);
+        attachToSurface(foot, new THREE.Vector3(side * (limbSpec.footX ?? 0.54), limbSpec.footY, 0.32), 0, true);
       }
     }
 
@@ -923,20 +931,32 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       custardMouthAnchor.add(custardCream);
       attachToSurface(custardMouthAnchor, new THREE.Vector3(0, -0.26, 1.12), 0.04);
       // 일러스트 정본: 머리 위 흰 크림 돌롭 + 민트 잎. 몸에 묻어 붙인다.
-      const dollopM = new THREE.MeshPhysicalMaterial({ color: "#fffdf6", roughness: 0.32, clearcoat: 0.4, clearcoatRoughness: 0.28 });
+      const dollopM = new THREE.MeshPhysicalMaterial({ color: "#fffdf6", roughness: 0.32, clearcoat: 0.4, clearcoatRoughness: 0.28, emissive: "#fff6e0", emissiveIntensity: 0.22 });
       const mintM = new THREE.MeshPhysicalMaterial({ color: "#7cc98a", roughness: 0.45, clearcoat: 0.3 });
       const dollopG = new THREE.SphereGeometry(1, 28, 22);
       const mintG = new THREE.SphereGeometry(1, 20, 14);
       accessoryMaterials.push(dollopM, mintM);
       accessoryGeometries.push(dollopG, mintG);
       const dollop = new THREE.Group();
-      const base = new THREE.Mesh(dollopG, dollopM); base.scale.set(0.46, 0.3, 0.42); base.position.y = -0.06;
-      const mid = new THREE.Mesh(dollopG, dollopM); mid.scale.set(0.34, 0.26, 0.31); mid.position.set(0.04, 0.16, 0);
-      const tip = new THREE.Mesh(dollopG, dollopM); tip.scale.set(0.2, 0.24, 0.19); tip.position.set(0.1, 0.36, 0); tip.rotation.z = -0.35;
-      const mintA = new THREE.Mesh(mintG, mintM); mintA.scale.set(0.16, 0.05, 0.09); mintA.position.set(0.3, 0.42, 0.08); mintA.rotation.set(0.2, 0.2, -0.5);
-      const mintB = new THREE.Mesh(mintG, mintM); mintB.scale.set(0.13, 0.045, 0.08); mintB.position.set(0.42, 0.36, 0.02); mintB.rotation.set(0.1, -0.2, -1.0);
-      dollop.add(base, mid, tip, mintA, mintB);
-      attachToSurface(dollop, new THREE.Vector3(0, 1.32, 0.12), 0, true);
+      // 정본: 좁은 소용돌이가 아니라 넓고 폭신한 크림 구름.
+      // 아래 둘레에 로브를 둘러 휘핑크림의 물결 가장자리를 만든다.
+      const base = new THREE.Mesh(dollopG, dollopM); base.scale.set(0.66, 0.34, 0.58); base.position.y = -0.1;
+      dollop.add(base);
+      for (let i = 0; i < 7; i += 1) {
+        const a = (i / 7) * Math.PI * 2;
+        const lobe = new THREE.Mesh(dollopG, dollopM);
+        lobe.scale.set(0.24, 0.2, 0.22);
+        lobe.position.set(Math.cos(a) * 0.48, -0.16, Math.sin(a) * 0.42);
+        dollop.add(lobe);
+      }
+      const mid = new THREE.Mesh(dollopG, dollopM); mid.scale.set(0.5, 0.32, 0.45); mid.position.set(0.02, 0.16, 0);
+      const upper = new THREE.Mesh(dollopG, dollopM); upper.scale.set(0.34, 0.26, 0.31); upper.position.set(0.06, 0.4, 0);
+      const tip = new THREE.Mesh(dollopG, dollopM); tip.scale.set(0.18, 0.24, 0.17); tip.position.set(0.18, 0.6, 0); tip.rotation.z = -0.6;
+      const mintA = new THREE.Mesh(mintG, mintM); mintA.scale.set(0.2, 0.06, 0.11); mintA.position.set(0.38, 0.56, 0.12); mintA.rotation.set(0.2, 0.2, -0.85);
+      const mintB = new THREE.Mesh(mintG, mintM); mintB.scale.set(0.16, 0.05, 0.1); mintB.position.set(0.52, 0.46, 0.02); mintB.rotation.set(0.1, -0.2, -1.35);
+      dollop.add(mid, upper, tip, mintA, mintB);
+      dollop.scale.setScalar(1.08);
+      attachToSurface(dollop, new THREE.Vector3(0, 1.24, 0.12), 0, true);
     }
 
     type SoapBubble = {

@@ -49,9 +49,9 @@ const potato: MalangSpeciesDefinition = {
 const saltBread: MalangSpeciesDefinition = {
   // Preserve the historic storage ID so existing collections and selections still work.
   id: "saltBread", displayName: "메론빵콩떡이", mbti: "ENTP", profile: MALANG_3D_PROFILE_PRESETS.saltBread,
-  geometryColors: { inner: "#fdfff2", mid: "#f2f6cd", outer: "#e2edb2" }, geometryShape: { xScale: 1.04, ySquash: 0.94, wobbleScale: 0.02, surfacePattern: "melonBread" },
+  geometryColors: { inner: "#f4fbd8", mid: "#e2f2bc", outer: "#c4e294" }, geometryShape: { xScale: 1.02, ySquash: 0.92, wobbleScale: 0.01, surfacePattern: "melonBread" },
   interaction: { pressLimit: 0.7, pullLimit: 0.96, throwMultiplier: 0.4, collisionRestitution: 0.22, movementDrag: 0.95, returnForce: 4.35 },
-  facePalette: { expression: "gentle", tongueOnPull: true, spotColor: "#7fa64a", blushColor: "#ef9a7f", eyeColor: "#4b5a2e", mouthColor: "#536333", spots: [[0.3, 0.24, 0.012], [0.68, 0.27, 0.01], [0.22, 0.6, 0.011], [0.78, 0.58, 0.012], [0.5, 0.18, 0.009], [0.4, 0.68, 0.01], [0.6, 0.7, 0.009]] },
+  facePalette: { expression: "gentle", happyArcEyes: true, tongueOnPull: true, surfacePattern: "melonBread", spotColor: "#7fa64a", blushColor: "#ef9a7f", eyeColor: "#4b5a2e", mouthColor: "#536333", spots: [[0.3, 0.24, 0.012], [0.68, 0.27, 0.01], [0.22, 0.6, 0.011], [0.78, 0.58, 0.012], [0.5, 0.18, 0.009], [0.4, 0.68, 0.01], [0.6, 0.7, 0.009]] },
   speechLines: {
     press: ["메롱~", "메롱메롱 폭신!", "헤헤, 잡아봐라~", "쿠키껍질도 포옥", "폭신하게 쏙", "간질간질해!", "메롱! 또 눌렀지?", "장난 한 번 더!", "살살 눌러줘요"], pull: ["메롱~ 안 잡히지?", "쭈우욱 도망간다!", "속은 폭신하게 늘어나", "천천히 돌아갈게요", "헤헤, 다시 돌아갈게", "장난 아니야~"],
     spin: ["메롱빙글~", "빙그르르 메론", "동글동글 굴러요", "잡아봐 잡아봐!", "빵글빵글", "쿠키껍질 반짝!"], bounce: ["톡, 괜찮아요", "천천히 복원중", "폭신하게 콩", "폭신 착지!", "야호, 안 아파요"],
@@ -76,9 +76,9 @@ const beachBall: MalangSpeciesDefinition = {
 
 const peach: MalangSpeciesDefinition = {
   id: "peach", displayName: "복숭아콩떡이", mbti: "INFP", profile: MALANG_3D_PROFILE_PRESETS.peach,
-  geometryColors: { inner: "#fff1dc", mid: "#ffc0b1", outer: "#ee8f91" }, geometryShape: { xScale: 1.02, ySquash: 0.98, wobbleScale: 0, silhouette: "peach" },
+  geometryColors: { inner: "#fff6e8", mid: "#ffd9c4", outer: "#ffab9e" }, geometryShape: { xScale: 1.0, ySquash: 0.95, wobbleScale: 0, silhouette: "peach" },
   interaction: { pressLimit: 0.72, pullLimit: 1.03, throwMultiplier: 0.45, collisionRestitution: 0.32, movementDrag: 0.958, returnForce: 4.6 }, accessory: "leaf",
-  facePalette: { expression: "dreamy", happyArcEyes: true, spotColor: "#f59a9c", blushColor: "#ef8794", eyeColor: "#6b4650", mouthColor: "#754c56", spots: [[0.3, 0.28, 0.012], [0.72, 0.25, 0.01], [0.22, 0.61, 0.01]] },
+  facePalette: { expression: "dreamy", happyArcEyes: true, surfacePattern: "peach", spotColor: "#f59a9c", blushColor: "#ef8794", eyeColor: "#6b4650", mouthColor: "#754c56", spots: [] },
   speechLines: {
     press: ["쫀득쫀득...", "두근두근", "조심히 포옥", "부끄러워...", "살짝 간질간질해", "작게 야호~", "볼 빨개졌어...", "그래도 좋아..."], pull: ["살살 당겨줘...", "구름처럼 늘어나", "조금 부끄러워...", "고마워", "너무 멀리 가면 무서워...", "흐엉... 눈물 날 것 같아"],
     spin: ["빙글빙글 꿈꾸는 중", "잎도 같이 춤춰", "콩떡콩떡", "꽃잎처럼 빙글", "작은 야르..."], bounce: ["포옥, 괜찮아", "두근두근 착지", "살랑 복귀중", "구름 위 같아", "야호... 괜찮아"],
@@ -89,9 +89,9 @@ const peach: MalangSpeciesDefinition = {
 
 const custard: MalangSpeciesDefinition = {
   id: "custard", displayName: "슈크림콩떡이", mbti: "ISTJ", profile: MALANG_3D_PROFILE_PRESETS.saltBread,
-  geometryColors: { inner: "#ffedbe", mid: "#f3cd8a", outer: "#dda45e", filling: "#fff5c4" }, geometryShape: { xScale: 1.08, ySquash: 1.0, wobbleScale: 0.02, silhouette: "creamPuff", surfacePattern: "chouxCracks" },
+  geometryColors: { inner: "#ffe9b8", mid: "#f2bd72", outer: "#d98f3e", filling: "#fff5c4" }, geometryShape: { xScale: 1.04, ySquash: 0.9, wobbleScale: 0.01, silhouette: "creamPuff", surfacePattern: "chouxCracks" },
   interaction: { pressLimit: 0.7, pullLimit: 0.9, throwMultiplier: 0.38, collisionRestitution: 0.2, movementDrag: 0.95, returnForce: 4.5 },
-  facePalette: { expression: "gentle", happyArcEyes: true, spotColor: "#a86a31", blushColor: "#ef9a7f", eyeColor: "#5b3b28", mouthColor: "#68432d", spots: [[0.23, 0.28, 0.012], [0.7, 0.22, 0.01], [0.78, 0.57, 0.011]] },
+  facePalette: { expression: "gentle", happyArcEyes: true, surfacePattern: "custard", spotColor: "#a86a31", blushColor: "#ef9a7f", eyeColor: "#5b3b28", mouthColor: "#68432d", spots: [[0.23, 0.28, 0.012], [0.7, 0.22, 0.01], [0.78, 0.57, 0.011]] },
   speechLines: {
     press: ["와랄라라! 슈크림 토!", "웨에엑~ 전부 나온다!", "크림 쭈우우욱!"], pull: ["슈슈슈~ 늘어난다!", "쭈욱 늘어났슈~", "살살 잡아줘슈"],
     spin: ["슈슈슈 슈크림빵~", "슈르르 빙글!", "크림도 빙글빙글"], bounce: ["슈콩! 착지~", "슈슈슈, 통통!", "크림은 무사해슈"],
@@ -167,7 +167,7 @@ const crystalBall: MalangSpeciesDefinition = {
 const cottonCandy: MalangSpeciesDefinition = {
   // Keep the former turtle storage ID so it returns in the same collection slot.
   id: "cottonCandy", displayName: "꿀호떡콩떡이", mbti: "ISFJ", profile: MALANG_3D_PROFILE_PRESETS.hotteok,
-  geometryColors: { inner: "#ffedb8", mid: "#f2c078", outer: "#d99a52" }, geometryShape: { xScale: 1.0, ySquash: 0.98, wobbleScale: 0, silhouette: "hotteok" },
+  geometryColors: { inner: "#ffeec4", mid: "#f0bc6e", outer: "#d68f3e" }, geometryShape: { xScale: 1.0, ySquash: 0.96, wobbleScale: 0, silhouette: "hotteok" },
   interaction: { pressLimit: 0.62, pullLimit: 1.12, throwMultiplier: 0.42, collisionRestitution: 0.28, movementDrag: 0.96, returnForce: 4.2 },
   facePalette: { expression: "gentle", surfacePattern: "hotteok", spotColor: "#8d4c22", blushColor: "#ec866f", eyeColor: "#4a291c", mouthColor: "#5a3020", spots: [] },
   speechLines: malangSpeech("꿀호떡", "속에 달콤한 꿀이 가득 찼다콩!", {
@@ -180,7 +180,7 @@ const cottonCandy: MalangSpeciesDefinition = {
 const greenApple: MalangSpeciesDefinition = {
   // Reuse the former dog storage ID for the remaining ESTP slot.
   id: "greenApple", displayName: "군만두콩떡이", mbti: "ESTP", profile: MALANG_3D_PROFILE_PRESETS.standard,
-  geometryColors: { inner: "#fff3cf", mid: "#f0c98c", outer: "#d9a35f" }, geometryShape: { xScale: 1.02, ySquash: 0.96, wobbleScale: 0, silhouette: "gyoza" },
+  geometryColors: { inner: "#ffe6b0", mid: "#efb96a", outer: "#d18a38" }, geometryShape: { xScale: 1.02, ySquash: 0.94, wobbleScale: 0, silhouette: "gyoza" },
   interaction: { pressLimit: 0.58, pullLimit: 1.08, throwMultiplier: 0.58, collisionRestitution: 0.5, movementDrag: 0.972, returnForce: 5.1 },
   facePalette: { expression: "excited", surfacePattern: "gyoza", spotColor: "#a65f31", blushColor: "#ee9a7f", eyeColor: "#68402b", mouthColor: "#73462f", spots: [] },
   speechLines: malangSpeech("군만두", "노릇노릇 바삭하게 구워졌만두!", {
