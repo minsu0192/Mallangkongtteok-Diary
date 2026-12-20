@@ -26,10 +26,17 @@ export default function SpeciesThumbnail({
       src={SPECIES_THUMBNAIL_IMAGES[speciesId]}
       alt={MALANG_SPECIES[speciesId].displayName}
       draggable={false}
-      decoding="async"
+      // No decoding="async": on iOS WebView it can defer painting these
+      // small filtered (locked silhouette) images indefinitely, leaving
+      // blank cards. They are a few KB and pre-decoded at startup.
+      loading="eager"
       width={320}
       height={320}
-      style={{ objectFit: "cover", borderRadius: "28%", backgroundColor: "rgba(255, 248, 240, 0.72)" }}
+      style={{
+        objectFit: "cover",
+        borderRadius: "28%",
+        backgroundColor: locked ? "#e7ded0" : "rgba(255, 248, 240, 0.72)",
+      }}
     />
   );
 }
