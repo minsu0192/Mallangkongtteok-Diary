@@ -320,10 +320,13 @@ export default function App() {
   useEffect(() => adsBridge.subscribeReady(setAdReady), []);
 
   // BGM/ambience start on the first touch even when the effects toggle
-  // is off (the two toggles are independent).
+  // is off (the two toggles are independent). Not `once`: after an ad,
+  // unlock video, or backgrounding, iOS may leave the context suspended
+  // or "interrupted" and only a later user gesture can revive it, so
+  // every touch retries recovery (throttled inside the engine).
   useEffect(() => {
-    const unlockAudio = () => { void soundEngine.unlock().catch(() => undefined); };
-    window.addEventListener("pointerdown", unlockAudio, { once: true, passive: true });
+    const unlockAudio = () => { void soundEngine.unlockFromGesture().catch(() => undefined); };
+    window.addEventListener("pointerdown", unlockAudio, { passive: true });
     return () => window.removeEventListener("pointerdown", unlockAudio);
   }, []);
 

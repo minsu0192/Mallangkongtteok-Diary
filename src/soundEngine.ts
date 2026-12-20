@@ -152,6 +152,9 @@ class SoundEngine {
   // cleared, so e.g. returning from the background cannot restart BGM
   // over a rewarded ad that is still playing (and vice versa).
   private readonly suspendReasons = new Set<"ad" | "visibility" | "video">();
+  private readonly suspendReasonSince = new Map<"ad" | "visibility" | "video", number>();
+  private lastResumeAttemptAt = -Infinity;
+  private lastGestureUnlockAt = -Infinity;
   private lastVoiceAt = -Infinity;
   private lastRewardAt = -Infinity;
   private lastCueStreak: { cue: SoundCue; at: number; streak: number } | null = null;
@@ -165,6 +168,21 @@ class SoundEngine {
     if (!AudioContextClass) return;
     if (!this.context) {
       this.context = new AudioContextClass();
+      // iOS WebView can park the context in a non-standard "interrupted"
+      // state after ads, videos, calls, or backgrounding. Watch for it
+      // and retry recovery instead of staying silent until some later
+      // touch cue happens to call unlock().
+      this.context.addEventListener("statechange", () => {
+        const context = this.context;
+        if (!context) return;
+        if (context.state === "running") {
+          this.nextStepTime = Math.max(this.nextStepTime, context.currentTime + 0.1);
+          this.startScheduler();
+          if (this.musicEnabled && (!this.ambienceNodes || this.ambienceDirty)) this.applyAmbience();
+        } else {
+          this.tryResume();
+        }
+      });
       this.compressor = this.context.createDynamicsCompressor();
       // Gentle glue only: single cues peak below threshold (see budget
       // above), so this catches cue+BGM overlaps without pumping.
@@ -201,6 +219,7 @@ class SoundEngine {
     }
     // 광고·영상·백그라운드 일시정지 중에는 unlock이 소리를 되살리면 안 된다.
     const resumePromise = this.context.state !== "running" && this.suspendReasons.size === 0
+      && (typeof document === "undefined" || !document.hidden)
       ? this.context.resume().catch(() => undefined)
       : Promise.resolve();
     // A one-frame silent source is required to unlock Web Audio in several iOS/webview builds.
@@ -216,6 +235,58 @@ class SoundEngine {
     // unlock() runs on every touch cue; only (re)build the ambience bed
     // when none is playing, otherwise beds stack and overlap.
     if (this.musicEnabled && (!this.ambienceNodes || this.ambienceDirty)) this.applyAmbience();
+  }
+
+  // Called on every app pointerdown (throttled here). A touch that
+  // reached the app is proof the user is back in the app: it clears a
+  // stale "visibility" reason, and an "ad" reason older than 10s whose
+  // dismissed event never arrived (a still-playing full-screen ad
+  // swallows touches natively, so they cannot reach this handler; the
+  // 10s grace covers the brief load before the ad UI appears). The
+  // "video" reason is never cleared here because the unlock-video
+  // modal is in-app and its touches do reach the window.
+  async unlockFromGesture() {
+    const nowMs = performance.now();
+    if (typeof document === "undefined" || !document.hidden) {
+      this.suspendReasons.delete("visibility");
+      this.suspendReasonSince.delete("visibility");
+    }
+    const adSince = this.suspendReasonSince.get("ad");
+    if (adSince !== undefined && nowMs - adSince > 10_000) {
+      this.suspendReasons.delete("ad");
+      this.suspendReasonSince.delete("ad");
+    }
+    if (this.context?.state === "running") return;
+    if (nowMs - this.lastGestureUnlockAt < 800) {
+      // Even when throttled, a just-cleared stale reason should let the
+      // scheduler/statechange recovery path revive audio right away.
+      this.tryResume(true);
+      return;
+    }
+    this.lastGestureUnlockAt = nowMs;
+    await this.unlock();
+  }
+
+  // Retry resuming whenever nothing legitimately holds audio paused.
+  // Covers "suspended" and iOS's non-standard "interrupted" alike:
+  // anything that is not "running"/"closed" gets a resume attempt.
+  // Throttled so the 200ms scheduler tick cannot spam resume() calls;
+  // a failed attempt (e.g. outside a user gesture) is retried on later
+  // ticks and on the next touch.
+  private tryResume(force = false) {
+    const context = this.context;
+    if (!context || context.state === "running" || context.state === "closed") return;
+    if (this.suspendReasons.size > 0) return;
+    if (typeof document !== "undefined" && document.hidden) return;
+    const nowMs = performance.now();
+    if (!force && nowMs - this.lastResumeAttemptAt < 1000) return;
+    this.lastResumeAttemptAt = nowMs;
+    void context.resume().then(() => {
+      if (context.state !== "running") return;
+      this.nextStepTime = Math.max(this.nextStepTime, context.currentTime + 0.1);
+      this.startScheduler();
+      if (this.musicEnabled && (!this.ambienceNodes || this.ambienceDirty)) this.applyAmbience();
+    }).catch(() => undefined);
   }
 
   setMusicEnabled(enabled: boolean) {
@@ -255,7 +326,19 @@ class SoundEngine {
 
   private scheduleTick() {
     const context = this.context;
-    if (!context || context.state !== "running") return;
+    if (!context) return;
+    if (context.state !== "running") {
+      // A visible document definitively ends a "visibility" suspension
+      // even if its visibilitychange resume was missed.
+      if (typeof document !== "undefined" && !document.hidden && this.suspendReasons.has("visibility")) {
+        this.suspendReasons.delete("visibility");
+        this.suspendReasonSince.delete("visibility");
+      }
+      // Self-heal: if no reason legitimately holds audio paused, keep
+      // retrying (throttled) instead of staying silent forever.
+      this.tryResume();
+      return;
+    }
     if (!this.musicEnabled || !this.musicGain) return;
     if (this.ambienceDirty) this.applyAmbience();
     // Ambience chirps (birds / crickets) ride the same tick.
@@ -411,6 +494,9 @@ class SoundEngine {
   }
 
   private suspendFor(reason: "ad" | "visibility" | "video") {
+    if (!this.suspendReasons.has(reason)) {
+      this.suspendReasonSince.set(reason, performance.now());
+    }
     this.suspendReasons.add(reason);
     if (this.context && this.context.state === "running") {
       void this.context.suspend().catch(() => undefined);
@@ -419,11 +505,13 @@ class SoundEngine {
 
   private resumeFor(reason: "ad" | "visibility" | "video") {
     this.suspendReasons.delete(reason);
+    this.suspendReasonSince.delete(reason);
     if (this.suspendReasons.size > 0) return;
     // No SFX-toggle gate: BGM may be on while effects are off.
-    if (this.context && this.context.state === "suspended") {
-      void this.context.resume().catch(() => undefined);
-    }
+    // tryResume covers "interrupted" as well as "suspended"; if this
+    // attempt is rejected outside a user gesture, the scheduler tick
+    // and the next touch keep retrying.
+    this.tryResume(true);
   }
 
   setEnabled(enabled: boolean) {

@@ -2003,6 +2003,10 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       keyboardPressRef.current = null;
       resumeLoopRef.current = null;
       document.removeEventListener("visibilitychange", onVisibilityChange);
+      // Unmounting while hidden must not leave a stale "visibility"
+      // suspension behind; the engine still refuses to resume while
+      // the document is actually hidden.
+      soundEngine.resumeForVisibility();
       canvas.removeEventListener("webglcontextlost", onWebglContextLost);
       window.removeEventListener("resize", resize);
       canvas.removeEventListener("pointerdown", pointerDown);
