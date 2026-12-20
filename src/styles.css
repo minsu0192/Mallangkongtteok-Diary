@@ -2610,6 +2610,9 @@ button:focus-visible { outline: 3px solid #4a90d9; outline-offset: 2px; }
   opacity: 0.94;
 }
 .tutorial-gesture svg { width: 100%; height: 100%; overflow: visible; }
+/* 로켓은 몸통이 아니라 그보다 아래(발사 부위)를 잡아당겨야 발사되므로
+   가이드 전체를 아래로 내려 손가락 시작점이 로켓 아래에 오게 한다. */
+.tutorial-gesture-rocket { top: 62%; }
 /* 화살표는 점선이 슈루룩 흐르듯 움직인다 */
 .gesture-arrow {
   fill: none; stroke: #e76f51; stroke-width: 7; stroke-linecap: round;
@@ -2679,13 +2682,14 @@ button:focus-visible { outline: 3px solid #4a90d9; outline-offset: 2px; }
   58%, 80% { transform: translate(126px, 92px); opacity: 1; }
   94%, 100% { transform: translate(126px, 92px); opacity: 0; }
 }
-/* 로켓: 한 손가락으로 아래쪽을 잡고 아래로 쭉 당겼다 놓는다. */
+/* 로켓: 한 손가락으로 로켓보다 아래를 잡고 아래로 쭉 당겼다 놓는다.
+   당김 거리(74단위)가 발사 판정 거리보다 길게 보여준다. */
 .gesture-finger-rocket { animation: gesture-finger-rocket 1.9s ease-in-out infinite; }
 @keyframes gesture-finger-rocket {
-  0% { transform: translate(90px, 64px); opacity: 0; }
+  0% { transform: translate(90px, 58px); opacity: 0; }
   14% { opacity: 1; }
-  58%, 78% { transform: translate(90px, 110px); opacity: 1; }
-  94%, 100% { transform: translate(90px, 110px); opacity: 0; }
+  58%, 78% { transform: translate(90px, 132px); opacity: 1; }
+  94%, 100% { transform: translate(90px, 132px); opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   .gesture-thumb-left-spin, .gesture-thumb-right-spin, .gesture-finger-side-pull,
@@ -2696,7 +2700,7 @@ button:focus-visible { outline: 3px solid #4a90d9; outline-offset: 2px; }
   .gesture-finger-side-pull { transform: translate(90px, 92px); }
   .gesture-thumb-left-pull { transform: translate(58px, 92px); }
   .gesture-thumb-right-pull { transform: translate(122px, 92px); }
-  .gesture-finger-rocket { transform: translate(90px, 96px); }
+  .gesture-finger-rocket { transform: translate(90px, 104px); }
 }
 /* 설정 details 화살표(▶)가 카드 밖으로 튀어나가지 않게 안쪽으로 들인다 */
 details.settings-row > summary {

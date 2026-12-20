@@ -121,7 +121,7 @@ const TUTORIAL_MISSIONS: Record<string, { title: string; guide: string; target: 
   cloud: { title: "구름 피젯스피너", guide: "양손 엄지를 위아래로 번갈아 밀어 돌려보세요", target: 3, unit: "바퀴" },
   beachBall: { title: "비치볼 옆으로 당기기", guide: "옆으로 쭉 당겼다 놓아 퉁퉁 튕겨보세요", target: 5, unit: "번 옆으로 당기기" },
   potato: { title: "감자 쭉쭉 늘리기", guide: "양손 엄지로 양쪽을 잡고 쫘압 당겨보세요", target: 3, unit: "번 늘리기" },
-  rocket: { title: "로켓 발사하기", guide: "한 손가락으로 로켓 아래쪽을 쭉 당겼다 놓아보세요", target: 1, unit: "발사" },
+  rocket: { title: "로켓 발사하기", guide: "한 손가락으로 로켓보다 아래쪽을 잡고 쭉 당겼다 놓아보세요", target: 1, unit: "발사" },
 };
 // UI 투어: 네모 표시된 곳을 한 번씩 눌러보며 익힌다.
 const TUTORIAL_TOUR_GUIDES = [
@@ -1008,9 +1008,9 @@ export default function App() {
             )}
             {tutorialSpeciesId === "rocket" && (
               <g>
-                {/* 한 손가락으로 로켓 아래쪽을 아래로 쭉 당겼다 놓는다 */}
-                <path className="gesture-arrow gesture-rocket-down" d="M 60 64 L 60 110" markerEnd="url(#tutorial-arrow-head)" />
-                <path className="gesture-arrow gesture-rocket-up" d="M 124 110 L 124 38" markerEnd="url(#tutorial-arrow-head)" />
+                {/* 한 손가락으로 로켓 몸통보다 아래(발사 부위)를 잡고 아래로 쭉 당겼다 놓는다 */}
+                <path className="gesture-arrow gesture-rocket-down" d="M 58 58 L 58 126" markerEnd="url(#tutorial-arrow-head)" />
+                <path className="gesture-arrow gesture-rocket-up" d="M 126 126 L 126 30" markerEnd="url(#tutorial-arrow-head)" />
                 <GestureThumb className="gesture-finger-rocket" />
               </g>
             )}
