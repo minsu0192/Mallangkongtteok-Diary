@@ -264,8 +264,8 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       opacity: isWaterMochi ? 0.68 : 1,
       transmission: isWaterMochi ? 0.22 : 0,
       thickness: isWaterMochi ? 0.7 : 0,
-      emissive: speciesId === "star" ? "#ffaa00" : speciesId === "beachBall" ? "#dffaff" : speciesId === "saltBread" ? "#e8f5c0" : "#000000",
-      emissiveIntensity: speciesId === "star" ? 0.06 : speciesId === "beachBall" ? 0.18 : speciesId === "saltBread" ? 0.1 : 0,
+      emissive: speciesId === "star" ? "#ffaa00" : speciesId === "beachBall" ? "#dffaff" : speciesId === "saltBread" ? "#e8f5c0" : speciesId === "cottonCandy" ? "#fff2d8" : "#000000",
+      emissiveIntensity: speciesId === "star" ? 0.06 : speciesId === "beachBall" ? 0.18 : speciesId === "saltBread" ? 0.1 : speciesId === "cottonCandy" ? 0.09 : 0,
       // 별 쿠션의 보송한 솜털 질감(sheen). 반짝임은 주변 별빛이 맡는다.
       sheen: speciesId === "star" ? 0.25 : 0,
       sheenColor: new THREE.Color("#ffe066"),
@@ -859,12 +859,14 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
 
     // 일러스트 정본의 작은 팔·발. 몸에 깊이 묻고 스키닝으로 붙여
     // 눌리고 늘어나도 몸과 하나로 움직인다.
-    const limbSpecs: Record<string, { color: string; arms: boolean; footY: number; armX?: number; armY?: number; footX?: number; armScale?: number; footScale?: number }> = {
+    const limbSpecs: Record<string, { color: string; arms: boolean; footY: number; armX?: number; armY?: number; footX?: number; armScale?: number; footScale?: number; armShape?: [number, number]; footShape?: [number, number]; footZ?: number }> = {
       saltBread: { color: "#dcecae", arms: true, footY: -1.2, armX: 1.3, armY: -0.38 },
       custard: { color: "#eebd7d", arms: true, footY: -1.34, armX: 1.14, armY: -0.55, footX: 0.46 },
       // 군만두 정본에는 팔이 없고 작은 발만 있다.
       greenApple: { color: "#eebd7d", arms: false, footY: -1.3, footX: 0.48 },
-      cottonCandy: { color: "#e8a95c", arms: true, footY: -1.3, armX: 1.3, armY: -0.4, footX: 0.56, armScale: 1.15, footScale: 1.05 },
+      // 꿀호떡 정본: 팔은 옆으로 짧게 튀어나온 작은 돌기(가로로
+      // 넓고 세로로 짧다), 발은 몸 아래에 살짝만 보이는 작은 돌기.
+      cottonCandy: { color: "#f0b96e", arms: true, footY: -1.16, armX: 1.24, armY: -0.3, footX: 0.46, armShape: [0.27, 0.19], footShape: [0.21, 0.12], footZ: 0.2 },
       peach: { color: "#ffa08e", arms: true, footY: -1.26, armX: 1.3, armY: -0.42, footX: 0.5, armScale: 1.1, footScale: 1.05 },
       crystalBall: { color: "#fff3da", arms: true, footY: -1.28 }
     };
@@ -878,16 +880,25 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         if (limbSpec.arms) {
           const arm = new THREE.Group();
           const limb = new THREE.Mesh(limbG, limbM);
-          limb.scale.set(0.17 * (limbSpec.armScale ?? 1), 0.27 * (limbSpec.armScale ?? 1), 0.17 * (limbSpec.armScale ?? 1));
-          limb.rotation.z = side * 0.32;
+          if (limbSpec.armShape) {
+            limb.scale.set(limbSpec.armShape[0], limbSpec.armShape[1], limbSpec.armShape[1]);
+            limb.rotation.z = side * -0.18;
+          } else {
+            limb.scale.set(0.17 * (limbSpec.armScale ?? 1), 0.27 * (limbSpec.armScale ?? 1), 0.17 * (limbSpec.armScale ?? 1));
+            limb.rotation.z = side * 0.32;
+          }
           arm.add(limb);
           attachToSurface(arm, new THREE.Vector3(side * (limbSpec.armX ?? 1.3), limbSpec.armY ?? -0.3, 0.24), 0, true);
         }
         const foot = new THREE.Group();
         const sole = new THREE.Mesh(limbG, limbM);
-        sole.scale.set(0.25 * (limbSpec.footScale ?? 1), 0.17 * (limbSpec.footScale ?? 1), 0.27 * (limbSpec.footScale ?? 1));
+        if (limbSpec.footShape) {
+          sole.scale.set(limbSpec.footShape[0], limbSpec.footShape[1], limbSpec.footShape[0] * 1.1);
+        } else {
+          sole.scale.set(0.25 * (limbSpec.footScale ?? 1), 0.17 * (limbSpec.footScale ?? 1), 0.27 * (limbSpec.footScale ?? 1));
+        }
         foot.add(sole);
-        attachToSurface(foot, new THREE.Vector3(side * (limbSpec.footX ?? 0.54), limbSpec.footY, 0.32), 0, true);
+        attachToSurface(foot, new THREE.Vector3(side * (limbSpec.footX ?? 0.54), limbSpec.footY, limbSpec.footZ ?? 0.32), 0, true);
       }
     }
 

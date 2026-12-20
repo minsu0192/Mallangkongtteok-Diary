@@ -256,16 +256,17 @@ const PEACH_CURVES: readonly (readonly [OutlinePoint, OutlinePoint, OutlinePoint
   [[0, 0.72], [0.6, 0.88], [0.94, 0.48], [0.94, -0.04]],
   [[0.94, -0.04], [0.94, -0.52], [0.6, -0.88], [0, -0.88]]
 ];
-// 일러스트 정본 꿀호떡 실루엣 측정값: 몸통 가로:세로 ≈ 1.36:1.
-// 위쪽은 평평하게 둥근 돔, 옆면은 세로 중앙에서 가장 넓고
-// 아래로 갈수록 살짝 좁아지며 바닥은 평평하다. 달걀형이
-// 아니라 넓고 납작한 빵 윤곽 자체를 곡선으로 정의한다
-// (반폭 0.9, 반높이 0.92).
+// 일러스트 정본(canon-hotteok.jpg) 실측 재모델링: 몸통은
+// 가로:세로 ≈ 1.02:1의 낮고 통통한 빵이다. 정수리는 평평한
+// 낮은 돔, 최대폭은 세로 중앙보다 아래(볼·배 높이)에서 나오고,
+// 아래쪽은 좁아지며 바닥이 평평하게 닫힌다. 달걀형으로
+// 세우거나 옆으로 늘리는 게 아니라 윤곽 곡선 자체가 이 비율이다
+// (반폭 0.9, 반높이 0.88).
 const HOTTEOK_CURVES: readonly (readonly [OutlinePoint, OutlinePoint, OutlinePoint, OutlinePoint])[] = [
-  [[0, -0.92], [-0.55, -0.92], [-0.9, -0.58], [-0.9, -0.06]],
-  [[-0.9, -0.06], [-0.9, 0.46], [-0.55, 0.92], [0, 0.92]],
-  [[0, 0.92], [0.55, 0.92], [0.9, 0.46], [0.9, -0.06]],
-  [[0.9, -0.06], [0.9, -0.58], [0.55, -0.92], [0, -0.92]]
+  [[0, -0.88], [-0.48, -0.88], [-0.86, -0.58], [-0.9, -0.14]],
+  [[-0.9, -0.14], [-0.9, 0.36], [-0.6, 0.88], [0, 0.88]],
+  [[0, 0.88], [0.6, 0.88], [0.9, 0.36], [0.9, -0.14]],
+  [[0.9, -0.14], [0.86, -0.58], [0.48, -0.88], [0, -0.88]]
 ];
 const HOTTEOK_OUTLINE: OutlinePoint[] = HOTTEOK_CURVES.flatMap((curve) =>
   Array.from({ length: 32 }, (_, index) => cubicPoint(curve[0], curve[1], curve[2], curve[3], index / 32))
@@ -467,10 +468,12 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
       const oR = outlineRadiusOf(HOTTEOK_OUTLINE, ang);
       honeyBx = Math.cos(ang) * planar * oR;
       honeyBy = Math.sin(ang) * planar * oR;
-      honeyBz = (z / radius) * 0.84;
+      honeyBz = (z / radius) * 0.8;
       const phi = Math.atan2(honeyBx, honeyBz);
       const drip = Math.pow(0.5 + 0.5 * Math.cos(phi * 5 - 0.5), 1.4);
-      honeyBoundary = 0.56 - drip * 0.16;
+      // 정본 꿀은 머리 위 얇은 모자다: 경계는 몸통 위쪽 19~25%
+      // 구간(by 0.48~0.58)에만 있고 얼굴까지 내려오지 않는다.
+      honeyBoundary = 0.6 - drip * 0.08;
       // 윤곽 좌표 by만 쓰면 정수리 근처 정점(planar≈0)이 모자 밖으로
       // 판정돼 돔에 띠 모양 단차가 생긴다. 구 높이와 큰 쪽을 쓴다.
       honeyBy = Math.max(honeyBy, normalizedY * 0.88);
@@ -587,19 +590,19 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
         : silhouette === "star"
           ? 0.58
           : silhouette === "hotteok"
-            ? 0.84
+            ? 0.8
             : 0.82);
       if (silhouette === "hotteok") {
-        // 꿀 모자: 돔 전체를 덮는 두꺼운 층을 몸 표면 바깥쪽(법선 방향)으로
-        // 밀어내 실루엣 자체가 머리보다 살짝 넓고 높게 얹힌 모자로 읽히게 한다.
-        // 경계에는 처마 같은 립을 한 번 더 부풀려 두께와 경계 그림자를 만든다.
-        // 같은 메시의 정점 변위라 분리될 수 없고 눌리고 늘어나도 하나로 움직인다.
-        const lip = Math.exp(-Math.pow((honeyBy - honeyBoundary) / 0.05, 2));
-        const domeLift = THREE.MathUtils.smoothstep(honeyBy, 0.55, 0.92);
-        const thickness = honeyMask * (0.05 + domeLift * 0.055) + lip * (0.02 + honeyMask * 0.04);
+        // 꿀 모자: 정본처럼 머리 위에 얇게 얹힌 층이다. 두껍게
+        // 부풀리면 헬멧이 되므로, 표면 바깥쪽으로 살짝만 밀어
+        // 경계 두께와 드립 방울 끝만 실루엣으로 읽히게 한다.
+        // 같은 메시의 정점 변위라 분리될 수 없고 하나로 움직인다.
+        const lip = Math.exp(-Math.pow((honeyBy - honeyBoundary) / 0.04, 2));
+        const domeLift = THREE.MathUtils.smoothstep(honeyBy, 0.6, 0.88);
+        const thickness = honeyMask * (0.022 + domeLift * 0.02) + lip * 0.018;
         const dirLen = Math.hypot(honeyBx, honeyBy * 0.9, honeyBz) || 1;
         newX += (honeyBx / dirLen) * radius * thickness;
-        newY += ((honeyBy * 0.9) / dirLen) * radius * thickness + radius * honeyMask * domeLift * 0.035;
+        newY += ((honeyBy * 0.9) / dirLen) * radius * thickness;
         newZ += (honeyBz / dirLen) * radius * thickness;
       }
       if (silhouette === "star") {
@@ -659,8 +662,12 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
       baseColor.lerp(new THREE.Color("#ffe3ae"), (1 - chouxCrispyMask) * 0.35);
     }
     if (silhouette === "hotteok") {
-      const honeyColor = new THREE.Color("#ffb52e").lerp(new THREE.Color("#dd7f06"), THREE.MathUtils.smoothstep(honeyBy, 0.45, 0.95));
-      baseColor.lerp(honeyColor, honeyMask * 0.96);
+      // 얼굴 텍스처가 이미 정본 색을 갖고 있어 정점 색까지 곱하면
+      // 몸이 갈색으로 어두워진다. 정점 색은 거의 흰색으로 두고
+      // 꿀 영역에만 옅은 황금빛을 얹는다.
+      baseColor.lerp(new THREE.Color("#fffaf0"), 0.92);
+      const honeyTint = new THREE.Color("#ffe9b0").lerp(new THREE.Color("#ffd06a"), THREE.MathUtils.smoothstep(honeyBy, 0.52, 0.88));
+      baseColor.lerp(honeyTint, honeyMask * 0.85);
     }
     if (silhouette === "gyoza") {
       // 아래쪽 팬에 닿은 면은 노릇하고, 봉합 띠는 옅은 크림색이다.

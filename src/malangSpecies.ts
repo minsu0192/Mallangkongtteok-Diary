@@ -167,9 +167,9 @@ const crystalBall: MalangSpeciesDefinition = {
 const cottonCandy: MalangSpeciesDefinition = {
   // Keep the former turtle storage ID so it returns in the same collection slot.
   id: "cottonCandy", displayName: "꿀호떡콩떡이", mbti: "ISFJ", profile: MALANG_3D_PROFILE_PRESETS.hotteok,
-  geometryColors: { inner: "#fff6dc", mid: "#ffe2ae", outer: "#f4c47c" }, geometryShape: { xScale: 0.9, ySquash: 0.92, wobbleScale: 0, silhouette: "hotteok" },
+  geometryColors: { inner: "#fff6dc", mid: "#ffe2ae", outer: "#f4c47c" }, geometryShape: { xScale: 0.9, ySquash: 0.88, wobbleScale: 0, silhouette: "hotteok" },
   interaction: { pressLimit: 0.62, pullLimit: 1.12, throwMultiplier: 0.42, collisionRestitution: 0.28, movementDrag: 0.96, returnForce: 4.2 },
-  facePalette: { expression: "gentle", faceOffsetY: -0.16, surfacePattern: "hotteok", spotColor: "#8d4c22", blushColor: "#ec866f", eyeColor: "#4a291c", mouthColor: "#5a3020", spots: [] },
+  facePalette: { expression: "gentle", faceOffsetY: -0.22, surfacePattern: "hotteok", spotColor: "#8d4c22", blushColor: "#ec866f", eyeColor: "#4a291c", mouthColor: "#5a3020", spots: [] },
   speechLines: malangSpeech("꿀호떡", "속에 달콤한 꿀이 가득 찼다콩!", {
     press: ["꿀이 포옥 퍼진다콩!"], pull: ["쫀득하게 늘어난다콩!"], spin: ["노릇노릇 빙글콩!"],
     bounce: ["따끈하게 착지콩!"], idle: ["갓 구워져서 따끈하다콩!", "한입 베어 물면 달콤하다콩!"],
