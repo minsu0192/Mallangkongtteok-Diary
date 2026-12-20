@@ -1,8 +1,6 @@
-// Full-size background images (WebP, ~30-150KB each). The settings previews
-// use the small thumbnails in assets/thumbs via CSS, so opening settings no
-// longer decodes tens of MB of PNGs. These imports exist so the app can
-// preload a background before the user switches to it; Vite dedupes them
-// with the CSS url() references to the same files.
+// Full-size background images for the scene. Settings previews must use
+// BACKGROUND_THUMBNAILS below, never these originals: decoding every full
+// background when settings opens caused locked previews to pop in late.
 import amusementPark from "./assets/amusement-park-background-painted.webp";
 import bakery from "./assets/bakery-background-painted.webp";
 import sea from "./assets/beach-background-painted.webp";
@@ -26,6 +24,8 @@ import sky from "./assets/sky-background-painted.webp";
 import crystalSanctum from "./assets/toast-kitchen-background-painted.webp";
 import { WISH_STAR_BACKGROUND as wishStar } from "./wishStarBackground";
 import { BACKGROUND_IMAGES_V2 } from "./backgroundImagesV2";
+import { BACKGROUND_THUMBNAIL_IMAGES } from "./backgroundThumbnailImages";
+import { preloadImagesWhenIdle } from "./preloadImages";
 
 const LEGACY_BACKGROUND_IMAGES: Record<string, string> = {
   amusementPark,
@@ -58,6 +58,12 @@ export const BACKGROUND_IMAGES: Record<string, string> = {
   ...LEGACY_BACKGROUND_IMAGES,
   ...BACKGROUND_IMAGES_V2,
 };
+
+export const BACKGROUND_THUMBNAILS: Record<string, string> = BACKGROUND_THUMBNAIL_IMAGES;
+
+export function preloadBackgroundThumbnailsWhenIdle() {
+  preloadImagesWhenIdle(Object.values(BACKGROUND_THUMBNAILS));
+}
 
 const preloaded = new Set<string>();
 

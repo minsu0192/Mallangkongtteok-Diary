@@ -1097,6 +1097,7 @@ body {
   background: var(--background-preview);
   background-position: center;
   background-size: cover;
+  background-repeat: no-repeat;
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.34);
   font: inherit;
   transition: transform 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
@@ -1142,33 +1143,6 @@ body {
   box-shadow: 0 2px 7px rgba(49, 34, 29, 0.2);
 }
 
-.background-option[data-background-preview="meadow"] {
-  background-image: url("./assets/thumbs/melon-field-painted.webp");
-}
-
-.background-option[data-background-preview="sea"] {
-  background-image: url("./assets/thumbs/beach-background-painted.webp");
-}
-
-.background-option[data-background-preview="potatoField"] {
-  background-image: url("./assets/thumbs/potato-field-painted.webp");
-}
-
-.background-option[data-background-preview="bakery"] {
-  background-image: url("./assets/thumbs/bakery-background-painted.webp");
-}
-
-.background-option[data-background-preview="sauna"] {
-  background-image: url("./assets/thumbs/sauna-background-painted.webp");
-}
-
-.background-option[data-background-preview="japan"] {
-  background-image: url("./assets/thumbs/japan-background-painted.webp");
-}
-
-.background-option[data-background-preview="sky"] {
-  background-image: url("./assets/thumbs/sky-background-painted.webp");
-}
 
 @media (max-width: 430px) {
   .menu-sheet { padding: 12px; }
@@ -1909,8 +1883,6 @@ body {
 .softbody-app:is([data-background="moonNight"], [data-background="clockWorkshop"]) .background-scene::before,
 .softbody-app:is([data-background="moonNight"], [data-background="clockWorkshop"]) .background-scene::after { display: none; }
 .softbody-app:is([data-background="moonNight"], [data-background="clockWorkshop"]) .background-scene > span { display: none !important; }
-.background-option[data-background-preview="moonNight"] { background-image: url("./assets/thumbs/moon-night-background-painted.webp"); }
-.background-option[data-background-preview="clockWorkshop"] { background-image: url("./assets/thumbs/clock-workshop-background-painted.webp"); }
 
 /* Rebuilt character-matched scenes. */
 .softbody-app[data-background="donutShop"] .background-scene { background: #f1c2a8 url("./assets/donut-shop-background-v2.webp") center / cover no-repeat; }
@@ -1919,9 +1891,6 @@ body {
 .softbody-app:is([data-background="donutShop"], [data-background="launchPad"], [data-background="crystalSanctum"]) .background-scene::before,
 .softbody-app:is([data-background="donutShop"], [data-background="launchPad"], [data-background="crystalSanctum"]) .background-scene::after { display: none; }
 .softbody-app:is([data-background="donutShop"], [data-background="launchPad"], [data-background="crystalSanctum"]) .background-scene > span { display: none !important; }
-.background-option[data-background-preview="donutShop"] { background-image: url("./assets/thumbs/donut-shop-background-v2.webp"); }
-.background-option[data-background-preview="launchPad"] { background-image: url("./assets/thumbs/launch-pad-background-v2.webp"); }
-.background-option[data-background-preview="crystalSanctum"] { background-image: url("./assets/thumbs/toast-kitchen-background-painted.webp"); }
 
 /* Shared cooking scene for the hotteok and fried-egg characters. */
 .softbody-app[data-background="fryingPanKitchen"] .background-scene {
@@ -1930,11 +1899,6 @@ body {
 .softbody-app[data-background="fryingPanKitchen"] .background-scene::before,
 .softbody-app[data-background="fryingPanKitchen"] .background-scene::after { display: none; }
 .softbody-app[data-background="fryingPanKitchen"] .background-scene > span { display: none !important; }
-.background-option[data-background-preview="fryingPanKitchen"] {
-  background-image: url("./assets/thumbs/frying-pan-kitchen-background-v1.webp");
-  background-position: center 58%;
-  background-size: cover;
-}
 
 /* Dedicated honey-hotteok street stall. */
 .softbody-app[data-background="hotteokStall"] .background-scene {
@@ -1943,11 +1907,6 @@ body {
 .softbody-app[data-background="hotteokStall"] .background-scene::before,
 .softbody-app[data-background="hotteokStall"] .background-scene::after { display: none; }
 .softbody-app[data-background="hotteokStall"] .background-scene > span { display: none !important; }
-.background-option[data-background-preview="hotteokStall"] {
-  background-image: url("./assets/thumbs/honey-hotteok-stall-background-v2.webp");
-  background-position: center;
-  background-size: cover;
-}
 
 
 /* Character-specific scenes for gyoza, bear, and kitty. */
@@ -1957,16 +1916,12 @@ body {
 .softbody-app:is([data-background="gyozaKitchen"], [data-background="bearAurora"], [data-background="kittyRoom"]) .background-scene::before,
 .softbody-app:is([data-background="gyozaKitchen"], [data-background="bearAurora"], [data-background="kittyRoom"]) .background-scene::after { display: none; }
 .softbody-app:is([data-background="gyozaKitchen"], [data-background="bearAurora"], [data-background="kittyRoom"]) .background-scene > span { display: none !important; }
-.background-option[data-background-preview="gyozaKitchen"] { background-image: url("./assets/thumbs/gyoza-kitchen-background-v1.webp"); background-size: cover; }
-.background-option[data-background-preview="bearAurora"] { background-image: url("./assets/thumbs/bear-aurora-background-v1.webp"); background-size: cover; }
-.background-option[data-background-preview="kittyRoom"] { background-image: url("./assets/thumbs/kitty-cat-tower-background-v2.webp"); background-size: cover; }
 
 /* Dedicated sunlit orchard for the peach character. */
 .softbody-app[data-background="peachOrchard"] .background-scene { background: #f7cfb7 url("./assets/peach-orchard-background-v1.webp") center center / cover no-repeat; }
 .softbody-app[data-background="peachOrchard"] .background-scene::before,
 .softbody-app[data-background="peachOrchard"] .background-scene::after { display: none; }
 .softbody-app[data-background="peachOrchard"] .background-scene > span { display: none !important; }
-.background-option[data-background-preview="peachOrchard"] { background-image: url("./assets/thumbs/peach-orchard-background-v1.webp"); background-position: center; background-size: cover; }
 
 
 /* Stable Korean wrapping and compact labels. */
