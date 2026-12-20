@@ -453,8 +453,29 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
       ? 1 - THREE.MathUtils.smoothstep(normalizedY, 0.1, 0.95) * 0.05
         + Math.max(0, -normalizedY) * 0.02
       : 1;
-    const honeyBoundary = 0.47 - Math.pow(Math.abs(Math.sin(normalizedX * 5.2)), 1.6) * 0.13;
-    const honeyMask = silhouette === "hotteok" ? THREE.MathUtils.smoothstep(normalizedY, honeyBoundary - 0.05, honeyBoundary + 0.05) : 0;
+    // 꿀호떡 꿀은 앞면 패치가 아니라 머리 위 돔 전체를 덮는 모자다(정본).
+    // 몸통 윤곽 좌표(bx,by,bz)에서 경계를 잡아 앞·옆·뒤로 이어지게 하고,
+    // 방울 드립은 둘레 각도(phi)를 따라 길이가 달라진다.
+    let honeyMask = 0;
+    let honeyBoundary = 0.5;
+    let honeyBy = 0;
+    let honeyBx = 0;
+    let honeyBz = 0;
+    if (silhouette === "hotteok") {
+      const planar = Math.hypot(normalizedX, normalizedY);
+      const ang = Math.atan2(normalizedY, normalizedX);
+      const oR = outlineRadiusOf(HOTTEOK_OUTLINE, ang);
+      honeyBx = Math.cos(ang) * planar * oR;
+      honeyBy = Math.sin(ang) * planar * oR;
+      honeyBz = (z / radius) * 0.84;
+      const phi = Math.atan2(honeyBx, honeyBz);
+      const drip = Math.pow(0.5 + 0.5 * Math.cos(phi * 5 - 0.5), 1.4);
+      honeyBoundary = 0.56 - drip * 0.16;
+      // 윤곽 좌표 by만 쓰면 정수리 근처 정점(planar≈0)이 모자 밖으로
+      // 판정돼 돔에 띠 모양 단차가 생긴다. 구 높이와 큰 쪽을 쓴다.
+      honeyBy = Math.max(honeyBy, normalizedY * 0.88);
+      honeyMask = THREE.MathUtils.smoothstep(honeyBy, honeyBoundary - 0.025, honeyBoundary + 0.025);
+    }
     const nx = soapX * domeFlare * chouxCrown * creamPuffBand * creamPuffTopScale * wobble * xScale * (silhouette === "croissant" ? 1 + Math.abs(normalizedX) * 0.1 : 1) * cookieRelief * chouxCrack;
     const ny = (normalizedY * croissantTaper * croissantPuff + croissantLift) * chouxCrown * wobble * ySquash * cookieRelief * chouxCrack;
     const chouxBaseY = silhouette === "choux" && ny < -0.5 ? -0.5 + (ny + 0.5) * 0.16 : ny;
@@ -569,16 +590,17 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
             ? 0.84
             : 0.82);
       if (silhouette === "hotteok") {
-        // 꿀은 텍스처 그림이 아니라 몸 위에 얹힌 두꺼운 3D 층이다.
-        // 캡 전체가 앞뒤로 솟고, 드립 경계(방울 끝)에서는 한 번 더
-        // 부풀어 흘러내리는 꿀의 두께가 실루엣과 음영으로 읽힌다.
-        // 정점 변위라 눌리고 늘어나도 몸과 하나로 움직인다.
-        const dripEdge = Math.exp(-Math.pow((normalizedY - honeyBoundary) / 0.055, 2));
-        const honeyThickness = honeyMask * 0.1 + dripEdge * 0.055;
-        newZ += Math.sign(z) * radius * honeyThickness * Math.abs(z / radius);
-        const honeySpread = 1 + honeyMask * 0.035 + dripEdge * 0.02;
-        newX *= honeySpread;
-        newY = newY * (1 + honeyMask * 0.02) + radius * honeyMask * 0.012;
+        // 꿀 모자: 돔 전체를 덮는 두꺼운 층을 몸 표면 바깥쪽(법선 방향)으로
+        // 밀어내 실루엣 자체가 머리보다 살짝 넓고 높게 얹힌 모자로 읽히게 한다.
+        // 경계에는 처마 같은 립을 한 번 더 부풀려 두께와 경계 그림자를 만든다.
+        // 같은 메시의 정점 변위라 분리될 수 없고 눌리고 늘어나도 하나로 움직인다.
+        const lip = Math.exp(-Math.pow((honeyBy - honeyBoundary) / 0.05, 2));
+        const domeLift = THREE.MathUtils.smoothstep(honeyBy, 0.55, 0.92);
+        const thickness = honeyMask * (0.05 + domeLift * 0.055) + lip * (0.02 + honeyMask * 0.04);
+        const dirLen = Math.hypot(honeyBx, honeyBy * 0.9, honeyBz) || 1;
+        newX += (honeyBx / dirLen) * radius * thickness;
+        newY += ((honeyBy * 0.9) / dirLen) * radius * thickness + radius * honeyMask * domeLift * 0.035;
+        newZ += (honeyBz / dirLen) * radius * thickness;
       }
       if (silhouette === "star") {
         // 시안처럼 앞면이 평평한 별 쿠션 단면: 중심부터 가장자리
@@ -637,8 +659,8 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
       baseColor.lerp(new THREE.Color("#ffe3ae"), (1 - chouxCrispyMask) * 0.35);
     }
     if (silhouette === "hotteok") {
-      const honeyColor = new THREE.Color("#f5a623").lerp(new THREE.Color("#d97c06"), THREE.MathUtils.smoothstep(normalizedY, 0.55, 1));
-      baseColor.lerp(honeyColor, honeyMask * 0.92);
+      const honeyColor = new THREE.Color("#ffb52e").lerp(new THREE.Color("#dd7f06"), THREE.MathUtils.smoothstep(honeyBy, 0.45, 0.95));
+      baseColor.lerp(honeyColor, honeyMask * 0.96);
     }
     if (silhouette === "gyoza") {
       // 아래쪽 팬에 닿은 면은 노릇하고, 봉합 띠는 옅은 크림색이다.

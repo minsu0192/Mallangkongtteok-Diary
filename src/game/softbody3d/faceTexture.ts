@@ -206,8 +206,15 @@ export class MalangFaceTexture {
       ctx.restore();
     }
     if (this.palette.surfacePattern === "hotteok") {
-      // 꿀호떡 정본: 노릇한 둥근 빵 + 머리 위 꿀 드립 + 앞치마.
+      // 꿀호떡 정본: 노릇한 둥근 빵 + 머리 위 꿀 모자 + 앞치마.
       // 원반처럼 보이는 안쪽 원 테두리는 그리지 않는다.
+      // 정수리 UV는 원형 클립 밖 텍스처 모서리를 끌어다 쓰므로, 클립 전에
+      // 위쪽 띠를 꿀색으로 채워 두지 않으면 돔에 갈색 띠가 생긴다.
+      const honeyTop = ctx.createLinearGradient(0, 0, 0, cy - rx * 0.4);
+      honeyTop.addColorStop(0, "#ffc95c");
+      honeyTop.addColorStop(1, "#f7a81c");
+      ctx.fillStyle = honeyTop;
+      ctx.fillRect(0, 0, size, cy - rx * 0.55);
       ctx.save();
       ctx.beginPath();
       ctx.arc(cx, cy, rx * 1.02, 0, Math.PI * 2);
@@ -232,33 +239,46 @@ export class MalangFaceTexture {
         ctx.fill();
       }
       ctx.globalAlpha = 1;
-      // 머리 위 꿀 드립: 길이가 다른 방울이 흘러내린다.
-      const honey = ctx.createLinearGradient(0, cy - rx, 0, cy - rx * 0.3);
-      honey.addColorStop(0, "#ffc44d");
-      honey.addColorStop(1, "#e8890c");
+      // 머리 위 꿀 모자: 돔 전체를 덮고 옆까지 이어진다(정본). 3D 지오메트리의
+      // 꿀 캡 경계(by≈0.40~0.56, UV로는 cy-rx*0.43~0.61)와 같은 높이에 맞춘다.
+      const honey = ctx.createLinearGradient(0, cy - rx * 1.05, 0, cy - rx * 0.35);
+      honey.addColorStop(0, "#ffc95c");
+      honey.addColorStop(0.55, "#f7a81c");
+      honey.addColorStop(1, "#e07f08");
       ctx.fillStyle = honey;
-      ctx.strokeStyle = "rgba(166, 92, 18, 0.55)";
-      ctx.lineWidth = rx * 0.016;
+      // 정수리 극점 UV가 텍스처 맨 위 행을 끌어다 쓰므로 위쪽 띠를 먼저 채운다.
+      ctx.fillRect(cx - rx, 0, rx * 2, cy - rx * 0.8);
       ctx.beginPath();
-      ctx.moveTo(cx - rx * 0.62, cy - rx * 0.54);
-      ctx.bezierCurveTo(cx - rx * 0.74, cy - rx * 1.04, cx + rx * 0.74, cy - rx * 1.04, cx + rx * 0.62, cy - rx * 0.54);
-      // 아래 경계는 뾰족한 이빨이 아니라 둥근 방울 물결이다.
-      const dripCenters: Array<[number, number, number]> = [[0.5, -0.56, 0.11], [0.28, -0.52, 0.15], [0.02, -0.57, 0.1], [-0.22, -0.51, 0.16], [-0.47, -0.56, 0.12]];
+      ctx.moveTo(cx - rx * 0.96, cy - rx * 0.5);
+      ctx.bezierCurveTo(cx - rx * 0.98, cy - rx * 0.92, cx - rx * 0.52, cy - rx * 1.06, cx, cy - rx * 1.06);
+      ctx.bezierCurveTo(cx + rx * 0.52, cy - rx * 1.06, cx + rx * 0.98, cy - rx * 0.92, cx + rx * 0.96, cy - rx * 0.5);
+      // 아래 경계는 둥근 방울 드립이 길이를 달리하며 흘러내린다.
+      const dripCenters: Array<[number, number, number]> = [[0.78, -0.52, 0.17], [0.42, -0.47, 0.19], [0.04, -0.54, 0.18], [-0.34, -0.46, 0.2], [-0.72, -0.53, 0.17]];
       for (const [dx, dy, r] of dripCenters) {
         ctx.arc(cx + rx * dx, cy + rx * dy, rx * r, 0, Math.PI, false);
       }
       ctx.closePath();
       ctx.fill();
+      // 모자 경계 아래 그림자선: 두께가 읽히게 한다.
+      ctx.strokeStyle = "rgba(150, 80, 10, 0.65)";
+      ctx.lineWidth = rx * 0.022;
+      ctx.stroke();
       // 꿀 광택
-      ctx.globalAlpha = 0.65;
-      ctx.fillStyle = "#ffe9a8";
+      ctx.globalAlpha = 0.42;
+      ctx.fillStyle = "#fff0b3";
       ctx.beginPath();
-      ctx.ellipse(cx - rx * 0.24, cy - rx * 0.86, rx * 0.17, rx * 0.045, -0.28, 0, Math.PI * 2);
+      ctx.ellipse(cx - rx * 0.34, cy - rx * 0.9, rx * 0.2, rx * 0.038, -0.24, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 0.32;
+      ctx.beginPath();
+      ctx.ellipse(cx + rx * 0.38, cy - rx * 0.82, rx * 0.11, rx * 0.028, -0.18, 0, Math.PI * 2);
       ctx.fill();
       ctx.globalAlpha = 0.5;
-      ctx.beginPath();
-      ctx.ellipse(cx + rx * 0.3, cy - rx * 0.78, rx * 0.09, rx * 0.032, -0.2, 0, Math.PI * 2);
-      ctx.fill();
+      for (const [dx, dy] of [[-0.34, -0.52], [0.42, -0.53]] as const) {
+        ctx.beginPath();
+        ctx.ellipse(cx + rx * dx, cy + rx * dy, rx * 0.05, rx * 0.028, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.globalAlpha = 1;
       // 앞치마: 정본처럼 깨끗한 크림 앞치마 + 또렷한 꿀뜨개 자수 하나.
       // 박음질·주름·주머니 같은 어중간한 그림 디테일은 넣지 않는다
