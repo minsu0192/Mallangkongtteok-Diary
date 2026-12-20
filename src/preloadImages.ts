@@ -1,4 +1,7 @@
-const preloaded = new Set<string>();
+// Keep the decoded Image objects alive. Dropping the only reference lets
+// iOS WebView evict the decoded bitmap under WebGL memory pressure, so the
+// sheet re-decodes every thumbnail on open despite the warm-up.
+const preloaded = new Map<string, HTMLImageElement>();
 
 /**
  * Decode all small preview images right away, in parallel.
@@ -14,8 +17,8 @@ export function preloadImagesWhenIdle(sources: string[]) {
   if (typeof window === "undefined") return;
   for (const src of sources) {
     if (!src || preloaded.has(src)) continue;
-    preloaded.add(src);
     const image = new Image();
+    preloaded.set(src, image);
     image.src = src;
     void image.decode?.().catch(() => undefined);
   }

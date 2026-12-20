@@ -25,6 +25,7 @@ import crystalSanctum from "./assets/toast-kitchen-background-painted.webp";
 import { WISH_STAR_BACKGROUND as wishStar } from "./wishStarBackground";
 import { BACKGROUND_IMAGES_V2 } from "./backgroundImagesV2";
 import { BACKGROUND_THUMBNAIL_IMAGES } from "./backgroundThumbnailImages";
+import { BACKGROUND_LOCKED_THUMBNAIL_IMAGES } from "./backgroundLockedThumbnailImages";
 import { preloadImagesWhenIdle } from "./preloadImages";
 
 const LEGACY_BACKGROUND_IMAGES: Record<string, string> = {
@@ -60,18 +61,25 @@ export const BACKGROUND_IMAGES: Record<string, string> = {
 };
 
 export const BACKGROUND_THUMBNAILS: Record<string, string> = BACKGROUND_THUMBNAIL_IMAGES;
+export const BACKGROUND_LOCKED_THUMBNAILS: Record<string, string> = BACKGROUND_LOCKED_THUMBNAIL_IMAGES;
 
 export function preloadBackgroundThumbnailsWhenIdle() {
-  preloadImagesWhenIdle(Object.values(BACKGROUND_THUMBNAILS));
+  preloadImagesWhenIdle([
+    ...Object.values(BACKGROUND_THUMBNAILS),
+    ...Object.values(BACKGROUND_LOCKED_THUMBNAILS),
+  ]);
 }
 
-const preloaded = new Set<string>();
+// Retain decoded full backgrounds: dropping the reference lets iOS
+// WebView evict the bitmap, so switching back re-decodes and the scene
+// background pops in late.
+const preloaded = new Map<string, HTMLImageElement>();
 
 export function preloadBackground(id: string) {
   const src = BACKGROUND_IMAGES[id];
   if (!src || preloaded.has(id) || typeof window === "undefined") return;
-  preloaded.add(id);
   const image = new Image();
+  preloaded.set(id, image);
   image.decoding = "async";
   image.src = src;
   // Decode off the critical path so the first switch paints immediately.
@@ -80,13 +88,8 @@ export function preloadBackground(id: string) {
 
 export function preloadBackgroundsWhenIdle(ids: string[]) {
   if (typeof window === "undefined") return;
-  const run = () => ids.forEach(preloadBackground);
-  const idleWindow = window as Window & {
-    requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number;
-  };
-  if (idleWindow.requestIdleCallback) {
-    idleWindow.requestIdleCallback(run, { timeout: 3000 });
-  } else {
-    window.setTimeout(run, 600);
-  }
+  // Decode right away, not on idle: while WebGL keeps the main thread
+  // busy, idle callbacks can wait for their full timeout, leaving the
+  // current/recommended background undecoded when the user switches.
+  ids.forEach(preloadBackground);
 }

@@ -510,9 +510,11 @@ body {
   -webkit-overflow-scrolling: touch;
   border: 2px solid rgba(96, 69, 61, 0.16);
   border-radius: 22px;
-  background: rgba(255, 250, 243, 0.92);
+  /* No backdrop-filter: blurring the full sheet area every frame of the
+     pop animation (and while scrolling) is the main entry lag on iOS
+     WebView. The near-opaque background looks the same without it. */
+  background: rgba(255, 250, 243, 0.97);
   box-shadow: 0 18px 48px rgba(91, 58, 42, 0.22), inset 0 2px 0 rgba(255, 255, 255, 0.54);
-  backdrop-filter: blur(18px);
   animation: menu-sheet-pop 220ms cubic-bezier(0.2, 1.28, 0.38, 1) both;
 }
 
@@ -1085,6 +1087,8 @@ body {
 }
 
 .background-option {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 80px;
   position: relative;
   display: flex;
   align-items: flex-end;
@@ -1245,6 +1249,10 @@ body {
 }
 
 .shop-preview-card {
+  /* Skip layout/paint for off-screen cards so opening 보관함·도감 only
+     renders the first rows instead of all 17 cards at once. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 290px;
   display: grid;
   gap: 9px;
   min-width: 0;
@@ -2148,9 +2156,9 @@ body {
   height: 100%;
 }
 .species-thumbnail.locked {
-  /* Pale watercolor art washed out to invisible at 0.55 opacity; keep the
-     locked silhouette clearly readable as a gray shape. */
-  filter: grayscale(1) brightness(0.8) contrast(1.1);
+  /* Grayscale is baked into speciesLockedThumbnailImages: a live CSS
+     filter on every locked card made sheet entry/scroll raster-bound
+     on iOS WebView. Pale art stays readable via the baked contrast. */
   opacity: 0.9;
 }
 .species-thumbnail.starter-thumbnail {
@@ -2395,7 +2403,9 @@ body {
 .star-unlock-note { color: #b07a1e !important; font-weight: 800; }
 
 /* 매칭 배경 잠금: 친구를 해금하면 함께 열린다 */
-.background-option.locked { cursor: not-allowed; filter: grayscale(0.75) brightness(0.72); }
+/* Grayscale is baked into backgroundLockedThumbnailImages; a live CSS
+   filter on every locked option made settings entry/scroll lag. */
+.background-option.locked { cursor: not-allowed; }
 .background-option.locked:active { transform: none; }
 .background-option.locked::after {
   content: "잠김"; position: absolute; top: 5px; right: 5px;
