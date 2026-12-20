@@ -26,9 +26,8 @@ const ALL_SPECIES: MalangSpeciesId[] = [...STARTER_CHOICES, ...UNLOCK_ORDER];
 export const TUTORIAL_SPECIES: MalangSpeciesId[] = ["cloud", "beachBall", "potato", "rocket"];
 export const TUTORIAL_BONUS_CHOICES: MalangSpeciesId[] = ALL_SPECIES.filter((id) => !TUTORIAL_SPECIES.includes(id));
 
-// UI 투어 단계 수: 보관함 열기·캐릭터 바꾸기·설정 열기·배경 바꾸기·닫기·
-// 도감 열기·닫기·별 모으기 열기·집중 고르기·달성도 설명·닫기·진행 칩·닫기 = 13단계.
-export const TUTORIAL_TOUR_STEPS = 13;
+// UI 투어 단계 수: 닫기 단계 없이 보관함→캐릭터→설정→배경→도감→별 모으기→미션→집중→진행 칩 = 9단계.
+export const TUTORIAL_TOUR_STEPS = 9;
 export type TutorialState = {
   step: number; // 0~3 진행 중, 4 보너스 선택 대기
   bonusSpeciesId: MalangSpeciesId | null;

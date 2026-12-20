@@ -61,14 +61,61 @@ const ROCKET_PROFILE: readonly (readonly [number, number])[] = [
   [0.92, 0.22], [0.97, 0.11], [1, 0]
 ];
 
+// Fritsch–Carlson 단조 3차 보간 기울기. 구간마다 smoothstep을 쓰면
+// 프로필 점마다 기울기가 0이 돼 실루엣이 물결치듯 오돌토돌해진다.
+// 단조 3차는 점들을 지나면서도 기울기가 연속이라 한 곡선으로 매끈하다.
+const ROCKET_PROFILE_SLOPES: number[] = (() => {
+  const points = ROCKET_PROFILE;
+  const secants: number[] = [];
+  for (let i = 0; i < points.length - 1; i += 1) {
+    secants.push((points[i + 1][1] - points[i][1]) / (points[i + 1][0] - points[i][0]));
+  }
+  const slopes = points.map((_, i) => {
+    if (i === 0) return secants[0];
+    if (i === points.length - 1) return secants[secants.length - 1];
+    const before = secants[i - 1];
+    const after = secants[i];
+    if (before * after <= 0) return 0;
+    const hBefore = points[i][0] - points[i - 1][0];
+    const hAfter = points[i + 1][0] - points[i][0];
+    const weightBefore = 2 * hAfter + hBefore;
+    const weightAfter = hAfter + 2 * hBefore;
+    return (weightBefore + weightAfter) / (weightBefore / before + weightAfter / after);
+  });
+  for (let i = 0; i < secants.length; i += 1) {
+    if (secants[i] === 0) {
+      slopes[i] = 0;
+      slopes[i + 1] = 0;
+      continue;
+    }
+    const alpha = slopes[i] / secants[i];
+    const beta = slopes[i + 1] / secants[i];
+    const magnitude = alpha * alpha + beta * beta;
+    if (magnitude > 9) {
+      const scale = 3 / Math.sqrt(magnitude);
+      slopes[i] = scale * alpha * secants[i];
+      slopes[i + 1] = scale * beta * secants[i];
+    }
+  }
+  return slopes;
+})();
+
 export function rocketHalfWidth(t: number): number {
   const clamped = THREE.MathUtils.clamp(t, -1, 1);
   for (let index = 0; index < ROCKET_PROFILE.length - 1; index += 1) {
     const [t0, w0] = ROCKET_PROFILE[index];
     const [t1, w1] = ROCKET_PROFILE[index + 1];
     if (clamped > t1) continue;
-    const amount = THREE.MathUtils.smoothstep(clamped, t0, t1);
-    return THREE.MathUtils.lerp(w0, w1, amount);
+    const h = t1 - t0;
+    const amount = (clamped - t0) / h;
+    const amount2 = amount * amount;
+    const amount3 = amount2 * amount;
+    return (
+      (2 * amount3 - 3 * amount2 + 1) * w0 +
+      (amount3 - 2 * amount2 + amount) * h * ROCKET_PROFILE_SLOPES[index] +
+      (-2 * amount3 + 3 * amount2) * w1 +
+      (amount3 - amount2) * h * ROCKET_PROFILE_SLOPES[index + 1]
+    );
   }
   return 0;
 }
@@ -504,7 +551,7 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
       // 일러스트처럼 앞면 가운데 경계가 옆면보다 살짝 높게 올라간다.
       const sideAmount = Math.abs(Math.cos(theta));
       const tipBoundary = 0.76 - sideAmount * 0.08;
-      const tipMix = THREE.MathUtils.smoothstep(normalizedY, tipBoundary - 0.025, tipBoundary + 0.025);
+      const tipMix = THREE.MathUtils.smoothstep(normalizedY, tipBoundary - 0.07, tipBoundary + 0.07);
       const tipColor = new THREE.Color("#7fb8e8").multiplyScalar(0.92 + Math.max(0, newZ / radius) * 0.1);
       baseColor.lerp(tipColor, tipMix);
     }
@@ -518,29 +565,35 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
   position.needsUpdate = true;
   geometry.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
   geometry.setAttribute("color", new THREE.BufferAttribute(color, 3));
+  // 구의 이음새·극점 중복 정점을 용접한다. 중복 정점은 노멀 계산이
+  // 갈라져 이음새를 따라 면이 오돌토돌하게 보이는 원인이 된다.
+  // 정면 투영 UV와 정점 색은 같은 좌표에서 같으므로 용접이 안전하다.
+  geometry = mergeVertices(geometry, 1e-4);
   geometry.computeVertexNormals();
+  const weldedPosition = geometry.attributes.position;
+  const weldedCount = weldedPosition.count;
 
-  const restPositions = Float32Array.from(position.array as Float32Array);
+  const restPositions = Float32Array.from(weldedPosition.array as Float32Array);
   const restNormals = Float32Array.from(geometry.attributes.normal.array as Float32Array);
   const { edgeIndices, edgeRestLengths } = buildEdgeData(geometry, restPositions);
 
   const originalCenter = new THREE.Vector3();
-  for (let i = 0; i < vertexCount; i += 1) {
+  for (let i = 0; i < weldedCount; i += 1) {
     originalCenter.x += restPositions[i * 3];
     originalCenter.y += restPositions[i * 3 + 1];
     originalCenter.z += restPositions[i * 3 + 2];
   }
-  originalCenter.divideScalar(vertexCount);
+  originalCenter.divideScalar(weldedCount);
 
   let radiusSum = 0;
-  for (let i = 0; i < vertexCount; i += 1) {
+  for (let i = 0; i < weldedCount; i += 1) {
     radiusSum += Math.hypot(
       restPositions[i * 3] - originalCenter.x,
       restPositions[i * 3 + 1] - originalCenter.y,
       restPositions[i * 3 + 2] - originalCenter.z
     );
   }
-  const originalAvgRadius = radiusSum / vertexCount;
+  const originalAvgRadius = radiusSum / weldedCount;
 
-  return { geometry, restPositions, restNormals, edgeIndices, edgeRestLengths, originalCenter, originalAvgRadius, vertexCount };
+  return { geometry, restPositions, restNormals, edgeIndices, edgeRestLengths, originalCenter, originalAvgRadius, vertexCount: weldedCount };
 }
