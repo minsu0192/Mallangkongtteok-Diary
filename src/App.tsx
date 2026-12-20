@@ -18,13 +18,6 @@ import UnlockVideo from "./UnlockVideo";
 type MenuSection = "collection" | "shop" | "progress" | "settings";
 type ItemSort = "mbti" | "name" | "owned";
 
-type MenuItem = {
-  id: MenuSection;
-  title: string;
-  description: string;
-  status: "준비중" | "사용 가능";
-};
-
 type ShopItem = {
   mbti: string;
   trait: string;
@@ -44,12 +37,18 @@ const BACKGROUND_KEY = "mallangkong:background";
 const ACTIVE_SPECIES_KEY = "mallangkong:active-species";
 const UPDATE_NOTICE_DISMISSED_KEY = "mallangkong:first-guide:controls-v1";
 
-const menuItems: MenuItem[] = [
-  { id: "collection", title: "보관함", description: "내 콩떡이 보기", status: "사용 가능" },
-  { id: "shop", title: "도감", description: "모든 콩떡이", status: "사용 가능" },
-  { id: "progress", title: "별 모으기", description: "별사탕 모아 소원 빌기", status: "사용 가능" },
-  { id: "settings", title: "설정", description: "진동과 배경", status: "사용 가능" }
-];
+const SECTION_TITLES: Record<MenuSection, string> = {
+  collection: "보관함",
+  shop: "도감",
+  progress: "별 모으기",
+  settings: "설정",
+};
+const SECTION_DESCRIPTIONS: Record<MenuSection, string> = {
+  collection: "내 콩떡이 보기",
+  shop: "모든 콩떡이",
+  progress: "별사탕 모아 소원 빌기",
+  settings: "진동과 배경",
+};
 
 const RECOMMENDED_BACKGROUND: Record<MalangSpeciesId, string> = {
   potato: "potatoField",
@@ -191,7 +190,7 @@ function GestureThumb({ x = 0, y = 0, angle = -32, className = "" }: { x?: numbe
 
 export default function App() {
   const [menuOpen, setMenuOpen] = useState(false);
-  const [activeSection, setActiveSection] = useState<MenuSection | null>(null);
+  const [activeSection, setActiveSection] = useState<MenuSection>("collection");
   const [hapticsOn, setHapticsOn] = useState(() => getHapticsEnabled());
   const [soundsOn, setSoundsOn] = useState(() => getSoundEnabled());
   const [musicOn, setMusicOn] = useState(() => getMusicEnabled());
@@ -544,10 +543,10 @@ export default function App() {
     soundEngine.play("touch", { intensity: 0.28, speciesId: activeSpeciesId });
   };
 
-  const openMenu = () => {
+  const openSection = (section: MenuSection) => {
     playSoftTap();
     refreshRental();
-    setActiveSection(null);
+    setActiveSection(section);
     setMenuOpen(true);
   };
 
@@ -611,7 +610,6 @@ export default function App() {
         // 체험/해금된 친구로 바로 전환한다. 체험 시간이 메뉴 안에서 녹지 않게 한다.
         setActiveSpeciesId(speciesId);
         setMenuOpen(false);
-        setActiveSection(null);
         setMainToast(granted.unlocked
           ? `${MALANG_SPECIES[speciesId].displayName} 해금! 매칭 배경도 열렸어요.`
           : `체험 시작! 달성도 +${AD_BOOST_PERCENT}%와 별사탕 1개, 5분 동안 미리 만져볼 수 있어요.`);
@@ -631,32 +629,19 @@ export default function App() {
     playSoftTap();
     if (tourActive && (tourStep === 4 || tourStep === 6 || tourStep === 10 || tourStep === 12)) advanceTutorialTour(tourStep + 1);
     setMenuOpen(false);
-    setActiveSection(null);
   };
-
 
   // 투어 단계 하나만 건너뛰기: 다음 단계 화면 상태까지 맞춰 이동한다.
   const skipTutorialTourStep = () => {
     playSoftTap();
     const next = tourStep + 1;
-    if (tourStep === 0) { openMenu(); setActiveSection("collection"); }
-    else if (tourStep === 1 || tourStep === 4 || tourStep === 6 || tourStep === 10 || tourStep === 12) { setMenuOpen(false); setActiveSection(null); }
-    else if (tourStep === 2) { openMenu(); setActiveSection("settings"); }
-    else if (tourStep === 5) { openMenu(); setActiveSection("shop"); }
-    else if (tourStep === 7) { openMenu(); setActiveSection("progress"); }
-    else if (tourStep === 11) { openMenu(); setActiveSection("progress"); }
+    if (tourStep === 0) { openSection("collection"); }
+    else if (tourStep === 1 || tourStep === 4 || tourStep === 6 || tourStep === 10 || tourStep === 12) { setMenuOpen(false); }
+    else if (tourStep === 2) { openSection("settings"); }
+    else if (tourStep === 5) { openSection("shop"); }
+    else if (tourStep === 7) { openSection("progress"); }
+    else if (tourStep === 11) { openSection("progress"); }
     advanceTutorialTour(next);
-  };
-
-  const selectSection = (section: MenuSection) => {
-    playSoftTap();
-    setActiveSection(section);
-  };
-
-  const returnToMenu = () => {
-    if (tourActive) return;
-    playSoftTap();
-    setActiveSection(null);
   };
 
   const toggleHaptics = () => {
@@ -715,7 +700,7 @@ export default function App() {
     resetTutorialCompletionGuard();
     preReplayRef.current = { backgroundId, speciesId: activeSpeciesId };
     if (startTutorialReplay()) {
-      setActiveSection(null); setMenuOpen(false);
+      setMenuOpen(false);
       setActiveSpeciesId(TUTORIAL_SPECIES[0]);
       setBackgroundId(RECOMMENDED_BACKGROUND[TUTORIAL_SPECIES[0]]);
     } else { preReplayRef.current = null; }
@@ -751,7 +736,6 @@ export default function App() {
     setActiveSpeciesId(speciesId);
     if (tourActive && tourStep === 1 && speciesId !== activeSpeciesId) advanceTutorialTour(2);
     setMenuOpen(false);
-    setActiveSection(null);
     const recommendedBackgroundId = RECOMMENDED_BACKGROUND[speciesId];
     if (!tourActive && recommendedBackgroundId !== backgroundId && isBackgroundUnlocked(recommendedBackgroundId)) {
       setBgSuggestion({ speciesId, backgroundId: recommendedBackgroundId });
@@ -804,7 +788,7 @@ export default function App() {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
       if (resetConfirmOpen) setResetConfirmOpen(false);
-      else if (menuOpen && !activeModal) { setMenuOpen(false); setActiveSection(null); }
+      else if (menuOpen && !activeModal) { setMenuOpen(false); }
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
@@ -859,7 +843,7 @@ export default function App() {
     };
   }, [activeModal]);
 
-  const activeTitle = activeSection === "collection" ? "보관함" : activeSection === "shop" ? "도감" : activeSection === "progress" ? "별 모으기" : activeSection === "settings" ? "설정" : "메뉴";
+  const activeTitle = SECTION_TITLES[activeSection];
 
   return (
     <main className="softbody-app" data-background={background.id} style={{ "--softbody-bg": background.value } as CSSProperties}>
@@ -1216,7 +1200,7 @@ export default function App() {
           type="button"
           className={tourActive && tourStep === 11 ? "progress-chip tour-highlight" : "progress-chip"}
           aria-label={`${MALANG_SPECIES[focusSpecies].displayName} 달성도 ${focusPercent}%, 별 모으기 탭 열기`}
-          onClick={() => { if (tourActive && tourStep === 11) advanceTutorialTour(12); openMenu(); setActiveSection("progress"); }}
+          onClick={() => { if (tourActive && tourStep === 11) advanceTutorialTour(12); openSection("progress"); }}
         >
           <SpeciesThumbnail speciesId={focusSpecies} className="progress-chip-thumbnail" />
           <span className="progress-chip-copy">
@@ -1234,10 +1218,10 @@ export default function App() {
       )}
       {!menuOpen && !tutorialActive && (
         <nav className="quick-dock" aria-label="빠른 메뉴">
-          <button type="button" className={tourActive && tourStep === 0 ? "tour-highlight" : undefined} onClick={() => { if (tourActive && tourStep === 0) advanceTutorialTour(1); openMenu(); setActiveSection("collection"); }}>보관함</button>
-          <button type="button" className={tourActive && tourStep === 5 ? "tour-highlight" : undefined} onClick={() => { if (tourActive && tourStep === 5) advanceTutorialTour(6); openMenu(); setActiveSection("shop"); }}>도감</button>
-          <button type="button" className={tourActive && tourStep === 7 ? "tour-highlight" : undefined} onClick={() => { if (tourActive && tourStep === 7) advanceTutorialTour(8); openMenu(); setActiveSection("progress"); }}>별 모으기</button>
-          <button type="button" className={tourActive && tourStep === 2 ? "tour-highlight" : undefined} onClick={() => { if (tourActive && tourStep === 2) advanceTutorialTour(3); openMenu(); setActiveSection("settings"); }}>설정</button>
+          <button type="button" className={tourActive && tourStep === 0 ? "tour-highlight" : undefined} onClick={() => { if (tourActive && tourStep === 0) advanceTutorialTour(1); openSection("collection"); }}>보관함</button>
+          <button type="button" className={tourActive && tourStep === 5 ? "tour-highlight" : undefined} onClick={() => { if (tourActive && tourStep === 5) advanceTutorialTour(6); openSection("shop"); }}>도감</button>
+          <button type="button" className={tourActive && tourStep === 7 ? "tour-highlight" : undefined} onClick={() => { if (tourActive && tourStep === 7) advanceTutorialTour(8); openSection("progress"); }}>별 모으기</button>
+          <button type="button" className={tourActive && tourStep === 2 ? "tour-highlight" : undefined} onClick={() => { if (tourActive && tourStep === 2) advanceTutorialTour(3); openSection("settings"); }}>설정</button>
         </nav>
       )}
       {resetConfirmOpen && (
@@ -1260,30 +1244,10 @@ export default function App() {
           <div className="menu-header">
             <div>
               <strong>{activeTitle}</strong>
-              <span>{activeSection ? "뒤로 가면 다른 메뉴를 볼 수 있어요" : "원하는 항목을 눌러주세요"}</span>
+              <span>{SECTION_DESCRIPTIONS[activeSection]}</span>
             </div>
             <button type="button" className={tourActive && (tourStep === 4 || tourStep === 6 || tourStep === 10 || tourStep === 12) ? "tour-highlight" : undefined} onClick={closeMenu} aria-label="메뉴 닫기">×</button>
           </div>
-
-          {activeSection && (
-            <button className="back-button" type="button" onClick={returnToMenu}>
-              메뉴로 돌아가기
-            </button>
-          )}
-
-          {!activeSection && (
-            <div className="menu-list compact">
-              {menuItems.map((item) => (
-                <button className="menu-card" type="button" key={item.title} onClick={() => selectSection(item.id)}>
-                  <div>
-                    <strong>{item.title}</strong>
-                    <span>{item.description}</span>
-                  </div>
-                  <em>{item.status}</em>
-                </button>
-              ))}
-            </div>
-          )}
 
           {activeSection === "collection" && (
             <section className="menu-section" aria-label="보관함">
