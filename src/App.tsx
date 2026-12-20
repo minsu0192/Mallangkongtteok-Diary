@@ -129,15 +129,11 @@ const TUTORIAL_TOUR_GUIDES = [
   { title: "캐릭터 바꾸기", guide: "네모 표시된 다른 친구의 만지기 버튼을 눌러보세요" },
   { title: "배경 바꾸기", guide: "아래 네모 표시된 설정을 눌러보세요" },
   { title: "배경 바꾸기", guide: "네모 표시된 배경을 눌러 바꿔보세요" },
-  { title: "설정 닫기", guide: "오른쪽 위 네모 표시된 ×를 눌러 닫아보세요" },
   { title: "도감 보기", guide: "아래 네모 표시된 도감을 눌러보세요" },
-  { title: "도감 닫기", guide: "오른쪽 위 네모 표시된 ×를 눌러 닫아보세요" },
   { title: "별 모으기 보기", guide: "아래 네모 표시된 별 모으기를 눌러보세요" },
   { title: "달성도 오르는 법", guide: "놀이 10초마다 +1%, 오늘 미션, 광고 +50%로 올라요. 네모 표시된 미션을 눌러보세요" },
   { title: "집중 친구 고르기", guide: "아래로 내려가 네모 표시된 집중 버튼을 눌러보세요. 집중한 친구의 달성도가 올라가요" },
-  { title: "별 모으기 닫기", guide: "오른쪽 위 네모 표시된 ×를 눌러 닫아보세요" },
   { title: "진행 칩 보기", guide: "왼쪽 위 네모 표시된 칩이 집중 친구 달성도예요. 눌러보세요" },
-  { title: "별 모으기 닫기", guide: "오른쪽 위 네모 표시된 ×를 눌러 닫아보세요" },
 ];
 
 const DEFAULT_BACKGROUND_ID = "potatoField";
@@ -624,10 +620,10 @@ export default function App() {
   };
 
   const closeMenu = () => {
-    // UI 투어 중에는 네모 표시된 닫기 단계에서만 닫힌다.
-    if (tourActive && (tourStep === 1 || tourStep === 3 || tourStep === 8 || tourStep === 9)) return;
+    // 닫기 단계는 없다. 시트 안에서 하는 단계(캐릭터·배경·미션·집중)에서는
+    // 실수로 닫히지 않게만 막고, 다음 화면으로 넘어갈 때 자동으로 닫힌다.
+    if (tourActive && (tourStep === 1 || tourStep === 3 || tourStep === 6 || tourStep === 7)) return;
     playSoftTap();
-    if (tourActive && (tourStep === 4 || tourStep === 6 || tourStep === 10 || tourStep === 12)) advanceTutorialTour(tourStep + 1);
     setMenuOpen(false);
   };
 
@@ -636,11 +632,10 @@ export default function App() {
     if (!silent) playSoftTap();
     const next = tourStep + 1;
     if (tourStep === 0) { openSection("collection"); }
-    else if (tourStep === 1 || tourStep === 4 || tourStep === 6 || tourStep === 10 || tourStep === 12) { setMenuOpen(false); }
+    else if (tourStep === 1 || tourStep === 3 || tourStep === 7) { setMenuOpen(false); }
     else if (tourStep === 2) { openSection("settings"); }
-    else if (tourStep === 5) { openSection("shop"); }
-    else if (tourStep === 7) { openSection("progress"); }
-    else if (tourStep === 11) { openSection("progress"); }
+    else if (tourStep === 4) { openSection("shop"); }
+    else if (tourStep === 5 || tourStep === 8) { openSection("progress"); }
     advanceTutorialTour(next);
   };
 
@@ -649,18 +644,26 @@ export default function App() {
   // 현재 화면(메뉴 열림/닫힘)이 어긋나 네모 표시 대상이 없는 경우.
   useEffect(() => {
     if (!tourActive) return;
-    const sheetSteps = [1, 3, 4, 6, 8, 9, 10, 12];
-    const dockSteps = [0, 2, 5, 7, 11];
+    const sheetSteps = [1, 3, 6, 7];
+    const dockSteps = [0, 2, 4];
     const noTarget =
       (tourStep === 1 && !tourCollectionTargetId) ||
       (tourStep === 3 && !tourBackgroundTargetId) ||
-      (tourStep === 9 && !tourFocusTargetId) ||
-      (tourStep === 11 && !focusSpecies) ||
+      (tourStep === 7 && !tourFocusTargetId) ||
+      (tourStep === 8 && !focusSpecies) ||
       (sheetSteps.includes(tourStep) && !menuOpen) ||
       (dockSteps.includes(tourStep) && menuOpen);
     if (noTarget) skipTutorialTourStep(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tourActive, tourStep, menuOpen, tourCollectionTargetId, tourBackgroundTargetId, tourFocusTargetId, focusSpecies]);
+
+  // 도감(4→5)·집중(7→8) 다음 단계는 하단 독/진행 칩이라 시트가 덮고 있다.
+  // 닫기 단계를 따로 보여주지 않고, 잠깐 보여준 뒤 자동으로 닫아 넘어간다.
+  useEffect(() => {
+    if (!tourActive || !menuOpen || (tourStep !== 5 && tourStep !== 8)) return;
+    const timer = window.setTimeout(() => setMenuOpen(false), tourStep === 5 ? 1100 : 700);
+    return () => window.clearTimeout(timer);
+  }, [tourActive, tourStep, menuOpen]);
 
   // 투어 중에는 네모 표시된 곳과 안내 배너만 눌린다. 다른 조작으로 화면
   // 상태가 단계와 어긋나 하이라이트 대상이 사라지는 이탈을 막는다.
@@ -740,7 +743,7 @@ export default function App() {
     const changed = id !== backgroundId;
     setBackgroundId(id);
     safeStorageSet(BACKGROUND_KEY, id);
-    if (tourActive && tourStep === 3 && changed) advanceTutorialTour(4);
+    if (tourActive && tourStep === 3 && changed) { advanceTutorialTour(4); setMenuOpen(false); }
   };
 
   const openStory = (speciesId: MalangSpeciesId) => {
@@ -817,9 +820,8 @@ export default function App() {
       if (event.key !== "Escape") return;
       if (resetConfirmOpen) setResetConfirmOpen(false);
       else if (menuOpen && !activeModal) {
-        // Escape도 투어 닫기 규칙을 따른다. 닫기 단계에서만 닫히고 다음으로 간다.
-        if (tourActive && !(tourStep === 4 || tourStep === 6 || tourStep === 10 || tourStep === 12)) return;
-        if (tourActive) advanceTutorialTour(tourStep + 1);
+        // Escape도 투어 규칙을 따른다. 시트 안 단계에서는 닫히지 않는다.
+        if (tourActive && (tourStep === 1 || tourStep === 3 || tourStep === 6 || tourStep === 7)) return;
         setMenuOpen(false);
       }
     };
@@ -1007,8 +1009,8 @@ export default function App() {
           </svg>
         </div>
       )}
-      {tourActive && (
-        <section className={tourStep === 11 ? "tutorial-banner tutorial-tour-banner tour-chip-step" : "tutorial-banner tutorial-tour-banner"} aria-label="화면 안내">
+      {tourActive && !(menuOpen && (tourStep === 5 || tourStep === 8)) && (
+        <section className={tourStep === 8 ? "tutorial-banner tutorial-tour-banner tour-chip-step" : "tutorial-banner tutorial-tour-banner"} aria-label="화면 안내">
           <span className="tutorial-step">{tourStep + 1} / {TUTORIAL_TOUR_STEPS}</span>
           <div className="tutorial-copy">
             <strong>{TUTORIAL_TOUR_GUIDES[tourStep].title}</strong>
@@ -1228,12 +1230,12 @@ export default function App() {
           </section>
         </div>
       )}
-      {(progressChipOn || (tourActive && tourStep === 11)) && !menuOpen && focusSpecies && !tutorialActive && (!tourActive || tourStep === 11) && (
+      {(progressChipOn || (tourActive && tourStep === 8)) && !menuOpen && focusSpecies && !tutorialActive && (!tourActive || tourStep === 8) && (
         <button
           type="button"
-          className={tourActive && tourStep === 11 ? "progress-chip tour-highlight" : "progress-chip"}
+          className={tourActive && tourStep === 8 ? "progress-chip tour-highlight" : "progress-chip"}
           aria-label={`${MALANG_SPECIES[focusSpecies].displayName} 달성도 ${focusPercent}%, 별 모으기 탭 열기`}
-          onClick={() => { if (tourActive && tourStep === 11) advanceTutorialTour(12); openSection("progress"); }}
+          onClick={() => { if (tourActive && tourStep === 8) advanceTutorialTour(9); openSection("progress"); }}
         >
           <SpeciesThumbnail speciesId={focusSpecies} className="progress-chip-thumbnail" />
           <span className="progress-chip-copy">
@@ -1252,8 +1254,8 @@ export default function App() {
       {!menuOpen && !tutorialActive && (
         <nav className="quick-dock" aria-label="빠른 메뉴">
           <button type="button" className={tourActive && tourStep === 0 ? "tour-highlight" : undefined} onClick={() => { if (tourActive && tourStep === 0) advanceTutorialTour(1); openSection("collection"); }}>보관함</button>
-          <button type="button" className={tourActive && tourStep === 5 ? "tour-highlight" : undefined} onClick={() => { if (tourActive && tourStep === 5) advanceTutorialTour(6); openSection("shop"); }}>도감</button>
-          <button type="button" className={tourActive && tourStep === 7 ? "tour-highlight" : undefined} onClick={() => { if (tourActive && tourStep === 7) advanceTutorialTour(8); openSection("progress"); }}>별 모으기</button>
+          <button type="button" className={tourActive && tourStep === 4 ? "tour-highlight" : undefined} onClick={() => { if (tourActive && tourStep === 4) advanceTutorialTour(5); openSection("shop"); }}>도감</button>
+          <button type="button" className={tourActive && tourStep === 5 ? "tour-highlight" : undefined} onClick={() => { if (tourActive && tourStep === 5) advanceTutorialTour(6); openSection("progress"); }}>별 모으기</button>
           <button type="button" className={tourActive && tourStep === 2 ? "tour-highlight" : undefined} onClick={() => { if (tourActive && tourStep === 2) advanceTutorialTour(3); openSection("settings"); }}>설정</button>
         </nav>
       )}
@@ -1279,7 +1281,7 @@ export default function App() {
               <strong>{activeTitle}</strong>
               <span>{SECTION_DESCRIPTIONS[activeSection]}</span>
             </div>
-            <button type="button" className={tourActive && (tourStep === 4 || tourStep === 6 || tourStep === 10 || tourStep === 12) ? "tour-highlight" : undefined} onClick={closeMenu} aria-label="메뉴 닫기">×</button>
+            <button type="button" onClick={closeMenu} aria-label="메뉴 닫기">×</button>
           </div>
 
           {activeSection === "collection" && (
@@ -1539,7 +1541,7 @@ export default function App() {
                 </div>
               </section>
 
-              <section className={tourActive && tourStep === 8 ? "mission-panel tour-highlight tour-tappable" : "mission-panel"} aria-label="오늘의 미션" onClick={() => { if (tourActive && tourStep === 8) { playSoftTap(); advanceTutorialTour(9); } }}>
+              <section className={tourActive && tourStep === 6 ? "mission-panel tour-highlight tour-tappable" : "mission-panel"} aria-label="오늘의 미션" onClick={() => { if (tourActive && tourStep === 6) { playSoftTap(); advanceTutorialTour(7); } }}>
                 <strong>오늘의 미션</strong>
                 <span>오늘 놀아준 시간 {Math.floor(daily.playMs / 60_000)}분 {Math.floor((daily.playMs % 60_000) / 1000)}초 · 보상은 집중 중인 콩떡이에게 가요</span>
                 {DAILY_MISSIONS.map((mission) => {
@@ -1606,7 +1608,7 @@ export default function App() {
                         <p className="star-unlock-note">해금하면 별사탕 {STAR_PER_UNLOCK}개 + {backgroundOptions.find((option) => option.id === RECOMMENDED_BACKGROUND[speciesId])?.name} 배경 열림</p>
                       </div>
                       <div className="shop-preview-actions">
-                        <button type="button" className={tourActive && tourStep === 9 && speciesId === tourFocusTargetId ? "tour-highlight" : undefined} disabled={focusSpecies === speciesId} onClick={() => { playSoftTap(); selectFocusSpecies(speciesId); if (tourActive && tourStep === 9) advanceTutorialTour(10); }}>
+                        <button type="button" className={tourActive && tourStep === 7 && speciesId === tourFocusTargetId ? "tour-highlight" : undefined} disabled={focusSpecies === speciesId} onClick={() => { playSoftTap(); selectFocusSpecies(speciesId); if (tourActive && tourStep === 7) advanceTutorialTour(8); }}>
                           {focusSpecies === speciesId ? "집중 중" : "이 콩떡이에 집중"}
                         </button>
                         {!adRestricted && (

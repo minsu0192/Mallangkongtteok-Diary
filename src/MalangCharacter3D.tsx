@@ -256,10 +256,10 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     const faceTexture = dedicated ? null : new MalangFaceTexture(species.facePalette);
     const material = new THREE.MeshPhysicalMaterial({
       vertexColors: true,
-      roughness: speciesId === "star" ? 0.62 : isWaterMochi ? 0.08 : isCloud ? 0.68 : speciesId === "beachBall" ? 0.28 : (speciesId === "fullMoon" || speciesId === "chocolateIceCream" || speciesId === "donut") ? 0.58 : 0.46,
+      roughness: speciesId === "star" ? 0.62 : isWaterMochi ? 0.08 : isCloud ? 0.72 : speciesId === "beachBall" ? 0.28 : speciesId === "rocket" ? 0.52 : (speciesId === "fullMoon" || speciesId === "chocolateIceCream" || speciesId === "donut") ? 0.58 : 0.5,
       metalness: 0,
-      clearcoat: speciesId === "star" ? 0.12 : isWaterMochi ? 1 : speciesId === "beachBall" ? 0.42 : (speciesId === "fullMoon" || speciesId === "chocolateIceCream" || speciesId === "donut") ? 0.32 : 0.72,
-      clearcoatRoughness: speciesId === "star" ? 0.6 : isWaterMochi ? 0.04 : speciesId === "beachBall" ? 0.16 : (speciesId === "fullMoon" || speciesId === "chocolateIceCream" || speciesId === "donut") ? 0.55 : 0.24,
+      clearcoat: speciesId === "star" ? 0.12 : isWaterMochi ? 1 : isCloud ? 0.08 : speciesId === "beachBall" ? 0.42 : speciesId === "rocket" ? 0.3 : (speciesId === "fullMoon" || speciesId === "chocolateIceCream" || speciesId === "donut") ? 0.32 : 0.38,
+      clearcoatRoughness: speciesId === "star" ? 0.6 : isWaterMochi ? 0.04 : isCloud ? 0.6 : speciesId === "beachBall" ? 0.16 : (speciesId === "fullMoon" || speciesId === "chocolateIceCream" || speciesId === "donut") ? 0.55 : 0.38,
       transparent: isWaterMochi,
       opacity: isWaterMochi ? 0.68 : 1,
       transmission: isWaterMochi ? 0.22 : 0,
@@ -1190,6 +1190,17 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       const eventTime = event.timeStamp || performance.now();
       const eventDt = Math.max(0.008, (eventTime - grab.lastEventTime) / 1000);
       grab.velocityWorld.subVectors(grab.planeWorld, grab.lastPlaneWorld).divideScalar(eventDt);
+      // 빠른 당김은 틱의 스무딩이 따라가기 전에 끝나므로 원시 위치로도 최대 당김을 기록한다.
+      const rawDragX = grab.planeWorld.x - grab.startPlaneWorld.x;
+      const rawDragY = grab.planeWorld.y - grab.startPlaneWorld.y;
+      if (Math.abs(rawDragX) > grab.maxSideDrag) {
+        grab.maxSideDrag = Math.abs(rawDragX);
+        grab.verticalDragAtMaxSide = rawDragY;
+      }
+      if (-rawDragY > grab.maxDownDrag) {
+        grab.maxDownDrag = -rawDragY;
+        grab.horizontalDragAtMaxDown = rawDragX;
+      }
       grab.lastEventTime = eventTime;
       const speed = grab.world.distanceTo(grab.lastWorld);
       grab.pressure = clamp((event.pressure || 0.65) + Math.max(0, 1 - speed / (BLOB_RADIUS * 0.14)) * 0.5, 0.15, 1.4);
@@ -1199,6 +1210,21 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       event.preventDefault();
       const grab = grabs.get(event.pointerId);
       const hadTwoGrabsBeforeRelease = grabs.size === 2;
+      if (grab) {
+        // 놓는 순간의 최종 위치까지 판정에 반영한다. 마지막 move 이후
+        // 더 당긴 채로 떼면 그만큼이 발사 판정에서 빠지던 문제.
+        resolveWorldPosition(event, grab.world, grab.planeWorld);
+        const finalDragX = grab.planeWorld.x - grab.startPlaneWorld.x;
+        const finalDragY = grab.planeWorld.y - grab.startPlaneWorld.y;
+        if (Math.abs(finalDragX) > grab.maxSideDrag) {
+          grab.maxSideDrag = Math.abs(finalDragX);
+          grab.verticalDragAtMaxSide = finalDragY;
+        }
+        if (-finalDragY > grab.maxDownDrag) {
+          grab.maxDownDrag = -finalDragY;
+          grab.horizontalDragAtMaxDown = finalDragX;
+        }
+      }
       if (grab) releasedVelocity.copy(grab.velocityWorld);
       if (isSoap && grab) {
         soapRecoveryOrigins.push(grab.anchorLocal.clone());
@@ -1227,12 +1253,16 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         onTutorialActionRef.current?.("sidePull");
       }
       if (speciesId === "rocket" && remainingGrabCount === 0 && grab) {
-        const pull = clamp(grab.smoothedSignedDistance / (BLOB_RADIUS * interaction.pullLimit), 0, 1);
-        // 로켓 아래쪽(발사 부위)을 한 손가락으로 아래로 쭉 당겼을 때만 발사한다.
-        const grabbedLaunchPart = grab.anchorLocal.y < -0.35;
-        const pulledDown = grab.maxDownDrag > BLOB_RADIUS * 0.34 &&
-          grab.maxDownDrag > Math.abs(grab.horizontalDragAtMaxDown) * 1.15;
-        if (pull > 0.12 && grabbedLaunchPart && pulledDown) {
+        const pull = clamp(
+          Math.max(grab.smoothedSignedDistance, grab.maxDownDrag * 0.82) / (BLOB_RADIUS * interaction.pullLimit),
+          0, 1
+        );
+        // 로켓 아래쪽(발사 부위)을 한 손가락으로 아래로 쭉 당기면 발사한다.
+        // 대각선으로 당기거나 몸통 가운데 아래를 잡아도 되게 판정을 넓힌다.
+        const grabbedLaunchPart = grab.anchorLocal.y < -0.1;
+        const pulledDown = grab.maxDownDrag > BLOB_RADIUS * 0.22 &&
+          grab.maxDownDrag > Math.abs(grab.horizontalDragAtMaxDown) * 0.82;
+        if (pull > 0.08 && grabbedLaunchPart && pulledDown) {
           const launchDir = new THREE.Vector3(
             clamp(-grab.horizontalDragAtMaxDown * 0.18, -0.28, 0.28), 1, 0
           ).normalize();
@@ -1435,7 +1465,9 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       } else {
         wasDeepPressed = false;
         for (const grab of activeGrabs) {
-          physics.applyPress(worldToMeshLocal(grab.smoothedWorld, scratchLocalA), undefined, species.profile.pressStrength * grab.pressure * 0.55);
+          // 구름은 양손 엄지로 돌리는 피젯이라 잡은 자리가 찌그러지면 안 된다.
+          const pressScale = isCloud ? 0.14 : 0.55;
+          physics.applyPress(worldToMeshLocal(grab.smoothedWorld, scratchLocalA), undefined, species.profile.pressStrength * grab.pressure * pressScale);
         }
       }
 
@@ -1451,7 +1483,9 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         worldToMeshLocal(activeGrabs[1].smoothedPlaneWorld, stretchTargets[1]);
         localStretchTargets = stretchTargets;
       }
-      physics.setStretchTargets(localStretchTargets, 1 + interaction.pullLimit * 1.1);
+      // 구름 양손 제스처는 늘리기가 아니라 회전이다. 엄지 간격 변화가
+      // 캡슐 스트레치로 들어가 돌아갈 때 찌그러져 보이던 것을 막는다.
+      physics.setStretchTargets(isCloud ? null : localStretchTargets, 1 + interaction.pullLimit * 1.1);
       physics.setMultiStretchTargets(localMultiStretchTargets);
 
       if (activeGrabs.length >= 2) {
@@ -1491,7 +1525,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
         if (lastTwoFingerAngle !== null) {
           const delta = shortestAngleDelta(angle, lastTwoFingerAngle);
           const speciesSpinGain = speciesId === "greenApple" ? 3.2 : 1;
-          angularVelocity += clamp(delta / dt, -14, 14) * 0.13 * speciesSpinGain * (isCloud || isStar ? 5.2 : (arcadeLaunch?.spinGain ?? 1));
+          angularVelocity += clamp(delta / dt, -18, 18) * 0.13 * speciesSpinGain * (isCloud ? 6.4 : isStar ? 5.2 : (arcadeLaunch?.spinGain ?? 1));
           if (Math.abs(delta) > 0.045) {
             showSpeech("spin", now);
             soundEngine.play("spin", { intensity: clamp(Math.abs(delta) * 5, 0.25, 1), speciesId });
@@ -1560,7 +1594,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       // 깜빡일 만큼 폭주하지 않게 상한을 둔다. 붙잡고 있는 동안에도
       // 각속도가 천천히 줄어들며 계속 돈다.
       angularVelocity = clamp(angularVelocity, -30, 30);
-      angularVelocity *= Math.pow(isCloud || isStar ? 0.993 : speciesId === "greenApple" ? 0.99 : 0.972, dt * 60);
+      angularVelocity *= Math.pow(isCloud ? 0.9978 : isStar ? 0.993 : speciesId === "greenApple" ? 0.99 : 0.972, dt * 60);
       if (Math.abs(angularVelocity) < 0.002) angularVelocity = 0;
 
       if (rocketFlame) {
