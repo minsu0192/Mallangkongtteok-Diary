@@ -260,12 +260,12 @@ const PEACH_CURVES: readonly (readonly [OutlinePoint, OutlinePoint, OutlinePoint
 // 위쪽은 평평하게 둥근 돔, 옆면은 세로 중앙에서 가장 넓고
 // 아래로 갈수록 살짝 좁아지며 바닥은 평평하다. 달걀형이
 // 아니라 넓고 납작한 빵 윤곽 자체를 곡선으로 정의한다
-// (반폭 1.04, 반높이 0.86).
+// (반폭 0.9, 반높이 0.92).
 const HOTTEOK_CURVES: readonly (readonly [OutlinePoint, OutlinePoint, OutlinePoint, OutlinePoint])[] = [
-  [[0, -0.86], [-0.66, -0.86], [-0.99, -0.56], [-0.99, -0.08]],
-  [[-0.99, -0.08], [-0.99, 0.38], [-0.66, 0.86], [0, 0.86]],
-  [[0, 0.86], [0.66, 0.86], [0.99, 0.38], [0.99, -0.08]],
-  [[0.99, -0.08], [0.99, -0.56], [0.66, -0.86], [0, -0.86]]
+  [[0, -0.92], [-0.55, -0.92], [-0.9, -0.58], [-0.9, -0.06]],
+  [[-0.9, -0.06], [-0.9, 0.46], [-0.55, 0.92], [0, 0.92]],
+  [[0, 0.92], [0.55, 0.92], [0.9, 0.46], [0.9, -0.06]],
+  [[0.9, -0.06], [0.9, -0.58], [0.55, -0.92], [0, -0.92]]
 ];
 const HOTTEOK_OUTLINE: OutlinePoint[] = HOTTEOK_CURVES.flatMap((curve) =>
   Array.from({ length: 32 }, (_, index) => cubicPoint(curve[0], curve[1], curve[2], curve[3], index / 32))
@@ -453,7 +453,7 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
       ? 1 - THREE.MathUtils.smoothstep(normalizedY, 0.1, 0.95) * 0.05
         + Math.max(0, -normalizedY) * 0.02
       : 1;
-    const honeyBoundary = 0.44 - Math.abs(Math.sin(normalizedX * 6.5)) * 0.15;
+    const honeyBoundary = 0.47 - Math.pow(Math.abs(Math.sin(normalizedX * 5.2)), 1.6) * 0.13;
     const honeyMask = silhouette === "hotteok" ? THREE.MathUtils.smoothstep(normalizedY, honeyBoundary - 0.05, honeyBoundary + 0.05) : 0;
     const nx = soapX * domeFlare * chouxCrown * creamPuffBand * creamPuffTopScale * wobble * xScale * (silhouette === "croissant" ? 1 + Math.abs(normalizedX) * 0.1 : 1) * cookieRelief * chouxCrack;
     const ny = (normalizedY * croissantTaper * croissantPuff + croissantLift) * chouxCrown * wobble * ySquash * cookieRelief * chouxCrack;
@@ -569,8 +569,16 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
             ? 0.84
             : 0.82);
       if (silhouette === "hotteok") {
-        // 꿀 캡은 앞면에서 살짝 솟은 층으로 읽힌다.
-        newZ += Math.sign(z) * radius * honeyMask * 0.05 * Math.abs(z / radius);
+        // 꿀은 텍스처 그림이 아니라 몸 위에 얹힌 두꺼운 3D 층이다.
+        // 캡 전체가 앞뒤로 솟고, 드립 경계(방울 끝)에서는 한 번 더
+        // 부풀어 흘러내리는 꿀의 두께가 실루엣과 음영으로 읽힌다.
+        // 정점 변위라 눌리고 늘어나도 몸과 하나로 움직인다.
+        const dripEdge = Math.exp(-Math.pow((normalizedY - honeyBoundary) / 0.055, 2));
+        const honeyThickness = honeyMask * 0.1 + dripEdge * 0.055;
+        newZ += Math.sign(z) * radius * honeyThickness * Math.abs(z / radius);
+        const honeySpread = 1 + honeyMask * 0.035 + dripEdge * 0.02;
+        newX *= honeySpread;
+        newY = newY * (1 + honeyMask * 0.02) + radius * honeyMask * 0.012;
       }
       if (silhouette === "star") {
         // 시안처럼 앞면이 평평한 별 쿠션 단면: 중심부터 가장자리
@@ -583,9 +591,9 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
         newZ = Math.sign(z) * radius * flatDepth;
       }
       if (silhouette === "peach" && newZ > 0) {
-        // 정본의 복숭아 골은 위쪽 홈에서 짧게만 내려오는 옅은 선이다.
+        // 복숭아 골은 위쪽 홈에서만 짧게 파이고 얼굴 위에서 멈춘다(사용자 지적).
         const seam = Math.exp(-Math.pow(newX / (radius * 0.1), 2))
-          * THREE.MathUtils.smoothstep(newY / radius, -0.05, 0.3)
+          * THREE.MathUtils.smoothstep(newY / radius, 0.42, 0.68)
           * (newZ / radius);
         newZ -= seam * radius * 0.045;
       }

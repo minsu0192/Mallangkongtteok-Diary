@@ -767,21 +767,53 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       const leafAnchor = new THREE.Group();
 
       const leaf = new THREE.Mesh(leafGeometry, leafMaterial);
-      leaf.position.set(-0.42, 0.36, 0.045);
+      leaf.position.set(-0.36, 0.3, 0.045);
       leaf.rotation.set(0.2, -0.12, 1.35);
-      leaf.scale.set(0.72, 0.82, 0.34);
-      // 꼭지는 복숭아 위쪽 홈에 밑동이 묻힌 채 붙어 있어야 한다.
-      // 길게 만들어 아래 절반을 몸 안에 묻고, 잎자루가 꼭지에 닿게 한다.
-      const stemGeometry = new THREE.CapsuleGeometry(0.04, 0.3, 6, 10);
+      leaf.scale.set(0.64, 0.74, 0.34);
+      // 꼭지는 복숭아 위쪽 홈에 밑동이 깊이 묻힌 채 붙어 있어야 한다.
+      // 잎자루가 꼭지 윗부분과 잎 밑동을 이어 한 덩어리로 보이게 한다.
+      const stemGeometry = new THREE.CapsuleGeometry(0.045, 0.42, 6, 10);
       const stemMaterial = new THREE.MeshPhysicalMaterial({ color: "#8a6844", roughness: 0.6 });
       accessoryGeometries.push(stemGeometry);
       accessoryMaterials.push(stemMaterial);
       const stem = new THREE.Mesh(stemGeometry, stemMaterial);
-      stem.position.set(0.03, -0.04, 0.02);
-      stem.rotation.z = -0.32;
-      stem.scale.set(1.15, 1.3, 1.15);
-      leafAnchor.add(stem, leaf);
-      attachToSurface(leafAnchor, new THREE.Vector3(0.02, 0.98, 0.3), 0.0, true);
+      stem.position.set(0.02, -0.1, 0.02);
+      stem.rotation.z = -0.3;
+      stem.scale.set(1.15, 1.25, 1.15);
+      const petioleGeometry = new THREE.CapsuleGeometry(0.028, 0.34, 6, 8);
+      const petioleMaterial = new THREE.MeshPhysicalMaterial({ color: "#6fae4e", roughness: 0.5 });
+      accessoryGeometries.push(petioleGeometry);
+      accessoryMaterials.push(petioleMaterial);
+      const petiole = new THREE.Mesh(petioleGeometry, petioleMaterial);
+      petiole.position.set(-0.14, 0.22, 0.04);
+      petiole.rotation.z = 1.15;
+      leafAnchor.add(stem, petiole, leaf);
+      // 잎·꼭지를 강체 앵커로 매달지 않는다. 정점 단위로 몸에
+      // 스키닝해 눌리고 당겨질 때 몸 표면과 같은 변위를 받아
+      // 하나의 모델링처럼 움직인다(따로 놀면 안 된다는 사용자 지적).
+      leafAnchor.position.set(0.02, 0.98, 0.3);
+      mesh.add(leafAnchor);
+      leafAnchor.traverse((child) => {
+        const meshChild = child as THREE.Mesh;
+        if (!meshChild.isMesh) return;
+        const pos = meshChild.geometry.attributes.position;
+        const rest = Float32Array.from(pos.array as Float32Array);
+        const childToBody = new THREE.Matrix4();
+        const chain: THREE.Object3D[] = [];
+        for (let node: THREE.Object3D | null = meshChild; node && node !== mesh; node = node.parent) chain.push(node);
+        for (let i = chain.length - 1; i >= 0; i -= 1) {
+          chain[i].updateMatrix();
+          childToBody.multiply(chain[i].matrix);
+        }
+        const invLinear = new THREE.Matrix3().setFromMatrix4(childToBody).invert();
+        const skins: SkinWeights[] = [];
+        const tmp = new THREE.Vector3();
+        for (let i = 0; i < pos.count; i += 1) {
+          tmp.set(rest[i * 3], rest[i * 3 + 1], rest[i * 3 + 2]).applyMatrix4(childToBody);
+          skins.push(skinWeightsFor(tmp, 10, 0.34));
+        }
+        bodyLocalSkins.push({ geometry: meshChild.geometry, rest, skins, invLinear });
+      });
     }
     if (species.accessory === "sprout") {
       // 일러스트 감자 싹: 짧은 줄기 위에 잎 두 장. 줄기 밑동은 몸 안에
@@ -832,7 +864,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       custard: { color: "#eebd7d", arms: true, footY: -1.34, armX: 1.14, armY: -0.55, footX: 0.46 },
       // 군만두 정본에는 팔이 없고 작은 발만 있다.
       greenApple: { color: "#eebd7d", arms: false, footY: -1.3, footX: 0.48 },
-      cottonCandy: { color: "#e8a95c", arms: true, footY: -1.24, armX: 1.38, armY: -0.4, footX: 0.56, armScale: 1.15, footScale: 1.05 },
+      cottonCandy: { color: "#e8a95c", arms: true, footY: -1.3, armX: 1.3, armY: -0.4, footX: 0.56, armScale: 1.15, footScale: 1.05 },
       peach: { color: "#ffa08e", arms: true, footY: -1.26, armX: 1.3, armY: -0.42, footX: 0.5, armScale: 1.1, footScale: 1.05 },
       crystalBall: { color: "#fff3da", arms: true, footY: -1.28 }
     };

@@ -167,7 +167,7 @@ const crystalBall: MalangSpeciesDefinition = {
 const cottonCandy: MalangSpeciesDefinition = {
   // Keep the former turtle storage ID so it returns in the same collection slot.
   id: "cottonCandy", displayName: "꿀호떡콩떡이", mbti: "ISFJ", profile: MALANG_3D_PROFILE_PRESETS.hotteok,
-  geometryColors: { inner: "#fff6dc", mid: "#ffe2ae", outer: "#f4c47c" }, geometryShape: { xScale: 0.99, ySquash: 0.86, wobbleScale: 0, silhouette: "hotteok" },
+  geometryColors: { inner: "#fff6dc", mid: "#ffe2ae", outer: "#f4c47c" }, geometryShape: { xScale: 0.9, ySquash: 0.92, wobbleScale: 0, silhouette: "hotteok" },
   interaction: { pressLimit: 0.62, pullLimit: 1.12, throwMultiplier: 0.42, collisionRestitution: 0.28, movementDrag: 0.96, returnForce: 4.2 },
   facePalette: { expression: "gentle", faceOffsetY: -0.16, surfacePattern: "hotteok", spotColor: "#8d4c22", blushColor: "#ec866f", eyeColor: "#4a291c", mouthColor: "#5a3020", spots: [] },
   speechLines: malangSpeech("꿀호떡", "속에 달콤한 꿀이 가득 찼다콩!", {
