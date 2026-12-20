@@ -402,7 +402,8 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
     const diagonalA = Math.abs(Math.sin((normalizedX + normalizedY) * 4.1));
     const diagonalB = Math.abs(Math.sin((normalizedX - normalizedY) * 4.1));
     const grooveDistance = Math.min(diagonalA, diagonalB);
-    const cookieCell = THREE.MathUtils.smoothstep(grooveDistance, 0.06, 0.34);
+    // 칸 중심은 볼록하게 부풀고 홈은 깊게 파이는 실제 3D 크러스트 요철.
+    const cookieCell = Math.pow(THREE.MathUtils.smoothstep(grooveDistance, 0.02, 0.42), 0.72);
     // 메론빵 격자 껍질은 머리 위 모자 영역에만 있다(일러스트 정본).
     // 몸 전체에 격자를 깔면 메론 과일/수박처럼 보인다. 모자 경계는
     // 이마에서 높고 옆으로 갈수록 내려오는 아치형이다.
@@ -411,17 +412,23 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
       ? THREE.MathUtils.smoothstep(normalizedY, melonCapBoundary - 0.07, melonCapBoundary + 0.07)
       : 0;
     const melonCapEdge = shape?.surfacePattern === "melonBread"
-      ? Math.exp(-Math.pow((normalizedY - melonCapBoundary) / 0.05, 2)) * 0.034
+      ? Math.exp(-Math.pow((normalizedY - melonCapBoundary) / 0.045, 2)) * (0.055 + 0.02 * Math.sin(normalizedX * 17))
       : 0;
     const cookieRelief = shape?.surfacePattern === "melonBread"
-      ? 1 + melonCapMask * (0.045 + (cookieCell - 1) * 0.042) + melonCapEdge
+      ? 1 + melonCapMask * (0.028 + cookieCell * 0.085) + melonCapEdge
       : 1;
     const chouxCrackField = Math.min(
       Math.abs(Math.sin(theta * 13 + phi * 10)),
-      Math.abs(Math.sin(theta * 8 - phi * 13 + 1.3))
+      Math.abs(Math.sin(theta * 8 - phi * 13 + 1.3)),
+      Math.abs(Math.sin(theta * 19 - phi * 7 + 2.1))
     );
+    // 슈크림 크리스피는 눈 위쪽에만 있다(사용자 지적). 눈 높이
+    // (normalizedY≈0) 아래 얼굴·몸통은 맨들맨들하게 두고, 크리스피
+    // 요철은 실제 3D로 깊게 판다.
+    const chouxCrispyMask = THREE.MathUtils.smoothstep(normalizedY, 0.3, 0.66);
+    const chouxCell = Math.pow(THREE.MathUtils.smoothstep(chouxCrackField, 0.03, 0.3), 0.8);
     const chouxCrack = shape?.surfacePattern === "chouxCracks"
-      ? 1 - 0.014 * (1 - THREE.MathUtils.smoothstep(chouxCrackField, 0.04, 0.26)) + 0.006 * Math.sin(theta * 17 + phi * 13)
+      ? 1 + chouxCrispyMask * (-0.038 + chouxCell * 0.062 + 0.01 * Math.sin(theta * 23 + phi * 17))
       : 1;
     // 슈크림 정본: 아래가 넓고 위로 갈수록 좁아지는 달걀형 슈.
     const creamPuffTopScale = silhouette === "creamPuff"
@@ -509,7 +516,7 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
       const griddleRelief = 0.01 * Math.sin(theta * 5 + phi * 3) + 0.007 * Math.cos(theta * 8 - phi * 2);
       newX = normalizedX * radius * xScale * topTaper * bottomWide;
       newY = normalizedY * radius * ySquash;
-      newZ = (z / radius) * radius * (0.98 * topTaper + griddleRelief) + Math.sign(z) * radius * honeyMask * 0.035 * Math.abs(z / radius);
+      newZ = (z / radius) * radius * (0.98 * topTaper + griddleRelief) + Math.sign(z) * radius * honeyMask * 0.06 * Math.abs(z / radius);
     } else if (silhouette === "bear" || silhouette === "cat" || silhouette === "bunny") {
       // 3D 일러스트 시안의 두 단 실루엣: 큰 머리 + 잘록한 목 + 작은
       // 몸통. 반폭은 plushHalfWidth가 정하고, 여기서는 구의 가로
@@ -558,10 +565,10 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
       }
       if (silhouette === "peach" && newZ > 0) {
         // 정본의 복숭아 골은 위쪽 홈에서 짧게만 내려오는 옅은 선이다.
-        const seam = Math.exp(-Math.pow(newX / (radius * 0.09), 2))
-          * THREE.MathUtils.smoothstep(newY / radius, 0.3, 0.72)
+        const seam = Math.exp(-Math.pow(newX / (radius * 0.1), 2))
+          * THREE.MathUtils.smoothstep(newY / radius, -0.35, 0.25)
           * (newZ / radius);
-        newZ -= seam * radius * 0.04;
+        newZ -= seam * radius * 0.045;
       }
     }
     position.setXYZ(i, newX, newY, newZ);
@@ -596,9 +603,11 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
       baseColor.lerp(capColor, melonCapMask);
     }
     if (shape?.surfacePattern === "chouxCracks") {
-      baseColor.multiplyScalar(0.9 + chouxCrack * 0.1);
+      baseColor.multiplyScalar(0.94 + chouxCrack * 0.06);
       const mottle = 0.5 + 0.5 * Math.sin(theta * 11 + phi * 15) * Math.sin(theta * 6 - phi * 9);
-      baseColor.lerp(new THREE.Color("#c47f36"), mottle * 0.18);
+      baseColor.lerp(new THREE.Color("#c47f36"), mottle * 0.2 * chouxCrispyMask);
+      // 맨들한 아래쪽은 연한 크림빛으로 밝힌다.
+      baseColor.lerp(new THREE.Color("#ffe3ae"), (1 - chouxCrispyMask) * 0.35);
     }
     if (silhouette === "hotteok") {
       const honeyColor = new THREE.Color("#f5a623").lerp(new THREE.Color("#d97c06"), THREE.MathUtils.smoothstep(normalizedY, 0.55, 1));

@@ -767,18 +767,21 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       const leafAnchor = new THREE.Group();
 
       const leaf = new THREE.Mesh(leafGeometry, leafMaterial);
-      leaf.position.set(-0.14, 0.1, 0.045);
-      leaf.rotation.set(0.15, -0.1, 1.15);
-      leaf.scale.set(0.38, 0.42, 0.3);
-      const stemGeometry = new THREE.CapsuleGeometry(0.035, 0.11, 6, 10);
+      leaf.position.set(-0.34, 0.24, 0.045);
+      leaf.rotation.set(0.2, -0.12, 1.35);
+      leaf.scale.set(0.58, 0.66, 0.34);
+      // 꼭지는 복숭아 위쪽 홈에 밑동이 묻힌 채 붙어 있어야 한다.
+      // 길게 만들어 아래 절반을 몸 안에 묻고, 잎자루가 꼭지에 닿게 한다.
+      const stemGeometry = new THREE.CapsuleGeometry(0.04, 0.3, 6, 10);
       const stemMaterial = new THREE.MeshPhysicalMaterial({ color: "#8a6844", roughness: 0.6 });
       accessoryGeometries.push(stemGeometry);
       accessoryMaterials.push(stemMaterial);
       const stem = new THREE.Mesh(stemGeometry, stemMaterial);
-      stem.position.set(0.02, 0.02, 0.02);
-      stem.rotation.z = -0.35;
+      stem.position.set(0.03, -0.04, 0.02);
+      stem.rotation.z = -0.32;
+      stem.scale.set(1.15, 1.3, 1.15);
       leafAnchor.add(stem, leaf);
-      attachToSurface(leafAnchor, new THREE.Vector3(0, 1.16, 0.3), 0.04, true);
+      attachToSurface(leafAnchor, new THREE.Vector3(0, 1.0, 0.3), 0.0, true);
     }
     if (species.accessory === "sprout") {
       // 일러스트 감자 싹: 짧은 줄기 위에 잎 두 장. 줄기 밑동은 몸 안에
@@ -829,8 +832,8 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       custard: { color: "#eebd7d", arms: true, footY: -1.34, armX: 1.14, armY: -0.55, footX: 0.46 },
       // 군만두 정본에는 팔이 없고 작은 발만 있다.
       greenApple: { color: "#eebd7d", arms: false, footY: -1.3, footX: 0.48 },
-      cottonCandy: { color: "#e8b96e", arms: true, footY: -1.26, armX: 1.38, armY: 0.02, footX: 0.52 },
-      peach: { color: "#ffc9b8", arms: true, footY: -1.2, armX: 1.28, armY: -0.5, footX: 0.46 },
+      cottonCandy: { color: "#f0bc72", arms: true, footY: -1.26, armX: 1.42, armY: -0.05, footX: 0.52 },
+      peach: { color: "#ffb9a8", arms: true, footY: -1.2, armX: 1.24, armY: -0.62, footX: 0.46 },
       crystalBall: { color: "#fff3da", arms: true, footY: -1.28 }
     };
     const limbSpec = limbSpecs[speciesId];

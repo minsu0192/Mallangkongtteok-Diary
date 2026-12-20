@@ -76,7 +76,7 @@ const beachBall: MalangSpeciesDefinition = {
 
 const peach: MalangSpeciesDefinition = {
   id: "peach", displayName: "복숭아콩떡이", mbti: "INFP", profile: MALANG_3D_PROFILE_PRESETS.peach,
-  geometryColors: { inner: "#fff6e8", mid: "#ffd9c4", outer: "#ffab9e" }, geometryShape: { xScale: 1.0, ySquash: 0.95, wobbleScale: 0, silhouette: "peach" },
+  geometryColors: { inner: "#fff8ee", mid: "#ffe0d0", outer: "#ffbcae" }, geometryShape: { xScale: 0.97, ySquash: 1.07, wobbleScale: 0, silhouette: "peach" },
   interaction: { pressLimit: 0.72, pullLimit: 1.03, throwMultiplier: 0.45, collisionRestitution: 0.32, movementDrag: 0.958, returnForce: 4.6 }, accessory: "leaf",
   facePalette: { expression: "dreamy", happyArcEyes: true, surfacePattern: "peach", spotColor: "#f59a9c", blushColor: "#ef8794", eyeColor: "#6b4650", mouthColor: "#754c56", spots: [] },
   speechLines: {
@@ -89,7 +89,7 @@ const peach: MalangSpeciesDefinition = {
 
 const custard: MalangSpeciesDefinition = {
   id: "custard", displayName: "슈크림콩떡이", mbti: "ISTJ", profile: MALANG_3D_PROFILE_PRESETS.saltBread,
-  geometryColors: { inner: "#ffe9b8", mid: "#f2bd72", outer: "#d98f3e", filling: "#fff5c4" }, geometryShape: { xScale: 1.04, ySquash: 0.9, wobbleScale: 0.01, silhouette: "creamPuff", surfacePattern: "chouxCracks" },
+  geometryColors: { inner: "#fff6d8", mid: "#ffe0aa", outer: "#f2c078", filling: "#fff5c4" }, geometryShape: { xScale: 1.04, ySquash: 0.9, wobbleScale: 0.01, silhouette: "creamPuff", surfacePattern: "chouxCracks" },
   interaction: { pressLimit: 0.7, pullLimit: 0.9, throwMultiplier: 0.38, collisionRestitution: 0.2, movementDrag: 0.95, returnForce: 4.5 },
   facePalette: { expression: "gentle", happyArcEyes: true, surfacePattern: "custard", spotColor: "#a86a31", blushColor: "#ef9a7f", eyeColor: "#5b3b28", mouthColor: "#68432d", spots: [[0.23, 0.28, 0.012], [0.7, 0.22, 0.01], [0.78, 0.57, 0.011]] },
   speechLines: {
@@ -167,7 +167,7 @@ const crystalBall: MalangSpeciesDefinition = {
 const cottonCandy: MalangSpeciesDefinition = {
   // Keep the former turtle storage ID so it returns in the same collection slot.
   id: "cottonCandy", displayName: "꿀호떡콩떡이", mbti: "ISFJ", profile: MALANG_3D_PROFILE_PRESETS.hotteok,
-  geometryColors: { inner: "#ffeec4", mid: "#f0bc6e", outer: "#d68f3e" }, geometryShape: { xScale: 1.0, ySquash: 0.96, wobbleScale: 0, silhouette: "hotteok" },
+  geometryColors: { inner: "#fff6dc", mid: "#ffe2ae", outer: "#f4c47c" }, geometryShape: { xScale: 0.97, ySquash: 1.08, wobbleScale: 0, silhouette: "hotteok" },
   interaction: { pressLimit: 0.62, pullLimit: 1.12, throwMultiplier: 0.42, collisionRestitution: 0.28, movementDrag: 0.96, returnForce: 4.2 },
   facePalette: { expression: "gentle", surfacePattern: "hotteok", spotColor: "#8d4c22", blushColor: "#ec866f", eyeColor: "#4a291c", mouthColor: "#5a3020", spots: [] },
   speechLines: malangSpeech("꿀호떡", "속에 달콤한 꿀이 가득 찼다콩!", {
