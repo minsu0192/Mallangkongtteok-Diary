@@ -632,8 +632,8 @@ export default function App() {
   };
 
   // 투어 단계 하나만 건너뛰기: 다음 단계 화면 상태까지 맞춰 이동한다.
-  const skipTutorialTourStep = () => {
-    playSoftTap();
+  const skipTutorialTourStep = (silent = false) => {
+    if (!silent) playSoftTap();
     const next = tourStep + 1;
     if (tourStep === 0) { openSection("collection"); }
     else if (tourStep === 1 || tourStep === 4 || tourStep === 6 || tourStep === 10 || tourStep === 12) { setMenuOpen(false); }
@@ -642,6 +642,34 @@ export default function App() {
     else if (tourStep === 7) { openSection("progress"); }
     else if (tourStep === 11) { openSection("progress"); }
     advanceTutorialTour(next);
+  };
+
+  // 대상이 없는 단계는 자동으로 건너뛴다: 전 종 보유 시 집중 대상 없음(9),
+  // 진행 칩 대상 없음(11), 바꿀 캐릭터/배경 없음(1·3), 그리고 저장된 단계와
+  // 현재 화면(메뉴 열림/닫힘)이 어긋나 네모 표시 대상이 없는 경우.
+  useEffect(() => {
+    if (!tourActive) return;
+    const sheetSteps = [1, 3, 4, 6, 8, 9, 10, 12];
+    const dockSteps = [0, 2, 5, 7, 11];
+    const noTarget =
+      (tourStep === 1 && !tourCollectionTargetId) ||
+      (tourStep === 3 && !tourBackgroundTargetId) ||
+      (tourStep === 9 && !tourFocusTargetId) ||
+      (tourStep === 11 && !focusSpecies) ||
+      (sheetSteps.includes(tourStep) && !menuOpen) ||
+      (dockSteps.includes(tourStep) && menuOpen);
+    if (noTarget) skipTutorialTourStep(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tourActive, tourStep, menuOpen, tourCollectionTargetId, tourBackgroundTargetId, tourFocusTargetId, focusSpecies]);
+
+  // 투어 중에는 네모 표시된 곳과 안내 배너만 눌린다. 다른 조작으로 화면
+  // 상태가 단계와 어긋나 하이라이트 대상이 사라지는 이탈을 막는다.
+  const guardTourClick = (event: React.MouseEvent) => {
+    if (!tourActive) return;
+    const target = event.target as HTMLElement;
+    if (target.closest(".tour-highlight, .tutorial-tour-banner, .mission-toast")) return;
+    event.preventDefault();
+    event.stopPropagation();
   };
 
   const toggleHaptics = () => {
@@ -788,11 +816,16 @@ export default function App() {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
       if (resetConfirmOpen) setResetConfirmOpen(false);
-      else if (menuOpen && !activeModal) { setMenuOpen(false); }
+      else if (menuOpen && !activeModal) {
+        // Escape도 투어 닫기 규칙을 따른다. 닫기 단계에서만 닫히고 다음으로 간다.
+        if (tourActive && !(tourStep === 4 || tourStep === 6 || tourStep === 10 || tourStep === 12)) return;
+        if (tourActive) advanceTutorialTour(tourStep + 1);
+        setMenuOpen(false);
+      }
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [menuOpen, activeModal, resetConfirmOpen]);
+  }, [menuOpen, activeModal, resetConfirmOpen, tourActive, tourStep, advanceTutorialTour]);
 
   // 별사탕 알림: 렌더 조건과 자동 사라짐 타이머가 같은 가시성 값을 본다.
   // 미션 알림(4.2초)이나 해금 등 모달에 가려진 동안 타이머가 먼저 끝나면
@@ -846,7 +879,7 @@ export default function App() {
   const activeTitle = SECTION_TITLES[activeSection];
 
   return (
-    <main className="softbody-app" data-background={background.id} style={{ "--softbody-bg": background.value } as CSSProperties}>
+    <main className="softbody-app" data-background={background.id} style={{ "--softbody-bg": background.value } as CSSProperties} onClickCapture={guardTourClick}>
       <div
         className={BACKGROUND_IMAGES[background.id] ? "background-scene painted" : "background-scene"}
         aria-hidden="true"
@@ -982,7 +1015,7 @@ export default function App() {
             <span>{TUTORIAL_TOUR_GUIDES[tourStep].guide}</span>
           </div>
           <div className="tutorial-actions">
-            <button type="button" className="tutorial-skip-tour-step" onClick={skipTutorialTourStep}>이 단계 건너뛰기</button>
+            <button type="button" className="tutorial-skip-tour-step" onClick={() => skipTutorialTourStep()}>이 단계 건너뛰기</button>
             <button type="button" className="tutorial-skip-tour" onClick={() => { playSoftTap(); skipTutorialTour(); }}>화면 안내 전체 건너뛰기</button>
           </div>
         </section>
@@ -1195,7 +1228,7 @@ export default function App() {
           </section>
         </div>
       )}
-      {progressChipOn && !menuOpen && focusSpecies && !tutorialActive && (!tourActive || tourStep === 11) && (
+      {(progressChipOn || (tourActive && tourStep === 11)) && !menuOpen && focusSpecies && !tutorialActive && (!tourActive || tourStep === 11) && (
         <button
           type="button"
           className={tourActive && tourStep === 11 ? "progress-chip tour-highlight" : "progress-chip"}
