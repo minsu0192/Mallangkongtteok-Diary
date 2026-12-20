@@ -1,5 +1,10 @@
 import { MALANG_SPECIES, type MalangSpeciesId } from "./malangSpecies";
 import { SPECIES_THUMBNAIL_IMAGES } from "./speciesThumbnailImages";
+import { preloadImagesWhenIdle } from "./preloadImages";
+
+export function preloadSpeciesThumbnailsWhenIdle() {
+  preloadImagesWhenIdle(Object.values(SPECIES_THUMBNAIL_IMAGES));
+}
 
 /**
  * 종별 단독 수채화 일러스트 썸네일 (320px WebP).
@@ -21,7 +26,10 @@ export default function SpeciesThumbnail({
       src={SPECIES_THUMBNAIL_IMAGES[speciesId]}
       alt={MALANG_SPECIES[speciesId].displayName}
       draggable={false}
-      style={{ objectFit: "cover", borderRadius: "28%" }}
+      decoding="async"
+      width={320}
+      height={320}
+      style={{ objectFit: "cover", borderRadius: "28%", backgroundColor: "rgba(255, 248, 240, 0.72)" }}
     />
   );
 }

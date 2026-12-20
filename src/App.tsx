@@ -8,9 +8,9 @@ import { adsBridge, type RewardAdResult } from "./adsBridge";
 import { safeStorageGet, safeStorageSet } from "./safeStorage";
 import { getMusicEnabled, getSoundEnabled, setMusicEnabled, setSoundEnabled, soundEngine, type AmbienceKind } from "./soundEngine";
 import TouchEffects from "./TouchEffects";
-import SpeciesThumbnail from "./SpeciesThumbnail";
+import SpeciesThumbnail, { preloadSpeciesThumbnailsWhenIdle } from "./SpeciesThumbnail";
 import { getNotificationConsent, isNotificationConfigured, requestNotificationConsent } from "./notificationBridge";
-import { BACKGROUND_IMAGES, preloadBackground, preloadBackgroundsWhenIdle } from "./backgrounds";
+import { BACKGROUND_IMAGES, BACKGROUND_THUMBNAILS, preloadBackground, preloadBackgroundsWhenIdle, preloadBackgroundThumbnailsWhenIdle } from "./backgrounds";
 import { SPECIES_STORIES } from "./speciesStories";
 import { SEASON_STAMP_GOAL, STAR_HIDDEN_GOAL, STAR_PER_AD_PREVIEW, STAR_PER_ATTENDANCE, STAR_PER_MISSION, STAR_PER_UNLOCK, STAR_PLAY_MISSION_DAILY_MAX, STAMP_BOARD_SIZE, canClaimStamp, luckySpeciesIndex, seasonOf } from "./starCandy";
 import UnlockVideo from "./UnlockVideo";
@@ -332,6 +332,14 @@ export default function App() {
   useEffect(() => {
     preloadBackgroundsWhenIdle([backgroundId, RECOMMENDED_BACKGROUND[activeSpeciesId]]);
   }, [backgroundId, activeSpeciesId]);
+
+  // Warm only the small locked/unlocked previews while idle. Opening
+  // 보관함·도감·설정 then paints silhouettes and backgrounds immediately
+  // instead of decoding every original image at sheet-open time.
+  useEffect(() => {
+    preloadBackgroundThumbnailsWhenIdle();
+    preloadSpeciesThumbnailsWhenIdle();
+  }, []);
 
   // Background ambience follows the scene: waves / birds / crickets / room tone.
   useEffect(() => {
@@ -1401,7 +1409,7 @@ export default function App() {
                           onClick={() => chooseBackground(option.id)}
                           onPointerDown={() => unlocked && preloadBackground(option.id)}
                           onMouseEnter={() => unlocked && preloadBackground(option.id)}
-                          style={{ "--background-preview": option.value, ...(BACKGROUND_IMAGES[option.id] ? { backgroundImage: `url(${BACKGROUND_IMAGES[option.id]})` } : {}) } as CSSProperties}
+                          style={{ "--background-preview": option.value, ...(BACKGROUND_THUMBNAILS[option.id] ? { backgroundImage: `url(${BACKGROUND_THUMBNAILS[option.id]}), ${option.value}` } : {}) } as CSSProperties}
                           aria-label={unlocked ? option.name + " 배경" : `${option.name} 배경, ${owner ? MALANG_SPECIES[owner].displayName : ""} 해금 시 열림`}
                           aria-pressed={option.id === backgroundId}
                         >
