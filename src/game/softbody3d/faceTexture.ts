@@ -369,13 +369,13 @@ export class MalangFaceTexture {
       ctx.beginPath();
       ctx.arc(cx, cy, rx * 0.86, Math.PI * 1.22, Math.PI * 1.78);
       ctx.stroke();
-      // 주름: 봉합선을 따라 작은 접힌 자국
+      // 주름은 3D 요철이 담당하고, 텍스처는 옅은 음영만 돕는다.
       const pleats = 13;
       for (let i = 0; i < pleats; i += 1) {
         const a = Math.PI * (1.22 + (i / (pleats - 1)) * 0.56);
         const inner = rx * 0.875;
         const outer = rx * 0.975;
-        ctx.strokeStyle = "rgba(166, 95, 49, 0.42)";
+        ctx.strokeStyle = "rgba(166, 95, 49, 0.18)";
         ctx.lineWidth = rx * 0.02;
         ctx.beginPath();
         ctx.moveTo(cx + Math.cos(a) * inner, cy + Math.sin(a) * inner);

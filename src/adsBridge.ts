@@ -144,11 +144,13 @@ function requestRealRewardedAd(onResult: (result: RewardAdResult) => void) {
   let shown = false;
   let settled = false;
   let showTimer: number | undefined;
+  let dismissTimer: number | undefined;
 
   const settle = (result: RewardAdResult) => {
     if (settled) return;
     settled = true;
     if (showTimer !== undefined) window.clearTimeout(showTimer);
+    if (dismissTimer !== undefined) window.clearTimeout(dismissTimer);
     adRequestInFlight = false;
     adPreloaded = false;
     notifyReady();
@@ -172,6 +174,11 @@ function requestRealRewardedAd(onResult: (result: RewardAdResult) => void) {
         onEvent: (showEvent) => {
           if (showEvent.type === "show" || showEvent.type === "impression") {
             shown = true;
+            // dismissed가 끝내 오지 않으면 흐름이 영구히 잠긴다. 광고 최대
+            // 길이를 한참 넘긴 뒤에야 정리해 정상 시청은 건드리지 않는다.
+            if (dismissTimer === undefined) {
+              dismissTimer = window.setTimeout(() => settle(earned ? "earned" : "failed"), 180_000);
+            }
           } else if (showEvent.type === "userEarnedReward") {
             shown = true;
             earned = true;

@@ -228,7 +228,12 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       event.preventDefault();
       setWebglFailed(true);
     };
+    const onWebglContextRestored = () => {
+      setWebglFailed(false);
+      setRetryNonce((nonce) => nonce + 1);
+    };
     canvas.addEventListener("webglcontextlost", onWebglContextLost);
+    canvas.addEventListener("webglcontextrestored", onWebglContextRestored);
     renderer.setPixelRatio(Math.min(1.25, window.devicePixelRatio || 1));
 
     const scene = new THREE.Scene();
@@ -2165,6 +2170,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       // the document is actually hidden.
       soundEngine.resumeForVisibility();
       canvas.removeEventListener("webglcontextlost", onWebglContextLost);
+      canvas.removeEventListener("webglcontextrestored", onWebglContextRestored);
       window.removeEventListener("resize", resize);
       canvas.removeEventListener("pointerdown", pointerDown);
       canvas.removeEventListener("pointermove", pointerMove);

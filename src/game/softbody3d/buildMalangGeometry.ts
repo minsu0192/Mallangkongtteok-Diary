@@ -513,20 +513,27 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
       // 파이 테두리처럼 보인다(실기기 지적).
       const planarRadius = Math.hypot(normalizedX, normalizedY);
       const angle = Math.atan2(normalizedY, normalizedX);
-      const topWeight = THREE.MathUtils.smoothstep(Math.sin(angle), 0.18, 0.72);
-      const scallop = 1 + Math.sin(angle * 18) * 0.02 * topWeight;
+      // 정본 주름은 위 아치에서 양옆 위쪽까지 봉긋봉긋 이어진다.
+      // 텍스처 선이 아니라 실루엣 물결 + 봉합 띠 요철로 만든다.
+      const topWeight = THREE.MathUtils.smoothstep(Math.sin(angle), -0.3, 0.4);
+      const pleatPhase = Math.sin(angle * 22);
+      const edgeWeight = THREE.MathUtils.smoothstep(planarRadius, 0.55, 1);
+      const scallop = 1 + Math.sign(pleatPhase) * Math.pow(Math.abs(pleatPhase), 0.6) * 0.024 * topWeight * edgeWeight;
       const outline = 0.99 * scallop;
       newX = Math.cos(angle) * planarRadius * outline * radius * xScale;
       newY = Math.sin(angle) * planarRadius * outline * radius * ySquash;
       const flatY = -0.66 * radius;
       if (newY < flatY) newY = flatY + (newY - flatY) * 0.42;
-      // 앞면 위쪽 봉합 띠에만 주름 요철을 새긴다.
-      const seamBand = THREE.MathUtils.smoothstep(planarRadius, 0.74, 0.88)
-        * (1 - THREE.MathUtils.smoothstep(planarRadius, 0.95, 1.02))
+      // 봉합 띠: 주름 봉긋한 곳은 솟고 접힌 골은 파인다. 띠 자체는
+      // 배보다 얇게 눌려 만두 테두리처럼 읽힌다.
+      const seamBand = THREE.MathUtils.smoothstep(planarRadius, 0.72, 0.86)
+        * (1 - THREE.MathUtils.smoothstep(planarRadius, 0.97, 1.04))
         * topWeight;
-      const pleatRelief = (Math.sin(angle * 18) * 0.5 + 0.5) * seamBand * 0.05;
+      const pleatBump = pleatPhase * 0.5 + 0.5;
+      const pleatRelief = seamBand * (0.03 + Math.pow(pleatBump, 1.4) * 0.055);
       const bellyBulge = Math.exp(-Math.pow(planarRadius / 0.72, 4)) * 0.12;
-      newZ = (z / radius) * radius * 0.82
+      const rimPinch = 1 - seamBand * 0.38;
+      newZ = (z / radius) * radius * 0.82 * rimPinch
         + Math.sign(z) * radius * (pleatRelief + bellyBulge * Math.abs(z / radius));
     } else if (silhouette === "dog") {
       const earSide = Math.sign(normalizedX || 1);
