@@ -2,6 +2,21 @@ import { useEffect, useRef, useState } from "react";
 import type { MalangSpeciesId } from "./malangSpecies";
 import { soundEngine } from "./soundEngine";
 
+// 해금 영상 청크(종당 약 1~2.6MB base64)를 미리 받아 두면
+// 모달이 열릴 때 파싱 지연 없이 바로 재생할 수 있다.
+const preloadCache = new Map<MalangSpeciesId, Promise<string>>();
+export function preloadUnlockVideo(speciesId: MalangSpeciesId): Promise<string> {
+  let pending = preloadCache.get(speciesId);
+  if (!pending) {
+    pending = import(`./unlockVideos/${speciesId}.ts`).then(
+      (mod: { default: string }) => mod.default,
+    );
+    pending.catch(() => preloadCache.delete(speciesId));
+    preloadCache.set(speciesId, pending);
+  }
+  return pending;
+}
+
 export default function UnlockVideo({
   speciesId,
   onEnded,
@@ -15,7 +30,11 @@ export default function UnlockVideo({
   const [failed, setFailed] = useState(false);
   const [paused, setPaused] = useState(true);
   const [ended, setEnded] = useState(false);
+  // 소리 있는 자동재생이 막히면 무음으로라도 자동 재생하고,
+  // "소리 켜기" 버튼(사용자 제스처)으로 소리를 켠다.
+  const [mutedFallback, setMutedFallback] = useState(false);
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const userPausedRef = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -23,10 +42,12 @@ export default function UnlockVideo({
     setFailed(false);
     setPaused(true);
     setEnded(false);
+    setMutedFallback(false);
+    userPausedRef.current = false;
     soundEngine.suspendForVideo();
-    import(`./unlockVideos/${speciesId}.ts`)
-      .then((mod: { default: string }) => {
-        if (!cancelled) setSrc(mod.default);
+    preloadUnlockVideo(speciesId)
+      .then((dataUrl) => {
+        if (!cancelled) setSrc(dataUrl);
       })
       .catch(() => {
         if (!cancelled) setFailed(true);
@@ -37,10 +58,29 @@ export default function UnlockVideo({
     };
   }, [speciesId]);
 
+  const attemptPlay = (v: HTMLVideoElement) => {
+    v.muted = false;
+    v.play()
+      .then(() => {
+        setPaused(false);
+        setMutedFallback(false);
+      })
+      .catch(() => {
+        // iOS WebView는 제스처 없는 소리 자동재생을 막는다.
+        // 무음 자동재생은 허용되므로 일단 영상을 움직이고 소리 켜기를 안내한다.
+        v.muted = true;
+        v.play()
+          .then(() => {
+            setPaused(false);
+            setMutedFallback(true);
+          })
+          .catch(() => setPaused(true));
+      });
+  };
+
   useEffect(() => {
-    if (src && videoRef.current) {
-      videoRef.current.play().then(() => setPaused(false)).catch(() => setPaused(true));
-    }
+    if (src && videoRef.current) attemptPlay(videoRef.current);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [src]);
 
   if (failed) {
@@ -63,6 +103,10 @@ export default function UnlockVideo({
         autoPlay
         playsInline
         preload="auto"
+        onCanPlay={() => {
+          const v = videoRef.current;
+          if (v && v.paused && !userPausedRef.current && !ended) attemptPlay(v);
+        }}
         onEnded={() => { setEnded(true); onEnded(); }}
         onError={() => setFailed(true)}
         onPlay={() => { setPaused(false); setEnded(false); }}
@@ -70,8 +114,20 @@ export default function UnlockVideo({
         onClick={() => {
           const v = videoRef.current;
           if (!v) return;
-          if (v.paused) void v.play().catch(() => setPaused(true));
-          else v.pause();
+          if (mutedFallback && !v.paused) {
+            v.muted = false;
+            setMutedFallback(false);
+            return;
+          }
+          if (v.paused) {
+            userPausedRef.current = false;
+            v.muted = false;
+            setMutedFallback(false);
+            void v.play().catch(() => setPaused(true));
+          } else {
+            userPausedRef.current = true;
+            v.pause();
+          }
         }}
         aria-label="해금 스토리 영상"
       />
@@ -83,19 +139,42 @@ export default function UnlockVideo({
             const v = videoRef.current;
             if (!v) return;
             v.currentTime = 0;
+            v.muted = false;
+            setMutedFallback(false);
+            userPausedRef.current = false;
             onReplay?.();
             void v.play().catch(() => setPaused(true));
           }}
         >
           영상 다시 보기
         </button>
-      ) : paused && (
+      ) : paused ? (
         <button
           type="button"
           className="unlock-video-play"
-          onClick={() => void videoRef.current?.play().catch(() => setPaused(true))}
+          onClick={() => {
+            const v = videoRef.current;
+            if (!v) return;
+            userPausedRef.current = false;
+            v.muted = false;
+            setMutedFallback(false);
+            void v.play().catch(() => setPaused(true));
+          }}
         >
           영상 재생하기
+        </button>
+      ) : mutedFallback && (
+        <button
+          type="button"
+          className="unlock-video-sound"
+          onClick={() => {
+            const v = videoRef.current;
+            if (!v) return;
+            v.muted = false;
+            setMutedFallback(false);
+          }}
+        >
+          🔊 소리 켜기
         </button>
       )}
     </div>
