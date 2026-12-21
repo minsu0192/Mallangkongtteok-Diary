@@ -318,13 +318,3 @@ export function getActiveRental(now = Date.now()): RentalState {
   if (stored.expiresAt <= now) { saveRental(null); return null; }
   return stored;
 }
-
-// 달성도 안내를 한 번만 보여주기 위한 플래그 (기존 키 재사용)
-const PROGRESS_INTRO_SEEN_KEY = "mallangkong:affection-intro-seen";
-export function hasSeenAffectionIntro(): boolean {
-  if (typeof window === "undefined") return true;
-  return safeStorageGet(PROGRESS_INTRO_SEEN_KEY) === "true";
-}
-export function markAffectionIntroSeen(): void {
-  safeStorageSet(PROGRESS_INTRO_SEEN_KEY, "true");
-}

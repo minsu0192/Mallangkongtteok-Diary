@@ -1377,7 +1377,13 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
           grab.horizontalDragAtMaxDown = finalDragX;
         }
       }
-      if (grab) releasedVelocity.copy(grab.velocityWorld);
+      if (grab) {
+        // 틱이 멈춰 있던 동안(메뉴·백그라운드) 감쇠가 돌지 않았을 수 있어
+        // 놓는 시점에도 마지막 이동 이후 시간만큼 속도를 감쇠시킨다.
+        const staleMs = (event.timeStamp || performance.now()) - grab.lastEventTime - 80;
+        if (staleMs > 0) grab.velocityWorld.multiplyScalar(Math.exp(-(staleMs / 1000) * 12));
+        releasedVelocity.copy(grab.velocityWorld);
+      }
       if (isSoap && grab) {
         soapRecoveryOrigins.push(grab.anchorLocal.clone());
         if (soapRecoveryOrigins.length > 3) soapRecoveryOrigins.shift();
@@ -1534,6 +1540,12 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       for (const grab of activeGrabs) {
         grab.smoothedWorld.lerp(grab.world, grabSmooth);
         grab.smoothedPlaneWorld.lerp(grab.planeWorld, grabSmooth);
+        // 손가락을 멈춘 채 잡고 있으면 move 이벤트가 오지 않아 마지막 속도가
+        // 그대로 남는다. 그대로 놓으면 멈춰 있던 손인데도 던져지므로,
+        // 마지막 이동 뒤 시간이 지나면 잡기 속도를 빠르게 감쇠시킨다.
+        if (now - grab.lastEventTime > 80) {
+          grab.velocityWorld.multiplyScalar(Math.exp(-dt * 12));
+        }
       }
       mesh.updateMatrixWorld(true);
       if (isSoap && activeGrabs.length === 1) {

@@ -166,6 +166,14 @@ function requestRealRewardedAd(onResult: (result: RewardAdResult) => void) {
     // 두 번째 요청까지 가능해진다. 확정은 dismissed/failedToShow/onError에서만.
     // 표시 이벤트 자체가 오지 않은 경우에만 실패로 정리한다.
     showTimer = window.setTimeout(() => { if (!shown) settle("failed"); }, SHOW_TIMEOUT_MS);
+    // dismissed가 끝내 오지 않으면 흐름이 영구히 잠긴다. 광고 최대 길이를
+    // 한참 넘긴 뒤에야 정리해 정상 시청은 건드리지 않는다. show/impression
+    // 없이 userEarnedReward만 와도 같은 타이머가 걸려야 잠기지 않는다.
+    const armDismissTimer = () => {
+      if (dismissTimer === undefined) {
+        dismissTimer = window.setTimeout(() => settle(earned ? "earned" : "failed"), 180_000);
+      }
+    };
     // 규정: 광고 재생 중에는 앱 음악을 일시 정지한다.
     soundEngine.suspendForAd();
     try {
@@ -174,21 +182,19 @@ function requestRealRewardedAd(onResult: (result: RewardAdResult) => void) {
         onEvent: (showEvent) => {
           if (showEvent.type === "show" || showEvent.type === "impression") {
             shown = true;
-            // dismissed가 끝내 오지 않으면 흐름이 영구히 잠긴다. 광고 최대
-            // 길이를 한참 넘긴 뒤에야 정리해 정상 시청은 건드리지 않는다.
-            if (dismissTimer === undefined) {
-              dismissTimer = window.setTimeout(() => settle(earned ? "earned" : "failed"), 180_000);
-            }
+            armDismissTimer();
           } else if (showEvent.type === "userEarnedReward") {
             shown = true;
             earned = true;
+            armDismissTimer();
           } else if (showEvent.type === "dismissed") {
             settle(earned ? "earned" : "no-reward");
           } else if (showEvent.type === "failedToShow") {
-            settle("failed");
+            // 보상을 이미 확정받은 뒤의 표시 실패로 보상을 빼앗지 않는다.
+            settle(earned ? "earned" : "failed");
           }
         },
-        onError: (error) => { noteAdError(error); settle("failed"); }
+        onError: (error) => { noteAdError(error); settle(earned ? "earned" : "failed"); }
       });
     } catch {
       settle("failed");

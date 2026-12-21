@@ -3,7 +3,7 @@ import MalangCharacter3D, { type TutorialAction } from "./MalangCharacter3D";
 import { getHapticsEnabled, platformBridge, setHapticsEnabled } from "./platformBridge";
 import { DEFAULT_SPECIES_ID, HIDDEN_SPECIES_ID, MALANG_SPECIES, VISIBLE_SPECIES_IDS, type MalangSpeciesId } from "./malangSpecies";
 import { useMalangProgress } from "./useMalangProgress";
-import { todayKey, AD_BOOST_DAILY_LIMIT, AD_BOOST_GLOBAL_DAILY_LIMIT, AD_BOOST_PERCENT, DAILY_MISSIONS, TUTORIAL_BONUS_CHOICES, TUTORIAL_SPECIES, TUTORIAL_TOUR_STEPS, adBoostsUsedToday, getUnlockQueue, hasSeenAffectionIntro, markAffectionIntroSeen, loadOwnedSpecies, getActiveRental } from "./malangProgress";
+import { todayKey, AD_BOOST_DAILY_LIMIT, AD_BOOST_GLOBAL_DAILY_LIMIT, AD_BOOST_PERCENT, DAILY_MISSIONS, TUTORIAL_BONUS_CHOICES, TUTORIAL_SPECIES, TUTORIAL_TOUR_STEPS, adBoostsUsedToday, getUnlockQueue, loadOwnedSpecies, getActiveRental } from "./malangProgress";
 import { adsBridge, type RewardAdResult } from "./adsBridge";
 import { safeStorageGet, safeStorageSet } from "./safeStorage";
 import { getMusicEnabled, getSoundEnabled, setMusicEnabled, setSoundEnabled, soundEngine, type AmbienceKind } from "./soundEngine";
@@ -12,7 +12,7 @@ import SpeciesThumbnail, { preloadSpeciesThumbnailsWhenIdle } from "./SpeciesThu
 import { getNotificationConsent, isNotificationConfigured, requestNotificationConsent } from "./notificationBridge";
 import { BACKGROUND_IMAGES, BACKGROUND_LOCKED_THUMBNAILS, BACKGROUND_THUMBNAILS, preloadBackground, preloadBackgroundsWhenIdle, preloadBackgroundThumbnailsWhenIdle } from "./backgrounds";
 import { SPECIES_STORIES } from "./speciesStories";
-import { SEASON_STAMP_GOAL, STAR_HIDDEN_GOAL, STAR_PER_AD_PREVIEW, STAR_PER_ATTENDANCE, STAR_PER_MISSION, STAR_PER_UNLOCK, STAR_PLAY_MISSION_DAILY_MAX, STAMP_BOARD_SIZE, canClaimStamp, luckySpeciesIndex, seasonOf } from "./starCandy";
+import { SEASON_STAMP_GOAL, STAR_HIDDEN_GOAL, STAR_PER_AD_PREVIEW, STAR_PER_ATTENDANCE, STAR_PER_MISSION, STAR_PER_UNLOCK, STAR_PLAY_MISSION_DAILY_MAX, STAMP_BOARD_SIZE, canClaimStamp, luckySpeciesIndex, seasonOf, LAST_STAMP_DATE_KEY } from "./starCandy";
 import UnlockVideo, { preloadUnlockVideo } from "./UnlockVideo";
 
 type MenuSection = "collection" | "shop" | "progress" | "settings";
@@ -32,7 +32,6 @@ type BackgroundOption = {
   value: string;
 };
 
-const HAPTIC_NOTICE_HIDE_DATE_KEY = "mallangkong:haptic-notice-hide-date";
 const BACKGROUND_KEY = "mallangkong:background";
 const ACTIVE_SPECIES_KEY = "mallangkong:active-species";
 const UPDATE_NOTICE_DISMISSED_KEY = "mallangkong:first-guide:controls-v1";
@@ -191,11 +190,9 @@ export default function App() {
   const [soundsOn, setSoundsOn] = useState(() => getSoundEnabled());
   const [musicOn, setMusicOn] = useState(() => getMusicEnabled());
   const [progressChipOn, setProgressChipOn] = useState(() => safeStorageGet("mallangkong:progressChip") !== "off");
-  const [hapticNoticeOpen, setHapticNoticeOpen] = useState(false);
   const [updateNoticeOpen, setUpdateNoticeOpen] = useState(() =>
     safeStorageGet(UPDATE_NOTICE_DISMISSED_KEY) !== "true"
   );
-  const [previewItem, setPreviewItem] = useState<ShopItem | null>(null);
   const [itemSort, setItemSort] = useState<ItemSort>("mbti");
   const [backgroundId, setBackgroundId] = useState(readStoredBackground);
   const [activeSpeciesId, setActiveSpeciesId] = useState<MalangSpeciesId>(readStoredActiveSpecies);
@@ -203,7 +200,6 @@ export default function App() {
   // 해금 스토리 영상: 릴스처럼 찾아오는 영상 + 스킵, 도감에서 다시보기 가능
   const [storySpeciesId, setStorySpeciesId] = useState<MalangSpeciesId | null>(null);
   const [storyEnded, setStoryEnded] = useState(false);
-  const [affectionIntroOpen, setAffectionIntroOpen] = useState(false);
   const [adLoadingSpeciesId, setAdLoadingSpeciesId] = useState<MalangSpeciesId | null>(null);
   // 앱인토스 정책: 광고 제한(1005) 상태에서는 광고 버튼을 숨긴다.
   const [adRestricted, setAdRestricted] = useState(() => adsBridge.isRestricted());
@@ -542,18 +538,42 @@ export default function App() {
     if (!stillUsable && ownedSpecies.length > 0) setActiveSpeciesId(ownedSpecies[0]);
   }, [ownedSpecies, rental, activeSpeciesId, tutorialSpeciesId]);
 
-  const closeHapticNotice = (hideToday = false) => {
-    if (hideToday) {
-      const today = new Date().toISOString().slice(0, 10);
-      safeStorageSet(HAPTIC_NOTICE_HIDE_DATE_KEY, today);
-    }
-    setHapticNoticeOpen(false);
+  const closeUpdateNotice = () => {
+    // "알겠어요"를 눌러도 저장해 다음 진입에 매번 다시 뜨지 않게 한다.
+    safeStorageSet(UPDATE_NOTICE_DISMISSED_KEY, "true");
+    setUpdateNoticeOpen(false);
   };
 
-  const closeUpdateNotice = (neverShowAgain = false) => {
-    // "알겠어요"는 이번에만 닫고, "다시 보지 않기"만 영구히 숨긴다.
-    if (neverShowAgain) safeStorageSet(UPDATE_NOTICE_DISMISSED_KEY, "true");
-    setUpdateNoticeOpen(false);
+  // 데이터 초기화: 보유·달성도·별사탕·도장판·튜토리얼·설정 등 이 앱의
+  // 저장 데이터를 지운다. 단, 오늘의 광고·미션 기록(일일 한도 우회 방지),
+  // 광고 제한 기록, 출석 도장 수령일(같은 날 재수령 방지), 알림 동의 기록은
+  // 유지한다. 업데이트 전부터 오늘 도장을 받은 경우를 위해 지우기 전에
+  // 별사탕 기록의 수령일을 따로 옮겨 둔다.
+  const resetSavedData = () => {
+    try {
+      for (const key of ["mallangkong:star-candy", "mallangkong:star-candy-backup"]) {
+        const raw = window.localStorage.getItem(key);
+        const lastStampDate = raw ? (JSON.parse(raw) as { lastStampDate?: unknown }).lastStampDate : null;
+        if (typeof lastStampDate === "string" && lastStampDate) {
+          const kept = window.localStorage.getItem(LAST_STAMP_DATE_KEY);
+          if (!kept || lastStampDate > kept) window.localStorage.setItem(LAST_STAMP_DATE_KEY, lastStampDate);
+          break;
+        }
+      }
+    } catch { /* 수령일을 못 읽어도 초기화 자체는 진행한다 */ }
+    try {
+      const keep = new Set([
+        "mallangkong:daily-missions",
+        "mallangkong:daily-missions-backup",
+        "mallangkong:ad-restricted-date",
+        "mallangkong:notification-consent",
+        LAST_STAMP_DATE_KEY,
+      ]);
+      Object.keys(window.localStorage)
+        .filter((key) => key.startsWith("mallangkong:") && !keep.has(key))
+        .forEach((key) => window.localStorage.removeItem(key));
+    } catch { /* 저장소 접근이 막혀도 새로고침으로 현재 상태를 다시 읽는다 */ }
+    window.location.reload();
   };
 
   const playSoftTap = () => {
@@ -566,12 +586,6 @@ export default function App() {
     refreshRental();
     setActiveSection(section);
     setMenuOpen(true);
-  };
-
-  const closeAffectionIntro = () => {
-    playSoftTap();
-    markAffectionIntroSeen();
-    setAffectionIntroOpen(false);
   };
 
   const getItemStatus = (item: ShopItem): "owned" | "rented" | "locked" => {
@@ -608,7 +622,13 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, [tourActive, tourStep, menuOpen, activeSection]);
 
-  // 광고 보상 1회 = 5분 체험 + 달성도 +50%. 해금되는 회차에는 체험 없이 해금된다.
+  // 광고 보상 1회 = 5분 체험 + 달성도 +50% + 별사탕 1개. 달성도가 100%에
+  // 닿아 해금되는 회차에는 체험 없이 해금되고 해금 별사탕까지 함께 받는다.
+  // 클릭 전에 보상을 알 수 있게 버튼 문구에 그대로 적는다.
+  const adRewardLabel = (speciesId: MalangSpeciesId) =>
+    (progressMap[speciesId] ?? 0) + AD_BOOST_PERCENT >= 100
+      ? `광고 보고 달성도 +${AD_BOOST_PERCENT}%로 해금 · 별사탕 ${STAR_PER_AD_PREVIEW + STAR_PER_UNLOCK}개 (체험 없음)`
+      : `광고 보고 5분 체험 + 달성도 +${AD_BOOST_PERCENT}% · 별사탕 ${STAR_PER_AD_PREVIEW}개`;
   const handleAdReward = (speciesId: MalangSpeciesId) => {
     if (adLoadingSpeciesId) return;
     // 전체 캡을 다 썼으면 광고를 보여주기 전에 막는다(보고 나서 거절 금지).
@@ -806,16 +826,6 @@ export default function App() {
     setBgSuggestion(null);
   };
 
-  const openPreviewInfo = (item: ShopItem) => {
-    playSoftTap();
-    setPreviewItem(item);
-  };
-
-  const closePreviewInfo = () => {
-    playSoftTap();
-    setPreviewItem(null);
-  };
-
   // 모달 큐: 한 번에 하나만 보여주고, 닫으면 다음 안내가 이어서 뜬다.
   const activeModal = tutorialActive && tutorial.step >= TUTORIAL_SPECIES.length
     ? "tutorialBonus"
@@ -827,15 +837,9 @@ export default function App() {
           ? "tutorialGuide"
       : updateNoticeOpen && !tutorialActive && !tourActive
         ? "update"
-        : affectionIntroOpen && !tutorialActive && !tourActive
-          ? "affection"
-          : hapticNoticeOpen && !tutorialActive && !tourActive
-            ? "haptic"
-            : previewItem && !tourActive
-              ? "preview"
-              : bgSuggestion && !tourActive
-                ? "bg"
-                : null;
+        : bgSuggestion && !tutorialActive && !tourActive
+          ? "bg"
+          : null;
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -1112,7 +1116,7 @@ export default function App() {
               <p><b>🖼️ 배경 바꾸기</b><span>설정에서 배경을 바꿔요. 친구를 해금하면 그 친구 매칭 배경도 함께 열려요.</span></p>
             </div>
             <div className="update-notice-actions">
-              <button type="button" onClick={() => { playSoftTap(); dismissTutorialGuide(); closeUpdateNotice(true); }}>시작하기</button>
+              <button type="button" onClick={() => { playSoftTap(); dismissTutorialGuide(); closeUpdateNotice(); }}>시작하기</button>
             </div>
           </section>
         </div>
@@ -1140,8 +1144,7 @@ export default function App() {
               </div>
             </div>
             <div className="update-notice-actions">
-              <button type="button" onClick={() => { playSoftTap(); closeUpdateNotice(false); }}>알겠어요</button>
-              <button type="button" onClick={() => { playSoftTap(); closeUpdateNotice(true); }}>다시 보지 않기</button>
+              <button type="button" onClick={() => { playSoftTap(); closeUpdateNotice(); }}>알겠어요</button>
             </div>
           </section>
         </div>
@@ -1155,33 +1158,6 @@ export default function App() {
           </span>
         </div>
       )}
-      {activeModal === "haptic" && (
-        <div className="haptic-notice-backdrop" role="dialog" aria-modal="true" aria-label="진동 안내">
-          <section className="haptic-notice">
-            <strong>진동을 켜면 콩떡이가 더 잘 느껴져요</strong>
-            <span>콩떡이를 누르고 당길 때 손끝에 말랑한 반응이 와요.</span>
-            <div className="haptic-guide">
-              <p><b>iPhone</b> 설정 앱에서 사운드 및 햅틱을 열고 시스템 햅틱을 켜주세요.</p>
-              <p><b>Android</b> 설정 앱에서 진동 또는 햅틱 반응을 켜주세요.</p>
-            </div>
-            <div className="haptic-notice-actions">
-              <button type="button" onClick={() => { playSoftTap(); closeHapticNotice(); }}>닫기</button>
-              <button type="button" onClick={() => { playSoftTap(); closeHapticNotice(true); }}>오늘 하루 안 보기</button>
-            </div>
-          </section>
-        </div>
-      )}
-      {activeModal === "preview" && previewItem && (
-        <div className="preview-info-backdrop" role="dialog" aria-modal="true" aria-label="광고 체험 안내">
-          <section className="preview-info">
-            {previewItem.speciesId && <SpeciesThumbnail speciesId={previewItem.speciesId} className="modal-thumbnail" />}
-            <strong>{previewItem.name} 광고 보상</strong>
-            <span>광고를 끝까지 보면 5분 체험과 달성도 +50%, 별사탕 1개를 함께 받아요. 두 번째 광고로 해금되면 체험 없이 바로 해금돼요. 보상은 광고 시청 완료가 확인된 경우에만 지급돼요.</span>
-            <p>달성도를 채우면 광고 없이도 만날 수 있어요.</p>
-            <button type="button" onClick={closePreviewInfo}>알겠어요</button>
-          </section>
-        </div>
-      )}
       {activeModal === "bg" && bgSuggestion && (
         <div className="bg-suggestion-backdrop" role="dialog" aria-modal="true" aria-label="추천 배경 안내">
           <section className="bg-suggestion">
@@ -1191,15 +1167,6 @@ export default function App() {
               <button type="button" onClick={dismissBgSuggestion}>괜찮아요</button>
               <button type="button" onClick={acceptBgSuggestion}>배경 바꾸기</button>
             </div>
-          </section>
-        </div>
-      )}
-      {activeModal === "affection" && (
-        <div className="affection-intro-backdrop" role="dialog" aria-modal="true" aria-label="친밀도 안내">
-          <section className="affection-intro">
-            <strong>달성도가 자라나요</strong>
-            <span>콩떡이를 만지는 동안 집중 중인 친구의 달성도가 올라가요. 별사탕 모으기와 미션은 아래 별 모으기 탭에서 볼 수 있어요.</span>
-            <button type="button" onClick={closeAffectionIntro}>알겠어요</button>
           </section>
         </div>
       )}
@@ -1287,11 +1254,11 @@ export default function App() {
       {resetConfirmOpen && (
         <div className="update-notice-backdrop" role="dialog" aria-modal="true" aria-label="데이터 초기화 확인">
           <section className="update-notice">
-            <strong>저장된 데이터를 모두 지울까요?</strong>
-            <span>보유·달성도·별사탕·설정이 삭제되며 되돌릴 수 없어요. 오늘의 광고·미션 기록과 토스 알림 동의는 유지돼요.</span>
+            <strong>저장된 데이터를 지울까요?</strong>
+            <span>보유한 콩떡이·달성도·별사탕·도장판·튜토리얼 진행·배경과 소리 등 설정이 삭제되며 되돌릴 수 없어요. 튜토리얼과 이용 안내가 다시 표시돼요. 오늘의 광고·미션 기록, 오늘 출석 도장을 받은 기록, 알림 동의 기록은 유지돼요.</span>
             <div className="update-notice-actions">
               <button type="button" onClick={() => setResetConfirmOpen(false)}>취소</button>
-              <button type="button" onClick={() => { try { const keep = new Set(["mallangkong:daily-missions", "mallangkong:ad-restricted-date", "mallangkong:notification-consent"]); Object.keys(window.localStorage).filter((key) => key.startsWith("mallangkong:") && !keep.has(key)).forEach((key) => window.localStorage.removeItem(key)); } catch {} window.location.reload(); }}>모두 지우기</button>
+              <button type="button" onClick={resetSavedData}>지우기</button>
             </div>
           </section>
         </div>
@@ -1447,7 +1414,7 @@ export default function App() {
               <details className="settings-row">
                 <summary><strong>도움말</strong></summary>
                 <p><b>⭐ 별 100개 모으기</b><br />친구 해금(5개), 오늘 미션·출석·광고 미리보기(1개씩), 놀이 미션(2분마다 1개, 하루 최대 10개)으로 별사탕을 모아요. 100개가 되면 시즌1 최종 보상 히든 별말랑이가 찾아와요. 진행 상황은 별 모으기 탭에서 볼 수 있어요.</p>
-                <p><b>📺 광고 보상</b><br />광고를 끝까지 보면 5분 체험과 달성도 +50%, 별사탕 1개를 함께 받아요. 두 번째 광고로 해금되면 체험 없이 바로 해금돼요. 캐릭터별 하루 2회, 전체 하루 6회까지예요.</p>
+                <p><b>📺 광고 보상</b><br />광고를 끝까지 보면 5분 체험과 달성도 +50%, 별사탕 1개를 함께 받아요. 달성도가 100%에 닿아 해금되는 회차에는 체험 없이 바로 해금되고, 해금 별사탕 5개도 함께 받아요. 캐릭터별 하루 2회, 전체 하루 6회까지예요.</p>
                 <p><b>💗 진행도(달성도)</b><br />콩떡이를 만지는 동안 집중 중인 친구의 달성도가 올라가요. 왼쪽 위 칩에서 현재 달성도를 보고, 별 모으기 탭에서 집중 친구를 바꿀 수 있어요. 100%가 되면 해금되고 매칭 배경도 열려요.</p>
                 <p><b>🖼️ 배경 바꾸기</b><br />설정 &gt; 배경에서 바꿀 수 있어요. 매칭 배경은 해당 친구를 해금할 때 함께 열리고, 보관함에서 친구를 고르면 어울리는 배경을 추천해줘요.</p>
                 <p><b>🎬 스토리 다시보기</b><br />튜토리얼 친구들의 풀 이야기는 도감·보관함의 스토리 다시보기에서 볼 수 있어요.</p>
@@ -1455,10 +1422,10 @@ export default function App() {
               </details>
               <details className="settings-row">
                 <summary><strong>개인정보처리방침</strong></summary>
-                <p>이 앱은 회원가입 없이 이용할 수 있으며, 이름·연락처 등 개인정보를 수집하지 않습니다. 보유한 콩떡이, 달성도·미션·별사탕·도장 기록, 체험 상태, 배경·진동·효과음·배경음악 설정은 기기 안 저장소(localStorage)에만 저장되고 서버로 전송되지 않습니다. 이 기기 데이터는 앱을 이용하는 동안 기기에 보관되며, 아래 데이터 초기화로 언제든 삭제할 수 있습니다.</p>
-                <p>광고를 시청하는 경우 토스애즈 등 광고 사업자가 광고 제공을 위해 광고 식별자 등을 처리할 수 있으며, 이는 해당 사업자의 개인정보처리방침을 따릅니다. 오류 분석 도구(Sentry)가 설정된 빌드에서는 서비스 안정성 개선을 위해 오류 및 성능 정보(기기·브라우저 정보와 오류 내용)가 Sentry로 전송될 수 있으며, 이름·연락처는 포함하지 않습니다. 이 정보는 오류 확인과 서비스 개선 목적으로만 이용하고, 목적을 달성하거나 보유기간이 지나면 지체 없이 파기합니다.</p>
+                <p>이 앱은 회원가입 없이 이용할 수 있으며, 앱 안에서 이름·연락처를 입력받지 않습니다. 보유한 콩떡이, 달성도·미션·별사탕·도장 기록, 체험 상태, 튜토리얼 진행, 선택한 콩떡이와 배경, 진동·효과음·배경음악·진행 칩 설정, 오늘의 광고 보상·미션 기록과 광고 제한 기록, 출석 도장 수령일, 알림 동의 여부, 안내 확인 여부는 기기 안 저장소(localStorage)에 저장됩니다(일부 기록은 복구를 위한 백업 사본도 함께 저장됩니다). 이 기기 저장 데이터는 운영자 서버로 전송되지 않으며, 앱을 이용하는 동안 기기에 보관되고, 아래 데이터 초기화로 삭제할 수 있습니다. 다만 오늘의 광고·미션 기록, 출석 도장 수령일, 알림 동의 기록은 초기화 후에도 유지됩니다.</p>
+                <p>보상형 광고는 시청할 때 바로 불러오지 않고 앱 이용 중 미리 불러와 둡니다. 이 광고 사전 로드와 광고 시청 과정에서 토스애즈 등 광고 사업자가 광고 제공을 위해 광고 식별자, 기기 정보 등을 처리할 수 있으며, 이는 해당 사업자의 개인정보처리방침을 따릅니다. 오류 분석 도구(Sentry)가 설정된 빌드에서는 서비스 안정성 개선을 위해 오류 및 성능 정보(기기·브라우저 정보와 오류 내용)가 Sentry로 전송될 수 있습니다. 이 정보는 오류 확인과 서비스 개선 목적으로만 이용하고, 목적을 달성하거나 보유기간이 지나면 지체 없이 파기합니다.</p>
                 <p>알림 받기에 동의한 경우 토스 앱 푸시·알림으로 기능성 알림이 발송될 수 있으며, 동의 철회는 토스 앱 전체 탭 &gt; 설정 &gt; 알림 &gt; 서비스별 알림에서 할 수 있습니다. 광고·혜택 안내 같은 마케팅 알림은 보내지 않습니다.</p>
-                <p>문의 메일로 보내주신 내용과 이메일 주소는 문의 답변 목적으로만 이용하고, 답변 완료 후 1년간 보관한 뒤 파기합니다. 개인정보 열람·삭제 등 권리 행사는 아래 문의 이메일로 요청할 수 있습니다. 개인정보 보호 담당: minsu0192@naver.com. 시행일: 2026년 12월 18일.</p>
+                <p>문의 메일로 보내주신 내용과 이메일 주소는 문의 답변 목적으로만 이용하고, 답변 완료 후 1년간 보관한 뒤 파기합니다. 개인정보 열람·삭제 등 권리 행사는 아래 문의 이메일로 요청할 수 있습니다. 개인정보 보호 담당: minsu0192@naver.com. 시행일: 2026년 12월 21일.</p>
               </details>
               <details className="settings-row">
                 <summary><strong>이용약관</strong></summary>
@@ -1482,7 +1449,7 @@ export default function App() {
               <div className="settings-row">
                 <div>
                   <strong>데이터 초기화</strong>
-                  <span>보유·달성도·별사탕·설정을 모두 지우고 처음 상태로 돌아가요</span>
+                  <span>보유·달성도·별사탕·튜토리얼·설정을 지워요. 오늘의 광고·미션·출석 기록과 알림 동의는 유지돼요</span>
                 </div>
                 <button
                   className="reset-button"
@@ -1638,7 +1605,7 @@ export default function App() {
                         </button>
                         {!adRestricted && (
                           <button type="button" disabled={adLoadingSpeciesId !== null || boostsLeft <= 0 || adStarsLeftToday <= 0} onClick={() => handleAdReward(speciesId)}>
-                            {adLoadingSpeciesId === speciesId ? "광고 불러오는 중…" : boostsLeft <= 0 || adStarsLeftToday <= 0 ? "오늘 광고 보상 완료" : !adSupported ? "광고는 토스 앱에서 볼 수 있어요" : !adReady ? "광고 준비 중…" : `광고 보고 달성도 +${AD_BOOST_PERCENT}%`}
+                            {adLoadingSpeciesId === speciesId ? "광고 불러오는 중…" : boostsLeft <= 0 || adStarsLeftToday <= 0 ? "오늘 광고 보상 완료" : !adSupported ? "광고는 토스 앱에서 볼 수 있어요" : !adReady ? "광고 준비 중…" : adRewardLabel(speciesId)}
                           </button>
                         )}
                       </div>
@@ -1702,7 +1669,7 @@ export default function App() {
                             disabled={adLoadingSpeciesId !== null || adStarsLeftToday <= 0 || AD_BOOST_DAILY_LIMIT - adBoostsUsedToday(daily, item.speciesId) <= 0}
                             onClick={() => handleAdReward(item.speciesId!)}
                           >
-                            {adLoadingSpeciesId === item.speciesId ? "광고 불러오는 중…" : adStarsLeftToday <= 0 || AD_BOOST_DAILY_LIMIT - adBoostsUsedToday(daily, item.speciesId) <= 0 ? "오늘 광고 보상 완료" : !adSupported ? "광고는 토스 앱에서 볼 수 있어요" : !adReady ? "광고 준비 중…" : `광고 보고 달성도 +${AD_BOOST_PERCENT}%`}
+                            {adLoadingSpeciesId === item.speciesId ? "광고 불러오는 중…" : adStarsLeftToday <= 0 || AD_BOOST_DAILY_LIMIT - adBoostsUsedToday(daily, item.speciesId) <= 0 ? "오늘 광고 보상 완료" : !adSupported ? "광고는 토스 앱에서 볼 수 있어요" : !adReady ? "광고 준비 중…" : adRewardLabel(item.speciesId)}
                           </button>
                         )}
                       </div>

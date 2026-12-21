@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { MalangSpeciesId } from "./malangSpecies";
-import { soundEngine } from "./soundEngine";
+import { getSoundEnabled, soundEngine } from "./soundEngine";
 
 // 해금 영상 청크(종당 약 1~2.6MB base64)를 미리 받아 두면
 // 모달이 열릴 때 파싱 지연 없이 바로 재생할 수 있다.
@@ -54,11 +54,31 @@ export default function UnlockVideo({
       });
     return () => {
       cancelled = true;
+      // 모달을 닫거나 종이 바뀌면 재생을 멈추고 소스를 해제해, 보이지 않는
+      // 영상의 소리·디코더가 남지 않게 한다.
+      const video = videoRef.current;
+      if (video) {
+        video.pause();
+        video.removeAttribute("src");
+        video.load();
+      }
       soundEngine.resumeAfterVideo();
     };
   }, [speciesId]);
 
   const attemptPlay = (v: HTMLVideoElement) => {
+    // 효과음을 꺼 둔 사용자에게는 영상도 무음으로 시작한다.
+    // 소리는 "소리 켜기" 버튼을 직접 눌렀을 때만 켠다.
+    if (!getSoundEnabled()) {
+      v.muted = true;
+      v.play()
+        .then(() => {
+          setPaused(false);
+          setMutedFallback(true);
+        })
+        .catch(() => setPaused(true));
+      return;
+    }
     v.muted = false;
     v.play()
       .then(() => {
@@ -101,6 +121,7 @@ export default function UnlockVideo({
         className="unlock-video"
         src={src}
         autoPlay
+        muted={!getSoundEnabled()}
         playsInline
         preload="auto"
         onCanPlay={() => {
@@ -121,8 +142,8 @@ export default function UnlockVideo({
           }
           if (v.paused) {
             userPausedRef.current = false;
-            v.muted = false;
-            setMutedFallback(false);
+            v.muted = !getSoundEnabled();
+            setMutedFallback(!getSoundEnabled());
             void v.play().catch(() => setPaused(true));
           } else {
             userPausedRef.current = true;
@@ -139,8 +160,8 @@ export default function UnlockVideo({
             const v = videoRef.current;
             if (!v) return;
             v.currentTime = 0;
-            v.muted = false;
-            setMutedFallback(false);
+            v.muted = !getSoundEnabled();
+            setMutedFallback(!getSoundEnabled());
             userPausedRef.current = false;
             onReplay?.();
             void v.play().catch(() => setPaused(true));
@@ -156,8 +177,8 @@ export default function UnlockVideo({
             const v = videoRef.current;
             if (!v) return;
             userPausedRef.current = false;
-            v.muted = false;
-            setMutedFallback(false);
+            v.muted = !getSoundEnabled();
+            setMutedFallback(!getSoundEnabled());
             void v.play().catch(() => setPaused(true));
           }}
         >
