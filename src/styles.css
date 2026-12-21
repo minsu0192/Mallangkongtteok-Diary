@@ -2736,3 +2736,26 @@ details.settings-row > summary::marker { color: #b04e77; }
 .tutorial-actions > .tutorial-skip-tour { background: rgba(255, 255, 255, 0.72); border-style: dashed; }
 .settings-replay-row { background: #fff3df; border: 1.5px solid rgba(217, 111, 50, 0.45); border-radius: 16px; padding: 12px 14px; }
 .settings-replay-row .settings-replay-tutorial { flex: none; min-height: 44px; padding: 10px 18px; font-size: 13px; font-weight: 900; background: #f2a65a; color: #fff; }
+
+/* 광고 제한(1005) 중 잠긴 친구 카드 대체 안내: 버튼 자리가 비지 않게 */
+.ad-restricted-note {
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px dashed rgba(96, 69, 61, 0.28);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.55);
+  color: #84604e;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.45;
+  text-align: center;
+  word-break: keep-all;
+  overflow-wrap: normal;
+  text-wrap: balance;
+}
+
+/* 설정 SNS 안내: 클릭 링크가 아닌 텍스트, 핸들이 중간에서 깨지지 않게 */
+.settings-row span.sns-note {
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}

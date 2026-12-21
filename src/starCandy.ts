@@ -44,6 +44,10 @@ export type StarCandyState = {
 
 const STAR_KEY = "mallangkong:star-candy";
 const STAR_BACKUP_KEY = "mallangkong:star-candy-backup";
+// 마지막 출석 도장 수령일만 따로 보관한다. 데이터 초기화로 별사탕 기록이
+// 지워져도 같은 날 도장을 다시 받아 별사탕을 재수령하지 못하게 하기 위함이며,
+// 초기화 시 이 키는 유지한다(App의 초기화 keep 목록).
+export const LAST_STAMP_DATE_KEY = "mallangkong:last-stamp-date";
 
 function emptyState(): StarCandyState {
   return {
@@ -189,7 +193,8 @@ export type StampClaimResult = { state: StarCandyState; boardCompleted: boolean 
 // 계절이 바뀌면 계절 도장은 새 계절부터 다시 센다.
 export function claimDailyStamp(state: StarCandyState, now = new Date()): StampClaimResult | null {
   const today = todayKey(now);
-  if (state.lastStampDate === today) return null;
+  if (state.lastStampDate === today || safeStorageGet(LAST_STAMP_DATE_KEY) === today) return null;
+  safeStorageSet(LAST_STAMP_DATE_KEY, today);
   const season = seasonOf(now);
   const seasonStamps = (state.seasonKey === season.key ? state.seasonStamps : 0) + 1;
   const stamps = state.stampsInBoard + 1;
@@ -209,5 +214,6 @@ export function claimDailyStamp(state: StarCandyState, now = new Date()): StampC
 }
 
 export function canClaimStamp(state: StarCandyState, now = new Date()): boolean {
-  return state.lastStampDate !== todayKey(now);
+  const today = todayKey(now);
+  return state.lastStampDate !== today && safeStorageGet(LAST_STAMP_DATE_KEY) !== today;
 }
