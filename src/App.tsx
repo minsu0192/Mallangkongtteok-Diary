@@ -1409,6 +1409,8 @@ export default function App() {
                   <span>말랑말랑콩떡이 · 버전 0.2.0</span>
                   <span>© 2026 말랑말랑콩떡이. All rights reserved.</span>
                   <span>문의: minsu0192@naver.com</span>
+                  <span className="sns-note">인스타그램에서 @malangkongtteok 검색해 보세요</span>
+                  <span className="sns-note">유튜브에서 말랑말랑콩떡이 검색해 보세요</span>
                 </div>
               </div>
               <details className="settings-row">
@@ -1603,7 +1605,9 @@ export default function App() {
                         <button type="button" className={tourActive && tourStep === 7 && speciesId === tourFocusTargetId ? "tour-highlight" : undefined} disabled={focusSpecies === speciesId} onClick={() => { playSoftTap(); selectFocusSpecies(speciesId); if (tourActive && tourStep === 7) advanceTutorialTour(8); }}>
                           {focusSpecies === speciesId ? "집중 중" : "이 콩떡이에 집중"}
                         </button>
-                        {!adRestricted && (
+                        {adRestricted ? (
+                          <p className="ad-restricted-note">광고는 잠시 쉬는 중이에요. 콩떡이를 만지거나 오늘 미션으로 달성도를 올려 보세요.</p>
+                        ) : (
                           <button type="button" disabled={adLoadingSpeciesId !== null || boostsLeft <= 0 || adStarsLeftToday <= 0} onClick={() => handleAdReward(speciesId)}>
                             {adLoadingSpeciesId === speciesId ? "광고 불러오는 중…" : boostsLeft <= 0 || adStarsLeftToday <= 0 ? "오늘 광고 보상 완료" : !adSupported ? "광고는 토스 앱에서 볼 수 있어요" : !adReady ? "광고 준비 중…" : adRewardLabel(speciesId)}
                           </button>
@@ -1663,7 +1667,9 @@ export default function App() {
                         {item.speciesId && status !== "locked" && (
                           <button type="button" onPointerDown={() => void preloadUnlockVideo(item.speciesId!)} onClick={() => openStory(item.speciesId!)}>스토리 다시보기</button>
                         )}
-                        {status === "locked" && item.speciesId && !adRestricted && (
+                        {status === "locked" && item.speciesId && (adRestricted ? (
+                          <p className="ad-restricted-note">광고는 잠시 쉬는 중이에요. 콩떡이를 만지거나 오늘 미션으로 달성도를 올려 보세요.</p>
+                        ) : (
                           <button
                             type="button"
                             disabled={adLoadingSpeciesId !== null || adStarsLeftToday <= 0 || AD_BOOST_DAILY_LIMIT - adBoostsUsedToday(daily, item.speciesId) <= 0}
@@ -1671,7 +1677,7 @@ export default function App() {
                           >
                             {adLoadingSpeciesId === item.speciesId ? "광고 불러오는 중…" : adStarsLeftToday <= 0 || AD_BOOST_DAILY_LIMIT - adBoostsUsedToday(daily, item.speciesId) <= 0 ? "오늘 광고 보상 완료" : !adSupported ? "광고는 토스 앱에서 볼 수 있어요" : !adReady ? "광고 준비 중…" : adRewardLabel(item.speciesId)}
                           </button>
-                        )}
+                        ))}
                       </div>
                     </article>
                   );
