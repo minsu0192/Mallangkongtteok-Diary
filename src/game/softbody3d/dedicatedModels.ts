@@ -350,6 +350,7 @@ interface FaceRig {
   group: THREE.Group;
   openEyes: THREE.Group | null;
   closedEyes: THREE.Group;
+  squeezeEyes: THREE.Group;
   mouth: THREE.Group;
 }
 
@@ -366,6 +367,7 @@ function buildFace(kind: DedicatedKind, geometries: THREE.BufferGeometry[], mate
   materials.push(darkM, blushM);
   const group = new THREE.Group();
   const closedEyes = new THREE.Group();
+  const squeezeEyes = new THREE.Group();
   const mouth = new THREE.Group();
   let openEyes: THREE.Group | null = null;
 
@@ -420,9 +422,23 @@ function buildFace(kind: DedicatedKind, geometries: THREE.BufferGeometry[], mate
   }
   for (const side of [-1, 1]) {
     closedEyes.add(closedEye(kind, faceY, side, darkM, geometries));
+    // >< 눈: 안쪽으로 꺾이는 두 획
+    const cxEye = side * (kind === "bunny" ? 0.45 : 0.53);
+    const outerX = cxEye + side * 0.17;
+    const innerX = cxEye - side * 0.1;
+    const zAt = (x: number) => -faceDrop(kind, faceY, x) + 0.018;
+    squeezeEyes.add(arcTube([
+      new THREE.Vector3(outerX, 0.1, zAt(outerX)),
+      new THREE.Vector3(innerX, 0.0, zAt(innerX)),
+      new THREE.Vector3(outerX, -0.1, zAt(outerX))
+    ], 0.027, darkM, geometries));
   }
-  closedEyes.visible = kind !== "cat";
+  // 야옹이 기본 눈은 ^^ (게슴츠레한 반쯤 감은 눈 금지 — 사용자 지정)
+  closedEyes.visible = true;
+  squeezeEyes.visible = false;
+  if (openEyes) openEyes.visible = false;
   group.add(closedEyes);
+  group.add(squeezeEyes);
 
   if (kind === "bear") {
     // 크고 둥근 크림 주둥이 + 벌린 D자 입 + 혀.
@@ -493,7 +509,7 @@ function buildFace(kind: DedicatedKind, geometries: THREE.BufferGeometry[], mate
     }
   }
   group.add(mouth);
-  return { group, openEyes, closedEyes, mouth };
+  return { group, openEyes, closedEyes, squeezeEyes, mouth };
 }
 
 /* ------------------------------------------------------------------ */
@@ -805,13 +821,26 @@ export function buildDedicatedModel(kind: DedicatedKind): DedicatedModel {
     innerG.center();
     innerG.translate(0, 0.16, 0);
     geometries.push(earG, innerG);
+    // 검은 반점은 귀 끝에만 (일러스트 정본 — 귀 전체가 검으면 안 된다)
+    const tipShape = new THREE.Shape();
+    tipShape.moveTo(-0.16, 0.3);
+    tipShape.bezierCurveTo(-0.12, 0.46, -0.04, 0.56, 0.02, 0.57);
+    tipShape.bezierCurveTo(0.1, 0.55, 0.17, 0.42, 0.2, 0.3);
+    tipShape.bezierCurveTo(0.08, 0.24, -0.06, 0.24, -0.16, 0.3);
+    const earTipG = new THREE.ExtrudeGeometry(tipShape, {
+      depth: 0.07, steps: 1, bevelEnabled: true,
+      bevelThickness: 0.09, bevelSize: 0.07, bevelSegments: 6, curveSegments: 20
+    });
+    earTipG.center();
+    earTipG.translate(0, 0.42, 0);
+    geometries.push(earTipG);
     for (const side of [-1, 1]) {
       const ear = new THREE.Group();
-      // 캐릭터 왼쪽 귀(side=+1, 정면에서는 오른쪽)가 검은 반점 귀다.
-      const outer = new THREE.Mesh(earG, side > 0 ? blackM : furM);
+      const outer = new THREE.Mesh(earG, furM);
       const inner = new THREE.Mesh(innerG, innerEarM);
       inner.position.set(0, 0.02, 0.11);
       ear.add(outer, inner);
+      if (side > 0) ear.add(new THREE.Mesh(earTipG, blackM));
       ear.rotation.z = -side * 0.18;
       addAnchor(ear, side * 0.72, 1.16, surfaceZ(kind, side * 0.72, 1.16) * 0.3, -0.3);
       ears.push({ object: ear, side });
@@ -882,12 +911,12 @@ export function buildDedicatedModel(kind: DedicatedKind): DedicatedModel {
   }
 
   const setExpression = (press: number, pull: number) => {
-    if (kind === "cat" && face.openEyes) {
-      const closed = press > 0.55;
-      face.openEyes.visible = !closed;
-      face.closedEyes.visible = closed;
-      const s = 1 + clamp(pull, 0, 1) * 0.12;
-      face.openEyes.scale.set(s, s, 1);
+    if (kind === "cat") {
+      // 기본 ^^, 꾹 누르거나 세게 당기면 ><
+      const squeezed = press > 0.4 || pull > 0.55;
+      if (face.openEyes) face.openEyes.visible = false;
+      face.closedEyes.visible = !squeezed;
+      face.squeezeEyes.visible = squeezed;
     } else {
       const s = 1 + clamp(press, 0, 1) * 0.12;
       face.closedEyes.scale.set(s, 1 + clamp(press, 0, 1) * 0.25, 1);
