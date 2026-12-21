@@ -520,7 +520,7 @@ export default function App() {
   // 단, 광고 시청 중이거나 해금 영상이 떠 있을 때 새로고침하면 보상·영상이
   // 끊기므로 끝날 때까지 미룬다.
   const midnightBusyRef = useRef(false);
-  midnightBusyRef.current = adLoadingSpeciesId !== null || adsBridge.isInFlight() || justUnlocked !== null || storySpeciesId !== null;
+  midnightBusyRef.current = adLoadingSpeciesId !== null || adsBridge.isInFlight() || justUnlocked !== null || storySpeciesId !== null || menuOpen || resetConfirmOpen || tutorialActive;
   useEffect(() => {
     const openedDate = todayKey();
     const timer = window.setInterval(() => {

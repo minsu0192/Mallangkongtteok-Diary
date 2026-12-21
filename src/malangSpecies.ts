@@ -180,9 +180,9 @@ const cottonCandy: MalangSpeciesDefinition = {
 const greenApple: MalangSpeciesDefinition = {
   // Reuse the former dog storage ID for the remaining ESTP slot.
   id: "greenApple", displayName: "군만두콩떡이", mbti: "ESTP", profile: MALANG_3D_PROFILE_PRESETS.standard,
-  geometryColors: { inner: "#ffe6b0", mid: "#efb96a", outer: "#d18a38" }, geometryShape: { xScale: 1.02, ySquash: 0.94, wobbleScale: 0, silhouette: "gyoza" },
+  geometryColors: { inner: "#fff0cd", mid: "#f7d493", outer: "#e9b96e" }, geometryShape: { xScale: 1.12, ySquash: 0.86, wobbleScale: 0, silhouette: "gyoza" },
   interaction: { pressLimit: 0.58, pullLimit: 1.08, throwMultiplier: 0.58, collisionRestitution: 0.5, movementDrag: 0.972, returnForce: 5.1 },
-  facePalette: { expression: "excited", surfacePattern: "gyoza", spotColor: "#a65f31", blushColor: "#ee9a7f", eyeColor: "#68402b", mouthColor: "#73462f", spots: [] },
+  facePalette: { expression: "excited", surfacePattern: "gyoza", faceOffsetY: -0.06, spotColor: "#c98d4e", blushColor: "#ee9a7f", eyeColor: "#68402b", mouthColor: "#73462f", spots: [] },
   speechLines: malangSpeech("군만두", "노릇노릇 바삭하게 구워졌만두!", {
     press: ["만두피가 포옥 눌렸만두!"], pull: ["쫄깃하게 쭈욱 늘어났만두!"], spin: ["팬 위에서 빙글만두!"],
     bounce: ["바삭하게 통통 튀었만두!"], idle: ["한쪽 면이 노릇노릇 익었만두!", "따끈할 때 같이 놀만두?"],
