@@ -143,7 +143,8 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
   const isCloud = speciesId === "cloud";
   const isSoap = speciesId === "soap";
   const isStar = speciesId === "star";
-  const displayScale = speciesId === "beachBall" ? 0.88 : isWaterMochi ? 0.94 : isCloud ? 0.94 : isSoap ? 0.82 : speciesId === "custard" ? 0.9 : speciesId === "chocolateIceCream" ? 0.88 : speciesId === "donut" ? 0.87 : speciesId === "rocket" ? 0.5 : speciesId === "fullMoon" ? 0.79 : speciesId === "star" ? 0.92 : 1;
+  // 전체 표시 크기를 조금 줄인다(실기기에서 화면을 너무 꽉 채운다는 지적).
+  const displayScale = 0.9 * (speciesId === "beachBall" ? 0.88 : isWaterMochi ? 0.94 : isCloud ? 0.94 : isSoap ? 0.82 : speciesId === "custard" ? 0.9 : speciesId === "chocolateIceCream" ? 0.88 : speciesId === "donut" ? 0.87 : speciesId === "rocket" ? 0.5 : speciesId === "fullMoon" ? 0.79 : speciesId === "star" ? 0.92 : 1);
   const proxySphereRadius = BLOB_RADIUS * 1.06 * Math.max(species.geometryShape.xScale, 1) * displayScale;
   const interaction = species.interaction;
   const arcadeLaunch = species.arcadeLaunch;
@@ -490,7 +491,8 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       const ring = new THREE.Mesh(ringG, ringM);
       const glass = new THREE.Mesh(glassG, glassM); glass.position.z = 0.012;
       rocketWindow.add(ring, glass);
-      rocketWindow.position.set(0, 0.58, 0.82);
+      rocketWindow.position.set(0, 0.58, 1.08);
+      rocketWindow.rotation.x = -0.22;
       mesh.add(rocketWindow);
       const flameG = new THREE.ConeGeometry(0.24, 0.62, 16);
       const flameM = new THREE.MeshBasicMaterial({ color: "#ff8b42", transparent: true, opacity: 0.92 });
@@ -699,51 +701,61 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     if (clockHammer) attachToSurface(clockHammer, new THREE.Vector3(0, 1.48, 0.1), 0, true);
     if (clockLeftFoot) attachToSurface(clockLeftFoot, new THREE.Vector3(-0.62, -1.32, 0.3), 0, true);
     if (clockRightFoot) attachToSurface(clockRightFoot, new THREE.Vector3(0.62, -1.32, 0.3), 0, true);
-    if (rocketEngine) attachToSurface(rocketEngine, new THREE.Vector3(0, -1.3, 0), 0.03);
-    if (rocketLeftFin) attachToSurface(rocketLeftFin, new THREE.Vector3(-1, -0.62, 0), 0.02);
-    if (rocketRightFin) attachToSurface(rocketRightFin, new THREE.Vector3(1, -0.62, 0), 0.02);
-    if (rocketFlame) attachToSurface(rocketFlame, new THREE.Vector3(0, -1.3, 0), 0.38);
-    if (rocketWindow) attachToSurface(rocketWindow, new THREE.Vector3(0, 0.58, 0.82), 0.09);
+    // 로켓 파츠도 정점 하나를 쫓으면 몸만 늘어나고 날개·창문 링이
+    // 따로 논다(시계 링과 같은 원인). 앵커 주변 몸 변위를 가중
+    // 평균하는 스키닝으로 붙인다. 앵커는 파츠의 원래 위치 그대로다.
+    if (rocketEngine) attachToSurface(rocketEngine, new THREE.Vector3(0, -1.36, 0), 0, true);
+    if (rocketLeftFin) attachToSurface(rocketLeftFin, new THREE.Vector3(-1.08, -0.62, 0.12), 0, true);
+    if (rocketRightFin) attachToSurface(rocketRightFin, new THREE.Vector3(1.08, -0.62, 0.12), 0, true);
+    if (rocketFlame) attachToSurface(rocketFlame, new THREE.Vector3(0, -1.72, 0.02), 0, true);
+    if (rocketWindow) attachToSurface(rocketWindow, new THREE.Vector3(0, 0.58, 1.08), 0, true);
     if (plushParts) {
       for (const part of plushParts.anchors) attachToSurface(part.object, part.anchor, part.lift);
     }
     // 몸 로컬 파츠(목도리·꼬리)도 정점 단위로 스키닝한다. 그룹 스케일만
     // 하면 당길 때 몸에서 떨어진다. 각 정점이 가까운 몸 정점 변위를 따른다.
     const bodyLocalSkins: Array<{ geometry: THREE.BufferGeometry; rest: Float32Array; skins: SkinWeights[]; invLinear: THREE.Matrix3 }> = [];
+    const bodyLocalSeenGeo = new Set<THREE.BufferGeometry>();
+    // 몸 로컬 파츠를 정점 단위로 스키닝한다. 그룹 스케일/강체 앵커만
+    // 하면 당길 때 몸에서 떨어진다. 각 정점이 가까운 몸 정점 변위를 따른다.
+    const registerBodyLocalSkin = (root: THREE.Object3D) => {
+      root.traverse((child) => {
+        const meshChild = child as THREE.Mesh;
+        if (!meshChild.isMesh || bodyLocalSeenGeo.has(meshChild.geometry)) return;
+        bodyLocalSeenGeo.add(meshChild.geometry);
+        const pos = meshChild.geometry.attributes.position;
+        const rest = Float32Array.from(pos.array as Float32Array);
+        // 자식→몸 변환: 부모 체인을 mesh(몸) 직전까지 합성한다.
+        // meshChild.matrix만 쓰면 중간 그룹의 변환이 빠진다.
+        const childToBody = new THREE.Matrix4();
+        const chain: THREE.Object3D[] = [];
+        for (let node: THREE.Object3D | null = meshChild; node && node !== mesh; node = node.parent) chain.push(node);
+        for (let i = chain.length - 1; i >= 0; i -= 1) {
+          chain[i].updateMatrix();
+          childToBody.multiply(chain[i].matrix);
+        }
+        // 변위(dx,dy,dz)는 몸 로컬 값이다. 자식 로컬 정점에 그대로 더하면
+        // 렌더링 때 자식의 회전/스케일이 변위에도 다시 적용돼, 인접한
+        // 밴드·꼬리(변환 없음)와 다르게 움직여 따로 논다(목도리 자락
+        // 회전, 꼬리 끝 스케일). 역 선형 변환으로 변위를 자식 로컬로
+        // 되돌린 뒤 더하면 렌더링 후 몸과 정확히 같은 변위를 받는다.
+        const invLinear = new THREE.Matrix3().setFromMatrix4(childToBody).invert();
+        const skins: SkinWeights[] = [];
+        const tmp = new THREE.Vector3();
+        for (let i = 0; i < pos.count; i += 1) {
+          tmp.set(rest[i * 3], rest[i * 3 + 1], rest[i * 3 + 2]).applyMatrix4(childToBody);
+          skins.push(skinWeightsFor(tmp, 10, 0.34));
+        }
+        bodyLocalSkins.push({ geometry: meshChild.geometry, rest, skins, invLinear });
+      });
+    };
     if (plushParts) {
-      const seenGeo = new Set<THREE.BufferGeometry>();
-      for (const local of plushParts.bodyLocal) {
-        local.traverse((child) => {
-          const meshChild = child as THREE.Mesh;
-          if (!meshChild.isMesh || seenGeo.has(meshChild.geometry)) return;
-          seenGeo.add(meshChild.geometry);
-          const pos = meshChild.geometry.attributes.position;
-          const rest = Float32Array.from(pos.array as Float32Array);
-          // 자식→몸 변환: 부모 체인을 mesh(몸) 직전까지 합성한다.
-          // meshChild.matrix만 쓰면 중간 그룹의 변환이 빠진다.
-          const childToBody = new THREE.Matrix4();
-          const chain: THREE.Object3D[] = [];
-          for (let node: THREE.Object3D | null = meshChild; node && node !== mesh; node = node.parent) chain.push(node);
-          for (let i = chain.length - 1; i >= 0; i -= 1) {
-            chain[i].updateMatrix();
-            childToBody.multiply(chain[i].matrix);
-          }
-          // 변위(dx,dy,dz)는 몸 로컬 값이다. 자식 로컬 정점에 그대로 더하면
-          // 렌더링 때 자식의 회전/스케일이 변위에도 다시 적용돼, 인접한
-          // 밴드·꼬리(변환 없음)와 다르게 움직여 따로 논다(목도리 자락
-          // 회전, 꼬리 끝 스케일). 역 선형 변환으로 변위를 자식 로컬로
-          // 되돌린 뒤 더하면 렌더링 후 몸과 정확히 같은 변위를 받는다.
-          const invLinear = new THREE.Matrix3().setFromMatrix4(childToBody).invert();
-          const skins: SkinWeights[] = [];
-          const tmp = new THREE.Vector3();
-          for (let i = 0; i < pos.count; i += 1) {
-            tmp.set(rest[i * 3], rest[i * 3 + 1], rest[i * 3 + 2]).applyMatrix4(childToBody);
-            skins.push(skinWeightsFor(tmp, 10, 0.34));
-          }
-          bodyLocalSkins.push({ geometry: meshChild.geometry, rest, skins, invLinear });
-        });
-      }
+      for (const local of plushParts.bodyLocal) registerBodyLocalSkin(local);
     }
+    // 시계 테두리 링: 강체 토러스를 그냥 얹으면 몸이 대각선으로
+    // 늘어날 때 링만 동그랗게 남아 끝이 몸에서 떨어져 보인다(실기기
+    // 지적). 링 정점마다 몸 변위를 스키닝해 몸과 하나로 늘어난다.
+    if (clockDial) registerBodyLocalSkin(clockDial);
     if (species.accessory === "leaf") {
       // Rebuild the peach topper from dedicated beveled shapes instead of a
       // stretched sphere, matching the reference icon silhouette.
@@ -847,7 +859,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       rightLeaf.rotation.set(0.15, 0.1, -1.05);
       rightLeaf.scale.set(0.72, 0.98, 1);
       sproutAnchor.add(rightLeaf);
-      attachToSurface(sproutAnchor, new THREE.Vector3(0, 1.02, 0.3), 0.02);
+      attachToSurface(sproutAnchor, new THREE.Vector3(0, 1.02, 0.3), 0.02, true);
     }
     if (species.accessory === "stick") {
       const stickGeometry = new THREE.CapsuleGeometry(0.17, 0.46, 6, 14);
@@ -863,7 +875,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       saltBread: { color: "#dcecae", arms: true, footY: -1.2, armX: 1.3, armY: -0.38 },
       custard: { color: "#eebd7d", arms: true, footY: -1.34, armX: 1.14, armY: -0.55, footX: 0.46 },
       // 군만두 정본에는 팔이 없고 작은 발만 있다.
-      greenApple: { color: "#eebd7d", arms: false, footY: -1.3, footX: 0.48 },
+      greenApple: { color: "#f3cd8d", arms: false, footY: -1.02, footX: 0.44, footShape: [0.19, 0.11], footZ: 0.25 },
       // 꿀호떡 정본: 팔은 옆으로 짧게 튀어나온 작은 돌기(가로로
       // 넓고 세로로 짧다), 발은 몸 아래에 살짝만 보이는 작은 돌기.
       cottonCandy: { color: "#f0b96e", arms: true, footY: -1.16, armX: 1.24, armY: -0.3, footX: 0.46, armShape: [0.27, 0.19], footShape: [0.21, 0.12], footZ: 0.2 },
@@ -975,7 +987,7 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       custardMouthCap.visible = false;
       custardCream.add(custardVomitMouth, custardSpray, custardMouthCap);
       custardMouthAnchor.add(custardCream);
-      attachToSurface(custardMouthAnchor, new THREE.Vector3(0, -0.26, 1.12), 0.04);
+      attachToSurface(custardMouthAnchor, new THREE.Vector3(0, -0.26, 1.12), 0.04, true);
       // 일러스트 정본: 머리 위 흰 크림 돌롭 + 민트 잎. 몸에 묻어 붙인다.
       const dollopM = new THREE.MeshPhysicalMaterial({ color: "#fffdf6", roughness: 0.32, clearcoat: 0.4, clearcoatRoughness: 0.28, emissive: "#fff6e0", emissiveIntensity: 0.22 });
       const mintM = new THREE.MeshPhysicalMaterial({ color: "#7cc98a", roughness: 0.45, clearcoat: 0.3 });

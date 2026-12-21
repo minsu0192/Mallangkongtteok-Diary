@@ -426,15 +426,19 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
     // 메론빵 격자 껍질은 머리 위 모자 영역에만 있다(일러스트 정본).
     // 몸 전체에 격자를 깔면 메론 과일/수박처럼 보인다. 모자 경계는
     // 이마에서 높고 옆으로 갈수록 내려오는 아치형이다.
-    const melonCapBoundary = 0.38 - Math.abs(normalizedX) * 0.34 + Math.sin(normalizedX * 11) * 0.028;
+    const melonCapBoundary = 0.38 - Math.abs(normalizedX) * 0.34 + Math.sin(normalizedX * 11) * 0.015;
     const melonCapMask = shape?.surfacePattern === "melonBread"
       ? THREE.MathUtils.smoothstep(normalizedY, melonCapBoundary - 0.07, melonCapBoundary + 0.07)
       : 0;
     const melonCapEdge = shape?.surfacePattern === "melonBread"
-      ? Math.exp(-Math.pow((normalizedY - melonCapBoundary) / 0.045, 2)) * (0.055 + 0.02 * Math.sin(normalizedX * 17))
+      ? Math.exp(-Math.pow((normalizedY - melonCapBoundary) / 0.045, 2)) * 0.032
       : 0;
+    // 옆 실루엣 끝(|x|→1)까지 요철을 그대로 적용하면 크러스트 경계
+    // 양옆이 울퉁불퉁하게 튀어나온다(실기기 지적). 옆으로 갈수록
+    // 요철을 줄여 실루엣은 깔끔하게, 앞·위쪽 크러스트는 그대로 둔다.
+    const melonSideFade = 1 - THREE.MathUtils.smoothstep(Math.abs(normalizedX), 0.66, 0.97) * 0.92;
     const cookieRelief = shape?.surfacePattern === "melonBread"
-      ? 1 + melonCapMask * (0.028 + cookieCell * 0.085) + melonCapEdge
+      ? 1 + (melonCapMask * (0.028 + cookieCell * 0.085) + melonCapEdge) * melonSideFade
       : 1;
     const chouxCrackField = Math.min(
       Math.abs(Math.sin(theta * 13 + phi * 10)),
@@ -503,24 +507,26 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
       newY = normalizedY * radius * ySquash * 1.08;
       newZ = (z / radius) * radius * 0.8 * spunRidge;
     } else if (silhouette === "gyoza") {
-      // 군만두 정본은 산 모양이 아니라 둥글고 통통한 반달 만두다.
-      // 주름 잡힌 봉합선이 위쪽과 양옆을 따라 아치로 이어지고,
-      // 아래쪽은 매끈하게 둥글다. 윤곽 자체에 주름 물결을 넣는다.
+      // 군만두 정본 재모델링: 연한 크림빛 반달 만두. 가로가 세로보다
+      // 넓고(≈1.2:1), 주름은 위쪽 아치에만 물결로 있고 양옆·아래는
+      // 매끈하며, 바닥은 평평하게 앉는다. 주름 띠가 옆까지 이어지면
+      // 파이 테두리처럼 보인다(실기기 지적).
       const planarRadius = Math.hypot(normalizedX, normalizedY);
       const angle = Math.atan2(normalizedY, normalizedX);
-      const seamWeight = THREE.MathUtils.smoothstep(Math.sin(angle), -0.45, 0.05);
-      const scallop = 1 + Math.sin(angle * 19) * 0.024 * seamWeight;
-      const bottomRound = 1 - Math.max(0, -Math.sin(angle)) * 0.04;
-      const outline = 0.99 * scallop * bottomRound;
+      const topWeight = THREE.MathUtils.smoothstep(Math.sin(angle), 0.18, 0.72);
+      const scallop = 1 + Math.sin(angle * 18) * 0.02 * topWeight;
+      const outline = 0.99 * scallop;
       newX = Math.cos(angle) * planarRadius * outline * radius * xScale;
       newY = Math.sin(angle) * planarRadius * outline * radius * ySquash;
-      // 앞면 봉합 띠(가장자리 근처 위쪽 아치)에 주름 요철을 새긴다.
-      const seamBand = THREE.MathUtils.smoothstep(planarRadius, 0.68, 0.86)
-        * (1 - THREE.MathUtils.smoothstep(planarRadius, 0.94, 1.02))
-        * seamWeight;
-      const pleatRelief = (Math.sin(angle * 19) * 0.5 + 0.5) * seamBand * 0.085;
-      const bellyBulge = Math.exp(-Math.pow(planarRadius / 0.72, 4)) * 0.14;
-      newZ = (z / radius) * radius * 0.86
+      const flatY = -0.66 * radius;
+      if (newY < flatY) newY = flatY + (newY - flatY) * 0.42;
+      // 앞면 위쪽 봉합 띠에만 주름 요철을 새긴다.
+      const seamBand = THREE.MathUtils.smoothstep(planarRadius, 0.74, 0.88)
+        * (1 - THREE.MathUtils.smoothstep(planarRadius, 0.95, 1.02))
+        * topWeight;
+      const pleatRelief = (Math.sin(angle * 18) * 0.5 + 0.5) * seamBand * 0.05;
+      const bellyBulge = Math.exp(-Math.pow(planarRadius / 0.72, 4)) * 0.12;
+      newZ = (z / radius) * radius * 0.82
         + Math.sign(z) * radius * (pleatRelief + bellyBulge * Math.abs(z / radius));
     } else if (silhouette === "dog") {
       const earSide = Math.sign(normalizedX || 1);
@@ -671,8 +677,11 @@ export function buildMalangGeometry(radius: number, detail = 3, colors?: MalangG
     }
     if (silhouette === "gyoza") {
       // 아래쪽 팬에 닿은 면은 노릇하고, 봉합 띠는 옅은 크림색이다.
-      const panToast = THREE.MathUtils.smoothstep(-normalizedY, 0.35, 0.95);
-      baseColor.lerp(new THREE.Color("#c97e33"), panToast * 0.55);
+      // 얼굴 텍스처가 정본 색을 갖고 있어 정점 색까지 곱하면 갈색으로
+      // 어두워진다. 정점 색은 거의 흰색으로 밝힌다.
+      baseColor.lerp(new THREE.Color("#fffaf0"), 0.7);
+      const panToast = THREE.MathUtils.smoothstep(-normalizedY, 0.55, 0.98);
+      baseColor.lerp(new THREE.Color("#dda050"), panToast * 0.3);
     }
     if (silhouette === "peach") {
       const cheekPink = Math.exp(-Math.pow((Math.abs(normalizedX) - 0.45) / 0.42, 2))

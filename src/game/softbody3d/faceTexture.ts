@@ -350,31 +350,31 @@ export class MalangFaceTexture {
       ctx.arc(cx, cy, rx * 1.02, 0, Math.PI * 2);
       ctx.clip();
       const wrapper = ctx.createLinearGradient(0, cy - rx, 0, cy + rx);
-      wrapper.addColorStop(0, "#ffe3ae");
-      wrapper.addColorStop(0.55, "#f4c57c");
-      wrapper.addColorStop(0.85, "#e8a855");
-      wrapper.addColorStop(1, "#d98e3e");
+      wrapper.addColorStop(0, "#ffedc4");
+      wrapper.addColorStop(0.55, "#f9dc9f");
+      wrapper.addColorStop(0.85, "#f6d194");
+      wrapper.addColorStop(1, "#f0c078");
       ctx.fillStyle = wrapper;
       ctx.fillRect(0, 0, size, size);
       // 봉합 띠: 위쪽 아치 안쪽을 옅게 칠하고 주름선을 그린다.
       ctx.fillStyle = "rgba(255, 232, 190, 0.8)";
       ctx.beginPath();
-      ctx.arc(cx, cy, rx * 0.99, Math.PI * 0.98, Math.PI * 2.02);
-      ctx.arc(cx, cy, rx * 0.8, Math.PI * 2.02, Math.PI * 0.98, true);
+      ctx.arc(cx, cy, rx * 0.99, Math.PI * 1.18, Math.PI * 1.82);
+      ctx.arc(cx, cy, rx * 0.86, Math.PI * 1.82, Math.PI * 1.18, true);
       ctx.closePath();
       ctx.fill();
       ctx.strokeStyle = "rgba(176, 112, 52, 0.55)";
       ctx.lineWidth = rx * 0.016;
       ctx.lineCap = "round";
       ctx.beginPath();
-      ctx.arc(cx, cy, rx * 0.8, Math.PI * 1.02, Math.PI * 1.98);
+      ctx.arc(cx, cy, rx * 0.86, Math.PI * 1.22, Math.PI * 1.78);
       ctx.stroke();
       // 주름: 봉합선을 따라 작은 접힌 자국
-      const pleats = 19;
+      const pleats = 13;
       for (let i = 0; i < pleats; i += 1) {
-        const a = Math.PI * (1.04 + (i / (pleats - 1)) * 0.92);
-        const inner = rx * 0.82;
-        const outer = rx * 0.97;
+        const a = Math.PI * (1.22 + (i / (pleats - 1)) * 0.56);
+        const inner = rx * 0.875;
+        const outer = rx * 0.975;
         ctx.strokeStyle = "rgba(166, 95, 49, 0.42)";
         ctx.lineWidth = rx * 0.02;
         ctx.beginPath();
