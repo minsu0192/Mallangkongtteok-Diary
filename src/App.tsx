@@ -1125,7 +1125,7 @@ export default function App() {
         <div className="update-notice-backdrop" role="dialog" aria-modal="true" aria-label="콩떡이 이용 안내">
           <section className="update-notice">
             <span className="update-notice-kicker">처음 오셨나요?</span>
-            <strong>콩떡이 바꾸기와 놀기</strong>
+            <strong>내 MBTI 콩떡이, 직접 만져보세요</strong>
             <div className="first-guide-section">
               <b>콩떡이 바꾸기</b>
               <ol>
@@ -1144,7 +1144,7 @@ export default function App() {
               </div>
             </div>
             <div className="update-notice-actions">
-              <button type="button" onClick={() => { playSoftTap(); closeUpdateNotice(); }}>알겠어요</button>
+              <button type="button" onClick={() => { playSoftTap(); closeUpdateNotice(); }}>만져보기</button>
             </div>
           </section>
         </div>
@@ -1184,7 +1184,7 @@ export default function App() {
             <div className="unlock-announcement-actions">
               {storyEnded && (
                 <>
-                  <button type="button" onClick={() => { playSoftTap(); dismissUnlockAnnouncement(); }}>알겠어요</button>
+                  <button type="button" onClick={() => { playSoftTap(); dismissUnlockAnnouncement(); }}>만져보기</button>
                   <button
                     type="button"
                     onClick={() => {
