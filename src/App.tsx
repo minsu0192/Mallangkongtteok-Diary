@@ -104,7 +104,7 @@ const shopItems: ShopItem[] = [
   { mbti: "ESFJ", trait: "야옹", name: "야옹이콩떡이", description: "다정한 ESFJ, 야옹이랑 놀아주세요.", speciesId: "donut" },
   { mbti: "ENFJ", trait: "거품", name: "비누콩떡이", description: "응원하는 ENFJ, 꾹 모으면 거품이 나와요.", speciesId: "soap" },
   { mbti: "ENTJ", trait: "로켓", name: "로켓콩떡이", description: "추진력 강한 ENTJ, 충전하면 발사돼요.", speciesId: "rocket" },
-  { mbti: "ISFP", trait: "토끼", name: "달토끼콩떡이", description: "자유로운 ISFP, 움직이면 토끼가 나와요.", speciesId: "fullMoon" },
+  { mbti: "ISFP", trait: "토끼", name: "달토끼 다리 콩떡이", description: "자유로운 ISFP, 움직이면 반짝이는 초승달이 튀어나와요.", speciesId: "fullMoon" },
   { mbti: "ISTP", trait: "출렁", name: "물방울콩떡이", description: "실용적인 ISTP, 손끝을 따라 출렁여요.", speciesId: "waterMochi" },
   { mbti: "ESTP", trait: "회전", name: "군만두콩떡이", description: "행동파 ESTP, 던지고 돌릴수록 빨라져요.", speciesId: "greenApple" },
   { mbti: "ISTJ", trait: "크림", name: "슈크림콩떡이", description: "꼼꼼한 ISTJ, 꾹 누르면 크림이 나와요.", speciesId: "custard" },
@@ -200,6 +200,8 @@ export default function App() {
   // 해금 스토리 영상: 릴스처럼 찾아오는 영상 + 스킵, 도감에서 다시보기 가능
   const [storySpeciesId, setStorySpeciesId] = useState<MalangSpeciesId | null>(null);
   const [storyEnded, setStoryEnded] = useState(false);
+  // 광고 제한 중 대체 보상: 스토리 영상을 끝까지 보면 광고와 같은 보상.
+  const [storyReward, setStoryReward] = useState<{ speciesId: MalangSpeciesId; granted: boolean; grants: number; unlocked: boolean; failed?: boolean; denied?: boolean } | null>(null);
   const [adLoadingSpeciesId, setAdLoadingSpeciesId] = useState<MalangSpeciesId | null>(null);
   // 앱인토스 정책: 광고 제한(1005) 상태에서는 광고 버튼을 숨긴다.
   const [adRestricted, setAdRestricted] = useState(() => adsBridge.isRestricted());
@@ -629,6 +631,10 @@ export default function App() {
     (progressMap[speciesId] ?? 0) + AD_BOOST_PERCENT >= 100
       ? `광고 보고 달성도 +${AD_BOOST_PERCENT}%로 해금 · 별사탕 ${STAR_PER_AD_PREVIEW + STAR_PER_UNLOCK}개 (체험 없음)`
       : `광고 보고 5분 체험 + 달성도 +${AD_BOOST_PERCENT}% · 별사탕 ${STAR_PER_AD_PREVIEW}개`;
+  const storyRewardLabel = (speciesId: MalangSpeciesId) =>
+    (progressMap[speciesId] ?? 0) + AD_BOOST_PERCENT >= 100
+      ? `스토리 보고 달성도 +${AD_BOOST_PERCENT}%로 해금 · 별사탕 ${STAR_PER_AD_PREVIEW + STAR_PER_UNLOCK}개`
+      : `스토리 보고 5분 체험 + 달성도 +${AD_BOOST_PERCENT}% · 별사탕 ${STAR_PER_AD_PREVIEW}개`;
   const handleAdReward = (speciesId: MalangSpeciesId) => {
     if (adLoadingSpeciesId) return;
     // 전체 캡을 다 썼으면 광고를 보여주기 전에 막는다(보고 나서 거절 금지).
@@ -790,12 +796,63 @@ export default function App() {
 
   const openStory = (speciesId: MalangSpeciesId) => {
     playSoftTap();
+    setStoryReward(null);
     setStoryEnded(false);
     setStorySpeciesId(speciesId);
   };
 
+  // 광고 제한(1005) 중에는 광고 대신 스토리 시청으로 같은 보상을 준다.
+  // 끝까지 봐야 지급되고, 두 번 보면 달성도 100%로 해금된다.
+  const openStoryReward = (speciesId: MalangSpeciesId) => {
+    // 종별 한도와 전체 한도를 모두 시청 전에 막는다(보고 나서 거절 금지).
+    if (adStarsLeftToday <= 0) { setAdNotice("오늘 스토리 보상을 다 받았어요. 내일 다시 만나요."); return; }
+    if (AD_BOOST_DAILY_LIMIT - adBoostsUsedToday(daily, speciesId) <= 0) { setAdNotice("오늘은 이 콩떡이 스토리 보상을 다 받았어요. 미션과 놀이로도 해금할 수 있어요."); return; }
+    if (rental && rental.speciesId !== speciesId) { setAdNotice("지금 체험 중인 친구의 남은 시간을 먼저 즐겨 주세요."); return; }
+    playSoftTap();
+    setAdNotice(null);
+    setStoryReward({ speciesId, granted: false, grants: 0, unlocked: false });
+    setStoryEnded(false);
+    setStorySpeciesId(speciesId);
+  };
+
+  const handleStoryEnded = () => {
+    setStoryEnded(true);
+    if (!storyReward || storyReward.granted || storyReward.speciesId !== storySpeciesId) return;
+    const granted = grantAdReward(storyReward.speciesId, "story");
+    if (!granted) { setStoryReward({ ...storyReward, denied: true }); return; }
+    celebrate("boost");
+    setStoryReward({ speciesId: storyReward.speciesId, granted: true, grants: storyReward.grants + 1, unlocked: granted.unlocked });
+    if (granted.unlocked) {
+      // 해금 안내 모달이 이어서 뜨도록 스토리 모달은 닫는다.
+      setStorySpeciesId(null);
+      setStoryEnded(false);
+      setActiveSpeciesId(storyReward.speciesId);
+      setMenuOpen(false);
+    }
+  };
+
+  // 영상 로드 실패는 시청 완료가 아니다. 보상을 지급하지 않고 안내만 한다.
+  const handleStoryFailed = () => {
+    setStoryEnded(true);
+    setStoryReward((prev) => (prev && !prev.granted ? { ...prev, failed: true } : prev));
+  };
+
+  // 다시 보기로 두 번째 시청을 시작하면 이번 시청의 지급 상태를 풀어
+  // 끝까지 봤을 때 두 번째 보상(해금)이 지급되게 한다.
+  const handleStoryReplay = () => {
+    setStoryEnded(false);
+    setStoryReward((prev) => (prev?.granted && !prev.unlocked ? { ...prev, granted: false, failed: false, denied: false } : prev));
+  };
+
   const closeStory = () => {
     playSoftTap();
+    // 체험이 시작됐으면 그 친구로 바로 전환해 메뉴 안에서 시간이 녹지 않게 한다.
+    if (storyReward && storyReward.grants > 0 && !storyReward.unlocked) {
+      setActiveSpeciesId(storyReward.speciesId);
+      setMenuOpen(false);
+      setMainToast(`체험 시작! 달성도 +${AD_BOOST_PERCENT}%와 별사탕 1개, 5분 동안 미리 만져볼 수 있어요. 한 번 더 보면 해금돼요.`);
+    }
+    setStoryReward(null);
     setStorySpeciesId(null);
     setStoryEnded(false);
   };
@@ -1207,16 +1264,34 @@ export default function App() {
         <div className="unlock-announcement-backdrop" role="dialog" aria-modal="true" aria-label="콩떡이 이야기 다시보기">
           <section className="unlock-announcement story-modal">
             <button type="button" className="story-skip" onClick={closeStory} aria-label="영상 닫기">✕ 닫기</button>
-            <UnlockVideo speciesId={storySpeciesId} onEnded={() => setStoryEnded(true)} onReplay={() => setStoryEnded(false)} />
-            <span className="story-kicker">이야기 다시보기</span>
+            <UnlockVideo
+              speciesId={storySpeciesId}
+              onEnded={handleStoryEnded}
+              onFailed={handleStoryFailed}
+              onReplay={handleStoryReplay}
+              hideReplay={!!storyReward?.granted && !storyReward.unlocked && (adStarsLeftToday <= 0 || AD_BOOST_DAILY_LIMIT - adBoostsUsedToday(daily, storyReward.speciesId) <= 0)}
+            />
+            <span className="story-kicker">{storyReward ? "광고 대신 스토리 보고 달성도 올리기" : "이야기 다시보기"}</span>
             <strong>{MALANG_SPECIES[storySpeciesId].displayName} · {SPECIES_STORIES[storySpeciesId].title}</strong>
             <span className="story-role">{SPECIES_STORIES[storySpeciesId].role} · 매칭 배경 {backgroundOptions.find((option) => option.id === RECOMMENDED_BACKGROUND[storySpeciesId])?.name}</span>
+            {storyReward?.failed && !storyReward.granted && (
+              <p className="ad-restricted-note">영상을 불러오지 못해 보상이 지급되지 않았어요. 닫고 다시 시도해 주세요.</p>
+            )}
+            {storyReward?.denied && !storyReward.granted && (
+              <p className="ad-restricted-note">오늘 받을 수 있는 보상을 다 받았어요. 내일 다시 만나요.</p>
+            )}
+            {storyReward && !storyReward.granted && !storyReward.failed && !storyReward.denied && (
+              <p className="ad-restricted-note">{storyReward.grants > 0 ? "한 번 더 끝까지 보면 해금돼요." : `끝까지 보면 달성도 +${AD_BOOST_PERCENT}%와 별사탕 1개를 받아요. 두 번 보면 해금돼요.`}</p>
+            )}
+            {storyReward?.granted && !storyReward.unlocked && (
+              <p className="ad-restricted-note">달성도 +{AD_BOOST_PERCENT}% 받았어요! {adStarsLeftToday > 0 && AD_BOOST_DAILY_LIMIT - adBoostsUsedToday(daily, storyReward.speciesId) > 0 ? "영상 다시 보기로 한 번 더 보면 해금돼요." : "오늘은 여기까지예요. 내일 한 번 더 보면 해금돼요."}</p>
+            )}
             {storyEnded && (
               <blockquote className="story-quote">“{SPECIES_STORIES[storySpeciesId].quote}”</blockquote>
             )}
             <div className="unlock-announcement-actions">
               {storyEnded && (
-                <button type="button" onClick={closeStory}>닫기</button>
+                <button type="button" onClick={closeStory}>{storyReward && storyReward.grants > 0 && !storyReward.unlocked ? "체험하러 가기" : "닫기"}</button>
               )}
             </div>
           </section>
@@ -1520,7 +1595,7 @@ export default function App() {
                   <div className="star-way">
                     <span className="star-way-icon" aria-hidden="true" />
                     <strong>광고 미리보기 +{STAR_PER_AD_PREVIEW}개씩</strong>
-                    <span>{adRestricted ? "광고 제한 중이라 오늘은 받을 수 없어요" : `오늘 ${adPossibleToday}번 남음`}</span>
+                    <span>{adRestricted ? "광고 제한 중이라 스토리 시청으로 받아요" : `오늘 ${adPossibleToday}번 남음`}</span>
                   </div>
                   <div className="star-way">
                     <span className="star-way-icon" aria-hidden="true" />
@@ -1606,7 +1681,12 @@ export default function App() {
                           {focusSpecies === speciesId ? "집중 중" : "이 콩떡이에 집중"}
                         </button>
                         {adRestricted ? (
-                          <p className="ad-restricted-note">광고는 잠시 쉬는 중이에요. 콩떡이를 만지거나 오늘 미션으로 달성도를 올려 보세요.</p>
+                          <>
+                            <p className="ad-restricted-note">광고는 잠시 쉬는 중이에요. 대신 스토리를 끝까지 보면 같은 보상을 받아요.</p>
+                            <button type="button" disabled={boostsLeft <= 0 || adStarsLeftToday <= 0} onPointerDown={() => void preloadUnlockVideo(speciesId)} onClick={() => openStoryReward(speciesId)}>
+                              {boostsLeft <= 0 || adStarsLeftToday <= 0 ? "오늘 스토리 보상 완료" : storyRewardLabel(speciesId)}
+                            </button>
+                          </>
                         ) : (
                           <button type="button" disabled={adLoadingSpeciesId !== null || boostsLeft <= 0 || adStarsLeftToday <= 0} onClick={() => handleAdReward(speciesId)}>
                             {adLoadingSpeciesId === speciesId ? "광고 불러오는 중…" : boostsLeft <= 0 || adStarsLeftToday <= 0 ? "오늘 광고 보상 완료" : !adSupported ? "광고는 토스 앱에서 볼 수 있어요" : !adReady ? "광고 준비 중…" : adRewardLabel(speciesId)}
@@ -1668,7 +1748,12 @@ export default function App() {
                           <button type="button" onPointerDown={() => void preloadUnlockVideo(item.speciesId!)} onClick={() => openStory(item.speciesId!)}>스토리 다시보기</button>
                         )}
                         {status === "locked" && item.speciesId && (adRestricted ? (
-                          <p className="ad-restricted-note">광고는 잠시 쉬는 중이에요. 콩떡이를 만지거나 오늘 미션으로 달성도를 올려 보세요.</p>
+                          <>
+                            <p className="ad-restricted-note">광고는 잠시 쉬는 중이에요. 대신 스토리를 끝까지 보면 같은 보상을 받아요.</p>
+                            <button type="button" disabled={adStarsLeftToday <= 0 || AD_BOOST_DAILY_LIMIT - adBoostsUsedToday(daily, item.speciesId) <= 0} onPointerDown={() => void preloadUnlockVideo(item.speciesId!)} onClick={() => openStoryReward(item.speciesId!)}>
+                              {adStarsLeftToday <= 0 || AD_BOOST_DAILY_LIMIT - adBoostsUsedToday(daily, item.speciesId) <= 0 ? "오늘 스토리 보상 완료" : storyRewardLabel(item.speciesId)}
+                            </button>
+                          </>
                         ) : (
                           <button
                             type="button"

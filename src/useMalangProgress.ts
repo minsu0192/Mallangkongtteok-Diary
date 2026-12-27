@@ -356,7 +356,9 @@ export function useMalangProgress() {
 
   // 광고 보상은 시청 완료(earned) 후에만 호출한다. 1회 = 5분 체험 + 달성도 +50%.
   // 해금되는 회차(두 번째 등)에는 체험 없이 해금만 된다. 하루 한도 초과 시 null.
-  const grantAdReward = useCallback((speciesId: MalangSpeciesId): { unlocked: boolean; trialStarted: boolean } | null => {
+  // 광고 제한(1005) 중에는 스토리 영상을 끝까지 보는 것으로 같은 보상을 준다
+  // (source="story"). 카운터를 광고와 공유해 하루 총량이 늘지 않는다.
+  const grantAdReward = useCallback((speciesId: MalangSpeciesId, source: "ad" | "story" = "ad"): { unlocked: boolean; trialStarted: boolean } | null => {
     // 히든 별말랑이는 광고 체험·부스트로 얻을 수 없다.
     if (speciesId === HIDDEN_SPECIES_ID || stateRef.current.ownedSpecies.includes(speciesId)) return null;
     const currentDaily = currentDailyState();
@@ -379,8 +381,8 @@ export function useMalangProgress() {
       starRef.current.totalCandies >= STAR_HIDDEN_GOAL
         ? undefined
         : willUnlock
-          ? `해금 별 ${STAR_PER_UNLOCK}개와 광고 별 ${STAR_PER_AD_PREVIEW}개를 병에 넣었어요.`
-          : `광고 미리보기로 별사탕 ${STAR_PER_AD_PREVIEW}개를 병에 넣었어요.`
+          ? `해금 별 ${STAR_PER_UNLOCK}개와 ${source === "story" ? "스토리" : "광고"} 별 ${STAR_PER_AD_PREVIEW}개를 병에 넣었어요.`
+          : `${source === "story" ? "스토리 시청" : "광고 미리보기"}로 별사탕 ${STAR_PER_AD_PREVIEW}개를 병에 넣었어요.`
     );
     if (willUnlock) {
       // 해금됐으니 체험 타이머는 필요 없다. 같은 종 체험 중이었으면 정리한다.

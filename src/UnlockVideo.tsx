@@ -21,10 +21,17 @@ export default function UnlockVideo({
   speciesId,
   onEnded,
   onReplay,
+  onFailed,
+  hideReplay = false,
 }: {
   speciesId: MalangSpeciesId;
   onEnded: () => void;
   onReplay?: () => void;
+  // 영상 로드 실패 시 종료(onEnded)와 구분한다. 보상 시청에서는 실패로
+  // 보상이 지급되면 안 되므로 호출자가 따로 처리할 수 있게 한다.
+  onFailed?: () => void;
+  // 다시 봐도 보상을 받을 수 없을 때(한도 소진) 헛시청을 막는다.
+  hideReplay?: boolean;
 }) {
   const [src, setSrc] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
@@ -107,7 +114,7 @@ export default function UnlockVideo({
     return (
       <div className="unlock-video-fallback">
         <span>영상을 불러오지 못했어요.</span>
-        <button type="button" onClick={onEnded}>이야기 마치기</button>
+        <button type="button" onClick={() => (onFailed ?? onEnded)()}>이야기 마치기</button>
       </div>
     );
   }
@@ -140,6 +147,7 @@ export default function UnlockVideo({
             setMutedFallback(false);
             return;
           }
+          if (ended && hideReplay) return;
           if (v.paused) {
             userPausedRef.current = false;
             v.muted = !getSoundEnabled();
@@ -152,7 +160,7 @@ export default function UnlockVideo({
         }}
         aria-label="해금 스토리 영상"
       />
-      {ended ? (
+      {ended ? (hideReplay ? null : (
         <button
           type="button"
           className="unlock-video-play"
@@ -169,7 +177,7 @@ export default function UnlockVideo({
         >
           영상 다시 보기
         </button>
-      ) : paused ? (
+      )) : paused ? (
         <button
           type="button"
           className="unlock-video-play"
