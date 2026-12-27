@@ -279,7 +279,7 @@ export function loadDailyState(now = new Date()): DailyState {
   if (stored && stored.date === today && dailyBackup && dailyBackup.date === today) {
     stored = { ...dailyBackup, ...stored,
       playMs: Math.max(stored.playMs ?? 0, dailyBackup.playMs ?? 0),
-      claimedMissionIds: [...new Set([...(dailyBackup.claimedMissionIds ?? []), ...(stored.claimedMissionIds ?? [])])],
+      claimedMissionIds: [...new Set([...(Array.isArray(dailyBackup.claimedMissionIds) ? dailyBackup.claimedMissionIds : []), ...(Array.isArray(stored.claimedMissionIds) ? stored.claimedMissionIds : [])])],
       adBoosts: Object.fromEntries([...new Set([...Object.keys(dailyBackup.adBoosts ?? {}), ...Object.keys(stored.adBoosts ?? {})])].map((id) => [id, Math.max(dailyBackup.adBoosts?.[id as MalangSpeciesId] ?? 0, stored!.adBoosts?.[id as MalangSpeciesId] ?? 0)])),
       adTrials: Math.max(stored.adTrials ?? 0, dailyBackup.adTrials ?? 0),
       starPlayClaimed: Math.max(stored.starPlayClaimed ?? 0, dailyBackup.starPlayClaimed ?? 0) };

@@ -476,6 +476,7 @@ export default function App() {
   const starTotal = starCandy.totalCandies;
   const starRemaining = Math.max(0, STAR_HIDDEN_GOAL - starTotal);
   const starOwned = ownedSpecies.includes(HIDDEN_SPECIES_ID);
+  const ownedForLucky = ownedSpecies.filter((id) => id !== HIDDEN_SPECIES_ID);
   const remainingFriends = getUnlockQueue(ownedSpecies).length;
   const missionsDoneToday = DAILY_MISSIONS.filter((m) => daily.claimedMissionIds.includes(m.id)).length;
   const playStarsToday = Math.min(STAR_PLAY_MISSION_DAILY_MAX, daily.starPlayClaimed ?? 0);
@@ -1491,7 +1492,7 @@ export default function App() {
                   <span>말랑말랑콩떡이 · 버전 0.2.0</span>
                   <span>© 2026 말랑말랑콩떡이. All rights reserved.</span>
                   <span>문의: minsu0192@naver.com</span>
-                  <span className="sns-note">인스타그램에서 @malangkongtteok 검색해 보세요</span>
+                  <span className="sns-note">인스타그램에서 @ddoksoon_dari 검색해 보세요</span>
                   <span className="sns-note">유튜브에서 말랑말랑콩떡이 검색해 보세요</span>
                 </div>
               </div>
@@ -1654,7 +1655,7 @@ export default function App() {
                   {starCandy.stampBoardsCompleted > 0 ? ` · 도장판 ${starCandy.stampBoardsCompleted}판 완성` : ""}
                 </span>
                 <span>
-                  오늘의 행운 친구는 {MALANG_SPECIES[ownedSpecies[luckySpeciesIndex() % Math.max(1, ownedSpecies.length)] ?? VISIBLE_SPECIES_IDS[0]].displayName}예요.
+                  오늘의 행운 친구는 {MALANG_SPECIES[ownedForLucky[luckySpeciesIndex() % Math.max(1, ownedForLucky.length)] ?? VISIBLE_SPECIES_IDS[0]].displayName}예요.
                   오늘 이 친구와 놀면 집중 친구 달성도가 1.5배로 쌓여요.
                 </span>
                 <button type="button" disabled={!canClaimStamp(starCandy)} onClick={() => { playSoftTap(); claimStamp(); }}>
