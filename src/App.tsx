@@ -483,7 +483,7 @@ export default function App() {
   const adStarsLeftToday = Math.max(0, AD_BOOST_GLOBAL_DAILY_LIMIT - adStarsUsedToday);
   // 실제로 오늘 볼 수 있는 광고 횟수: 전체 캡, 미보유 종별 남은 횟수(해금되면
   // 그 종은 더 못 보므로 달성도 기준 필요 횟수까지만), 광고 제한을 모두 반영한다.
-  const adPossibleToday = adRestricted ? 0 : Math.min(
+  const adPossibleToday = Math.min(
     adStarsLeftToday,
     getUnlockQueue(ownedSpecies).reduce((sum, speciesId) => {
       const boostsLeft = Math.max(0, AD_BOOST_DAILY_LIMIT - adBoostsUsedToday(daily, speciesId));
@@ -518,7 +518,7 @@ export default function App() {
   // 단, 광고 시청 중이거나 해금 영상이 떠 있을 때 새로고침하면 보상·영상이
   // 끊기므로 끝날 때까지 미룬다.
   const midnightBusyRef = useRef(false);
-  midnightBusyRef.current = adLoadingSpeciesId !== null || adsBridge.isInFlight() || justUnlocked !== null || storySpeciesId !== null || menuOpen || resetConfirmOpen || tutorialActive;
+  midnightBusyRef.current = adLoadingSpeciesId !== null || adsBridge.isInFlight() || justUnlocked !== null || storySpeciesId !== null;
   useEffect(() => {
     const openedDate = todayKey();
     const timer = window.setInterval(() => {
@@ -815,7 +815,9 @@ export default function App() {
     setStorySpeciesId(speciesId);
   };
 
+  const storyGrantingRef = useRef(false);
   const handleStoryEnded = () => {
+    if (storyGrantingRef.current) return; storyGrantingRef.current = true; window.setTimeout(() => { storyGrantingRef.current = false; }, 1000);
     setStoryEnded(true);
     if (!storyReward || storyReward.granted || storyReward.speciesId !== storySpeciesId) return;
     const granted = grantAdReward(storyReward.speciesId, "story");
@@ -850,13 +852,17 @@ export default function App() {
     if (storyReward && storyReward.grants > 0 && !storyReward.unlocked) {
       setActiveSpeciesId(storyReward.speciesId);
       setMenuOpen(false);
-      setMainToast(`체험 시작! 달성도 +${AD_BOOST_PERCENT}%와 별사탕 1개, 5분 동안 미리 만져볼 수 있어요. 한 번 더 보면 해금돼요.`);
+      setMainToast(`체험 시작! 달성도 +${AD_BOOST_PERCENT}%와 별사탕 1개, 5분 동안 미리 만져볼 수 있어요.${adStarsLeftToday > 0 && AD_BOOST_DAILY_LIMIT - adBoostsUsedToday(daily, storyReward.speciesId) > 0 ? " 한 번 더 보면 해금돼요." : " 오늘 보상은 여기까지예요."}`);
     }
     setStoryReward(null);
     setStorySpeciesId(null);
     setStoryEnded(false);
   };
 
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key !== "Escape") return; if (resetConfirmOpen) setResetConfirmOpen(false); else if (storySpeciesId) closeStory(); else if (menuOpen) setMenuOpen(false); };
+    window.addEventListener("keydown", onKey); return () => window.removeEventListener("keydown", onKey);
+  });
   useEffect(() => {
     if (justUnlocked) setStoryEnded(false);
   }, [justUnlocked]);
@@ -1127,9 +1133,9 @@ export default function App() {
                 const item = shopItems.find((entry) => entry.speciesId === speciesId);
                 const alreadyOwned = ownedSpecies.includes(speciesId);
                 return (
-                  <button type="button" key={speciesId} disabled={alreadyOwned} aria-label={alreadyOwned ? `${MALANG_SPECIES[speciesId].displayName}, 이미 보유중` : undefined} onClick={() => { playSoftTap(); if (chooseTutorialBonus(speciesId)) { setActiveSpeciesId(speciesId); setBackgroundId(RECOMMENDED_BACKGROUND[speciesId]); safeStorageSet(BACKGROUND_KEY, RECOMMENDED_BACKGROUND[speciesId]); } }}>
+                  <button type="button" key={speciesId} disabled={alreadyOwned} aria-label={alreadyOwned ? `${MALANG_SPECIES[speciesId].displayName}, 이미 보유 중` : undefined} onClick={() => { playSoftTap(); if (chooseTutorialBonus(speciesId)) { setActiveSpeciesId(speciesId); setBackgroundId(RECOMMENDED_BACKGROUND[speciesId]); safeStorageSet(BACKGROUND_KEY, RECOMMENDED_BACKGROUND[speciesId]); } }}>
                     <SpeciesThumbnail speciesId={speciesId} className="starter-thumbnail" />
-                    <span className="mbti-tag">{alreadyOwned ? "보유중" : item?.mbti}</span>
+                    <span className="mbti-tag">{alreadyOwned ? "보유 중" : item?.mbti}</span>
                     <strong>{MALANG_SPECIES[speciesId].displayName}</strong>
                     <span className="starter-choice-description">{alreadyOwned ? "이미 함께해요" : item?.trait}</span>
                   </button>
@@ -1265,6 +1271,7 @@ export default function App() {
           <section className="unlock-announcement story-modal">
             <button type="button" className="story-skip" onClick={closeStory} aria-label="영상 닫기">✕ 닫기</button>
             <UnlockVideo
+              key={storySpeciesId}
               speciesId={storySpeciesId}
               onEnded={handleStoryEnded}
               onFailed={handleStoryFailed}
@@ -1281,7 +1288,7 @@ export default function App() {
               <p className="ad-restricted-note">오늘 받을 수 있는 보상을 다 받았어요. 내일 다시 만나요.</p>
             )}
             {storyReward && !storyReward.granted && !storyReward.failed && !storyReward.denied && (
-              <p className="ad-restricted-note">{storyReward.grants > 0 ? "한 번 더 끝까지 보면 해금돼요." : `끝까지 보면 달성도 +${AD_BOOST_PERCENT}%와 별사탕 1개를 받아요. 두 번 보면 해금돼요.`}</p>
+              <p className="ad-restricted-note">{storyReward.grants > 0 ? "한 번 더 끝까지 보면 해금돼요." : (progressMap[storyReward.speciesId] ?? 0) + AD_BOOST_PERCENT >= 100 ? `끝까지 보면 달성도 +${AD_BOOST_PERCENT}%로 바로 해금돼요.` : `끝까지 보면 달성도 +${AD_BOOST_PERCENT}%와 별사탕 1개를 받아요. 한 번 더 보면 해금돼요.`}</p>
             )}
             {storyReward?.granted && !storyReward.unlocked && (
               <p className="ad-restricted-note">달성도 +{AD_BOOST_PERCENT}% 받았어요! {adStarsLeftToday > 0 && AD_BOOST_DAILY_LIMIT - adBoostsUsedToday(daily, storyReward.speciesId) > 0 ? "영상 다시 보기로 한 번 더 보면 해금돼요." : "오늘은 여기까지예요. 내일 한 번 더 보면 해금돼요."}</p>
@@ -1330,7 +1337,7 @@ export default function App() {
         <div className="update-notice-backdrop" role="dialog" aria-modal="true" aria-label="데이터 초기화 확인">
           <section className="update-notice">
             <strong>저장된 데이터를 지울까요?</strong>
-            <span>보유한 콩떡이·달성도·별사탕·도장판·튜토리얼 진행·배경과 소리 등 설정이 삭제되며 되돌릴 수 없어요. 튜토리얼과 이용 안내가 다시 표시돼요. 오늘의 광고·미션 기록, 오늘 출석 도장을 받은 기록, 알림 동의 기록은 유지돼요.</span>
+            <span>보유한 콩떡이·달성도·별사탕·도장판·튜토리얼 진행·배경과 소리 등 설정이 삭제되며 되돌릴 수 없어요. 튜토리얼과 이용 안내가 다시 표시돼요. 오늘의 광고·미션 기록, 광고 제한 기록, 오늘 출석 도장을 받은 기록(오늘은 다시 받을 수 없어요), 알림 동의 기록은 유지돼요. 연속 방문·계절 도장·최고 기록도 삭제돼요.</span>
             <div className="update-notice-actions">
               <button type="button" onClick={() => setResetConfirmOpen(false)}>취소</button>
               <button type="button" onClick={resetSavedData}>지우기</button>
@@ -1342,7 +1349,7 @@ export default function App() {
         <button type="button" className="menu-backdrop" aria-label="메뉴 닫기" onClick={closeMenu} />
       )}
       {menuOpen && (
-        <section className="menu-sheet" aria-label="말랑말랑 콩떡이 메뉴" ref={menuSheetRef}>
+        <section className="menu-sheet" aria-label="말랑말랑콩떡이 메뉴" ref={menuSheetRef}>
           <div className="menu-header">
             <div>
               <strong>{activeTitle}</strong>
@@ -1362,7 +1369,7 @@ export default function App() {
               <div className="shop-preview-list collection-list">
                 {sortedCollectionItems.map((item) => {
                   const status = getItemStatus(item);
-                  const label = item.speciesId === activeSpeciesId ? "만지는 중" : status === "rented" ? "체험 " + rentalRemainingLabel + " 남음" : "보유중";
+                  const label = item.speciesId === activeSpeciesId ? "만지는 중" : status === "rented" ? "체험 " + rentalRemainingLabel + " 남음" : "보유 중";
                   return (
                     <article className={status === "rented" ? "shop-preview-card rented" : "shop-preview-card owned"} key={item.name}>
                       {item.speciesId && <SpeciesThumbnail speciesId={item.speciesId} />}
@@ -1494,6 +1501,7 @@ export default function App() {
                 <p><b>📺 광고 보상</b><br />광고를 끝까지 보면 5분 체험과 달성도 +50%, 별사탕 1개를 함께 받아요. 달성도가 100%에 닿아 해금되는 회차에는 체험 없이 바로 해금되고, 해금 별사탕 5개도 함께 받아요. 캐릭터별 하루 2회, 전체 하루 6회까지예요.</p>
                 <p><b>💗 진행도(달성도)</b><br />콩떡이를 만지는 동안 집중 중인 친구의 달성도가 올라가요. 왼쪽 위 칩에서 현재 달성도를 보고, 별 모으기 탭에서 집중 친구를 바꿀 수 있어요. 100%가 되면 해금되고 매칭 배경도 열려요.</p>
                 <p><b>🖼️ 배경 바꾸기</b><br />설정 &gt; 배경에서 바꿀 수 있어요. 매칭 배경은 해당 친구를 해금할 때 함께 열리고, 보관함에서 친구를 고르면 어울리는 배경을 추천해줘요.</p>
+                <p><b>🎬 광고 제한 중 스토리 보상</b><br />광고가 잠시 쉬는 동안에는 스토리를 끝까지 보면 광고와 같은 보상(5분 체험·달성도 +50%·별사탕 1개)을 받아요. 캐릭터별 하루 2회, 전체 하루 6회로 광고와 한도를 함께 써요.</p>
                 <p><b>🎬 스토리 다시보기</b><br />튜토리얼 친구들의 풀 이야기는 도감·보관함의 스토리 다시보기에서 볼 수 있어요.</p>
                 <p>다시 보기에서는 캐릭터와 별사탕을 다시 받지 않고, 보너스 선택 구간은 건너뛰어요.</p>
               </details>
@@ -1509,7 +1517,7 @@ export default function App() {
                 <p>말랑말랑콩떡이는 캐릭터를 만지며 즐기는 힐링 미니앱입니다. 앱인토스는 만 19세 이상 이용자를 대상으로 제공됩니다. “소원을 이뤄주는 별말랑이”, “힐링” 같은 표현은 오락 목적의 연출이며 실제 효과를 보장하지 않습니다.</p>
                 <p>말랑말랑콩떡이의 캐릭터, 이름, 일러스트, 영상, 대사, 음악 등 앱 내 콘텐츠에 대한 권리는 운영자 또는 정당한 권리자에게 있습니다. 사전 허락 없이 복제·배포·전송하거나 상업적으로 이용하거나, 이를 이용한 상품·이모티콘 등을 제작·판매할 수 없습니다. 개인적인 감상 목적의 화면 캡처와 출처를 밝힌 비영리 공유는 가능합니다.</p>
                 <p>보상형 광고는 이용자가 직접 선택해 시청하는 경우에만 재생되며, 보상은 광고 시청 완료가 확인된 경우에만 지급됩니다. 광고 재고·네트워크 사정으로 광고가 제공되지 않거나 보상이 지급되지 않을 수 있으며, 이 경우에도 기본 기능은 이용할 수 있습니다. 광고 콘텐츠와 광고를 통해 이동한 외부 서비스에 대한 책임은 해당 광고주에게 있습니다. 자동화 도구나 변조된 방법으로 광고 보상을 부정하게 취득하는 행위는 금지됩니다. 별사탕 등 앱 내 재화는 현금 가치가 없으며 환전·양도·환불 대상이 아닙니다.</p>
-                <p>기기 저장 데이터가 삭제되면 보유·달성도 등 기록이 복구되지 않을 수 있습니다. 광고 보상은 5분 체험과 달성도 +50%, 별사탕 1개를 함께 지급하며, 해금되는 회차에는 체험 없이 해금됩니다. 일일 한도가 있습니다. 운영자의 고의 또는 중대한 과실이 없는 한, 기기·네트워크 사정으로 생긴 이용 장애나 데이터 손실에 대해서는 책임을 지지 않습니다.</p>
+                <p>기기 저장 데이터가 삭제되면 보유·달성도 등 기록이 복구되지 않을 수 있습니다. 광고 보상은 5분 체험과 달성도 +50%, 별사탕 1개를 함께 지급하며, 해금되는 회차에는 체험 없이 해금됩니다. 광고 제한 중에는 스토리 시청으로 같은 보상을 받을 수 있습니다. 일일 한도가 있습니다. 운영자의 고의 또는 중대한 과실이 없는 한, 기기·네트워크 사정으로 생긴 이용 장애나 데이터 손실에 대해서는 책임을 지지 않습니다.</p>
                 <p>서비스 내용은 운영 사정에 따라 변경되거나 종료될 수 있으며, 중요한 변경이나 종료는 앱 안에서 미리 알립니다. 약관이 바뀌면 앱 안에 변경 내용과 시행일을 알리고, 시행일 이후 계속 이용하면 변경된 약관에 동의한 것으로 봅니다. 이 약관은 대한민국 법률을 따릅니다. 시행일: 2026년 12월 18일. 문의: minsu0192@naver.com</p>
               </details>
               <details className="settings-row">
@@ -1594,8 +1602,8 @@ export default function App() {
                   </div>
                   <div className="star-way">
                     <span className="star-way-icon" aria-hidden="true" />
-                    <strong>광고 미리보기 +{STAR_PER_AD_PREVIEW}개씩</strong>
-                    <span>{adRestricted ? "광고 제한 중이라 스토리 시청으로 받아요" : `오늘 ${adPossibleToday}번 남음`}</span>
+                    <strong>{adRestricted ? "스토리 시청" : "광고 미리보기"} +{STAR_PER_AD_PREVIEW}개씩</strong>
+                    <span>{adRestricted ? "광고 제한 중이라 스토리 시청으로 받아요" : `오늘 보상 ${adPossibleToday}번 남음`}</span>
                   </div>
                   <div className="star-way">
                     <span className="star-way-icon" aria-hidden="true" />
@@ -1646,8 +1654,8 @@ export default function App() {
                   {starCandy.stampBoardsCompleted > 0 ? ` · 도장판 ${starCandy.stampBoardsCompleted}판 완성` : ""}
                 </span>
                 <span>
-                  오늘의 행운 친구는 {MALANG_SPECIES[VISIBLE_SPECIES_IDS[luckySpeciesIndex()]].displayName}예요.
-                  오늘 이 친구와 놀면 달성도가 1.5배로 쌓여요.
+                  오늘의 행운 친구는 {MALANG_SPECIES[ownedSpecies[luckySpeciesIndex() % Math.max(1, ownedSpecies.length)] ?? VISIBLE_SPECIES_IDS[0]].displayName}예요.
+                  오늘 이 친구와 놀면 집중 친구 달성도가 1.5배로 쌓여요.
                 </span>
                 <button type="button" disabled={!canClaimStamp(starCandy)} onClick={() => { playSoftTap(); claimStamp(); }}>
                   {canClaimStamp(starCandy) ? `오늘 도장 받고 별 ${STAR_PER_ATTENDANCE}개 받기` : "오늘 도장 받았어요 · 내일 또 만나요"}
@@ -1656,7 +1664,7 @@ export default function App() {
 
               <div className="star-friends-head">
                 <strong>친구 만나기</strong>
-                <span>{ownedSpecies.length}종과 함께하고 있어요 · 해금하면 별 {STAR_PER_UNLOCK}개와 매칭 배경이 열려요</span>
+                <span>{ownedSpecies.filter((id) => id !== HIDDEN_SPECIES_ID).length}종과 함께하고 있어요 · 해금하면 별 {STAR_PER_UNLOCK}개와 매칭 배경이 열려요</span>
               </div>
               <div className="shop-preview-list">
                 {getUnlockQueue(ownedSpecies).map((speciesId) => {
@@ -1705,7 +1713,7 @@ export default function App() {
             <div className="shop-preview" aria-label="콩떡이 도감">
               <div className="shop-preview-header">
                 <strong>콩떡이 도감</strong>
-                <span>총 {visibleShopItems.length}종 · {ownedSpecies.length}종과 함께하고 있어요</span>
+                <span>총 {visibleShopItems.length}종 · {ownedSpecies.filter((id) => id !== HIDDEN_SPECIES_ID).length}종과 함께하고 있어요</span>
               </div>
               {adNotice && (
                 <p className="ad-notice" role="status" aria-live="polite">{adNotice}</p>
@@ -1719,7 +1727,7 @@ export default function App() {
               <div className="shop-preview-list">
                 {sortedShopItems.map((item) => {
                   const status = getItemStatus(item);
-                  const label = status === "owned" ? "보유중" : status === "rented" ? "체험 " + rentalRemainingLabel + " 남음" : "아직 만나지 못함";
+                  const label = status === "owned" ? "보유 중" : status === "rented" ? "체험 " + rentalRemainingLabel + " 남음" : "아직 만나지 못함";
                   const cardClassName =
                     status === "owned" ? "shop-preview-card owned" : status === "rented" ? "shop-preview-card rented" : "shop-preview-card";
                   return (

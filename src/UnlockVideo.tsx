@@ -114,12 +114,12 @@ export default function UnlockVideo({
     return (
       <div className="unlock-video-fallback">
         <span>영상을 불러오지 못했어요.</span>
-        <button type="button" onClick={() => (onFailed ?? onEnded)()}>이야기 마치기</button>
+        <button type="button" onClick={() => (onFailed ?? onEnded)()}>닫기 (보상 없음)</button>
       </div>
     );
   }
   if (!src) {
-    return <div className="unlock-video-fallback"><span>새 친구가 오는 중…</span></div>;
+    return <div className="unlock-video-fallback"><span>이야기 불러오는 중…</span></div>;
   }
   return (
     <div className="unlock-video-wrap">

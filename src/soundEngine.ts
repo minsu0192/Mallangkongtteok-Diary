@@ -231,6 +231,9 @@ class SoundEngine {
     unlockGain.connect(this.master!);
     unlockSource.start();
     await resumePromise;
+    if (this.suspendReasons.size > 0 && this.context.state === "running") {
+      await this.context.suspend().catch(() => undefined);
+    }
     this.startScheduler();
     // unlock() runs on every touch cue; only (re)build the ambience bed
     // when none is playing, otherwise beds stack and overlap.
@@ -251,11 +254,8 @@ class SoundEngine {
       this.suspendReasons.delete("visibility");
       this.suspendReasonSince.delete("visibility");
     }
-    const adSince = this.suspendReasonSince.get("ad");
-    if (adSince !== undefined && nowMs - adSince > 10_000) {
-      this.suspendReasons.delete("ad");
-      this.suspendReasonSince.delete("ad");
-    }
+    // "ad" 사유는 터치로 풀지 않는다. 광고 표시가 늦어진 경우 터치가
+    // 광고 위에 음악을 되살릴 수 있어, dismissed의 resumeAfterAd만 푼다.
     if (this.context?.state === "running") return;
     if (nowMs - this.lastGestureUnlockAt < 800) {
       // Even when throttled, a just-cleared stale reason should let the
@@ -282,6 +282,9 @@ class SoundEngine {
     if (!force && nowMs - this.lastResumeAttemptAt < 1000) return;
     this.lastResumeAttemptAt = nowMs;
     void context.resume().then(() => {
+      if (this.suspendReasons.size > 0 || (typeof document !== "undefined" && document.hidden)) {
+        void context.suspend().catch(() => undefined); return;
+      }
       if (context.state !== "running") return;
       this.nextStepTime = Math.max(this.nextStepTime, context.currentTime + 0.1);
       this.startScheduler();

@@ -67,8 +67,7 @@ function noteAdError(error: unknown) {
   // 문서 기준 감지: error.code === 1005. 코드가 문자열로 오는 경우와
   // 메시지에만 담긴 경우도 함께 본다.
   const code = (error as { code?: unknown } | null)?.code;
-  const message = error instanceof Error ? error.message : String(error ?? "");
-  if ((code === 1005 || code === "1005" || /(^|\D)1005(\D|$)/.test(message)) && !adRestricted) {
+  if ((code === 1005 || code === "1005") && !adRestricted) {
     adRestricted = true;
     try { window.localStorage.setItem(RESTRICTED_DATE_KEY, localDateKey()); } catch {}
     restrictedListeners.forEach((listener) => listener(true));
@@ -123,7 +122,8 @@ export function preloadRewardedAd(force = false) {
   }
 }
 function schedulePreloadRetry() {
-  if (adRestricted || preloadRetryCount >= 3 || preloadRetryTimer !== undefined) return;
+  if (adRestricted || preloadRetryTimer !== undefined) return;
+  if (preloadRetryCount >= 3) { preloadRetryTimer = window.setTimeout(() => { preloadRetryTimer = undefined; preloadRetryCount = 0; preloadRewardedAd(); }, 60_000); return; }
   preloadRetryCount += 1;
   preloadRetryTimer = window.setTimeout(() => {
     preloadRetryTimer = undefined;
@@ -188,7 +188,8 @@ function requestRealRewardedAd(onResult: (result: RewardAdResult) => void) {
             earned = true;
             armDismissTimer();
           } else if (showEvent.type === "dismissed") {
-            settle(earned ? "earned" : "no-reward");
+            if (earned) settle("earned");
+            else window.setTimeout(() => settle(earned ? "earned" : "no-reward"), 1500);
           } else if (showEvent.type === "failedToShow") {
             // 보상을 이미 확정받은 뒤의 표시 실패로 보상을 빼앗지 않는다.
             settle(earned ? "earned" : "failed");
