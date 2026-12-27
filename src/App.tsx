@@ -104,7 +104,7 @@ const shopItems: ShopItem[] = [
   { mbti: "ESFJ", trait: "야옹", name: "야옹이콩떡이", description: "다정한 ESFJ, 야옹이랑 놀아주세요.", speciesId: "donut" },
   { mbti: "ENFJ", trait: "거품", name: "비누콩떡이", description: "응원하는 ENFJ, 꾹 모으면 거품이 나와요.", speciesId: "soap" },
   { mbti: "ENTJ", trait: "로켓", name: "로켓콩떡이", description: "추진력 강한 ENTJ, 충전하면 발사돼요.", speciesId: "rocket" },
-  { mbti: "ISFP", trait: "토끼", name: "달토끼콩떡이", description: "자유로운 ISFP, 움직이면 토끼가 나와요.", speciesId: "fullMoon" },
+  { mbti: "ISFP", trait: "토끼", name: "달토끼 다리 콩떡이", description: "자유로운 ISFP, 움직이면 반짝이는 초승달이 튀어나와요.", speciesId: "fullMoon" },
   { mbti: "ISTP", trait: "출렁", name: "물방울콩떡이", description: "실용적인 ISTP, 손끝을 따라 출렁여요.", speciesId: "waterMochi" },
   { mbti: "ESTP", trait: "회전", name: "군만두콩떡이", description: "행동파 ESTP, 던지고 돌릴수록 빨라져요.", speciesId: "greenApple" },
   { mbti: "ISTJ", trait: "크림", name: "슈크림콩떡이", description: "꼼꼼한 ISTJ, 꾹 누르면 크림이 나와요.", speciesId: "custard" },

@@ -319,17 +319,17 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
     let plushParts: PlushParts | null = null;
     let plushExtremeVertices: number[] = [];
     let plushRestSpread = { width: 1, height: 1, depth: 1 };
-    const rabbitParticles: Array<{ object: THREE.Group; born: number; velocity: THREE.Vector3 }> = [];
+    const crescentParticles: Array<{ object: THREE.Group; material: THREE.SpriteMaterial; born: number; velocity: THREE.Vector3; phase: number }> = [];
     const heartParticles: Array<{ sprite: THREE.Sprite; born: number; velocity: THREE.Vector3 }> = [];
-    let rabbitCursor = 0;
-    let nextRabbitAt = 0;
-    let nextIdleRabbitAt = performance.now() + 6000;
-    // Camera is orthographic (see below), so animating a rabbit's z from
+    let crescentCursor = 0;
+    let nextCrescentAt = 0;
+    let nextIdleCrescentAt = performance.now() + 6000;
+    // Camera is orthographic (see below), so animating a crescent's z from
     // behind the moon's disc to in front of it — at a fixed rim XY — pops it
     // into view via z-buffer occlusion alone, with no XY/scale distortion.
-    const RABBIT_RIM_K = 0.9;
-    const RABBIT_SPAWN_Z = -0.42;
-    const RABBIT_FRONT_Z = 0.6;
+    const CRESCENT_RIM_K = 0.9;
+    const CRESCENT_SPAWN_Z = -0.42;
+    const CRESCENT_FRONT_Z = 0.6;
     let heartCursor = 0;
     let nextHeartAt = 0;
     // 별말랑이 전용: 주변에서 계속 반짝이는 4각 별빛.
@@ -359,49 +359,67 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
       }
     };
     if (speciesId === "fullMoon") {
-      // Flat, hand-drawn bunny faces stay readable at particle size and feel
-      // like cute stickers popping out from behind the moon.
-      const rabbitMaterials: THREE.SpriteMaterial[] = [];
-      for (let i = 0; i < 12; i += 1) {
-        if (rabbitMaterials[i % 3]) {
-          const sprite = new THREE.Sprite(rabbitMaterials[i % 3]); sprite.scale.set(1.05, 1.05, 1);
-          const bunny = new THREE.Group(); bunny.add(sprite); bunny.visible = false; bunny.scale.setScalar(0.4); scene.add(bunny);
-          rabbitParticles.push({ object: bunny, born: -Infinity, velocity: new THREE.Vector3() });
-          continue;
-        }
+      // 달토끼 다리 전용: 미니 토끼 대신 반짝반짝한 금빛 초승달이 팡
+      // 터져 나온다. 글로우 + 4각 반짝이 별을 캔버스에 그려 스프라이트로
+      // 쓰고, 파티클마다 재질을 복제해 개별 페이드·반짝임을 준다.
+      const crescentTextures: THREE.CanvasTexture[] = [];
+      for (let v = 0; v < 3; v += 1) {
         const canvas = document.createElement("canvas");
-        canvas.width = 128; canvas.height = 128;
+        canvas.width = 160; canvas.height = 160;
         const ctx = canvas.getContext("2d");
         if (ctx) {
-          ctx.translate(64, 66);
-          ctx.fillStyle = "#fff8fc"; ctx.strokeStyle = "#d8b9d6"; ctx.lineWidth = 4;
-          for (const side of [-1, 1]) {
-            ctx.save(); ctx.rotate(side * 0.12);
-            ctx.beginPath(); ctx.ellipse(side * 22, -42, 12, 31, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-            ctx.fillStyle = "#f7bfd4"; ctx.beginPath(); ctx.ellipse(side * 22, -42, 5, 21, 0, 0, Math.PI * 2); ctx.fill();
-            ctx.restore(); ctx.fillStyle = "#fff8fc";
+          ctx.translate(80, 80);
+          ctx.rotate((v - 1) * 0.35);
+          // 금빛 글로우
+          const glow = ctx.createRadialGradient(0, 0, 6, 0, 0, 72);
+          glow.addColorStop(0, "rgba(255,214,110,.55)");
+          glow.addColorStop(0.55, "rgba(255,196,80,.22)");
+          glow.addColorStop(1, "rgba(255,196,80,0)");
+          ctx.fillStyle = glow;
+          ctx.beginPath(); ctx.arc(0, 0, 72, 0, Math.PI * 2); ctx.fill();
+          // 초승달: 큰 원에서 오른쪽으로 치우친 원을 파낸다(evenodd).
+          const moon = ctx.createLinearGradient(-40, -48, 34, 52);
+          moon.addColorStop(0, "#fff3c4");
+          moon.addColorStop(0.5, "#ffd968");
+          moon.addColorStop(1, "#f5b93f");
+          ctx.fillStyle = moon;
+          ctx.shadowColor = "rgba(255,190,60,.85)";
+          ctx.shadowBlur = 16;
+          ctx.beginPath();
+          ctx.arc(-6, 0, 46, 0, Math.PI * 2);
+          ctx.arc(16, -8, 40, 0, Math.PI * 2);
+          ctx.fill("evenodd");
+          ctx.shadowBlur = 0;
+          // 반짝이 별(4각) 몇 개 — 변형마다 위치를 달리한다.
+          const sparkles: Array<[number, number, number]> = v === 0
+            ? [[34, -38, 13], [44, 8, 9], [-42, 34, 8]]
+            : v === 1
+              ? [[40, -26, 10], [30, 30, 12], [-46, -30, 8]]
+              : [[28, -46, 9], [48, 22, 11], [-36, 42, 9]];
+          for (const [sx, sy, sr] of sparkles) {
+            ctx.save(); ctx.translate(sx, sy);
+            ctx.fillStyle = "#fff7d6";
+            ctx.shadowColor = "rgba(255,220,120,.95)"; ctx.shadowBlur = 8;
+            ctx.beginPath();
+            ctx.moveTo(0, -sr);
+            ctx.quadraticCurveTo(sr * 0.16, -sr * 0.16, sr, 0);
+            ctx.quadraticCurveTo(sr * 0.16, sr * 0.16, 0, sr);
+            ctx.quadraticCurveTo(-sr * 0.16, sr * 0.16, -sr, 0);
+            ctx.quadraticCurveTo(-sr * 0.16, -sr * 0.16, 0, -sr);
+            ctx.fill();
+            ctx.restore();
           }
-          ctx.beginPath(); ctx.arc(0, 3, 43, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-          ctx.fillStyle = "#5b4364";
-          if (i % 3 === 0) {
-            ctx.lineWidth = 5; ctx.lineCap = "round"; ctx.beginPath();
-            ctx.moveTo(-24, 0); ctx.quadraticCurveTo(-15, -8, -6, 0);
-            ctx.moveTo(6, 0); ctx.quadraticCurveTo(15, -8, 24, 0); ctx.stroke();
-          } else {
-            ctx.beginPath(); ctx.ellipse(-16, -1, 5.5, 8, 0, 0, Math.PI * 2); ctx.ellipse(16, -1, 5.5, 8, 0, 0, Math.PI * 2); ctx.fill();
-            ctx.fillStyle = "white"; ctx.beginPath(); ctx.arc(-18, -4, 2, 0, Math.PI * 2); ctx.arc(14, -4, 2, 0, Math.PI * 2); ctx.fill();
-          }
-          ctx.fillStyle = "rgba(255,151,181,.48)"; ctx.beginPath(); ctx.ellipse(-28, 13, 9, 5, 0, 0, Math.PI * 2); ctx.ellipse(28, 13, 9, 5, 0, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = "#ef9fba"; ctx.beginPath(); ctx.moveTo(-4, 8); ctx.quadraticCurveTo(0, 4, 4, 8); ctx.quadraticCurveTo(0, 13, -4, 8); ctx.fill();
-          ctx.strokeStyle = "#76536f"; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 12, 8, 0.18, Math.PI - 0.18); ctx.stroke();
         }
-        const texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace;
-        const material = new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: true, depthWrite: false });
-        rabbitMaterials[i % 3] = material;
+        const texture = new THREE.CanvasTexture(canvas);
+        texture.colorSpace = THREE.SRGBColorSpace;
+        crescentTextures.push(texture);
+      }
+      for (let i = 0; i < 14; i += 1) {
+        const material = new THREE.SpriteMaterial({ map: crescentTextures[i % 3], transparent: true, depthTest: true, depthWrite: false });
         const sprite = new THREE.Sprite(material); sprite.scale.set(1.05, 1.05, 1);
-        const bunny = new THREE.Group(); bunny.add(sprite); bunny.visible = false; bunny.scale.setScalar(0.4); scene.add(bunny);
+        const crescent = new THREE.Group(); crescent.add(sprite); crescent.visible = false; crescent.scale.setScalar(0.4); scene.add(crescent);
         accessoryMaterials.push(material);
-        rabbitParticles.push({ object: bunny, born: -Infinity, velocity: new THREE.Vector3() });
+        crescentParticles.push({ object: crescent, material, born: -Infinity, velocity: new THREE.Vector3(), phase: Math.random() * Math.PI * 2 });
       }
     }
     if (speciesId === "peach") {
@@ -1806,37 +1824,41 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
           if (age >= 560) smoke.object.visible = false;
         }
       }
-      if (speciesId === "fullMoon" && rabbitParticles.length > 0) {
-        // 대기 중에도 6~9초마다 토끼 한 마리가 빼꼼 인사한다(소리 없음).
-        const idlePeek = activeGrabs.length === 0 && linearVelocity.length() <= BLOB_RADIUS * 0.24 && now >= nextIdleRabbitAt;
-        if (((linearVelocity.length() > BLOB_RADIUS * 0.24 || activeGrabs.length > 0) && now >= nextRabbitAt) || idlePeek) {
-          const rabbit = rabbitParticles[rabbitCursor % rabbitParticles.length]; rabbitCursor += 1; rabbit.born = now;
-          rabbit.object.visible = true;
+      if (speciesId === "fullMoon" && crescentParticles.length > 0) {
+        // 대기 중에도 6~9초마다 초승달 하나가 빼꼼 반짝인다(소리 없음).
+        const idlePeek = activeGrabs.length === 0 && linearVelocity.length() <= BLOB_RADIUS * 0.24 && now >= nextIdleCrescentAt;
+        if (((linearVelocity.length() > BLOB_RADIUS * 0.24 || activeGrabs.length > 0) && now >= nextCrescentAt) || idlePeek) {
+          const crescent = crescentParticles[crescentCursor % crescentParticles.length]; crescentCursor += 1; crescent.born = now;
+          crescent.object.visible = true; crescent.object.rotation.z = 0; crescent.material.opacity = 1;
           if (!idlePeek) soundEngine.playRabbitPop();
-          // Spawn on the moon's rim, biased to the upper ~250° arc (top +
-          // both sides, never straight below), so each rabbit visibly hops
-          // out from behind a specific point on the disc's edge.
+          // Spawn on the rim, biased to the upper ~250° arc (top + both
+          // sides, never straight below), so each crescent visibly pops
+          // out from behind a specific point on the body's edge.
           const angle = -Math.PI * 0.2 + Math.random() * Math.PI * 1.4;
-          rabbit.object.position.set(
-            mesh.position.x + Math.cos(angle) * BLOB_RADIUS * RABBIT_RIM_K,
-            mesh.position.y + Math.sin(angle) * BLOB_RADIUS * RABBIT_RIM_K,
-            RABBIT_SPAWN_Z
+          crescent.object.position.set(
+            mesh.position.x + Math.cos(angle) * BLOB_RADIUS * CRESCENT_RIM_K,
+            mesh.position.y + Math.sin(angle) * BLOB_RADIUS * CRESCENT_RIM_K,
+            CRESCENT_SPAWN_Z
           );
-          rabbit.velocity.set(Math.cos(angle) * (0.35 + Math.random() * 0.35), 0.55 + Math.random() * 0.5, 0);
-          nextRabbitAt = now + 140;
-          if (idlePeek) nextIdleRabbitAt = now + 6000 + Math.random() * 3000;
+          crescent.velocity.set(Math.cos(angle) * (0.35 + Math.random() * 0.35), 0.55 + Math.random() * 0.5, 0);
+          nextCrescentAt = now + 140;
+          if (idlePeek) nextIdleCrescentAt = now + 6000 + Math.random() * 3000;
         }
-        for (const rabbit of rabbitParticles) {
-          if (!rabbit.object.visible) continue;
-          const age = now - rabbit.born; rabbit.object.position.addScaledVector(rabbit.velocity, dt); rabbit.velocity.y -= dt * 0.7;
+        for (const crescent of crescentParticles) {
+          if (!crescent.object.visible) continue;
+          const age = now - crescent.born; crescent.object.position.addScaledVector(crescent.velocity, dt); crescent.velocity.y -= dt * 0.7;
           const pop = clamp(age / 110, 0, 1); const fade = clamp(1 - age / 900, 0, 1);
           const endScale = clamp((900 - age) / 140, 0, 1);
-          rabbit.object.scale.set(0.38 * (0.72 + pop * 0.28) * endScale, 0.38 * (1.18 - pop * 0.18) * endScale, 0.38 * endScale);
-          rabbit.object.rotation.z += dt * rabbit.velocity.x * 0.35;
+          // 반짝임: 크기·투명도가 빠르게 맥동해 금빛이 깜빡인다.
+          const twinkle = 0.86 + 0.14 * Math.sin(now / 55 + crescent.phase);
+          const base = 0.38 * (0.72 + pop * 0.28) * endScale * twinkle;
+          crescent.object.scale.set(base, base, 0.38 * endScale);
+          crescent.material.opacity = clamp(fade * 1.6, 0, 1) * (0.82 + 0.18 * Math.sin(now / 55 + crescent.phase));
+          crescent.object.rotation.z += dt * (0.6 + crescent.velocity.x * 0.35);
           const depthT = clamp(age / 260, 0, 1);
           const depthEase = depthT * depthT * (3 - 2 * depthT);
-          rabbit.object.position.z = THREE.MathUtils.lerp(RABBIT_SPAWN_Z, RABBIT_FRONT_Z, depthEase);
-          if (age >= 900 || fade <= 0) rabbit.object.visible = false;
+          crescent.object.position.z = THREE.MathUtils.lerp(CRESCENT_SPAWN_Z, CRESCENT_FRONT_Z, depthEase);
+          if (age >= 900 || fade <= 0) crescent.object.visible = false;
         }
       }
       if (speciesId === "star" && starTwinkles.length > 0) {
@@ -2039,16 +2061,16 @@ export default function MalangCharacter3D({ speciesId = DEFAULT_SPECIES_ID, onAf
           soundEngine.play("release", { intensity: 1, pitch: 1.22, speciesId });
           if (speciesId === "fullMoon") {
             soundEngine.playRabbitPop(3);
-            rabbitParticles.forEach((particle, index) => {
+            crescentParticles.forEach((particle, index) => {
             // Full-rim burst (all 360°, unlike the drag trigger's upper-arc
-            // bias): a rare, deliberate squeeze should feel like the moon is
-            // surrounded by rabbits popping out from every side at once.
-            const angle = (index / rabbitParticles.length) * Math.PI * 2 + Math.random() * 0.2;
-            particle.born = now; particle.object.visible = true;
+            // bias): a rare, deliberate squeeze surrounds Dari with
+            // sparkling crescents popping out from every side at once.
+            const angle = (index / crescentParticles.length) * Math.PI * 2 + Math.random() * 0.2;
+            particle.born = now; particle.object.visible = true; particle.object.rotation.z = 0; particle.material.opacity = 1;
             particle.object.position.set(
-              mesh.position.x + Math.cos(angle) * BLOB_RADIUS * RABBIT_RIM_K,
-              mesh.position.y + Math.sin(angle) * BLOB_RADIUS * RABBIT_RIM_K,
-              RABBIT_SPAWN_Z
+              mesh.position.x + Math.cos(angle) * BLOB_RADIUS * CRESCENT_RIM_K,
+              mesh.position.y + Math.sin(angle) * BLOB_RADIUS * CRESCENT_RIM_K,
+              CRESCENT_SPAWN_Z
             );
             particle.object.scale.setScalar(0.34 + Math.random() * 0.08);
             particle.velocity.set(Math.cos(angle) * (0.5 + Math.random() * 0.45), 0.55 + Math.random() * 0.55, 0);
