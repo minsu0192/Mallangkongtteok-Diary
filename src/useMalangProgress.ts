@@ -175,7 +175,7 @@ export function useMalangProgress() {
     const deltaMs = Math.min(rawDeltaMs, 1_500);
     const { focusSpecies: focus } = stateRef.current;
     const activeRental = getActiveRental();
-    const target = activeRental && activeSpeciesId === activeRental.speciesId ? activeRental.speciesId : focus;
+    const target = activeRental && activeSpeciesId === activeRental.speciesId && !stateRef.current.ownedSpecies.includes(activeRental.speciesId) ? activeRental.speciesId : focus;
     const currentDaily = currentDailyState();
     const nextDaily: DailyState = { ...currentDaily, playMs: currentDaily.playMs + deltaMs, claimedMissionIds: [...currentDaily.claimedMissionIds], adBoosts: { ...currentDaily.adBoosts } };
     // 미션 자동 완료: 달성 즉시 포커스 종에 보상 지급
@@ -210,7 +210,7 @@ export function useMalangProgress() {
     stateRef.current = { ...stateRef.current, daily: nextDaily };
     if (!target) return;
     for (const mission of newlyCompleted) { const t = stateRef.current.focusSpecies ?? target; if (!stateRef.current.ownedSpecies.includes(t)) applyGain(t, mission.rewardPercent); }
-    const luckyId = VISIBLE_SPECIES_IDS[luckySpeciesIndex()];
+    const ownedForLucky = stateRef.current.ownedSpecies.filter((id) => id !== HIDDEN_SPECIES_ID); const luckyId = ownedForLucky[luckySpeciesIndex() % Math.max(1, ownedForLucky.length)];
     const multiplier = activeSpeciesId === luckyId ? LUCKY_PLAY_MULTIPLIER : 1;
     const carry = (playPercentCarryRef.current[target] ?? 0) + (deltaMs / PLAY_MS_PER_PERCENT) * multiplier;
     const wholePercent = Math.floor(carry);

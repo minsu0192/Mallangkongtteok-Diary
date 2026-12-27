@@ -103,7 +103,7 @@ const LEGACY_AFFECTION_TIER_MAX = 50;
 // OWNED_KEY는 신규 사용자 첫 실행에서도 빈 목록으로 저장되므로 레거시 판정에
 // 넣으면 안 된다. 스키마 키 저장만 실패한 신규 사용자가 다음 실행에서
 // 전 종 지급으로 오판되는 것을 막는다.
-const LEGACY_USAGE_KEYS = [LEGACY_AFFECTION_KEY, RENTAL_KEY];
+const LEGACY_USAGE_KEYS = [LEGACY_AFFECTION_KEY]; // RENTAL_KEY는 현행 코드도 써서 레거시 판정에 넣으면 안 된다
 
 function isMalangSpeciesId(value: unknown): value is MalangSpeciesId {
   return typeof value === "string" && Object.prototype.hasOwnProperty.call(MALANG_SPECIES, value);
@@ -134,6 +134,8 @@ export function loadOwnedSpecies(): MalangSpeciesId[] {
       writeJson(OWNED_KEY, validStored);
     }
   }
+  const backupOwned = readJson<MalangSpeciesId[]>(OWNED_BACKUP_KEY);
+  if (Array.isArray(backupOwned)) validStored = [...new Set([...validStored, ...backupOwned.filter(isMalangSpeciesId)])];
   const schema = safeStorageGet(OWNED_SCHEMA_KEY);
   if (schema === OWNED_SCHEMA_VERSION) return validStored; // 비어 있으면 온보딩 선택 대기 상태
   if (schema && Number(schema) > Number(OWNED_SCHEMA_VERSION)) return validStored; // 미래 스키마는 덮어쓰지 않는다
@@ -156,6 +158,7 @@ export function loadOwnedSpecies(): MalangSpeciesId[] {
 export function saveOwnedSpecies(list: MalangSpeciesId[]): void {
   writeJson(OWNED_KEY, list);
   writeJson(OWNED_BACKUP_KEY, list);
+  safeStorageSet(OWNED_SCHEMA_KEY, OWNED_SCHEMA_VERSION);
 }
 export function needsStarterChoice(owned: MalangSpeciesId[]): boolean { return owned.length === 0; }
 export function chooseStarter(speciesId: MalangSpeciesId): MalangSpeciesId[] {
@@ -272,6 +275,15 @@ export function loadDailyState(now = new Date()): DailyState {
     const backup = readJson<DailyState>(DAILY_BACKUP_KEY);
     if (backup && typeof backup === "object" && backup.date === today) stored = backup;
   }
+  const dailyBackup = readJson<DailyState>(DAILY_BACKUP_KEY);
+  if (stored && stored.date === today && dailyBackup && dailyBackup.date === today) {
+    stored = { ...dailyBackup, ...stored,
+      playMs: Math.max(stored.playMs ?? 0, dailyBackup.playMs ?? 0),
+      claimedMissionIds: [...new Set([...(dailyBackup.claimedMissionIds ?? []), ...(stored.claimedMissionIds ?? [])])],
+      adBoosts: Object.fromEntries([...new Set([...Object.keys(dailyBackup.adBoosts ?? {}), ...Object.keys(stored.adBoosts ?? {})])].map((id) => [id, Math.max(dailyBackup.adBoosts?.[id as MalangSpeciesId] ?? 0, stored!.adBoosts?.[id as MalangSpeciesId] ?? 0)])),
+      adTrials: Math.max(stored.adTrials ?? 0, dailyBackup.adTrials ?? 0),
+      starPlayClaimed: Math.max(stored.starPlayClaimed ?? 0, dailyBackup.starPlayClaimed ?? 0) };
+  }
   if (!stored || stored.date !== today) {
     return { date: today, playMs: 0, claimedMissionIds: [], adBoosts: {}, adTrials: 0, starPlayClaimed: 0 };
   }
@@ -304,7 +316,7 @@ export function loadRental(): RentalState {
     if (stored) saveRental(null);
     return null;
   }
-  return { speciesId: stored.speciesId, expiresAt: stored.expiresAt };
+  return { speciesId: stored.speciesId, expiresAt: Math.min(stored.expiresAt, Date.now() + RENTAL_DURATION_MS) };
 }
 export function saveRental(state: RentalState): void { writeJson(RENTAL_KEY, state); }
 export function startRental(speciesId: MalangSpeciesId, now = Date.now()): RentalState {

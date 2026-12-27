@@ -2759,3 +2759,14 @@ details.settings-row > summary::marker { color: #b04e77; }
   word-break: keep-all;
   overflow-wrap: break-word;
 }
+
+/* 2026-12-27 전수조사 레이아웃 수정 */
+body { min-width: 0; }
+.progress-chip { min-height: 44px; }
+.mission-toast { z-index: 70; }
+.mission-toast button { min-width: 44px; min-height: 44px; }
+.story-modal { position: relative; max-height: calc(100dvh - max(24px, env(safe-area-inset-bottom))); overflow-y: auto; }
+.story-modal .story-skip { position: sticky; top: 0; float: right; z-index: 5; min-height: 44px; }
+.menu-sheet button, .update-notice button, .unlock-announcement button { min-height: 44px; }
+.menu-sheet summary { min-height: 44px; display: flex; align-items: center; }
+.quick-dock button { min-width: 78px; min-height: 44px; }
