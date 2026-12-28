@@ -2507,12 +2507,12 @@ button:focus-visible { outline: 3px solid #4a90d9; outline-offset: 2px; }
   font-family: inherit; color: #4a3428;
 }
 .tutorial-step {
-  flex: none; font-size: 11.5px; font-weight: 700; color: #b04e77;
+  flex: none; font-size: 12.5px; font-weight: 700; color: #8e2f57;
   background: rgba(176, 78, 119, 0.12); border-radius: 999px; padding: 4px 8px;
 }
 .tutorial-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
-.tutorial-copy strong { font-size: 14px; line-height: 1.25; word-break: keep-all; }
-.tutorial-copy span { font-size: 12px; line-height: 1.4; word-break: keep-all; color: #7a5c48; }
+.tutorial-copy strong { font-size: 15px; line-height: 1.25; word-break: keep-all; }
+.tutorial-copy span { font-size: 13.5px; line-height: 1.4; word-break: keep-all; color: #4a3428; font-weight: 600; }
 .tutorial-actions { display: flex; flex-direction: column; gap: 6px; flex: none; width: 126px; }
 .tutorial-actions > button {
   flex: none; min-height: 44px; border-radius: 14px; cursor: pointer;
@@ -2563,8 +2563,8 @@ button:focus-visible { outline: 3px solid #4a90d9; outline-offset: 2px; }
 .tutorial-bonus-grid .species-thumbnail.starter-thumbnail { width: 52px; height: 52px; }
 @media (max-width: 340px) {
   .tutorial-banner { padding: 10px; gap: 8px; }
-  .tutorial-copy strong { font-size: 13px; }
-  .tutorial-copy span { font-size: 11px; }
+  .tutorial-copy strong { font-size: 14px; }
+  .tutorial-copy span { font-size: 12.5px; }
   .tutorial-actions { width: 112px; gap: 5px; }
   .tutorial-actions > button { min-height: 42px; padding: 6px 8px; }
   .tutorial-actions > button strong { font-size: 10.5px; }
@@ -2605,7 +2605,7 @@ button:focus-visible { outline: 3px solid #4a90d9; outline-offset: 2px; }
 .tutorial-progress { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
 .tutorial-progress-bar { flex: 1; height: 8px; border-radius: 999px; background: rgba(176, 78, 119, 0.16); overflow: hidden; }
 .tutorial-progress-bar > span { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #f2a65a, #e76f51); transition: width 220ms ease; }
-.tutorial-progress b { flex: none; font-size: 11.5px; color: #b04e77; font-variant-numeric: tabular-nums; }
+.tutorial-progress b { flex: none; font-size: 14px; font-weight: 800; color: #8e2f57; font-variant-numeric: tabular-nums; }
 .tutorial-tour-banner { z-index: 30; }
 .tour-highlight {
   position: relative; z-index: 31;
