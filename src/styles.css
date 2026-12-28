@@ -2583,7 +2583,7 @@ button:focus-visible { outline: 3px solid #4a90d9; outline-offset: 2px; }
 /* 119 audit */
 /* 튜토리얼 중 말풍선은 상단 미션 배너 아래로 내려 배너 뒤에 가려지지 않게 한다 */
 .softbody-app:has(.tutorial-banner) .malang-bubble {
-  top: calc(max(12px, env(safe-area-inset-top)) + 116px);
+  top: calc(max(12px, env(safe-area-inset-top)) + 152px);
   z-index: 13;
 }
 /* 배경 잠금 라벨: 배경 이름 한 줄 + 해금 조건 한 줄, 띄어쓰기 유지하며 잘리지 않게 한다 */
@@ -2602,10 +2602,10 @@ button:focus-visible { outline: 3px solid #4a90d9; outline-offset: 2px; }
 .tutorial-bonus-grid button:disabled:active { transform: none; }
 
 /* 튜토리얼 개선: 미션 진행 표시, 손가락·화살표 가이드, UI 투어 네모 표시 */
-.tutorial-progress { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
-.tutorial-progress-bar { flex: 1; height: 8px; border-radius: 999px; background: rgba(176, 78, 119, 0.16); overflow: hidden; }
+.tutorial-progress { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; row-gap: 2px; margin-top: 4px; }
+.tutorial-progress-bar { flex: 1 1 48px; height: 8px; border-radius: 999px; background: rgba(176, 78, 119, 0.16); overflow: hidden; }
 .tutorial-progress-bar > span { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #f2a65a, #e76f51); transition: width 220ms ease; }
-.tutorial-progress b { flex: none; font-size: 14px; font-weight: 800; color: #8e2f57; font-variant-numeric: tabular-nums; }
+.tutorial-progress b { flex: none; margin-left: auto; white-space: nowrap; font-size: 14px; font-weight: 800; color: #8e2f57; font-variant-numeric: tabular-nums; }
 .tutorial-tour-banner { z-index: 30; }
 .tour-highlight {
   position: relative; z-index: 31;
